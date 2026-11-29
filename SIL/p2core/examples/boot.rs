@@ -1,7 +1,7 @@
 //! Slice-A probe: boot the real flexcc image and report where it stops.
 //!
 //! Run with the firmware's image (MAIN on a hardware smart-pin UART on
-//! P30/P32, the log on FlexC's `_txraw` on P62):
+//! P53/P55, the log on FlexC's `_txraw` on P62):
 //!
 //! ```text
 //! cargo run -p p2core --release --example boot -- \

@@ -58,6 +58,11 @@ DEV_NVRAM_CHANNEL_DATA_CREATE(MachineProfile) = {
     8000,       // servoKp - 8 /s, dev_servo's tuned default
     0,          // servoKi - integral off
     0,          // servoEnableActiveLow - energized enables (DMM DYN4 default)
+    1,          // servoInPositionWindow - 1 um
+    /* Settling time: on the SIL twin's drive (a 20 ms lag) at the default
+     * Kp of 8 /s, ordinary moves come inside the 1 um window 150-650 ms after
+     * their trajectory arrives, so the limit sits above that. */
+    1000,       // servoSettlingTime - 1 s
 };
 
 // should rename to have prefix like lib or app or io etc

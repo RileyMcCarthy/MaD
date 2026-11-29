@@ -17,12 +17,16 @@ const bytes = (b: Uint8Array): number[] => Array.from(b);
 // when the schema/template changes.
 const GOLD = {
   state: [178, 0],
-  // 19 bytes. Grew from 16 when machineCommanded was appended; the first 16
-  // bytes are unchanged (the old vector is a prefix), as an append must be.
-  sample: [217, 182, 129, 193, 164, 35, 64, 44, 66, 166, 50, 25, 148, 9, 25, 3, 187, 229, 99],
-  stored: [217, 182, 129, 193, 164, 35, 32, 241, 0, 0, 64, 44, 66, 6],
+  // Sample and StoredSample are derived by hand from the field table in
+  // MaDProtocol.yaml: every force a 31-bit code of millinewtons above
+  // -1,000,000 N, every position a 31-bit code of nanometres above -1,000 mm,
+  // the time 32 bits of microseconds, packed least significant bit first.
+  // Sample: six 31-bit fields, 186 bits in 24 bytes.
+  sample: [57, 250, 154, 59, 48, 28, 76, 28, 32, 216, 12, 79, 209, 90, 115, 7, 229, 50, 193, 3, 251, 93, 225, 1],
+  // StoredSample: force, position, time, setpoint; 125 bits in 16 bytes.
+  stored: [57, 250, 154, 59, 48, 28, 76, 28, 144, 120, 0, 0, 32, 216, 12, 15],
   // MachineConfiguration (intrinsic load-cell constants) — MaDProtocol.yaml.
-  // 84 bytes: 20 of name, then 16 int32s.
+  // 92 bytes: 20 of name, then 18 int32s.
   //
   // Grew from 68 when restrictedVelocity was appended. The change is purely
   // additive -- the final `2, 0, 0, 0` is that field (int32, scale 1, little
@@ -32,13 +36,18 @@ const GOLD = {
   // that touches the middle is a reordering and breaks every machine already
   // in the field. servoKp (12.5 /s -> 12500) and servoKi (0) were appended
   // the same way: the last eight bytes, nothing before them moved. Then
-  // servoEnableActiveLow (1): the final `1, 0, 0, 0`, again an append.
+  // servoEnableActiveLow (1): `1, 0, 0, 0`, again an append; then
+  // servoInPositionWindow (5 um) and servoSettlingTime (250 ms), the final
+  // `5, 0, 0, 0, 250, 0, 0, 0`.
   config: [
     84, 101, 115, 116, 101, 114, 45, 49, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 200, 0, 0, 0, 144, 1,
     0, 0, 160, 134, 1, 0, 64, 66, 15, 0, 5, 0, 0, 0, 250, 0, 0, 0, 50, 0, 0, 0, 100, 0, 0, 0, 135, 214, 18, 0, 5, 0, 0,
-    0, 2, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0, 212, 48, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+    0, 2, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0, 212, 48, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 250, 0, 0, 0,
   ],
-  profile: [26, 162, 7, 0, 10, 0, 0, 0, 100, 0, 0, 0, 12, 0, 0, 0, 3, 0, 0, 0],
+  // SampleProfile: five little-endian uint32s in the firmware's units, derived
+  // from the field table -- 500250 mN, 10000 um/s, 100000000 nm, 12000 um,
+  // 3000 um.
+  profile: [26, 162, 7, 0, 16, 39, 0, 0, 0, 225, 245, 5, 224, 46, 0, 0, 184, 11, 0, 0],
   move: [65, 225, 51, 224, 46, 0, 100, 0],
   // Derived by hand from the WaveformMove field table in MaDProtocol.yaml
   // (offset/width/scale per field), NOT captured from the encoder -- a golden
@@ -72,7 +81,7 @@ describe('codec golden byte vectors (frozen — guards the wire format)', () => 
       covers: 'src/protocol/generated/protoemb.ts#encodeSample',
       given: 'a live sample of 12.345 N machine force, −50.5 mm position, and a 10 mm setpoint',
       expect: {
-        'sample-bytes': 'the sample encodes to the agreed 19 bytes on the wire',
+        'sample-bytes': 'the sample encodes to the agreed 24 bytes on the wire',
       },
       why: { 'sample-bytes': 'the app and the firmware must speak the same live-sample bytes' },
     },
@@ -88,7 +97,7 @@ describe('codec golden byte vectors (frozen — guards the wire format)', () => 
       covers: 'src/protocol/generated/protoemb.ts#encodeStoredSample',
       given: 'a stored sample of 12.345 N at −50.5 mm, 123456 time ticks, and a 10 mm setpoint',
       expect: {
-        'stored-sample-bytes': 'the stored sample encodes to the agreed 14 bytes on the wire',
+        'stored-sample-bytes': 'the stored sample encodes to the agreed 16 bytes on the wire',
       },
       why: { 'stored-sample-bytes': 'the app and the firmware must speak the same stored-sample bytes' },
     },
@@ -104,7 +113,7 @@ describe('codec golden byte vectors (frozen — guards the wire format)', () => 
       covers: 'src/protocol/generated/protoemb.ts#encodeMachineConfiguration',
       given: 'a machine named Tester-1 with its load-cell, travel, and tensile limits',
       expect: {
-        'config-bytes': 'the configuration encodes to the agreed 80 bytes on the wire',
+        'config-bytes': 'the configuration encodes to the agreed 92 bytes on the wire',
       },
       why: { 'config-bytes': 'the app and the firmware must speak the same configuration bytes' },
     },
@@ -129,6 +138,8 @@ describe('codec golden byte vectors (frozen — guards the wire format)', () => 
             servoKp: 12.5,
             servoKi: 0,
             servoEnableActiveLow: 1,
+            servoInPositionWindow: 5,
+            servoSettlingTime: 250,
           }),
         ),
       ).toEqual(GOLD.config);
@@ -321,6 +332,8 @@ describe('round-trip within scale precision', () => {
         servoKp: 12.5,
         servoKi: 0,
         servoEnableActiveLow: 1,
+        servoInPositionWindow: 5,
+        servoSettlingTime: 250,
       };
       const out = nu.decodeMachineConfiguration(nu.encodeMachineConfiguration(v));
       expect(out.name).toBe('Tester-1');

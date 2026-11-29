@@ -179,6 +179,33 @@ void test_dev_nvram_loadsAProfileSavedBeforeTheEnablePolarity(void)
     TEST_ASSERT_EQUAL_INT(0, loaded.servoEnableActiveLow);
 }
 
+void test_dev_nvram_loadsAProfileSavedBeforeTheInPositionSettings(void)
+{
+    VIBES_TEST("nvram.profile-before-in-position-settings",
+               "src/DEV/dev_nvram.c#dev_nvram_run",
+               "an SD card holding a machine profile saved with the drive's enable polarity but before the in-position window and settling time were added");
+    VIBES_EXPECT("saved-fields-kept", "on boot the enable polarity and every earlier field keep their saved values");
+    VIBES_EXPECT("in-position-defaults", "the in-position window takes its default of 0.001 mm and the settling time its default of 1 s");
+    MachineProfile saved = dev_nvram_machineProfileTest1;
+    saved.servoEnableActiveLow = 1;
+    saved.servoInPositionWindow = 7;
+    saved.servoSettlingTime = 900;
+    FILE *file = fopen("./test/sd/profile.bin", "w");
+    TEST_ASSERT_NOT_NULL(file);
+    const size_t oldSize = offsetof(MachineProfile, servoInPositionWindow);
+    TEST_ASSERT_EQUAL_size_t(oldSize, fwrite(&saved, 1, oldSize, file));
+    fclose(file);
+
+    dev_nvram_run();
+    dev_nvram_run();
+
+    MachineProfile loaded;
+    TEST_ASSERT_TRUE(dev_nvram_getChannelData(DEV_NVRAM_CHANNEL_MACHINE_PROFILE, &loaded, sizeof(MachineProfile)));
+    TEST_ASSERT_EQUAL_MEMORY(&saved, &loaded, oldSize);
+    TEST_ASSERT_EQUAL_INT(1, loaded.servoInPositionWindow);
+    TEST_ASSERT_EQUAL_INT(1000, loaded.servoSettlingTime);
+}
+
 void test_dev_nvram_ignoresAnIncompatibleOlderProfile(void)
 {
     VIBES_TEST("nvram.incompatible-profile-ignored",
@@ -199,6 +226,89 @@ void test_dev_nvram_ignoresAnIncompatibleOlderProfile(void)
     TEST_ASSERT_TRUE(dev_nvram_getChannelData(DEV_NVRAM_CHANNEL_MACHINE_PROFILE, &loaded, sizeof(MachineProfile)));
     TEST_ASSERT_EQUAL_MEMORY(dev_nvram_config.channels[DEV_NVRAM_CHANNEL_MACHINE_PROFILE].dataDefault, &loaded,
                              sizeof(MachineProfile));
+}
+
+static const MachineProfile dev_nvram_machineProfileTest2 = {
+    "Test2",    // name
+    2000,       // encoderStepsPerMM
+    2000,       // servoStepsPerMM
+    -400,       // forceGaugeNPerStep
+    15000000,   // forceGaugeZeroOffset
+    90,         // maxPosition
+    20,         // maxVelocity
+    50,         // maxAcceleration
+    3000,       // maxForceTensile
+    9,          // homingVelocity
+    4,          // homingOffset
+};
+
+static void dev_nvram_runUntilReady(void)
+{
+    for (int i = 0; (i < 10) && (dev_nvram_getState(DEV_NVRAM_CHANNEL_MACHINE_PROFILE) != DEV_NVRAM_READY); i++)
+    {
+        dev_nvram_run();
+    }
+}
+
+void test_dev_nvram_reportsASaveUntilItIsOnTheCard(void)
+{
+    VIBES_TEST("nvram.save-reported-until-stored",
+               "src/DEV/dev_nvram.c#dev_nvram_isSaving",
+               "a machine profile handed to storage, from the moment it is handed over until it is on the SD card");
+    VIBES_EXPECT_WHY("saving-until-stored",
+                     "storage reports a save in progress from the hand-over until the profile is on the card",
+                     "a reboot waits for this, so the machine restarts on the profile it was just given");
+    VIBES_EXPECT("idle-after", "once it is on the card, storage reports no save in progress");
+    dev_nvram_run();
+    dev_nvram_run();
+    TEST_ASSERT_FALSE(dev_nvram_isSaving());
+
+    TEST_ASSERT_TRUE(dev_nvram_updateChannelData(DEV_NVRAM_CHANNEL_MACHINE_PROFILE, (void *)&dev_nvram_machineProfileTest1, sizeof(MachineProfile)));
+    TEST_ASSERT_TRUE(dev_nvram_isSaving());
+    dev_nvram_run();
+    TEST_ASSERT_TRUE(dev_nvram_isSaving());
+    dev_nvram_runUntilReady();
+    TEST_ASSERT_FALSE(dev_nvram_isSaving());
+
+    MachineProfile onCard;
+    FILE *file = fopen("./test/sd/profile.bin", "rb");
+    TEST_ASSERT_NOT_NULL(file);
+    TEST_ASSERT_EQUAL_INT(1, fread(&onCard, sizeof(MachineProfile), 1, file));
+    fclose(file);
+    TEST_ASSERT_EQUAL_MEMORY(&dev_nvram_machineProfileTest1, &onCard, sizeof(MachineProfile));
+}
+
+void test_dev_nvram_keepsAProfileSavedWhileAnotherIsBeingWritten(void)
+{
+    VIBES_TEST("nvram.newer-save-kept",
+               "src/DEV/dev_nvram.c#dev_nvram_run",
+               "a machine profile saved, then a second one handed over while the first is still being written");
+    VIBES_EXPECT_WHY("newest-on-card",
+                     "the card ends up holding the second profile in full, as exactly one profile",
+                     "the machine boots on the profile it was last given");
+    VIBES_EXPECT("idle-after", "storage then reports no save in progress");
+    dev_nvram_run();
+    dev_nvram_run();
+    TEST_ASSERT_TRUE(dev_nvram_updateChannelData(DEV_NVRAM_CHANNEL_MACHINE_PROFILE, (void *)&dev_nvram_machineProfileTest1, sizeof(MachineProfile)));
+    dev_nvram_run();
+    TEST_ASSERT_EQUAL_INT(DEV_NVRAM_WRITE, dev_nvram_getState(DEV_NVRAM_CHANNEL_MACHINE_PROFILE));
+    TEST_ASSERT_TRUE(dev_nvram_updateChannelData(DEV_NVRAM_CHANNEL_MACHINE_PROFILE, (void *)&dev_nvram_machineProfileTest2, sizeof(MachineProfile)));
+    for (int i = 0; i < 6; i++)
+    {
+        dev_nvram_run();
+    }
+    TEST_ASSERT_EQUAL_INT(DEV_NVRAM_READY, dev_nvram_getState(DEV_NVRAM_CHANNEL_MACHINE_PROFILE));
+    TEST_ASSERT_FALSE(dev_nvram_isSaving());
+
+    FILE *file = fopen("./test/sd/profile.bin", "rb");
+    TEST_ASSERT_NOT_NULL(file);
+    (void)fseek(file, 0, SEEK_END);
+    TEST_ASSERT_EQUAL_INT32((long)sizeof(MachineProfile), ftell(file));
+    (void)fseek(file, 0, SEEK_SET);
+    MachineProfile onCard;
+    TEST_ASSERT_EQUAL_INT(1, fread(&onCard, sizeof(MachineProfile), 1, file));
+    fclose(file);
+    TEST_ASSERT_EQUAL_MEMORY(&dev_nvram_machineProfileTest2, &onCard, sizeof(MachineProfile));
 }
 
 void test_dev_nvram_refusesOutOfRangeChannel(void)

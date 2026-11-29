@@ -1,12 +1,12 @@
 //! Every live-data request the firmware receives at 2 Mbaud is answered, on
-//! the P2-EC32MB module with the instruction-set simulator inside its P2
-//! package.
+//! Every live-data request the firmware receives at 2 Mbaud is answered, on
+//! the P2-EC module with the instruction-set simulator inside its P2 package.
 //!
-//! The module of `ec32mb_flash_boot.rs` — the vendor netlist, powered from
+//! The module of `p2ec_flash_boot.rs` — the vendor netlist, powered from
 //! its `J203` fingers, `S301` set to boot from flash, [`P2IssCore`] inside
 //! [`P2Package`] — with the firmware (`pio run -e MaD`) in its flash, the
 //! firmware's FAT16 card in its socket, and a host on the two fingers its
-//! protocol uses: `P30` (`J203` pin 10) into the chip and `P32` (pin 8) out
+//! protocol uses: `P53` (`J203` pin 61) into the chip and `P55` (pin 59) out
 //! of it, the pair the Edge carrier's isolator `IC2` takes to its control
 //! port `J4`. This is the route the flash-boot project files run
 //! (`SIL/mad.toml`), less the isolator.
@@ -47,8 +47,8 @@ use embsim_board::{
     jesd8c01_lvcmos_thresholds, AttachError, Component, ComponentNetIo, DeadBand, EndpointRef,
     FramingError, Harness, JumperState, PinDecl, Scenario, SerialLevelBridge, System,
 };
-use embsim_boards::ec32mb::{Ec32mb, FLASH_SELECT_POLE, FLASH_SELECT_SWITCH, P59_PULL_DOWN_POLE};
 use embsim_boards::p2::{P2Package, P2_RESTART_DELAY_NS};
+use embsim_boards::p2ec::{P2Ec, FLASH_SELECT_POLE, FLASH_SELECT_SWITCH, P59_PULL_DOWN_POLE};
 use embsim_core::virtual_clock;
 use embsim_models::sd_card::SdCard;
 use p2iss::{sdimage, P2IssCore, P2IssHandle};
@@ -56,7 +56,7 @@ use protoemb_framing::{build_read_frame, FrameParser, ParsedFrame};
 use vibes_behaviour::{behaviour, expect, Test};
 
 /// The firmware's protocol receive pin (`HW_pins.h`, `HW_PIN_MAIN_RX`).
-const RX_PIN: u8 = 30;
+const RX_PIN: u8 = 53;
 const BAUD: u32 = 2_000_000;
 
 /// The START instant: the module's reset releases at 2.5 ms (the AP62301
@@ -410,7 +410,7 @@ fn every_read_sample_request_is_answered_on_the_module() {
     behaviour!(Test {
         id: "protocol.request-burst-at-2mbaud-on-the-module",
         covers: Some("Firmware/MaDCore/src/HAL/P2/HAL_serial.c#HAL_serial_recieveBytes"),
-        given: "the firmware booted off the P2-EC32MB module's flash, with a host on its \
+        given: "the firmware booted off the P2-EC module's flash, with a host on its \
                 protocol fingers keeping eight live-data requests outstanding at 2 Mbaud, sent at \
                 random moments, at least a quarter during replies",
     });
@@ -448,7 +448,7 @@ fn every_read_sample_request_is_answered_on_the_module() {
     let core = P2IssCore::with_boot_rom(&boot_rom);
     let handle = core.handle();
     let slot = Mutex::new(Some(P2Package::new(core)));
-    let board = Ec32mb::new()
+    let board = P2Ec::new()
         .with_flash_image(flash_image)
         .with_card(SdCard::with_image(card))
         .with_p2(move |_decl| -> Box<dyn Component> {
@@ -472,36 +472,36 @@ fn every_read_sample_request_is_answered_on_the_module() {
     };
 
     let system = System::new()
-        .board("EC32", board)
+        .board("P2EC", board)
         .component("HOST", Box::new(host))
         .harness(
             Harness::new()
-                // P30 and P32, the firmware's protocol fingers
-                // (`p2_ec32mb.net`: 10 and 8).
-                .connect_str("HOST.TX", "EC32.J203.10")
+                // P53 and P55, the firmware's protocol fingers
+                // (`p2_ec.net`: 61 and 59).
+                .connect_str("HOST.TX", "P2EC.J203.61")
                 .expect("the receive finger exists")
-                .connect_str("EC32.J203.8", "HOST.RX")
+                .connect_str("P2EC.J203.59", "HOST.RX")
                 .expect("the transmit finger exists")
                 // 5 V into the two `5V` fingers, 0 V into the three `GND`
-                // fingers (`p2_ec32mb.net`: 41/42 and 43/44/45).
-                .power(ep("CARRIER.5V"), ep("EC32.J203.41"), 5.0)
-                .power(ep("CARRIER.5Vb"), ep("EC32.J203.42"), 5.0)
-                .power(ep("CARRIER.GND"), ep("EC32.J203.43"), 0.0)
-                .power(ep("CARRIER.GNDb"), ep("EC32.J203.44"), 0.0)
-                .power(ep("CARRIER.GNDc"), ep("EC32.J203.45"), 0.0),
+                // fingers (`p2_ec.net`: 41/42 and 43/44/45).
+                .power(ep("CARRIER.5V"), ep("P2EC.J203.41"), 5.0)
+                .power(ep("CARRIER.5Vb"), ep("P2EC.J203.42"), 5.0)
+                .power(ep("CARRIER.GND"), ep("P2EC.J203.43"), 0.0)
+                .power(ep("CARRIER.GNDb"), ep("P2EC.J203.44"), 0.0)
+                .power(ep("CARRIER.GNDc"), ep("P2EC.J203.45"), 0.0),
         )
         .scenario(
             Scenario::default()
                 // S301 position 2 (FLASH): P61 reaches the flash's ~CS.
                 .switch(
-                    &format!("EC32.{FLASH_SELECT_SWITCH}"),
+                    &format!("P2EC.{FLASH_SELECT_SWITCH}"),
                     FLASH_SELECT_POLE,
                     JumperState::Closed,
                 )
                 // S301 position 4: R303 pulls P59 down, so the ROM boots
                 // what the flash holds.
                 .switch(
-                    &format!("EC32.{FLASH_SELECT_SWITCH}"),
+                    &format!("P2EC.{FLASH_SELECT_SWITCH}"),
                     P59_PULL_DOWN_POLE,
                     JumperState::Closed,
                 ),

@@ -8,7 +8,7 @@
 //! against real time.
 //!
 //! ```text
-//! # P2IssCore in the P2-EC32MB's package, powered from its fingers: the
+//! # P2IssCore in the P2-EC's package, powered from its fingers: the
 //! # ROM boots stage-1 and the firmware off the module's flash (the boot,
 //! # timed to the firmware's first console line), then the firmware runs
 //! # with every pad on the module's nets for SECONDS of board time (2).
@@ -23,8 +23,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use embsim_board::{Component, EndpointRef, Harness, JumperState, Scenario, System};
-use embsim_boards::ec32mb::{Ec32mb, FLASH_SELECT_POLE, FLASH_SELECT_SWITCH, P59_PULL_DOWN_POLE};
 use embsim_boards::p2::P2Package;
+use embsim_boards::p2ec::{P2Ec, FLASH_SELECT_POLE, FLASH_SELECT_SWITCH, P59_PULL_DOWN_POLE};
 use embsim_core::virtual_clock;
 use p2iss::{P2IssCore, P2IssHandle};
 
@@ -130,8 +130,8 @@ fn mark(h: &P2IssHandle) -> Mark {
     }
 }
 
-/// P2IssCore in the P2-EC32MB's package, booting off the module's flash.
-fn ec32mb(run_s: u64) {
+/// P2IssCore in the P2-EC's package, booting off the module's flash.
+fn p2ec(run_s: u64) {
     let program = image();
     let stage1 = read(manifest("rom/stage1.bin"));
     let rom = read(manifest("rom/rom_booter_v33k.bin"));
@@ -141,7 +141,7 @@ fn ec32mb(run_s: u64) {
     let core = P2IssCore::with_boot_rom(&rom);
     let h = core.handle();
     let slot = Mutex::new(Some(P2Package::new(core)));
-    let board = Ec32mb::new()
+    let board = P2Ec::new()
         .with_flash_image(flash_image)
         .with_p2(move |_decl| -> Box<dyn Component> {
             Box::new(slot.lock().unwrap().take().expect("one P2 per module"))
@@ -151,24 +151,24 @@ fn ec32mb(run_s: u64) {
     let ep = |s: &str| EndpointRef::parse(s).expect("endpoint parses");
     let built = Instant::now();
     let _sys = System::new()
-        .board("EC32", board)
+        .board("P2EC", board)
         .harness(
             Harness::new()
-                .power(ep("CARRIER.5V"), ep("EC32.J203.41"), 5.0)
-                .power(ep("CARRIER.5Vb"), ep("EC32.J203.42"), 5.0)
-                .power(ep("CARRIER.GND"), ep("EC32.J203.43"), 0.0)
-                .power(ep("CARRIER.GNDb"), ep("EC32.J203.44"), 0.0)
-                .power(ep("CARRIER.GNDc"), ep("EC32.J203.45"), 0.0),
+                .power(ep("CARRIER.5V"), ep("P2EC.J203.41"), 5.0)
+                .power(ep("CARRIER.5Vb"), ep("P2EC.J203.42"), 5.0)
+                .power(ep("CARRIER.GND"), ep("P2EC.J203.43"), 0.0)
+                .power(ep("CARRIER.GNDb"), ep("P2EC.J203.44"), 0.0)
+                .power(ep("CARRIER.GNDc"), ep("P2EC.J203.45"), 0.0),
         )
         .scenario(
             Scenario::default()
                 .switch(
-                    &format!("EC32.{FLASH_SELECT_SWITCH}"),
+                    &format!("P2EC.{FLASH_SELECT_SWITCH}"),
                     FLASH_SELECT_POLE,
                     JumperState::Closed,
                 )
                 .switch(
-                    &format!("EC32.{FLASH_SELECT_SWITCH}"),
+                    &format!("P2EC.{FLASH_SELECT_SWITCH}"),
                     P59_PULL_DOWN_POLE,
                     JumperState::Closed,
                 ),
@@ -176,7 +176,7 @@ fn ec32mb(run_s: u64) {
         .start()
         .expect("starts");
     println!(
-        "P2IssCore in the P2-EC32MB's package: {} byte program off the module's flash, every pad \
+        "P2IssCore in the P2-EC's package: {} byte program off the module's flash, every pad \
          on a net",
         program.len()
     );
@@ -235,5 +235,5 @@ fn main() {
             std::thread::available_parallelism().map_or(0, |n| n.get())
         );
     }
-    ec32mb(args.first().and_then(|s| s.parse().ok()).unwrap_or(2));
+    p2ec(args.first().and_then(|s| s.parse().ok()).unwrap_or(2));
 }

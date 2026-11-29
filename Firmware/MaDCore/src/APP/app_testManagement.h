@@ -43,12 +43,14 @@ void app_testManagement_run(void);
 // app_monitor, app_messageSlave (telemetry).
 bool app_testManagement_isRunning(void);
 
-// True in any non-IDLE state (starting, running, ending). Used to gate manual
-// moves and to wait for a clean state before launching a new test.
+// True in any non-IDLE state (starting, running, ending), or while a start or
+// end is waiting to be taken up. Gates test starts, program uploads and manual
+// moves: one test at a time, and nothing else while it runs.
 bool app_testManagement_isBusy(void);
 
-// Requested by app_messageSlave (TestRun protocol message).
+// Requested by app_messageSlave (TestRun protocol message). Refused while busy.
 bool app_testManagement_triggerTestStart(const char *gcodeId);
+// Ends the test under way: its queued moves are aborted and its program closed.
 bool app_testManagement_triggerTestEnd(void);
 
 // Manual move gate. Rejects (returns false) while motion is disabled, or

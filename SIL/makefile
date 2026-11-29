@@ -1,7 +1,7 @@
 # MaD SIL Testing - Makefile
 #
 # Commands:
-#   make p2image        - Build the firmware's P2 image (pio env MaD), the one image the ISS executes
+#   make p2image        - Build the firmware's P2 images: the shipped one (pio env MaD) and the debug build (MaD_debug)
 #   make protocol       - Regenerate the Rust codec into ../Protocol/rust/src/generated
 #   make emulator       - Build the SIL workspace
 #   make test           - Build the image, run the Rust test suite
@@ -17,7 +17,7 @@
 #   make e2e-stall      - SERVO-stall on mad-hard-stop-cosim.toml: the carriage jogged into a hard stop
 #   make e2e-compat     - COMPAT-app-too-old on e2e-emulator's board, on this tree's firmware built one protocol_version ahead
 #   make e2e-reflash    - FW1 and COMPAT-reflash: the app flashing the firmware for real over J1, DTR resetting the chip, on mad-reflash-cosim.toml
-#   make reflash-image  - build/reflash.bin: the firmware's image stamped with a version of its own, FW1's
+#   make reflash-image  - build/reflash.bin: the firmware's debug build stamped with a version of its own, FW1's
 #   make flash-image    - build/flash.bin: stage-1 and the firmware's image, the module's boot flash
 #   make sd-image       - build/sd.img: a 32 MiB FAT16 card mirroring ./sd
 #   make bootrom        - Rebuild p2iss/rom's boot ROM and stage-1 loader from their .spin2 sources (needs flexspin)
@@ -44,14 +44,20 @@
 # in the board's time.
 
 FIRMWARE_DIR = ../Firmware/MaDCore
-# The firmware's one P2 image, the one everything here executes: the
+# The firmware's shipped P2 image, the one the machine's boards execute: the
 # project files' module flash (flash-image), and the mad-catalog, p2core and
-# p2iss suites. Its MAIN channel, the protocol, is on P30/P32 at 2 000 000
-# baud, which the Edge carrier's isolator IC2 takes to its control port J4;
-# its log is on P62, the debug header J1, which is otherwise the programming
-# port (Firmware/MaDCore/platformio.ini).
+# p2iss cases that judge the firmware by what it does. Its MAIN channel, the
+# protocol, is on P53/P55 at 2 000 000 baud, which the Edge carrier's
+# isolator IC2 takes to its control port J4. It writes nothing on P62: the
+# debug header J1 is the programming port (Firmware/MaDCore/platformio.ini).
 P2_ENV = MaD
 P2_IMAGE = $(FIRMWARE_DIR)/.pio/build/$(P2_ENV)/program
+# The same firmware with its debug log on P62 (J1), for the cases that read
+# that log: the boot's first line, the card mount's narration, and the
+# reflash board, whose one host port is J1 (e2e-reflash). Each such case
+# names this image itself.
+P2_DEBUG_ENV = MaD_debug
+P2_DEBUG_IMAGE = $(FIRMWARE_DIR)/.pio/build/$(P2_DEBUG_ENV)/program
 PROTOEMB_GENERATOR = ../Protocol/ProtoEmb/core/generate.py
 PROTOEMB_SCHEMA = ../Protocol/MaDProtocol.yaml
 PROTOEMB_TEMPLATES = ../Protocol/ProtoEmb/core/templates
@@ -70,15 +76,16 @@ SD_IMAGE = $(BUILD_DIR)/sd.img
 
 .PHONY: p2image protocol emulator test playground playground-iss playground-pty playground-rom e2e-emulator e2e e2e-rom e2e-bundle e2e-motion e2e-stall e2e-compat e2e-reflash flash-image reflash-image sd-image check bootrom clean
 
-# Build the P2 image the ISS runs (`p2core`, `p2iss`, `mad-catalog`, and the
-# project files' flash).
+# Build the P2 images the ISS runs (`p2core`, `p2iss`, `mad-catalog`, and the
+# project files' flash), both in one pio run: a pio build can drop another
+# environment's build directory.
 #
-# A `make test` dependency on purpose: those crates' tests skip when the image
+# A `make test` dependency on purpose: those crates' tests skip when an image
 # is absent, and PlatformIO drops stale environment directories whenever the
 # sources change — so without this a source edit silently turns the whole ISS
 # suite into no-ops that still report green.
 p2image:
-	cd $(FIRMWARE_DIR) && pio run -e $(P2_ENV)
+	cd $(FIRMWARE_DIR) && pio run -e $(P2_ENV) -e $(P2_DEBUG_ENV)
 
 # Generate Rust protocol types used by SIL (MaD-specific; kept out of the
 # generic embsim crates — lands in the `protocol` crate at ../Protocol/rust).
@@ -204,7 +211,7 @@ e2e-motion: flash-image sd-image
 # app could ask the firmware which protocol it speaks (firmware-v0.14 and
 # every release before the one-image firmware), has its protocol on P62/P63,
 # the debug header J1, and e2e's board has its host on the control port J4
-# (P30/P32), where that firmware never listens: the app would see a board
+# (P53/P55), where that firmware never listens: the app would see a board
 # that never answers, not a firmware too old. No project file puts a
 # flash-booted machine's host on J1 but the reflash board's (e2e-reflash),
 # where firmware-v0.14 does answer, as COMPAT-reflash's starting firmware.
@@ -305,10 +312,10 @@ e2e-stall: flash-image sd-image
 	$(EMBSIM) check $(STALL_PROJECT)
 	EMBSIM="$(EMBSIM)" E2E_PROJECT=$(STALL_PROJECT) SCENARIOS=SERVO-stall scripts/board-route.sh e2e
 
-# FW1's image (MaD #134): the firmware's build (pio env MaD) stamped with a
-# version the flash image's build does not report (it reports 0.0.0, no
-# stamp), built into a directory of its own so the flash image's build is
-# left as it is. The app flashes it on the reflash board, and the boot line
+# FW1's image (MaD #134): the firmware's debug build (pio env MaD_debug,
+# the one that writes a boot line on J1) stamped with a version the flash
+# image's build does not report (it reports 0.0.0, no stamp), built into a
+# directory of its own so the other builds are left as they are. The app flashes it on the reflash board, and the boot line
 # the firmware writes on J1 afterwards, "Starting MaD Board sil-reflash",
 # is this image, running (Firmware/MaDCore/src/Main/main.c). 15 characters
 # at most: the protocol carries no more (extra_scripts/
@@ -318,8 +325,8 @@ REFLASH_BUILD = $(abspath $(BUILD_DIR))/reflash-pio
 REFLASH_IMAGE = $(BUILD_DIR)/reflash.bin
 reflash-image:
 	mkdir -p $(BUILD_DIR)
-	cd $(FIRMWARE_DIR) && PLATFORMIO_BUILD_DIR=$(REFLASH_BUILD) PLATFORMIO_BUILD_FLAGS='-DFIRMWARE_VERSION=\"$(REFLASH_VERSION)\"' pio run -e $(P2_ENV)
-	cp $(REFLASH_BUILD)/$(P2_ENV)/program $(REFLASH_IMAGE)
+	cd $(FIRMWARE_DIR) && PLATFORMIO_BUILD_DIR=$(REFLASH_BUILD) PLATFORMIO_BUILD_FLAGS='-DFIRMWARE_VERSION=\"$(REFLASH_VERSION)\"' pio run -e $(P2_DEBUG_ENV)
+	cp $(REFLASH_BUILD)/$(P2_DEBUG_ENV)/program $(REFLASH_IMAGE)
 
 # The reflash board, mad-reflash-cosim.toml: mad-cosim.toml with its node
 # on the programming port J1 (the Prop Plug's FT231X, 0403:6015), the Prop
@@ -332,7 +339,9 @@ reflash-image:
 # firmware's protocol is on the control port J4, which this board's one
 # Chrome port does not reach, so the app does not reconnect; each scenario
 # reads the firmware's boot line on J1 instead, from the board's log
-# (scripts/board-route.sh, E2E_BOARD_LOG).
+# (scripts/board-route.sh, E2E_BOARD_LOG). So the board boots the debug
+# build (P2_DEBUG_IMAGE), as FW1's image is: the shipped build writes
+# nothing on J1.
 #   FW1             on this tree's firmware, a local file on the Firmware
 #                   screen; passes once the board's log shows
 #                   "Starting MaD Board sil-reflash" after the flash
@@ -354,7 +363,7 @@ e2e-reflash: flash-image sd-image reflash-image
 	  firmware=$${run%%:*}; \
 	  echo "e2e-reflash: $${run#*:} on the $$firmware firmware"; \
 	  if [ $$firmware = current ]; then \
-	    $(EMBSIM) flash-image $(P2_IMAGE) -o $(FLASH_IMAGE) >/dev/null; \
+	    $(EMBSIM) flash-image $(P2_DEBUG_IMAGE) -o $(FLASH_IMAGE) >/dev/null; \
 	  else \
 	    cp $(BUILD_DIR)/flash-compat-$$firmware.bin $(FLASH_IMAGE); \
 	  fi; \
@@ -374,4 +383,4 @@ e2e-reflash: flash-image sd-image reflash-image
 clean:
 	rm -rf $(BUILD_DIR)
 	cargo clean
-	cd $(FIRMWARE_DIR) && pio run -e $(P2_ENV) -t clean
+	cd $(FIRMWARE_DIR) && pio run -e $(P2_ENV) -e $(P2_DEBUG_ENV) -t clean

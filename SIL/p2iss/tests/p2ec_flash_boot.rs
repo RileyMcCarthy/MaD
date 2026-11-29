@@ -1,4 +1,4 @@
-//! The firmware boots off the P2-EC32MB's own flash, on the ISS inside the
+//! The firmware boots off the P2-EC's own flash, on the ISS inside the
 //! module's P2 package, and says so on its debug pin.
 //!
 //! The boot chain, the ROM reading stage-1 off the flash and stage-1 the
@@ -10,7 +10,7 @@
 //! the boot ROM bit-bangs the flash on `P58`–`P61`, which `S301` position 2
 //! (FLASH) joins to the flash's select; position 4 pulls `P59` down, which
 //! the ROM reads as "boot what the flash holds". The flash holds stage-1
-//! and the `MaD` program, laid out as `make flash-image` will
+//! and the firmware's debug build (pio env `MaD_debug`), laid out as `make flash-image` will
 //! (`p2iss::flashimage::boot_flash`). Stage-1 streams the program into hub
 //! and reloads cog `$000`–`$0FF` from it. On silicon its `jmp #0` at `$019`,
 //! already fetched, then runs the program's first long; the ISS executes the
@@ -19,7 +19,9 @@
 //! instructions that do nothing (`package_pads.rs` says more). The firmware
 //! sets its clock from the module's 20 MHz TCXO through the PLL, configures
 //! `P62` as an asynchronous transmitter at 230 400 baud, and prints its first
-//! line.
+//! line. The shipped build (`MaD`) prints nothing on `P62`, so the boot this
+//! reads is the debug build's; the shipped one's boot is said by its answers
+//! on the protocol (`mad-catalog/tests/mad.rs`).
 //!
 //! What is read is what a terminal on the module's debug finger (`J203`
 //! pin 50, `P62/PRG_DBG_TXD`) would read at 230 400 baud: the line comes off
@@ -27,7 +29,7 @@
 //!
 //! Stepped: virtual time advances as the engine processes events, so every
 //! assertion is on virtual time and the board's state. Skips, saying why,
-//! when the `MaD` image is absent (`make p2image`), as the other
+//! when the `MaD_debug` image is absent (`make p2image`), as the other
 //! suites that run the firmware do; `MAD_REQUIRE_P2_IMAGE` turns the skip
 //! into a failure.
 
@@ -40,8 +42,8 @@ use embsim_board::{
     jesd8c01_lvcmos_thresholds, AttachError, Component, ComponentNetIo, DeadBand, DigitalReceiver,
     EndpointRef, Harness, JumperState, PinDecl, Scenario, System,
 };
-use embsim_boards::ec32mb::{Ec32mb, FLASH_SELECT_POLE, FLASH_SELECT_SWITCH, P59_PULL_DOWN_POLE};
 use embsim_boards::p2::{P2Package, P2_RESTART_DELAY_NS};
+use embsim_boards::p2ec::{P2Ec, FLASH_SELECT_POLE, FLASH_SELECT_SWITCH, P59_PULL_DOWN_POLE};
 use embsim_core::virtual_clock;
 use p2iss::P2IssCore;
 use vibes_behaviour::{behaviour, expect, Test};
@@ -57,7 +59,7 @@ const RESET_RELEASE_NS: u64 = 2_500_000;
 const START_NS: u64 = RESET_RELEASE_NS + P2_RESTART_DELAY_NS;
 
 /// The firmware's debug console rate: flexspin's `printf` on `P62`, the
-/// `MaD` environment's `monitor_speed`.
+/// `MaD_debug` environment's `monitor_speed`.
 const CONSOLE_BAUD: u32 = 230_400;
 
 /// The module's TCXO, `X100` (Epson TG2520SMN 20.0000M).
@@ -100,21 +102,21 @@ fn rom(name: &str) -> Option<Vec<u8>> {
     .ok()
 }
 
-/// The `MaD` program: `MAD_P2_IMAGE` names a copy kept out of
+/// The `MaD_debug` program: `MAD_P2_DEBUG_IMAGE` names a copy kept out of
 /// `.pio` (the ledger job's, where building another environment can clear
 /// `.pio/build`), else the build's own.
 fn image_path() -> PathBuf {
-    let p = std::env::var_os("MAD_P2_IMAGE").map_or_else(
+    let p = std::env::var_os("MAD_P2_DEBUG_IMAGE").map_or_else(
         || {
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../Firmware/MaDCore/.pio/build/MaD/program")
+                .join("../../Firmware/MaDCore/.pio/build/MaD_debug/program")
         },
         PathBuf::from,
     );
     if !p.exists() && std::env::var_os("MAD_REQUIRE_P2_IMAGE").is_some() {
         panic!(
             "MAD_REQUIRE_P2_IMAGE is set but the P2 image is missing at {}. \
-             Build it with `make p2image` (or `cd Firmware/MaDCore && pio run -e MaD`).",
+             Build it with `make p2image` (or `cd Firmware/MaDCore && pio run -e MaD_debug`).",
             p.display()
         );
     }
@@ -212,10 +214,10 @@ fn first_line(heard: &Heard) -> Option<String> {
 #[test]
 fn the_firmware_boots_off_the_modules_flash_and_prints_its_first_line() {
     behaviour!(Test {
-        id: "p2iss.ec32mb-flash-boot",
+        id: "p2iss.p2ec-flash-boot",
         covers: Some("SIL/p2iss/src/package.rs#P2IssCore"),
-        given: "a P2-EC32MB module powered from its edge fingers, its flash holding the stage-1 \
-                loader and the MaD firmware, its option switch set to boot from flash, and the \
+        given: "a P2-EC module powered from its edge fingers, its flash holding the stage-1 \
+                loader and the MaD firmware's debug build, its option switch set to boot from flash, and the \
                 instruction-set simulator as its processor",
     });
     expect!(
@@ -262,7 +264,7 @@ fn the_firmware_boots_off_the_modules_flash_and_prints_its_first_line() {
     let package = P2Package::new(core);
     let package_handle = package.handle();
 
-    let board = Ec32mb::new().with_flash_image(flash_image);
+    let board = P2Ec::new().with_flash_image(flash_image);
     let flash = board.flash_view().expect("a programmed flash has a view");
     let slot = Mutex::new(Some(package));
     let board = board
@@ -274,34 +276,34 @@ fn the_firmware_boots_off_the_modules_flash_and_prints_its_first_line() {
 
     let (terminal, heard) = Terminal::new(CONSOLE_BAUD);
     let system = System::new()
-        .board("EC32", board)
+        .board("P2EC", board)
         .component("TERM", Box::new(terminal))
         .harness(
             Harness::new()
                 // P62/PRG_DBG_TXD, the module's debug-transmit finger.
-                .connect_str("EC32.J203.50", "TERM.RX")
+                .connect_str("P2EC.J203.50", "TERM.RX")
                 .expect("the debug finger exists")
                 // 5 V into the two `5V` fingers, 0 V into the three `GND`
-                // fingers (`p2_ec32mb.net`: 41/42 and 43/44/45). Everything
+                // fingers (`p2_ec.net`: 41/42 and 43/44/45). Everything
                 // else is the module's own power tree.
-                .power(ep("CARRIER.5V"), ep("EC32.J203.41"), 5.0)
-                .power(ep("CARRIER.5Vb"), ep("EC32.J203.42"), 5.0)
-                .power(ep("CARRIER.GND"), ep("EC32.J203.43"), 0.0)
-                .power(ep("CARRIER.GNDb"), ep("EC32.J203.44"), 0.0)
-                .power(ep("CARRIER.GNDc"), ep("EC32.J203.45"), 0.0),
+                .power(ep("CARRIER.5V"), ep("P2EC.J203.41"), 5.0)
+                .power(ep("CARRIER.5Vb"), ep("P2EC.J203.42"), 5.0)
+                .power(ep("CARRIER.GND"), ep("P2EC.J203.43"), 0.0)
+                .power(ep("CARRIER.GNDb"), ep("P2EC.J203.44"), 0.0)
+                .power(ep("CARRIER.GNDc"), ep("P2EC.J203.45"), 0.0),
         )
         .scenario(
             Scenario::default()
                 // S301 position 2 (FLASH): P61 reaches the flash's ~CS.
                 .switch(
-                    &format!("EC32.{FLASH_SELECT_SWITCH}"),
+                    &format!("P2EC.{FLASH_SELECT_SWITCH}"),
                     FLASH_SELECT_POLE,
                     JumperState::Closed,
                 )
                 // S301 position 4: R303 pulls P59 down, so the ROM boots
                 // what it loaded instead of waiting for a serial loader.
                 .switch(
-                    &format!("EC32.{FLASH_SELECT_SWITCH}"),
+                    &format!("P2EC.{FLASH_SELECT_SWITCH}"),
                     P59_PULL_DOWN_POLE,
                     JumperState::Closed,
                 ),
@@ -359,7 +361,7 @@ fn the_firmware_boots_off_the_modules_flash_and_prints_its_first_line() {
         handle.net_yields(),
         wall.as_secs_f64(),
     );
-    eprintln!("ec32mb flash boot: {report}");
+    eprintln!("p2ec flash boot: {report}");
 
     assert_eq!(START_NS, 5_500_000);
     assert_eq!(
@@ -469,9 +471,9 @@ fn lines_since(heard: &Heard, since_ns: u64) -> Vec<(u64, String)> {
 #[test]
 fn a_reset_on_the_modules_reset_finger_boots_the_firmware_again_from_the_rom() {
     behaviour!(Test {
-        id: "p2iss.ec32mb-reset-reboots",
+        id: "p2iss.p2ec-reset-reboots",
         covers: Some("SIL/p2iss/src/package.rs#P2IssCore::enter_reset"),
-        given: "the MaD firmware running on a P2-EC32MB module booted from its flash, then its \
+        given: "the MaD firmware's debug build running on a P2-EC module booted from its flash, then its \
                 reset finger pulled to 0 volts for a millisecond while the firmware runs",
     });
     expect!(
@@ -529,7 +531,7 @@ fn a_reset_on_the_modules_reset_finger_boots_the_firmware_again_from_the_rom() {
     let package = P2Package::new(core);
     let package_handle = package.handle();
 
-    let board = Ec32mb::new().with_flash_image(flash_image);
+    let board = P2Ec::new().with_flash_image(flash_image);
     let flash = board.flash_view().expect("a programmed flash has a view");
     let slot = Mutex::new(Some(package));
     let board = board
@@ -541,32 +543,32 @@ fn a_reset_on_the_modules_reset_finger_boots_the_firmware_again_from_the_rom() {
 
     let (terminal, heard) = Terminal::new(CONSOLE_BAUD);
     let system = System::new()
-        .board("EC32", board)
+        .board("P2EC", board)
         .component("TERM", Box::new(terminal))
         .component("RST", Box::new(ResetLine::pulse(FALL_NS, RISE_NS)))
         .harness(
             Harness::new()
-                .connect_str("EC32.J203.50", "TERM.RX")
+                .connect_str("P2EC.J203.50", "TERM.RX")
                 .expect("the debug finger exists")
                 // P2_RESN_PROTECTED, the module's RESn finger: R201 (1 kOhm)
                 // to the chip's RESN, which R100 (10.5 kOhm) pulls up.
-                .connect_str("EC32.J203.46", "RST.OUT")
+                .connect_str("P2EC.J203.46", "RST.OUT")
                 .expect("the reset finger exists")
-                .power(ep("CARRIER.5V"), ep("EC32.J203.41"), 5.0)
-                .power(ep("CARRIER.5Vb"), ep("EC32.J203.42"), 5.0)
-                .power(ep("CARRIER.GND"), ep("EC32.J203.43"), 0.0)
-                .power(ep("CARRIER.GNDb"), ep("EC32.J203.44"), 0.0)
-                .power(ep("CARRIER.GNDc"), ep("EC32.J203.45"), 0.0),
+                .power(ep("CARRIER.5V"), ep("P2EC.J203.41"), 5.0)
+                .power(ep("CARRIER.5Vb"), ep("P2EC.J203.42"), 5.0)
+                .power(ep("CARRIER.GND"), ep("P2EC.J203.43"), 0.0)
+                .power(ep("CARRIER.GNDb"), ep("P2EC.J203.44"), 0.0)
+                .power(ep("CARRIER.GNDc"), ep("P2EC.J203.45"), 0.0),
         )
         .scenario(
             Scenario::default()
                 .switch(
-                    &format!("EC32.{FLASH_SELECT_SWITCH}"),
+                    &format!("P2EC.{FLASH_SELECT_SWITCH}"),
                     FLASH_SELECT_POLE,
                     JumperState::Closed,
                 )
                 .switch(
-                    &format!("EC32.{FLASH_SELECT_SWITCH}"),
+                    &format!("P2EC.{FLASH_SELECT_SWITCH}"),
                     P59_PULL_DOWN_POLE,
                     JumperState::Closed,
                 ),
@@ -613,7 +615,7 @@ fn a_reset_on_the_modules_reset_finger_boots_the_firmware_again_from_the_rom() {
         handle.stalled(),
         wall.elapsed().as_secs_f64(),
     );
-    eprintln!("ec32mb reset: {report}");
+    eprintln!("p2ec reset: {report}");
 
     assert!(
         lines

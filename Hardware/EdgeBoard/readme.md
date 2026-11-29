@@ -12,15 +12,16 @@ from earlier files carry no revision text; the changelog below lists what differ
 ## What's on the board
 
 - **Propeller 2** module socket (the firmware in
-  [`Firmware/MaDCore`](../../Firmware/MaDCore) runs here). The machine uses a
-  **P2-EC32MB** module; see [P2 module pins](#p2-module-pins).
+  [`Firmware/MaDCore`](../../Firmware/MaDCore) runs here). It takes a plain
+  **P2-EC** module, not the P2-EC32MB; see [P2 module pins](#p2-module-pins).
 - **Servo drive interface** (J21): isolated STEP/DIR line drivers, enable, ready.
 - **Encoder input** (J20): isolated quadrature receiver for the drive's encoder.
 - **Endstops** and the **door interlock** / e-stop chain (J11-J18, current-loop
   inputs through optocouplers).
-- **Control port: J4.** The control app talks to the P2 on P30 (RX) / P32 (TX),
-  isolated through IC2, at 2,000,000 baud. The carrier has no USB-to-serial chip
-  of its own.
+- **Control port: J4.** The computer running the control app connects here
+  through a USB-serial adapter. J4 is isolated from the P2 by IC2, whose P2 side is
+  on P52-P55: the protocol runs on P53 (P2 RX) and P55 (P2 TX) at 2,000,000 baud.
+  The carrier has no USB-to-serial chip of its own.
 - **Programming port: J1.** A Parallax Prop Plug on J1 (P62/P63/RESn/GND,
   silkscreen `G|RES|RX|TX`) flashes the firmware and carries its debug log. It
   does not carry the protocol.
@@ -117,28 +118,19 @@ Each input is a current loop: the loop + pin feeds an NSI50010 10 mA regulator
 
 ## P2 module pins
 
-The P2-EC32MB brings P0-P39 and P58-P63 to its edge fingers. It does **not** bring
-out P40-P57: fingers 55, 56, 59-67 and 69-77 are no-connects, and P40-P55 drive the
-module's PSRAM.
+The carrier needs a plain **P2-EC** module, which brings all of P0-P63 to its edge
+fingers.
 
-Source: Parallax P2-EC32MB Rev B schematic, as transcribed in
-`SIL/embsim/boards/netlists/p2_ec32mb.net`.
-
-- **J24 (P40-P47, VIO_40_47) is dead** with an EC32MB. It only works with a plain
-  P2-EC module.
-- **J22 (P32-P39) works.** On v0.3, J22.3 (P32) also carries IC2's TX input; see
-  change 6.
-- P32 also reaches the module's J101, a 2-pad solder link to the TCXO option pin
-  (read: `p2_ec32mb.net`). Leave J101 open.
-- P38/P39 also drive the module's LED buffer.
+- **IC2 (the control port) is on P52-P55,** and **J24 is on P40-P47**
+  (VIO_40_47).
+- The **P2-EC32MB does not fit this carrier.** Its PSRAM takes P40-P57, so those
+  fingers are no-connects: the control port and J24 would be dead (read: Parallax
+  P2-EC32MB Rev B schematic, as transcribed in
+  `SIL/embsim/boards/netlists/p2_ec32mb.net`).
+- P38/P39 also drive the module's LEDs.
 
 ## Ordering notes
 
-- **J3 via-in-pad:** the P29/P30/P31 vias sit inside J3 pads 11/10/9 (0.3 mm
-  drill). Order them **filled and capped** (IPC-4761 Type VII). The board's
-  User.Drawings layer circles them and carries the same note below the outline.
-  KiCad 9 has no per-via fill setting, so the order form must say it. All other
-  vias are tented.
 - **Shunts SH1-SH4** are BOM-only rows with no footprint and no CPL entry. Fit
   them by hand after assembly: JP1 always; JP2, JP3 and JP6 only for an
   open-collector encoder.
@@ -273,47 +265,27 @@ NPN open-collector encoder also had no pull-up and no supply.
 - **New load on SC_5V:** up to 8.75 mA from R40-R44. The full budget is in
   [Encoder input](#encoder-input-j20-and-its-jumpers).
 
-### 6. Pi link (IC2/J4): module pins that exist, and a 3.3 V Pi side
+### 6. Control port (IC2/J4): a 3.3 V host side and the right IC2
 
-**Findings HOST-F2 and HOST-F5.**
+**Finding HOST-F5.** The host side of IC2 ran from 5 V, which put about 5 V on the
+host's RX line.
 
-**The pin problem:**
+IC2's P2 side is on P52-P55 (a plain P2-EC module; see
+[P2 module pins](#p2-module-pins)):
 
-- IC2 sat on P52-P55, which the P2-EC32MB does not bring out (see
-  [P2 module pins](#p2-module-pins)).
-- Of the pins the EC32MB does bring out, only **P29, P30 and P31 are unused on the
-  carrier** (measured: the v0.2 netlist and `p2_ec32mb.net`).
-- Every other brought-out pin already goes to a circuit or to J22.
-- IC2 has four channels, so the fourth uses **P32**, which J22.3 shares.
+| IC2 pin | Channel | P2 pin | J4 pin |
+|---|---|---|---|
+| 3 INA | P2 TX to host | P55 | J4.2 RPI_TX |
+| 4 INB | GPO to host | P54 | J4.4 RPI_GPO |
+| 5 OUTC | host TX to P2 RX | P53 | J4.3 RPI_RX |
+| 6 OUTD | GPI from host | P52 | J4.5 RPI_GPI |
 
-**The new mapping:**
-
-| IC2 pin | Channel | Was | Now | J4 pin |
-|---|---|---|---|---|
-| 3 INA | P2 TX to Pi | P55 | **P32** (J3 finger 8, J22.3) | J4.2 RPI_TX |
-| 4 INB | GPO to Pi | P54 | **P31** (finger 9) | J4.4 RPI_GPO |
-| 5 OUTC | Pi TX to P2 RX | P53 | **P30** (finger 10) | J4.3 RPI_RX |
-| 6 OUTD | GPI from Pi | P52 | **P29** (finger 11) | J4.5 RPI_GPI |
-
-- **Why P32 carries an isolator input:** sharing a pin with an input is harmless.
-  An ISO674x input draws at most 10 µA (read: SLLSFJ6G, p.12), so J22.3 still works
-  as P32 (inferred).
-- **Why not P33,** which reaches only J22 and would avoid the J101 note: moving
-  INA there means another firmware and SIL re-pin for one solder link that is open
-  unless someone bridges it (read: `p2_ec32mb.net`, J101 "2-pad solder link").
-  This is a judgement; it can still move.
-- **Via-in-pad:** J3 fingers 9-11 have no copper access other than a via in the
-  pad. J22 sits 0.3 mm above them and a bus runs 0.4 mm below.
-  - The three 0.5/0.3 mm vias sit inside those pads (measured).
-  - They must be filled and capped; see [Ordering notes](#ordering-notes).
-
-**The Pi side:**
-
-- **The Pi side now runs from the Pi's 3.3 V.** RPI_5V is renamed RPI_3V3,
-  including the In2 plane under J4, and the J4.1 silkscreen reads `3V3`.
+- **The host side runs from the host's 3.3 V on J4.1.** RPI_5V is renamed
+  RPI_3V3, including the In2 plane under J4, and the J4.1 silkscreen reads `3V3`.
   - ISO674x VCC2 range: 2.25-5.5 V (read: SLLSFJ6G §6.3, p.8).
-  - Input threshold: 0.7 × VCC (read: p.12). At 3.3 V the Pi's 3.3 V TX meets it.
-  - The outputs swing to 3.3 V, so a Pi GPIO never sees 5 V.
+  - Input threshold: 0.7 × VCC (read: p.12). At 3.3 V a 3.3 V adapter's TX meets
+    it.
+  - The outputs swing to 3.3 V, so a 3.3 V host never sees 5 V.
   - The `RPI_3V3` netclass pattern follows the rename (it stays in Power).
 - **IC2 is the non-F ISO6742DWR (default high).** A default-low output would hold
   a UART line low, which reads as a break (read: SLLSFJ6G Table 9-2, p.31).
@@ -428,34 +400,19 @@ surface (read: NSI50010Y/D p.3 note).
 - U24 3A/4A are open (good practice only).
 - 24 V loop inputs (see change 8).
 
-### Firmware and SIL follow-up
+### Firmware and SIL
 
-Done in the same PR (commit 94ed68d):
-
-- `Firmware/MaDCore/src/HAL/Include/HW_pins.h`: `HW_PIN_RPI_TX` 55 → **32** and
-  `HW_PIN_RPI_RX` 53 → **30**, with the SIL's host pins to match (since renamed
-  `HW_PIN_MAIN_TX` / `HW_PIN_MAIN_RX`).
-
-Still to do:
-
-- `HW_pins.h`:
-  - New: GPO on P31, GPI on P29.
+- `Firmware/MaDCore/src/HAL/Include/HW_pins.h` puts the protocol (MAIN) on
+  P53 (RX) / P55 (TX), IC2's OUTC and INA.
+- Still to do in `HW_pins.h`:
+  - GPO on P54 and GPI on P52 (IC2 INB/OUTD) have no entry.
   - The index channel on this board is P12 (Z, channel 4) and P11 (ZI, channel 3).
     The firmware names them the other way round.
-- embsim's own `mad_edge` fixture (upstream) still needs the same re-export.
-
-Done since (2026-11-01, MaD's SIL):
-
-- `SIL/mad-catalog/netlists/mad_edge.net` re-exported from these files with
-  KiCad 9's `kicad-cli`. This brought in:
-  - JP4 removed, JP6 added.
-  - Q1 pin order, and R24 = 4.7 kΩ.
-  - U25 enables and channel 4.
-  - The ENC_REF network.
-  - IC2 on P29-P32.
-  - The SC_5V loads.
-  - IC14's GND2 on EN_GND (MaD #299).
-- SIL tests that assumed a JP4 shunt updated.
+- The SIL models the board as built, not this drawing:
+  `SIL/mad-catalog/netlists/mad_edge.net` is exported with KiCad 9's
+  `kicad-cli` from these files as they stood before v0.3 (`1bf33588d^`, the
+  2023 fab with the IC14 ground rework); its header says how. Re-export it
+  from this drawing once boards built from it are the machine's.
 
 ## Working with the design
 

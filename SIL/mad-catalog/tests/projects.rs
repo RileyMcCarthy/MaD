@@ -277,7 +277,7 @@ fn flash_options(file: &mut Table) -> &mut Table {
     let boards = entries_mut(file, "board");
     let module = boards
         .iter_mut()
-        .find(|board| field(board, "name") == Some("EC32"))
+        .find(|board| field(board, "name") == Some("P2EC"))
         .expect("the file seats the module");
     module
         .get_mut("model")
@@ -293,7 +293,7 @@ fn flash_options(file: &mut Table) -> &mut Table {
 /// The poles of `S301` the file closes, in order.
 fn s301_closed(file: &mut Table) -> Vec<i64> {
     let switches = entries_mut(file, "switch");
-    let s301 = |switch: &Value| field(switch, "part") == Some("EC32.S301");
+    let s301 = |switch: &Value| field(switch, "part") == Some("P2EC.S301");
     let closed = switches
         .iter()
         .filter(|switch| s301(switch))
@@ -344,18 +344,21 @@ fn the_serial_boot_file_is_the_flash_boot_with_the_roms_boot() {
     expect!(
         "host-on-control-port",
         "the flash boot's host sends into the control port's receive line and reads its \
-         transmit line, which the isolator IC2 carries to the chip's P30 and from its P32",
-        "the firmware's protocol channel is on P30 and P32, and the programming port's \
+         transmit line, which the isolator IC2 carries to the chip's P53 and from its P55",
+        "the firmware's protocol channel is on P53 and P55, and the programming port's \
          adapter resets the chip whenever a port is opened on it"
     );
     expect!(
         "host-rail",
-        "both files' host has a 3.3 volt rail of its own"
+        "the serial boot's host has a 3.3 volt rail of its own, and the flash boot's a 5 volt \
+         one",
+        "the debug header's pins are the chip's 3.3 volt bank, and the control port's side of \
+         the isolator runs from the 5 volt pin of that port and reads its inputs against it"
     );
     expect!(
         "control-port-powered",
-        "the flash boot's host powers the control port's side of the isolator from its 3.3 \
-         volt rail and ties that side's ground to 0 volts",
+        "the flash boot's host powers the control port's side of the isolator from its 5 volt \
+         rail and ties that side's ground to 0 volts",
         "nothing on the carrier powers that side of the isolator or ties its ground down: \
          whatever is plugged into the control port does"
     );
@@ -412,16 +415,16 @@ fn the_serial_boot_file_is_the_flash_boot_with_the_roms_boot() {
     assert!(on_j4.is_empty(), "mad-serial-boot.toml wires J4: {on_j4:?}");
 
     let control = ends(&host_wires(&mut flash));
-    let rail = wire("ADAPTER.3V3", "HOST.VIO", Some(3.3));
+    let rail = wire("ADAPTER.5V", "HOST.VIO", Some(5.0));
     assert!(control.contains(&rail), "mad.toml: {control:?}");
     let mut expected = vec![
-        rail.clone(),
-        // RPI_3V3, IC2's side-2 supply, on the host's rail.
-        wire("ADAPTER.3V3", "EDGE.J4.1", None),
+        rail,
+        // RPI_5V, IC2's side-2 supply, on the host's rail.
+        wire("ADAPTER.5V", "EDGE.J4.1", None),
         // RPI_GND, IC2's side-2 ground, tied to 0 V and shared with the host.
         wire("ADAPTER.GND", "EDGE.J4.6", Some(0.0)),
         wire("HOST.GND", "EDGE.J4.6", None),
-        // RPI_RX, IC2's INC to OUTC on P30; RPI_TX, IC2's OUTA from P32.
+        // RPI_RX, IC2's INC to OUTC on P53; RPI_TX, IC2's OUTA from P55.
         wire("HOST.TX", "EDGE.J4.3", None),
         wire("EDGE.J4.2", "HOST.RX", None),
     ];
@@ -429,6 +432,7 @@ fn the_serial_boot_file_is_the_flash_boot_with_the_roms_boot() {
     assert_eq!(control, expected, "mad.toml's host on J4");
 
     let debug = ends(&host_wires(&mut serial));
+    let rail = wire("ADAPTER.3V3", "HOST.VIO", Some(3.3));
     assert!(debug.contains(&rail), "mad-serial-boot.toml: {debug:?}");
     let mut expected = vec![
         rail,

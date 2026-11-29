@@ -382,10 +382,10 @@ jobs:
   # `chrome-cdp` node, its Web Serial port the board's protocol line. The
   # board is the machine's project, SIL/mad-cosim.toml, under `embsim run`
   # (`make e2e`, each board the command `make e2e-emulator` runs; embsim
-  # MIGRATING-MAD.md step 10): the Edge carrier and the P2-EC32MB module as
-  # drawn, the firmware (pio env MaD) booted off the module's flash, and
-  # the node on the control port, the carrier's J4 through the isolator IC2
-  # to P30/P32 (USB 0403:6001). The app's timeouts mean in board time what they say, and
+  # MIGRATING-MAD.md step 10): the Edge carrier as built and the P2-EC
+  # module fitted in its socket, the firmware (pio env MaD) booted off the
+  # module's flash, and the node on the control port, the carrier's J4
+  # through the isolator IC2 to P53/P55 (USB 0403:6001). The app's timeouts mean in board time what they say, and
   # every budget in the suite is board time, so nothing here depends on how
   # fast the runner is; host time is printed, never asserted. No image, no
   # VM: the runner's own Chrome, headless, as embsim's chrome-cdp job runs
@@ -1006,11 +1006,14 @@ jobs:
       # when `firmware` changed, so on a SIL-only PR its artifact would not
       # exist, and it runs on a macOS runner at a 10x minute multiplier.
       #
-      # One image: the firmware has one build (pio env MaD), the one the
-      # project files' module flash holds and the rest of the suite runs.
-      - name: Build the P2 image the ISS interprets
+      # Two images, in one pio run (a pio build can drop another
+      # environment's build directory): the shipped build (pio env MaD), the
+      # one the project files' module flash holds and most of the suite runs,
+      # and the debug build (MaD_debug), for the cases that read the
+      # firmware's log on P62.
+      - name: Build the P2 images the ISS interprets
         working-directory: Firmware/MaDCore
-        run: pio run -e MaD
+        run: pio run -e MaD -e MaD_debug
       # Decodes every hub instruction in the image just built (29k of them)
       # and writes flexcc's own mnemonic for each, so decoder_golden.rs checks
       # p2core against the compiler rather than against itself. The golden is
@@ -1025,6 +1028,7 @@ jobs:
         run: |
           fail=0
           for f in Firmware/MaDCore/.pio/build/MaD/program \
+                   Firmware/MaDCore/.pio/build/MaD_debug/program \
                    SIL/p2core/tests/golden/hub_mnemonics.txt; do
             if [ -s "$f" ]; then echo "ok   $f ($(wc -c < "$f") bytes)"; else echo "::error::missing or empty: $f"; fail=1; fi
           done
@@ -1188,11 +1192,11 @@ jobs:
       # every CI build reported the app_messageSlave.c fallback "0.0.0". PLATFORMIO_BUILD_FLAGS
       # is appended to each env's build_flags (pio parses the \" escapes shell-style).
       # One image per release, MaD-Firmware-<version>.bin (MaD Control finds it
-      # by that name; see Software/Control/src/firmware/release.ts). Its
-      # protocol runs on the secondary serial, P30/P32 at 2,000,000 baud: the
-      # Edge carrier's J4/IC2 link from v0.3 on, or an FTDI adapter on a
-      # P2-EVAL bench. J1 (P62/P63) is for programming only, and carries the
-      # debug log.
+      # by that name; see Software/Control/src/firmware/release.ts): the
+      # production build, pio env MaD. Its protocol runs on the control port,
+      # P53/P55 at 2,000,000 baud: the Edge carrier's J4 through IC2, or an
+      # FTDI adapter on a P2-EVAL bench. J1 (P62/P63) is for programming only;
+      # this image prints nothing there.
       - name: Build Firmware - MaD
         working-directory: Firmware/MaDCore
         env:
@@ -1204,6 +1208,12 @@ jobs:
           mkdir -p release-assets
           cp Firmware/MaDCore/.pio/build/MaD/program \
             "release-assets/MaD-Firmware-${{ steps.get_version.outputs.VERSION }}.bin"
+      # The debug build (pio env MaD_debug: the debug log on J1) is built so it
+      # keeps compiling, and is not released. After the collect: a pio build
+      # can drop another environment's build directory.
+      - name: Build Firmware - MaD_debug
+        working-directory: Firmware/MaDCore
+        run: pio run -e MaD_debug
       - name: Assert the version string is embedded in every image
         run: |
           set -euo pipefail

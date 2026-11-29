@@ -4,8 +4,10 @@
  * Coverage:
  *   - init: disabled, atTarget, encoder position is source of truth
  *   - enable / disable idle park
- *   - moveTo stages target; invalid feedrate clamps to maxVelocity
- *   - atTarget when encoder is inside deadband and profile is settled
+ *   - moveTo stages target; a zero feedrate is refused, an oversize one runs
+ *     at maxVelocity
+ *   - atTarget when the encoder is inside the in-position window and the
+ *     profile has wound down; the settling timeout when it is not, in time
  *   - velocity mode commands a non-zero pulse train
  *   - stop requests velocity hold at 0
  *   - setPosition redefines encoder reference + target
@@ -63,7 +65,7 @@ static void (*d_afterReadHook)(void);
 
 /* Sub-count-accurate carriage position for tick_with_motion(). Precision
  * matters — the slow final approach commands rates below one count per tick,
- * and integer truncation there would stall the carriage short of the deadband
+ * and integer truncation there would stall the carriage short of the in-position window
  * and mask the settling behaviour under test. */
 static double d_carriage;
 static double d_carriageVel; /* counts/s, for tick_with_lag */
@@ -231,6 +233,9 @@ static void doubles_reset(void)
 #define SHIPPED_MAX_VEL_COUNTS 409600
 #define SHIPPED_MAX_ACCEL_COUNTS 4915200
 #define SERVO_DT_S 0.001
+/* A feedrate above any configured maximum: the drive runs the move at its
+ * maximum. */
+#define AT_FULL_SPEED INT32_MAX
 /* 8192 counts per mm on this machine, so one micron is 8.192 counts. */
 #define COUNTS_PER_MM 8192.0
 #define ONE_MICRON_COUNTS (COUNTS_PER_MM / 1000.0)
@@ -398,19 +403,60 @@ void test_dev_servo_moveToInvalidFeedrateUsesMax(void)
 {
     VIBES_TEST("servo.invalid-speed-uses-max",
                "src/DEV/dev_servo.c#dev_servo_moveTo",
-               "a position command with a zero speed, then one above the drive maximum");
+               "a position command with a speed above the drive maximum");
     VIBES_EXPECT_WHY("max-speed-used",
-                     "each is driven at the drive's configured maximum speed",
-                     "every position command still moves; a missing or oversize speed takes the configured maximum");
+                     "it is accepted and driven at the drive's configured maximum speed",
+                     "the configured maximum is a ceiling on every move");
     servo_init();
-    /* 0 and oversize both clamp to the configured maximum -- read it rather
-     * than restating it, so the fixture's envelope can change without a test
-     * that merely repeats a constant going red. */
+    /* Read the maximum rather than restating it, so the fixture's envelope can
+     * change without a test that merely repeats a constant going red. */
     const int32_t maxVel = dev_servo_channelConfig[CH].maxVelocity;
-    dev_servo_moveTo(CH, 100, 0);
+    TEST_ASSERT_TRUE(dev_servo_moveTo(CH, 100, maxVel + 1));
     TEST_ASSERT_EQUAL_INT32(maxVel, dev_servo_data.channel[CH].req.feedrate);
-    dev_servo_moveTo(CH, 100, maxVel + 1);
-    TEST_ASSERT_EQUAL_INT32(maxVel, dev_servo_data.channel[CH].req.feedrate);
+}
+
+void test_dev_servo_zeroSpeedMoveIsRefused(void)
+{
+    VIBES_TEST("servo.zero-speed-move-refused",
+               "src/DEV/dev_servo.c#dev_servo_moveTo",
+               "an enabled motor drive holding still, then a position command, an open-loop position command and a staged move, each with a speed of zero, then each with a negative speed");
+    VIBES_EXPECT_WHY("refused",
+                     "every one of them is refused",
+                     "a speed of nothing has no trajectory; read as the fastest allowed, a crawl that rounded to zero or an unset homing speed would become the machine's fastest move");
+    VIBES_EXPECT("still-holding", "the drive keeps holding where it was, with no pulses sent and nothing staged");
+    servo_init();
+    d_encoderValue = 0;
+    dev_servo_enable(CH, true);
+    dev_servo_stop(CH);
+    tick_with_motion();
+    TEST_ASSERT_FALSE(dev_servo_moveTo(CH, counts_from_mm(5.0), 0));
+    TEST_ASSERT_FALSE(dev_servo_moveToOpenLoop(CH, counts_from_mm(5.0), 0));
+    TEST_ASSERT_FALSE(dev_servo_stageNext(CH, counts_from_mm(5.0), 0));
+    TEST_ASSERT_FALSE(dev_servo_moveTo(CH, counts_from_mm(5.0), -1));
+    TEST_ASSERT_FALSE(dev_servo_moveToOpenLoop(CH, counts_from_mm(5.0), -1));
+    TEST_ASSERT_FALSE(dev_servo_stageNext(CH, counts_from_mm(5.0), -1));
+    for (int i = 0; i < 200; i++) { tick_with_motion(); }
+    TEST_ASSERT_EQUAL_INT(DEV_SERVO_MODE_VELOCITY, dev_servo_data.channel[CH].req.mode);
+    TEST_ASSERT_FALSE(dev_servo_data.channel[CH].req.nextValid);
+    TEST_ASSERT_EQUAL_UINT32(0U, d_startVelocityCount);
+    TEST_ASSERT_EQUAL_INT32(0, d_encoderValue);
+}
+
+void test_dev_servo_stagingAfterAnythingButAClosedLoopMoveIsRefused(void)
+{
+    VIBES_TEST("servo.staging-needs-a-running-move",
+               "src/DEV/dev_servo.c#dev_servo_stageNext",
+               "a drive holding at rest after a stop, then an open-loop move, each given a move to stage");
+    VIBES_EXPECT_WHY("refused",
+                     "staging is refused in both, and the caller is told so",
+                     "only a running closed-loop position move ever switches to a staged one, so a caller told it was staged would wait for a switch that never comes");
+    servo_init();
+    dev_servo_enable(CH, true);
+    dev_servo_stop(CH);
+    TEST_ASSERT_FALSE(dev_servo_stageNext(CH, counts_from_mm(5.0), counts_from_mm(5.0)));
+    TEST_ASSERT_TRUE(dev_servo_moveToOpenLoop(CH, counts_from_mm(5.0), counts_from_mm(5.0)));
+    TEST_ASSERT_FALSE(dev_servo_stageNext(CH, counts_from_mm(10.0), counts_from_mm(5.0)));
+    TEST_ASSERT_FALSE(dev_servo_data.channel[CH].req.nextValid);
 }
 
 void test_dev_servo_atTargetWhenEncoderSettledOnTarget(void)
@@ -561,7 +607,7 @@ void test_dev_servo_disableTurnsEnableOutputOff(void)
     VIBES_EXPECT("pulses-stop", "the pulse train stops");
     VIBES_EXPECT_WHY("output-off",
                      "the drive's enable output turns off",
-                     "a fault, an emergency stop and a request to disable motion all reach the drive this way");
+                     "a fault and an emergency stop reach the drive this way, and must take its power at once");
     servo_init();
     dev_servo_enable(CH, true);
     dev_servo_setVelocity(CH, 8000);
@@ -576,6 +622,149 @@ void test_dev_servo_disableTurnsEnableOutputOff(void)
     tick();
     TEST_ASSERT_EQUAL_UINT32(stopsBefore + 1U, d_stopCount);
     TEST_ASSERT_FALSE(d_enaActive);
+}
+
+void test_dev_servo_disableAfterStopBrakesBeforeTheOutputTurnsOff(void)
+{
+    VIBES_TEST("servo.disable-brakes-then-turns-off",
+               "src/DEV/dev_servo.c#dev_servo_disableAfterStop",
+               "an enabled motor drive moving the carriage at 3 mm/s, then asked to stop and disable");
+    VIBES_EXPECT_WHY("held-while-braking",
+                     "the drive's enable output stays on while the trajectory brakes to rest at the drive's acceleration",
+                     "a drive whose power is cut at speed lets the carriage coast on, which no test result accounts for");
+    VIBES_EXPECT("off-at-rest", "the output turns off within two control ticks of the braking time");
+    VIBES_EXPECT("stops-short", "the carriage stops within the braking distance plus one control tick of travel and one micrometre");
+    VIBES_EXPECT("pulses-stop", "no pulse train is left running");
+    servo_init();
+    dev_servo_enable(CH, true);
+    const int32_t speed = counts_from_mm(3.0);
+    dev_servo_setVelocity(CH, speed);
+    for (int i = 0; i < 300; i++)
+    {
+        tick_with_motion();
+    }
+    TEST_ASSERT_TRUE(d_enaActive);
+    const double from = d_carriage;
+    dev_servo_disableAfterStop(CH);
+    const double accel = (double)SHIPPED_MAX_ACCEL_COUNTS;
+    const int brakeTicks = (int)ceil(((double)speed / accel) / SERVO_DT_S);
+    for (int i = 0; i < brakeTicks; i++)
+    {
+        tick_with_motion();
+        TEST_ASSERT_TRUE_MESSAGE(d_enaActive, "the enable output turned off before the carriage was braked");
+    }
+    for (int i = 0; i < 2; i++)
+    {
+        tick_with_motion();
+    }
+    TEST_ASSERT_FALSE(d_enaActive);
+    const double brakeDistance = ((double)speed * (double)speed) / (2.0 * accel);
+    TEST_ASSERT_TRUE((d_carriage - from) <= (brakeDistance + ONE_MICRON_COUNTS + ((double)speed * SERVO_DT_S)));
+    TEST_ASSERT_EQUAL_UINT32(0U, d_pulseRate);
+}
+
+/* The carriage pushed by hand to `mm` while the drive is off. */
+static void push_carriage_while_disabled(double mm)
+{
+    d_carriage = (double)counts_from_mm(mm);
+    d_encoderValue = counts_from_mm(mm);
+    for (int i = 0; i < 5; i++)
+    {
+        tick_with_motion();
+    }
+}
+
+/* Enable the drive and run it for a second: it must send no pulses and leave
+ * the carriage where it was, reporting it in position there. */
+static void assert_enable_holds_in_place(double mm)
+{
+    const uint32_t trainsBefore = d_startVelocityCount;
+    dev_servo_enable(CH, true);
+    for (int i = 0; i < 1000; i++)
+    {
+        tick_with_motion();
+    }
+    TEST_ASSERT_TRUE(d_enaActive);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(trainsBefore, d_startVelocityCount, "enabling the drive started a pulse train");
+    TEST_ASSERT_EQUAL_INT32(counts_from_mm(mm), d_encoderValue);
+    TEST_ASSERT_EQUAL_INT32(counts_from_mm(mm), dev_servo_getPosition(CH));
+    TEST_ASSERT_EQUAL_INT32(counts_from_mm(mm), dev_servo_getTarget(CH));
+    TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
+}
+
+void test_dev_servo_enableAfterPowerUpHoldsWhereTheCarriageIs(void)
+{
+    VIBES_TEST("servo.enable-holds-in-place-after-power-up",
+               "src/DEV/dev_servo.c#dev_servo_enable",
+               "a motor drive just powered up, its carriage then pushed 5 mm by hand while the drive is off, then enabled");
+    VIBES_EXPECT_WHY("no-motion",
+                     "the drive sends no pulses and the carriage stays where it was pushed to",
+                     "enabling a drive must never move the axis: a carriage driven back to where it was at power-up can crush a specimen or a hand");
+    VIBES_EXPECT("holds-there", "the drive reports the carriage in position at that place, which becomes its target");
+    servo_init();
+    push_carriage_while_disabled(5.0);
+    assert_enable_holds_in_place(5.0);
+}
+
+void test_dev_servo_enableAfterADisableMidMoveDoesNotResumeIt(void)
+{
+    VIBES_TEST("servo.enable-does-not-resume-a-cut-move",
+               "src/DEV/dev_servo.c#dev_servo_enable",
+               "a motor drive cut off half way through a 10 mm move, its carriage pushed back 2 mm by hand, then enabled again");
+    VIBES_EXPECT_WHY("no-motion",
+                     "the drive sends no pulses and the carriage stays where it was pushed to",
+                     "a move the drive was cut off from is over; enabling must not carry it on");
+    VIBES_EXPECT("holds-there", "the drive reports the carriage in position at that place, which becomes its target");
+    servo_init();
+    dev_servo_enable(CH, true);
+    (void)dev_servo_moveTo(CH, counts_from_mm(10.0), counts_from_mm(5.0));
+    while (d_carriage < (double)counts_from_mm(5.0))
+    {
+        tick_with_motion();
+    }
+    dev_servo_enable(CH, false);
+    tick_with_motion();
+    const double pushedTo = (d_carriage / COUNTS_PER_MM) - 2.0;
+    const double pushedToMm = (double)counts_from_mm(pushedTo) / COUNTS_PER_MM;
+    push_carriage_while_disabled(pushedToMm);
+    assert_enable_holds_in_place(pushedToMm);
+}
+
+void test_dev_servo_enableAfterStopAndDisableHoldsWhereTheCarriageIs(void)
+{
+    VIBES_TEST("servo.enable-holds-in-place-after-a-stop",
+               "src/DEV/dev_servo.c#dev_servo_enable",
+               "a motor drive that stopped and disabled itself after a move, its carriage pushed 3 mm by hand, then enabled");
+    VIBES_EXPECT("no-motion", "the drive sends no pulses and the carriage stays where it was pushed to");
+    VIBES_EXPECT("holds-there", "the drive reports the carriage in position at that place, which becomes its target");
+    servo_init();
+    dev_servo_enable(CH, true);
+    (void)dev_servo_moveTo(CH, counts_from_mm(4.0), counts_from_mm(5.0));
+    (void)settle(5000);
+    dev_servo_disableAfterStop(CH);
+    for (int i = 0; i < 10; i++)
+    {
+        tick_with_motion();
+    }
+    TEST_ASSERT_FALSE(d_enaActive);
+    push_carriage_while_disabled(7.0);
+    assert_enable_holds_in_place(7.0);
+}
+
+void test_dev_servo_enableDropsACommandGivenWhileDisabled(void)
+{
+    VIBES_TEST("servo.enable-drops-commands-given-while-off",
+               "src/DEV/dev_servo.c#dev_servo_enable",
+               "a disabled motor drive given a 10 mm move, then enabled");
+    VIBES_EXPECT_WHY("no-motion",
+                     "the drive sends no pulses and the carriage stays where it was",
+                     "a command the drive could not act on when it was given is stale by the time it is enabled");
+    VIBES_EXPECT("holds-there", "the drive reports the carriage in position where it was, which becomes its target");
+    servo_init();
+    push_carriage_while_disabled(1.0);
+    (void)dev_servo_moveTo(CH, counts_from_mm(10.0), counts_from_mm(5.0));
+    tick_with_motion();
+    assert_enable_holds_in_place(1.0);
 }
 
 void test_dev_servo_setPositionUpdatesEncoderAndTarget(void)
@@ -764,7 +953,7 @@ void test_dev_servo_noStallOnFullSpeedMove(void)
     const int32_t ends[2] = { counts_from_mm(100.0), 0 };
     for (int leg = 0; leg < 2; leg++)
     {
-        dev_servo_moveTo(CH, ends[leg], 0);
+        dev_servo_moveTo(CH, ends[leg], AT_FULL_SPEED);
         int ticks = 0;
         do
         {
@@ -832,7 +1021,7 @@ void test_dev_servo_noStallThroughFullSpeedStopsOnALaggingDrive(void)
         const int32_t to = ends[leg];
         const double sign = (to > from) ? 1.0 : -1.0;
         double overshoot = 0.0;
-        dev_servo_moveTo(CH, to, 0);
+        dev_servo_moveTo(CH, to, AT_FULL_SPEED);
         int ticks = 0;
         do
         {
@@ -916,7 +1105,7 @@ static void park_at_origin_scaled(int32_t encoderPerMm)
 {
     servo_init_scaled(SHIPPED_MAX_VEL_COUNTS, SHIPPED_MAX_ACCEL_COUNTS, encoderPerMm, 0);
     dev_servo_enable(CH, true);
-    dev_servo_moveTo(CH, 0, 0);
+    dev_servo_moveTo(CH, 0, AT_FULL_SPEED);
     tick();
     TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
 }
@@ -925,7 +1114,7 @@ static void park_at_origin(void)
 {
     servo_init();
     dev_servo_enable(CH, true);
-    dev_servo_moveTo(CH, 0, 0);
+    dev_servo_moveTo(CH, 0, AT_FULL_SPEED);
     tick();
     TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
 }
@@ -961,6 +1150,7 @@ void test_dev_servo_errorPastTheCeilingStallsAtOnce(void)
     TEST_ASSERT_FALSE(dev_servo_isStalled(CH));
 
     dev_servo_enable(CH, true);
+    tick(); /* the drive holds where it was enabled */
     hold_encoder_off_target(STALL_CEILING + 1, 1);
     TEST_ASSERT_TRUE(dev_servo_isStalled(CH));
     dev_servo_setPosition(CH, d_encoderValue);
@@ -1338,7 +1528,7 @@ void test_dev_servo_stallHoldsThroughNewCommands(void)
     }
     TEST_ASSERT_TRUE(dev_servo_isStalled(CH));
 
-    dev_servo_moveTo(CH, 0, 0);
+    dev_servo_moveTo(CH, 0, AT_FULL_SPEED);
     for (int i = 0; i < 50; i++)
     {
         d_encoderValue = dev_servo_getSetpoint(CH);
@@ -1457,7 +1647,7 @@ void test_dev_servo_frameRedefinedMidTickIsNotAStall(void)
     TEST_ASSERT_NULL(d_afterReadHook);
     bool everStalled = dev_servo_isStalled(CH);
     const int32_t target = d_redefineTo + counts_from_mm(1.0);
-    dev_servo_moveTo(CH, target, 0);
+    dev_servo_moveTo(CH, target, AT_FULL_SPEED);
     int ticks = 0;
     do
     {
@@ -1521,12 +1711,12 @@ void test_dev_servo_moveAtProfileScaleArrivesWithoutStall(void)
     VIBES_TEST("servo.move-at-profile-scale",
                "src/DEV/dev_servo.c#dev_servo_run",
                "a machine profile whose drive takes half as many steps per millimetre as the encoder counts, and a 20 mm move at full speed with a carriage that moves two encoder counts per step");
-    VIBES_EXPECT("arrives", "the drive reports arrival within the parking deadband of the target");
+    VIBES_EXPECT("arrives", "the drive reports arrival within the in-position window of the target");
     VIBES_EXPECT("no-stall", "no stall is reported at any point");
     servo_init_scaled(SHIPPED_MAX_VEL_COUNTS, SHIPPED_MAX_ACCEL_COUNTS, 8192, 4096);
     dev_servo_enable(CH, true);
     const int32_t target = counts_from_mm(20.0);
-    dev_servo_moveTo(CH, target, 0);
+    dev_servo_moveTo(CH, target, AT_FULL_SPEED);
     bool everStalled = false;
     int ticks = 0;
     do
@@ -1666,24 +1856,180 @@ void test_dev_servo_stopClearsTheStagedMove(void)
     TEST_ASSERT_EQUAL_UINT32(0U, dev_servo_getHandovers(CH));
 }
 
-void test_dev_servo_capStagedLowersOnlyAPendingStagedMove(void)
+/* The speed limit is what a RESTRICTED machine is held to (app_motion sets it
+ * from the profile's Restricted Velocity). It applies to the trajectory, so it
+ * reaches every command: the move running when it is set, the one staged
+ * behind it, and a waveform. */
+
+/* |setpoint speed| over `ticks` ticks of an ideal plant, at most. */
+static double max_setpoint_speed(int ticks)
 {
-    VIBES_TEST("servo.cap-staged",
-               "src/DEV/dev_servo.c#dev_servo_capStaged",
-               "a 10 mm move with a second 10 mm move at 40 mm/s staged after it, then a cap of 5 mm/s on the staged move");
-    VIBES_EXPECT_WHY("pending-capped",
-                     "the cap is accepted and, once the loop switches, the second move runs at no more than 5 mm/s",
-                     "the motion planner lowers a move it staged before the machine turned restricted, and only a move not yet running can be lowered this way");
-    VIBES_EXPECT("nothing-pending", "after the switch a second cap is refused, since nothing is staged any more");
+    double vMax = 0.0;
+    for (int i = 0; i < ticks; i++)
+    {
+        tick_with_motion();
+        const double v = fabs((double)dev_servo_data.channel[CH].setpointVel);
+        if (v > vMax) { vMax = v; }
+    }
+    return vMax;
+}
+
+void test_dev_servo_speedLimitHoldsARunningMove(void)
+{
+    VIBES_TEST("servo.speed-limit-holds-a-running-move",
+               "src/DEV/dev_servo.c#dev_servo_setSpeedLimit",
+               "a 30 mm move cruising at 20 mm/s on a machine allowed 600 mm/s squared, then a speed limit of 2 mm/s");
+    VIBES_EXPECT_WHY("slows-at-once",
+                     "the commanded speed is down to 2 mm/s once it has had time to brake there at the acceleration limit, and stays at or under it to the end of the move",
+                     "a restricted machine is held to the limit, and the move already under way when the restriction arrives is the one heading into the end stop or the load");
+    VIBES_EXPECT("still-arrives", "the move still arrives at its target");
+    VIBES_EXPECT("lifted", "once the limit is lifted, the next move cruises at its own 20 mm/s");
     servo_init();
     dev_servo_enable(CH, true);
-    dev_servo_moveTo(CH, counts_from_mm(10.0), counts_from_mm(10.0));
-    dev_servo_stageNext(CH, counts_from_mm(20.0), counts_from_mm(40.0));
-    TEST_ASSERT_TRUE(dev_servo_capStaged(CH, counts_from_mm(5.0)));
+    const int32_t target = counts_from_mm(30.0);
+    TEST_ASSERT_TRUE(dev_servo_moveTo(CH, target, counts_from_mm(20.0)));
+    for (int i = 0; i < 300; i++) { tick_with_motion(); }
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, (float)counts_from_mm(20.0), dev_servo_data.channel[CH].setpointVel);
+
+    dev_servo_setSpeedLimit(CH, counts_from_mm(2.0));
+    /* (20 - 2) mm/s at 600 mm/s^2 is 30 ms of braking. */
+    (void)max_setpoint_speed(35);
+    double vMax = 0.0;
+    int ticks = 0;
+    while ((ticks < 20000) && !dev_servo_atTarget(CH))
+    {
+        vMax = fmax(vMax, max_setpoint_speed(1));
+        ticks++;
+    }
+    TEST_ASSERT_TRUE(vMax <= (double)counts_from_mm(2.0) + 1.0);
+    TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
+    TEST_ASSERT_INT32_WITHIN(dev_servo_channelConfig[CH].inPositionWindow, target, d_encoderValue);
+
+    dev_servo_setSpeedLimit(CH, 0);
+    TEST_ASSERT_TRUE(dev_servo_moveTo(CH, 0, counts_from_mm(20.0)));
+    TEST_ASSERT_TRUE(max_setpoint_speed(300) >= (double)counts_from_mm(20.0) - 1.0);
+}
+
+void test_dev_servo_speedLimitHoldsTheStagedMove(void)
+{
+    VIBES_TEST("servo.speed-limit-holds-the-staged-move",
+               "src/DEV/dev_servo.c#dev_servo_setSpeedLimit",
+               "a 10 mm move at 10 mm/s with a second 10 mm move at 40 mm/s staged after it, then a speed limit of 5 mm/s");
+    VIBES_EXPECT_WHY("staged-held",
+                     "once the loop switches to the second move, it runs at no more than 5 mm/s",
+                     "with look-ahead the next move is handed over while the one before it runs, so a limit set in between must reach it too");
+    servo_init();
+    dev_servo_enable(CH, true);
+    TEST_ASSERT_TRUE(dev_servo_moveTo(CH, counts_from_mm(10.0), counts_from_mm(10.0)));
+    TEST_ASSERT_TRUE(dev_servo_stageNext(CH, counts_from_mm(20.0), counts_from_mm(40.0)));
+    dev_servo_setSpeedLimit(CH, counts_from_mm(5.0));
     for (int i = 0; (i < 40000) && (dev_servo_getHandovers(CH) == 0U); i++) { tick_with_motion(); }
     TEST_ASSERT_EQUAL_UINT32(1U, dev_servo_getHandovers(CH));
-    TEST_ASSERT_EQUAL_INT32(counts_from_mm(5.0), dev_servo_data.channel[CH].req.feedrate);
-    TEST_ASSERT_FALSE(dev_servo_capStaged(CH, counts_from_mm(5.0)));
+    double vMax = 0.0;
+    for (int i = 0; (i < 40000) && !dev_servo_atTarget(CH); i++) { vMax = fmax(vMax, max_setpoint_speed(1)); }
+    TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
+    TEST_ASSERT_TRUE(vMax <= (double)counts_from_mm(5.0) + 1.0);
+}
+
+void test_dev_servo_speedLimitStaysOnAStagedMoveItReached(void)
+{
+    VIBES_TEST("servo.speed-limit-stays-on-a-staged-move",
+               "src/DEV/dev_servo.c#dev_servo_setSpeedLimit",
+               "a move at 10 mm/s with a 40 mm/s move staged after it, and a 5 mm/s speed limit set for one tick before the switch");
+    VIBES_EXPECT_WHY("staged-keeps-limit",
+                     "the second move runs its whole length at no more than 5 mm/s",
+                     "a restriction from a force crossing its limit can last a single millisecond, and the move queued behind the one that crossed it is the move heading back into the load");
+    servo_init();
+    dev_servo_enable(CH, true);
+    TEST_ASSERT_TRUE(dev_servo_moveTo(CH, counts_from_mm(10.0), counts_from_mm(10.0)));
+    TEST_ASSERT_TRUE(dev_servo_stageNext(CH, counts_from_mm(20.0), counts_from_mm(40.0)));
+    for (int i = 0; i < 100; i++) { tick_with_motion(); }
+    dev_servo_setSpeedLimit(CH, counts_from_mm(5.0));
+    tick_with_motion();
+    dev_servo_setSpeedLimit(CH, 0);
+    for (int i = 0; (i < 40000) && (dev_servo_getHandovers(CH) == 0U); i++) { tick_with_motion(); }
+    TEST_ASSERT_EQUAL_UINT32(1U, dev_servo_getHandovers(CH));
+    double vMax = 0.0;
+    for (int i = 0; (i < 40000) && !dev_servo_atTarget(CH); i++) { vMax = fmax(vMax, max_setpoint_speed(1)); }
+    TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
+    TEST_ASSERT_TRUE(vMax <= (double)counts_from_mm(5.0) + 1.0);
+}
+
+void test_dev_servo_speedLimitStaysOnMovesCommandedUnderIt(void)
+{
+    VIBES_TEST("servo.speed-limit-stays-on-moves-commanded-under-it",
+               "src/DEV/dev_servo.c#dev_servo_moveTo",
+               "a 2 mm/s speed limit, then a 20 mm/s move with a second staged after it, then the limit lifted as the first starts");
+    VIBES_EXPECT_WHY("both-keep-limit",
+                     "both moves run their whole length at no more than 2 mm/s",
+                     "a move asked for while the machine is restricted is a deliberate slow move out of the restriction, and a restriction that clears a millisecond later must not speed it up");
+    VIBES_EXPECT("later-move-free", "a move commanded after the limit is lifted cruises at its own 20 mm/s");
+    servo_init();
+    dev_servo_enable(CH, true);
+    dev_servo_setSpeedLimit(CH, counts_from_mm(2.0));
+    TEST_ASSERT_TRUE(dev_servo_moveTo(CH, counts_from_mm(5.0), counts_from_mm(20.0)));
+    TEST_ASSERT_TRUE(dev_servo_stageNext(CH, counts_from_mm(10.0), counts_from_mm(20.0)));
+    tick_with_motion();
+    dev_servo_setSpeedLimit(CH, 0);
+    double vMax = 0.0;
+    for (int i = 0; (i < 40000) && ((dev_servo_getHandovers(CH) == 0U) || !dev_servo_atTarget(CH)); i++)
+    {
+        vMax = fmax(vMax, max_setpoint_speed(1));
+    }
+    TEST_ASSERT_EQUAL_UINT32(1U, dev_servo_getHandovers(CH));
+    TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
+    TEST_ASSERT_TRUE(vMax <= (double)counts_from_mm(2.0) + 1.0);
+
+    TEST_ASSERT_TRUE(dev_servo_moveTo(CH, 0, counts_from_mm(20.0)));
+    TEST_ASSERT_TRUE(max_setpoint_speed(300) >= (double)counts_from_mm(20.0) - 1.0);
+}
+
+void test_dev_servo_speedLimitRefusesAFasterWaveform(void)
+{
+    VIBES_TEST("servo.speed-limit-refuses-a-faster-waveform",
+               "src/DEV/dev_servo.c#dev_servo_startWaveform",
+               "a speed limit of 2 mm/s, then a 1 mm sine at 0.5 Hz, whose peak speed is 3.1 mm/s, and one at 0.25 Hz, whose peak is 1.6 mm/s");
+    VIBES_EXPECT_WHY("faster-refused",
+                     "the faster waveform is refused and the slower one is started",
+                     "a waveform held under the limit is not the waveform asked for, so one that cannot run within it from its start is refused, as one beyond the machine's own maximum speed is");
+    servo_init();
+    dev_servo_enable(CH, true);
+    dev_servo_setSpeedLimit(CH, counts_from_mm(2.0));
+    const int32_t amp = counts_from_mm(1.0);
+    TEST_ASSERT_FALSE(dev_servo_startWaveform(CH, WF(amp, amp, 500000U, 2U, DEV_SERVO_WAVE_SINE)));
+    TEST_ASSERT_FALSE(dev_servo_waveformFeasible(CH, WF(amp, amp, 500000U, 2U, DEV_SERVO_WAVE_SINE)));
+    TEST_ASSERT_TRUE(dev_servo_startWaveform(CH, WF(amp, amp, 250000U, 2U, DEV_SERVO_WAVE_SINE)));
+}
+
+void test_dev_servo_speedLimitHoldsARunningWaveform(void)
+{
+    VIBES_TEST("servo.speed-limit-holds-a-running-waveform",
+               "src/DEV/dev_servo.c#dev_servo_setSpeedLimit",
+               "a 2 mm sine at 0.5 Hz, whose peak speed is 6.3 mm/s, running when a speed limit of 2 mm/s is set");
+    VIBES_EXPECT_WHY("held",
+                     "from the moment it has braked to the limit, the commanded speed stays at or under 2 mm/s",
+                     "a restriction that arrives during a waveform is an end stop, an open door or an overload, which must not be met at the waveform's own speed");
+    VIBES_EXPECT_WHY("still-finishes",
+                     "the waveform still finishes, at rest where it started",
+                     "held under the limit the carriage falls behind the wave, and catches up at the limit once the wave has ended");
+    servo_init();
+    dev_servo_setPosition(CH, 0);
+    dev_servo_enable(CH, true);
+    const int32_t amp = counts_from_mm(2.0);
+    TEST_ASSERT_TRUE(dev_servo_startWaveform(CH, WF(amp, amp, 500000U, 2U, DEV_SERVO_WAVE_SINE)));
+    for (int i = 0; i < 400; i++) { tick_with_motion(); }
+    dev_servo_setSpeedLimit(CH, counts_from_mm(2.0));
+    (void)max_setpoint_speed(15); /* (6.3 - 2) mm/s at 600 mm/s^2 is 7 ms */
+    double vMax = 0.0;
+    int ticks = 0;
+    while ((ticks < 20000) && !dev_servo_atTarget(CH))
+    {
+        vMax = fmax(vMax, max_setpoint_speed(1));
+        ticks++;
+    }
+    TEST_ASSERT_TRUE(vMax <= (double)counts_from_mm(2.0) + 1.0);
+    TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
+    TEST_ASSERT_INT32_WITHIN(dev_servo_channelConfig[CH].inPositionWindow, 0, d_encoderValue);
 }
 
 /**********************************************************************
@@ -1855,9 +2201,94 @@ void test_dev_servo_setPositionClearsArrival(void)
  * v = sqrt(2*a*d) is singular at the target — for a sub-count remainder it still
  * demands hundreds of counts/s, so without a one-tick-reach cap the setpoint
  * steps over the target every tick and oscillates forever. The encoder parks
- * inside the deadband but the profile never winds down, so atTarget never
+ * inside the window but the profile never winds down, so atTarget never
  * latches and the move is retired only if some later tick happens to land in
  * the window: moves that "sometimes take 3 s and sometimes 15 s". */
+/* The bench's profile: 2400 counts per mm, and a gentler envelope. */
+#define BENCH_PROFILE_COUNTS_PER_MM 2400
+#define BENCH_PROFILE_MAX_VEL_COUNTS (30 * BENCH_PROFILE_COUNTS_PER_MM)
+#define BENCH_PROFILE_MAX_ACCEL_COUNTS (200 * BENCH_PROFILE_COUNTS_PER_MM)
+
+/* The trajectory's own position, exactly: counts plus the nanocount remainder. */
+static double setpoint_exact(void)
+{
+    return (double)dev_servo_data.channel[CH].setpointCounts +
+           ((double)dev_servo_data.channel[CH].setpointNano * 1.0e-9);
+}
+
+void test_dev_servo_aMoveBrakesOntoItsTarget(void)
+{
+    VIBES_TEST("servo.move-brakes-onto-its-target",
+               "src/DEV/dev_servo.c#dev_servo_run",
+               "10 mm moves at 2, 5, 10, 20 and 50 mm/s, on the shipped profile (8192 counts per mm, 600 mm/s squared) and on the bench's (2400 counts per mm, 200 mm/s squared), with the gantry following exactly");
+    VIBES_EXPECT_WHY("never-passes",
+                     "the commanded position never passes the target by more than a hundredth of an encoder count",
+                     "each tick brakes for the distance left after it, so the trajectory decelerates onto the target; braking for the distance left before the tick starts every stop a tick late and carries the trajectory a tick of travel past the target");
+    VIBES_EXPECT("never-reverses", "the commanded speed never turns back against the direction of the move");
+    VIBES_EXPECT("arrives", "each move reports arrival with the gantry inside the in-position window");
+    const int32_t profiles[2][3] = {
+        { SHIPPED_MAX_VEL_COUNTS, SHIPPED_MAX_ACCEL_COUNTS, (int32_t)COUNTS_PER_MM },
+        { BENCH_PROFILE_MAX_VEL_COUNTS, BENCH_PROFILE_MAX_ACCEL_COUNTS, BENCH_PROFILE_COUNTS_PER_MM },
+    };
+    const int32_t speedsMm[5] = { 2, 5, 10, 20, 50 };
+    for (int pr = 0; pr < 2; pr++)
+    {
+        const int32_t perMm = profiles[pr][2];
+        for (int k = 0; k < 5; k++)
+        {
+            servo_init_scaled(profiles[pr][0], profiles[pr][1], perMm, perMm);
+            dev_servo_enable(CH, true);
+            const int32_t target = 10 * perMm;
+            TEST_ASSERT_TRUE(dev_servo_moveTo(CH, target, speedsMm[k] * perMm));
+            double past = 0.0;
+            float slowest = 0.0f;
+            int ticks = 0;
+            while ((ticks < 20000) && !dev_servo_atTarget(CH))
+            {
+                tick_with_motion();
+                ticks++;
+                past = fmax(past, setpoint_exact() - (double)target);
+                slowest = fminf(slowest, dev_servo_data.channel[CH].setpointVel);
+            }
+            char msg[96];
+            (void)snprintf(msg, sizeof(msg), "%d counts/mm at %d mm/s: %.3f counts past, slowest %.1f counts/s",
+                           (int)perMm, (int)speedsMm[k], past, (double)slowest);
+            TEST_ASSERT_TRUE_MESSAGE(past <= 0.01, msg);
+            TEST_ASSERT_TRUE_MESSAGE(slowest >= 0.0f, msg);
+            TEST_ASSERT_TRUE_MESSAGE(dev_servo_atTarget(CH), msg);
+            TEST_ASSERT_INT32_WITHIN(dev_servo_channelConfig[CH].inPositionWindow, target, d_encoderValue);
+        }
+    }
+}
+
+void test_dev_servo_aStoppedMoveReportsWhereItStopped(void)
+{
+    VIBES_TEST("servo.target-after-a-stop",
+               "src/DEV/dev_servo.c#dev_servo_getTarget",
+               "a 20 mm move at 2 mm/s, stopped 2 s in, held at rest, then the drive disabled and enabled again");
+    VIBES_EXPECT("move-reports-its-end", "while the move runs, the target reads 20 mm");
+    VIBES_EXPECT_WHY("stop-reports-where-it-rests",
+                     "once stopped, the target reads where the trajectory came to rest, about 4 mm along",
+                     "a stop has no destination, so the target is where the gantry is being held; reading the abandoned 20 mm says the machine is still heading there");
+    VIBES_EXPECT("after-re-enable", "after the drive is disabled and enabled again, it reads where the gantry is");
+    servo_init();
+    dev_servo_enable(CH, true);
+    TEST_ASSERT_TRUE(dev_servo_moveTo(CH, counts_from_mm(20.0), counts_from_mm(2.0)));
+    for (int i = 0; i < 2000; i++) { tick_with_motion(); }
+    TEST_ASSERT_EQUAL_INT32(counts_from_mm(20.0), dev_servo_getTarget(CH));
+
+    dev_servo_stop(CH);
+    for (int i = 0; i < 500; i++) { tick_with_motion(); }
+    TEST_ASSERT_INT32_WITHIN(1, dev_servo_getSetpoint(CH), dev_servo_getTarget(CH));
+    TEST_ASSERT_INT32_WITHIN(counts_from_mm(0.1), counts_from_mm(4.0), dev_servo_getTarget(CH));
+
+    dev_servo_enable(CH, false);
+    for (int i = 0; i < 10; i++) { tick_with_motion(); }
+    dev_servo_enable(CH, true);
+    for (int i = 0; i < 10; i++) { tick_with_motion(); }
+    TEST_ASSERT_INT32_WITHIN(dev_servo_channelConfig[CH].inPositionWindow, d_encoderValue, dev_servo_getTarget(CH));
+}
+
 void test_dev_servo_moveSettlesDeterministicallyWithoutHunting(void)
 {
     VIBES_TEST("servo.move-settles-on-target",
@@ -1883,7 +2314,7 @@ void test_dev_servo_moveSettlesDeterministicallyWithoutHunting(void)
         /* The shaped profile is at rest exactly on the target. */
         TEST_ASSERT_FLOAT_WITHIN(1.0f, 0.0f, dev_servo_data.channel[CH].setpointVel);
         TEST_ASSERT_FLOAT_WITHIN(1.0f, (float)targets[t], dev_servo_data.channel[CH].setpointPos);
-        TEST_ASSERT_INT32_WITHIN(dev_servo_channelConfig[CH].positionDeadband, targets[t], d_encoderValue);
+        TEST_ASSERT_INT32_WITHIN(dev_servo_channelConfig[CH].inPositionWindow, targets[t], d_encoderValue);
     }
 }
 
@@ -2013,7 +2444,7 @@ void test_oscillate_returns_to_its_centre_after_whole_cycles(void)
                      "running four times as many cycles leaves exactly the same residual as one",
                      "drift and a settling offset both look like a small error at the end of one run; only running different cycle counts separates them, and an evaluated setpoint must show no per-cycle component at all");
 
-    const int32_t deadband = dev_servo_channelConfig[CH].positionDeadband;
+    const int32_t window = dev_servo_channelConfig[CH].inPositionWindow;
 
     /* Drift accumulates per cycle; a settling offset does not. Running 1, 2 and
      * 4 cycles is what tells them apart -- a single run cannot. */
@@ -2025,7 +2456,7 @@ void test_oscillate_returns_to_its_centre_after_whole_cycles(void)
         dev_servo_setPosition(CH, 0);
         (void)run_oscillate(10000.0, 1000000U, n, DEV_SERVO_WAVE_SINE);
         residual[i] = dev_servo_getPosition(CH);
-        TEST_ASSERT_INT32_WITHIN_MESSAGE(deadband, 0, residual[i],
+        TEST_ASSERT_INT32_WITHIN_MESSAGE(window, 0, residual[i],
                                          "a whole number of cycles must come back to where it started");
         n *= 2U;
     }
@@ -2035,7 +2466,7 @@ void test_oscillate_returns_to_its_centre_after_whole_cycles(void)
 
     /* The generator's own reference, separate from the plant tracking it: if
      * the setpoint comes home exactly, the residual above is the loop settling
-     * inside its deadband and not a defect in the trajectory. */
+     * inside its in-position window and not a defect in the trajectory. */
     TEST_ASSERT_EQUAL_FLOAT(0.0f, dev_servo_data.channel[CH].setpointPos);
 }
 
@@ -2106,6 +2537,29 @@ void test_an_infeasible_waveform_is_rejected_not_approximated(void)
     TEST_ASSERT_FALSE(dev_servo_startWaveform(CH, WF(0, 10000, 10000000U, 2U, DEV_SERVO_WAVE_SINE)));
     /* ...and a modest one is accepted. */
     TEST_ASSERT_TRUE(dev_servo_waveformFeasible(CH, WF(0, 10000, 1000000U, 1U, DEV_SERVO_WAVE_SINE)));
+}
+
+void test_a_waveform_faster_than_its_own_speed_limit_is_refused(void)
+{
+    VIBES_TEST("servo.waveform-refused-over-its-speed-limit",
+               "src/DEV/dev_servo.c#dev_servo_startWaveform",
+               "a sine whose peak speed is about 62800 counts per second, well inside the machine's Velocity Max, asked for with a speed limit of its own");
+    VIBES_EXPECT_WHY("refused-under-a-lower-limit",
+                     "with a limit of 60000 counts per second the driver refuses it",
+                     "a test's sample can allow less speed than the machine, and a waveform slowed to fit would apply a different loading than the one asked for");
+    VIBES_EXPECT("accepted-under-a-higher-limit", "with a limit of 70000 counts per second the driver accepts it");
+
+    servo_init();
+    /* 1 Hz, 10000 counts: each half-cosine traverse takes 0.5 s, so the peak
+     * speed is pi * 10000 / 0.5 = 62832 counts/s. */
+    dev_servo_waveform_S wf = *WF(0, 10000, 1000000U, 2U, DEV_SERVO_WAVE_SINE);
+    wf.maxVelocityCounts = 60000;
+    TEST_ASSERT_FALSE(dev_servo_waveformFeasible(CH, &wf));
+    TEST_ASSERT_FALSE(dev_servo_startWaveform(CH, &wf));
+
+    wf.maxVelocityCounts = 70000;
+    TEST_ASSERT_TRUE(dev_servo_waveformFeasible(CH, &wf));
+    TEST_ASSERT_TRUE(dev_servo_startWaveform(CH, &wf));
 }
 
 /* Mean |setpoint velocity| divided by peak, measured over the cycles only.
@@ -2276,7 +2730,7 @@ void test_a_waveform_ends_at_rest_where_it_started(void)
     VIBES_TEST("servo.waveform-ends-where-it-started",
                "src/DEV/dev_servo.c#dev_servo_run",
                "a 1.22 mm, 1 Hz wave of two cycles started from rest where the carriage is");
-    VIBES_EXPECT("arrives-at-start", "it reports arrival with the carriage within the parking deadband of where it started");
+    VIBES_EXPECT("arrives-at-start", "it reports arrival with the carriage within the in-position window of where it started");
     VIBES_EXPECT("never-beyond", "it never goes past the starting point, away from the wave");
     VIBES_EXPECT("no-extra-moves", "it takes the two seconds of its cycles and very little more");
     const wave_ends_S r = run_wave_ends(false);
@@ -2962,13 +3416,13 @@ void test_a_triangle_is_a_trapezoidal_rate_not_an_infinite_corner(void)
     servo_init();
     dev_servo_setPosition(CH, 0);
     (void)run_oscillate(10000.0, 1000000U, 2U, DEV_SERVO_WAVE_TRIANGLE);
-    TEST_ASSERT_INT32_WITHIN_MESSAGE(dev_servo_channelConfig[CH].positionDeadband, 0,
+    TEST_ASSERT_INT32_WITHIN_MESSAGE(dev_servo_channelConfig[CH].inPositionWindow, 0,
                                      dev_servo_getPosition(CH),
                                      "a whole number of triangle cycles must also return to where it started");
 }
 
-/* Two deadbands. The last few counts of a point-to-point move are the park
- * (the encoder stops correcting inside positionDeadband); that landing is a
+/* Two tolerances. The last few counts of a point-to-point move are the park
+ * (the encoder stops correcting inside inPositionWindow); that landing is a
  * different contract. The 1 um claim is about the trajectory WHILE MOVING. */
 #define LANDING_COUNTS 16.0
 
@@ -3039,8 +3493,9 @@ static pos_dev_S measure_position_move(int32_t start, int32_t target, int32_t fe
         const double enc = (double)d_encoderValue;
         const double vel = fabs((double)dev_servo_data.channel[CH].setpointVel);
 
-        /* Park: the encoder is inside the deadband and the profile has wound
-         * down. Landing there is the deadband contract, not the 1 um one. */
+        /* Park: the encoder is inside the in-position window and the profile
+         * has wound down. Landing there is the window's contract, not the
+         * 1 um one. */
         if ((vel < 1.0) && (fabs((double)target - enc) <= LANDING_COUNTS)) { continue; }
         if (fabs((double)target - sp) <= LANDING_COUNTS) { continue; }
 
@@ -3453,7 +3908,7 @@ static double bench_move_overshoot(int32_t kiMilli, int32_t *parkedAt, bool *arr
 {
     bench_init(kiMilli, BENCH_TAU_S, 0.0);
     const int32_t target = 10 * BENCH_COUNTS_PER_MM;
-    dev_servo_moveTo(CH, target, 0);
+    dev_servo_moveTo(CH, target, AT_FULL_SPEED);
     double overshoot = 0.0;
     int i = 0;
     for (; (i < 20000) && !dev_servo_atTarget(CH); i++)
@@ -3557,11 +4012,11 @@ void test_the_integral_nulls_a_steady_load_while_holding(void)
     TEST_ASSERT_TRUE(fabs(err) <= (0.25 * BENCH_ONE_MICRON_COUNTS));
 }
 
-void test_the_parking_deadband_is_a_micron_of_any_encoder_scale(void)
+void test_the_default_in_position_window_is_a_micron_of_any_encoder_scale(void)
 {
     VIBES_TEST("servo.parking-deadband-in-microns",
                "src/DEV/dev_servo.c#dev_servo_init",
-               "machine profiles whose encoders count 8192, 2400 and 1000 steps per mm");
+               "machine profiles whose encoders count 8192, 2400 and 1000 steps per mm, with the default in-position window of 0.001 mm and settling time of 1 s");
     VIBES_EXPECT_WHY("whole-counts-within-a-micron",
                      "a move counts as arrived within the most whole encoder counts that fit in 0.001 mm: 8 at 8192 per mm, 2 at 2400",
                      "the positioning contract is a length, and the same number of counts is three times as far on a 2400 counts/mm encoder as on an 8192 one");
@@ -3570,13 +4025,15 @@ void test_the_parking_deadband_is_a_micron_of_any_encoder_scale(void)
                      "a one-count flicker of a carriage standing still must not count as leaving the target");
     VIBES_EXPECT("parks-within-a-micron",
                  "on the 2400 counts/mm machine, a 10 mm move whose carriage overshoots comes to rest within 0.001 mm of its target");
+    VIBES_EXPECT("overshoot-settles-in-time",
+                 "that overshoot comes back inside the window within the settling time, so no settling timeout is raised");
 
     servo_init_scaled(SHIPPED_MAX_VEL_COUNTS, SHIPPED_MAX_ACCEL_COUNTS, 8192, 8192);
-    TEST_ASSERT_EQUAL_INT32(8, dev_servo_channelConfig[CH].positionDeadband);
+    TEST_ASSERT_EQUAL_INT32(8, dev_servo_getInPositionWindow(CH));
     servo_init_scaled(SHIPPED_MAX_VEL_COUNTS, SHIPPED_MAX_ACCEL_COUNTS, 2400, 2400);
-    TEST_ASSERT_EQUAL_INT32(2, dev_servo_channelConfig[CH].positionDeadband);
+    TEST_ASSERT_EQUAL_INT32(2, dev_servo_getInPositionWindow(CH));
     servo_init_scaled(SHIPPED_MAX_VEL_COUNTS, SHIPPED_MAX_ACCEL_COUNTS, 1000, 1000);
-    TEST_ASSERT_EQUAL_INT32(2, dev_servo_channelConfig[CH].positionDeadband);
+    TEST_ASSERT_EQUAL_INT32(2, dev_servo_getInPositionWindow(CH));
 
     int32_t parked = 0;
     bool arrived = false;
@@ -3586,6 +4043,337 @@ void test_the_parking_deadband_is_a_micron_of_any_encoder_scale(void)
     TEST_ASSERT_TRUE(arrived);
     TEST_ASSERT_TRUE_MESSAGE(os > 0.0, "the plant must overshoot for this to test parking");
     TEST_ASSERT_INT32_WITHIN(2, 10 * BENCH_COUNTS_PER_MM, parked);
+    TEST_ASSERT_FALSE(dev_servo_isSettlingTimedOut(CH));
+}
+
+/**********************************************************************
+ * In position and settling
+ **********************************************************************/
+
+/* A 1 mm move on the shipped 8192 counts/mm profile with a 1 um window (8
+ * counts) and a 100 ms settling time, with the encoder scripted: it follows the
+ * trajectory `lag` counts behind while that moves, and reads `overshoot`
+ * counts past the target from the tick the trajectory comes to rest there.
+ * Returns the target. */
+#define SETTLE_MOVE_COUNTS 8192
+static int32_t settle_move(int32_t lag, int32_t overshoot)
+{
+    servo_init_scaled(SHIPPED_MAX_VEL_COUNTS, SHIPPED_MAX_ACCEL_COUNTS, 8192, 8192);
+    dev_servo_setInPosition(1, 100);
+    dev_servo_enable(CH, true);
+    const int32_t target = SETTLE_MOVE_COUNTS;
+    TEST_ASSERT_TRUE(dev_servo_moveTo(CH, target, 5 * 8192));
+    tick();
+    for (int i = 0; (i < 5000) && (fabsf(dev_servo_data.channel[CH].setpointVel) >= 1.0f); i++)
+    {
+        d_encoderValue = dev_servo_private_nearestCount(dev_servo_data.channel[CH].setpointPos) - lag;
+        tick();
+    }
+    TEST_ASSERT_TRUE(fabsf(dev_servo_data.channel[CH].setpointVel) < 1.0f);
+    d_encoderValue = target + overshoot;
+    return target;
+}
+
+/* `ms` control ticks with the encoder where it is. */
+static void hold_ticks(int ms)
+{
+    for (int i = 0; i < ms; i++) { tick(); }
+}
+
+void test_an_overshoot_back_inside_within_the_settling_time_is_in_position(void)
+{
+    VIBES_TEST("servo.overshoot-within-settling-time",
+               "src/DEV/dev_servo.c#dev_servo_private_settlingGuard",
+               "a move that stops 20 counts (2.4 um) past its target and is back inside a 0.001 mm in-position window 80 ms after the trajectory got there, with a 100 ms settling time");
+    VIBES_EXPECT("no-timeout", "no settling timeout is raised");
+    VIBES_EXPECT("no-stall", "no stall is raised");
+    VIBES_EXPECT("arrives", "the drive reports arrival once the carriage is back inside the window");
+    const int32_t target = settle_move(0, 20);
+    hold_ticks(80);
+    TEST_ASSERT_FALSE(dev_servo_atTarget(CH));
+    d_encoderValue = target + 3;
+    hold_ticks(200);
+    TEST_ASSERT_FALSE(dev_servo_isSettlingTimedOut(CH));
+    TEST_ASSERT_FALSE(dev_servo_isStalled(CH));
+    TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
+}
+
+void test_staying_outside_past_the_settling_time_times_out(void)
+{
+    VIBES_TEST("servo.outside-past-settling-time-faults",
+               "src/DEV/dev_servo.c#dev_servo_private_settlingGuard",
+               "a move that stops 20 counts (2.4 um) past its target and stays there, with a 0.001 mm in-position window and a 100 ms settling time");
+    VIBES_EXPECT("not-before", "no settling timeout is raised for the first 100 ms after the trajectory reached the target");
+    VIBES_EXPECT("times-out", "a settling timeout is raised once the carriage has been outside the window for longer than that");
+    VIBES_EXPECT("no-arrival", "the drive does not report arrival");
+    VIBES_EXPECT_WHY("latched",
+                     "the timeout stays reported after the carriage comes back inside the window",
+                     "a timeout that cleared itself would let the next move start as if this one had arrived");
+    VIBES_EXPECT("cleared-by-disable", "disabling the drive clears it");
+    const int32_t target = settle_move(0, 20);
+    hold_ticks(100);
+    TEST_ASSERT_FALSE(dev_servo_isSettlingTimedOut(CH));
+    hold_ticks(2);
+    TEST_ASSERT_TRUE(dev_servo_isSettlingTimedOut(CH));
+    TEST_ASSERT_FALSE(dev_servo_atTarget(CH));
+    d_encoderValue = target;
+    hold_ticks(10);
+    TEST_ASSERT_TRUE(dev_servo_isSettlingTimedOut(CH));
+    dev_servo_enable(CH, false);
+    tick();
+    TEST_ASSERT_FALSE(dev_servo_isSettlingTimedOut(CH));
+}
+
+void test_the_settling_clock_restarts_each_time_the_axis_is_back_inside(void)
+{
+    VIBES_TEST("servo.settling-clock-restarts-inside",
+               "src/DEV/dev_servo.c#dev_servo_private_settlingGuard",
+               "a carriage in position with a 0.001 mm window and a 100 ms settling time, pushed 20 counts off its target for 80 ms, back inside for one tick, then off again for 80 ms");
+    VIBES_EXPECT_WHY("no-timeout",
+                     "no settling timeout is raised",
+                     "the settling time bounds each excursion, so separate disturbances that each settle in time are normal");
+    const int32_t target = settle_move(0, 0);
+    hold_ticks(5);
+    TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
+    d_encoderValue = target + 20;
+    hold_ticks(80);
+    d_encoderValue = target;
+    hold_ticks(1);
+    d_encoderValue = target - 20;
+    hold_ticks(80);
+    TEST_ASSERT_FALSE(dev_servo_isSettlingTimedOut(CH));
+}
+
+void test_lag_while_the_trajectory_moves_is_not_judged_on_settling(void)
+{
+    VIBES_TEST("servo.settling-judged-from-arrival",
+               "src/DEV/dev_servo.c#dev_servo_private_settlingGuard",
+               "a 1 mm move at 5 mm/s whose carriage trails its moving trajectory by 20 counts for the whole move, about 230 ms, with a 100 ms settling time");
+    VIBES_EXPECT_WHY("no-timeout",
+                     "no settling timeout is raised",
+                     "the settling time runs from when the trajectory reaches its target; following error while it moves is the stall guard's to judge");
+    VIBES_EXPECT("arrives", "the drive reports arrival");
+    const int32_t target = settle_move(20, 0);
+    hold_ticks(5);
+    TEST_ASSERT_FALSE(dev_servo_isSettlingTimedOut(CH));
+    TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
+    (void)target;
+}
+
+void test_the_hold_before_any_move_is_not_judged_on_settling(void)
+{
+    VIBES_TEST("servo.start-up-hold-not-judged",
+               "src/DEV/dev_servo.c#dev_servo_private_settlingGuard",
+               "a drive enabled with no move commanded yet, whose carriage rests 20 counts from where it started for half a second, with a 0.001 mm window and a 100 ms settling time");
+    VIBES_EXPECT_WHY("no-timeout",
+                     "no settling timeout is raised",
+                     "no move has been commanded, and a stepper drive snaps to its nearest detent as it is enabled, which can leave the carriage outside the window");
+    servo_init_scaled(SHIPPED_MAX_VEL_COUNTS, SHIPPED_MAX_ACCEL_COUNTS, 8192, 8192);
+    dev_servo_setInPosition(1, 100);
+    dev_servo_enable(CH, true);
+    tick();
+    d_encoderValue = 20;
+    hold_ticks(500);
+    TEST_ASSERT_FALSE(dev_servo_isSettlingTimedOut(CH));
+}
+
+void test_the_in_position_window_and_settling_time_come_from_the_profile(void)
+{
+    VIBES_TEST("servo.in-position-window-from-profile",
+               "src/DEV/dev_servo.c#dev_servo_setInPosition",
+               "a 2400 counts/mm machine profile with an in-position window of 0.005 mm and a settling time of 250 ms");
+    VIBES_EXPECT("window-in-counts", "the window is the most whole encoder counts that fit in 0.005 mm, 12");
+    VIBES_EXPECT("in-position-inside", "a carriage resting 10 counts from its target is in position, and the drive reports arrival");
+    VIBES_EXPECT("settling-time-used",
+                 "a carriage resting 13 counts from its target raises a settling timeout after 250 ms, and not before");
+    VIBES_EXPECT_WHY("unset-keeps-defaults",
+                     "a profile whose window and settling time are zero keeps 0.001 mm and 1 s",
+                     "a profile saved before these settings existed, or written without them, must still position the machine");
+    servo_init_scaled(SHIPPED_MAX_VEL_COUNTS, SHIPPED_MAX_ACCEL_COUNTS, 2400, 2400);
+    dev_servo_setInPosition(0, 0);
+    TEST_ASSERT_EQUAL_INT32(2, dev_servo_getInPositionWindow(CH));
+    TEST_ASSERT_EQUAL_UINT32(1000000U, dev_servo_channelConfig[CH].settlingTimeUs);
+    dev_servo_setInPosition(5, 250);
+    TEST_ASSERT_EQUAL_INT32(12, dev_servo_getInPositionWindow(CH));
+
+    dev_servo_enable(CH, true);
+    TEST_ASSERT_TRUE(dev_servo_moveTo(CH, 0, 2400));
+    d_encoderValue = 10;
+    hold_ticks(2);
+    TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
+
+    d_encoderValue = 13;
+    hold_ticks(250);
+    TEST_ASSERT_FALSE(dev_servo_isSettlingTimedOut(CH));
+    hold_ticks(2);
+    TEST_ASSERT_TRUE(dev_servo_isSettlingTimedOut(CH));
+}
+
+void test_a_crawl_of_one_count_a_second_holds_its_speed(void)
+{
+    VIBES_TEST("servo.crawl-holds-one-count-a-second",
+               "src/DEV/dev_servo.c#dev_servo_private_advanceSetpoint",
+               "a 600 counts/mm encoder on a 6400 steps/mm drive whose carriage lags its pulses by 2 ms, with proportional gain 10 and integral gain 50, moving at one encoder count a second, the slowest speed the motion planner sends");
+    VIBES_EXPECT_WHY("one-count-a-second",
+                     "over 10 seconds the carriage moves 10 counts, to within one count",
+                     "a crawl slower than the in-position window must still advance at the speed asked for, never in jumps of the window");
+    servo_init_scaled(5 * 600, 50 * 600, 600, 6400);
+    set_gains(10, 50000);
+    plant_reset(BENCH_TAU_S, 0.0);
+    dev_servo_enable(CH, true);
+    dev_servo_moveTo(CH, 600, 1);
+    for (int i = 0; i < 10000; i++)
+    {
+        tick_with_plant();
+    }
+    TEST_ASSERT_TRUE(fabs(d_carriage - 10.0) <= 1.0);
+}
+
+void test_a_waveform_with_holds_and_skew_starts_on_the_wave_from_rest(void)
+{
+    VIBES_TEST("servo.held-skewed-waveform-starts-from-rest",
+               "src/DEV/dev_servo.c#dev_servo_startWaveform",
+               "a 1.22 mm, 0.2 Hz wave of two cycles rising from rest where the carriage is, with a 1 s hold at the top, at the bottom, or both (1 s and 0.5 s), each with the traverses even and with the fall taking three quarters of them");
+    VIBES_EXPECT_WHY("on-the-wave-at-once",
+                     "every one is on the wave from the first tick, starting at the bottom of its cycle",
+                     "the bottom of the cycle is where the carriage rests, so a wave started anywhere else asks it to jump");
+    VIBES_EXPECT("never-below", "none goes below where it started");
+    VIBES_EXPECT("ends-at-start", "each ends at rest where it started");
+    const uint32_t holds[3][2] = {{1000000U, 0U}, {0U, 1000000U}, {1000000U, 500000U}};
+    const uint16_t skews[2] = {DEV_SERVO_SKEW_SYMMETRIC, 750U};
+    for (unsigned h = 0U; h < 3U; h++)
+    {
+        for (unsigned k = 0U; k < 2U; k++)
+        {
+            servo_init();
+            dev_servo_setPosition(CH, 0);
+            dev_servo_enable(CH, true);
+            dev_servo_waveform_S wf = *WF(10000, 10000, 200000U, 2U, DEV_SERVO_WAVE_SINE);
+            wf.dwellHighUs = holds[h][0];
+            wf.dwellLowUs = holds[h][1];
+            wf.skewPerMille = skews[k];
+            TEST_ASSERT_TRUE(dev_servo_startWaveform(CH, &wf));
+            double lowest = 0.0;
+            unsigned firstLock = 0U;
+            for (unsigned i = 1U; (i < 30000U) && !dev_servo_atTarget(CH); i++)
+            {
+                tick_with_motion();
+                if ((firstLock == 0U) && dev_servo_data.channel[CH].waveLocked) { firstLock = i; }
+                if (dev_servo_data.channel[CH].setpointPos < lowest) { lowest = dev_servo_data.channel[CH].setpointPos; }
+            }
+            TEST_ASSERT_EQUAL_UINT32(1U, firstLock);
+            TEST_ASSERT_TRUE(lowest >= -ONE_MICRON_COUNTS);
+            TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
+            TEST_ASSERT_INT32_WITHIN(8, 0, d_encoderValue);
+        }
+    }
+}
+
+void test_a_held_skewed_wave_starts_at_the_phase_of_its_trough(void)
+{
+    VIBES_TEST("servo.wave-start-phase-past-half-a-cycle",
+               "src/DEV/dev_servo.c#dev_servo_startWaveform",
+               "a 0.2 Hz wave rising from rest with a 1 s hold at the top and the fall taking three quarters of the traverse, so its trough is 0.8 of the way through the cycle");
+    VIBES_EXPECT_WHY("starts-at-the-trough",
+                     "the wave sets off from the phase where its rising traverse begins, to within a millionth of a cycle",
+                     "the P2's C compiler turns a float into an integer through a signed 32-bit one, which stops at half a cycle; a wave whose trough lies past it would start half way down its fall");
+    VIBES_EXPECT("every-fraction", "a fraction of a cycle anywhere from 0 to 1 converts to its phase to within a millionth of a cycle without passing through a number of half a cycle or more");
+    servo_init();
+    dev_servo_enable(CH, true);
+    dev_servo_waveform_S wf = *WF(10000, 10000, 200000U, 2U, DEV_SERVO_WAVE_SINE);
+    wf.dwellHighUs = 1000000U;
+    wf.skewPerMille = 750U;
+    TEST_ASSERT_TRUE(dev_servo_startWaveform(CH, &wf));
+    const double cycle = 4294967296.0;
+    const uint32_t millionth = 4295U;
+    TEST_ASSERT_UINT32_WITHIN(millionth, (uint32_t)(0.8 * cycle), dev_servo_data.channel[CH].waveOffset);
+
+    const float fractions[] = {0.0f, 0.25f, 0.5f, 0.75f, 0.8f, 0.999f};
+    for (unsigned i = 0U; i < (sizeof(fractions) / sizeof(fractions[0])); i++)
+    {
+        TEST_ASSERT_UINT32_WITHIN(millionth, (uint32_t)((double)fractions[i] * cycle),
+                                  dev_servo_private_phaseOfFraction(fractions[i]));
+    }
+}
+
+void test_the_setpoint_read_between_ticks_follows_the_trajectory(void)
+{
+    VIBES_TEST("servo.setpoint-read-at-its-own-instant",
+               "src/DEV/dev_servo.c#dev_servo_getSetpoint",
+               "a move cruising at 10 mm/s, its commanded position read every millisecond half way between control ticks, while one tick runs 0.8 ms late and the next catches up");
+    VIBES_EXPECT_WHY("even-steps",
+                     "every read is a millisecond of travel past the one before, to within one count",
+                     "the recording samples the commanded position on its own cog: a read that saw the late tick twice, or not at all, would record the trajectory stopping and then jumping");
+    servo_init();
+    dev_servo_enable(CH, true);
+    const int32_t speed = counts_from_mm(10.0);
+    (void)dev_servo_moveTo(CH, counts_from_mm(40.0), speed);
+    for (int i = 0; i < 300; i++)
+    {
+        tick_with_motion(); /* up to speed */
+    }
+    const double perMs = (double)speed * SERVO_DT_S;
+    /* Ticks due every millisecond from t0, the tenth 0.8 ms late; reads
+     * half way between, each after every tick due before it has run. */
+    const uint32_t t0 = global_timeus;
+    int nextTick = 1;
+    int32_t last = 0;
+    int worst = 0;
+    for (int k = 0; k <= 20; k++)
+    {
+        const uint32_t readAt = t0 + ((uint32_t)k * 1000U) + 500U;
+        for (;;)
+        {
+            const uint32_t due = t0 + ((uint32_t)nextTick * 1000U) + ((nextTick == 10) ? 800U : 0U);
+            if (due > readAt) { break; }
+            global_timeus = due;
+            dev_servo_run();
+            nextTick++;
+        }
+        global_timeus = readAt;
+        const int32_t now = dev_servo_getSetpoint(CH);
+        if (k > 0)
+        {
+            const int step = (int)lround(fabs((double)(now - last) - perMs));
+            if (step > worst) { worst = step; }
+        }
+        last = now;
+    }
+    TEST_ASSERT_LESS_OR_EQUAL_INT(1, worst);
+}
+
+void test_the_setpoint_read_between_ticks_never_passes_a_stop(void)
+{
+    VIBES_TEST("servo.setpoint-read-between-ticks-stops-on-target",
+               "src/DEV/dev_servo.c#dev_servo_getSetpoint",
+               "a 2 mm move at 10 mm/s braking to rest on its target, its commanded position read at every tenth of a millisecond");
+    VIBES_EXPECT_WHY("never-past",
+                     "no read is past the target, nor ever moving back toward the start",
+                     "a trajectory that brakes onto its target reaches it at rest: a recorded setpoint a count past it would read as an overshoot the machine was never asked for");
+    servo_init();
+    dev_servo_enable(CH, true);
+    const int32_t target = counts_from_mm(2.0);
+    (void)dev_servo_moveTo(CH, target, counts_from_mm(10.0));
+    int32_t highest = 0;
+    int32_t last = 0;
+    bool backward = false;
+    for (int i = 0; (i < 2000) && !dev_servo_atTarget(CH); i++)
+    {
+        tick_with_motion();
+        const uint32_t tickAt = global_timeus;
+        for (uint32_t k = 1U; k < 10U; k++)
+        {
+            global_timeus = tickAt + (k * 100U);
+            const int32_t sp = dev_servo_getSetpoint(CH);
+            if (sp > highest) { highest = sp; }
+            if (sp < last) { backward = true; }
+            last = sp;
+        }
+        global_timeus = tickAt;
+    }
+    TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
+    TEST_ASSERT_LESS_OR_EQUAL_INT32(target, highest);
+    TEST_ASSERT_FALSE(backward);
 }
 
 /* The machine's own encoder: a 600 pulse/rev encoder on the belt's idler,
@@ -3685,10 +4473,17 @@ int main(void)
     RUN_TEST(test_dev_servo_firstTickDrivesEnableOutputOff);
     RUN_TEST(test_dev_servo_enableTurnsEnableOutputOn);
     RUN_TEST(test_dev_servo_disableTurnsEnableOutputOff);
+    RUN_TEST(test_dev_servo_disableAfterStopBrakesBeforeTheOutputTurnsOff);
+    RUN_TEST(test_dev_servo_enableAfterPowerUpHoldsWhereTheCarriageIs);
+    RUN_TEST(test_dev_servo_enableAfterADisableMidMoveDoesNotResumeIt);
+    RUN_TEST(test_dev_servo_enableAfterStopAndDisableHoldsWhereTheCarriageIs);
+    RUN_TEST(test_dev_servo_enableDropsACommandGivenWhileDisabled);
     RUN_TEST(test_dev_servo_enableActiveLowInvertsEnableOutput);
     RUN_TEST(test_dev_servo_disabledParksAndReportsEncoder);
     RUN_TEST(test_dev_servo_moveToStagesTarget);
     RUN_TEST(test_dev_servo_moveToInvalidFeedrateUsesMax);
+    RUN_TEST(test_dev_servo_zeroSpeedMoveIsRefused);
+    RUN_TEST(test_dev_servo_stagingAfterAnythingButAClosedLoopMoveIsRefused);
     RUN_TEST(test_dev_servo_atTargetWhenEncoderSettledOnTarget);
     RUN_TEST(test_dev_servo_positionMoveCommandsVelocity);
     RUN_TEST(test_dev_servo_velocityModeCommandsPulseTrain);
@@ -3733,22 +4528,34 @@ int main(void)
     RUN_TEST(test_dev_servo_stagedMoveTheOtherWayStopsFirst);
     RUN_TEST(test_dev_servo_arrivalSpeedLetsAShortNextMoveStop);
     RUN_TEST(test_dev_servo_stopClearsTheStagedMove);
-    RUN_TEST(test_dev_servo_capStagedLowersOnlyAPendingStagedMove);
+    RUN_TEST(test_dev_servo_speedLimitHoldsARunningMove);
+    RUN_TEST(test_dev_servo_speedLimitHoldsTheStagedMove);
+    RUN_TEST(test_dev_servo_speedLimitStaysOnAStagedMoveItReached);
+    RUN_TEST(test_dev_servo_speedLimitStaysOnMovesCommandedUnderIt);
+    RUN_TEST(test_dev_servo_speedLimitRefusesAFasterWaveform);
+    RUN_TEST(test_dev_servo_speedLimitHoldsARunningWaveform);
     RUN_TEST(test_dev_servo_commandLandingMidtickIsNotReportedAsArrival);
     RUN_TEST(test_dev_servo_setVelocityClearsArrival);
     RUN_TEST(test_dev_servo_stopClearsArrival);
     RUN_TEST(test_dev_servo_setPositionClearsArrival);
+    RUN_TEST(test_dev_servo_aMoveBrakesOntoItsTarget);
+    RUN_TEST(test_dev_servo_aStoppedMoveReportsWhereItStopped);
     RUN_TEST(test_dev_servo_moveSettlesDeterministicallyWithoutHunting);
     RUN_TEST(test_open_loop_waveform_velocity_leaves_a_permanent_position_deficit);
     RUN_TEST(test_oscillate_returns_to_its_centre_after_whole_cycles);
     RUN_TEST(test_oscillate_counts_whole_cycles_and_stops);
     RUN_TEST(test_an_unknown_wire_shape_is_refused_not_defaulted);
     RUN_TEST(test_an_infeasible_waveform_is_rejected_not_approximated);
+    RUN_TEST(test_a_waveform_faster_than_its_own_speed_limit_is_refused);
     RUN_TEST(test_a_triangle_is_a_trapezoidal_rate_not_an_infinite_corner);
     RUN_TEST(test_the_shape_bit_selects_a_genuinely_different_rate_profile);
     RUN_TEST(test_a_waveform_starts_on_the_wave_from_rest);
     RUN_TEST(test_a_waveform_ends_at_rest_where_it_started);
     RUN_TEST(test_a_waveform_that_starts_high_falls_first);
+    RUN_TEST(test_a_waveform_with_holds_and_skew_starts_on_the_wave_from_rest);
+    RUN_TEST(test_a_held_skewed_wave_starts_at_the_phase_of_its_trough);
+    RUN_TEST(test_the_setpoint_read_between_ticks_follows_the_trajectory);
+    RUN_TEST(test_the_setpoint_read_between_ticks_never_passes_a_stop);
     RUN_TEST(test_a_chirp_sweeps_its_frequency_and_ends_where_it_started);
     RUN_TEST(test_a_chirp_too_fast_at_its_end_is_refused);
     RUN_TEST(test_a_chirp_with_holds_is_refused);
@@ -3771,7 +4578,14 @@ int main(void)
     RUN_TEST(test_the_integral_does_not_turn_ramp_lag_into_overshoot);
     RUN_TEST(test_the_integral_nulls_a_steady_load_while_moving);
     RUN_TEST(test_the_integral_nulls_a_steady_load_while_holding);
-    RUN_TEST(test_the_parking_deadband_is_a_micron_of_any_encoder_scale);
+    RUN_TEST(test_the_default_in_position_window_is_a_micron_of_any_encoder_scale);
+    RUN_TEST(test_a_crawl_of_one_count_a_second_holds_its_speed);
+    RUN_TEST(test_an_overshoot_back_inside_within_the_settling_time_is_in_position);
+    RUN_TEST(test_staying_outside_past_the_settling_time_times_out);
+    RUN_TEST(test_the_settling_clock_restarts_each_time_the_axis_is_back_inside);
+    RUN_TEST(test_lag_while_the_trajectory_moves_is_not_judged_on_settling);
+    RUN_TEST(test_the_hold_before_any_move_is_not_judged_on_settling);
+    RUN_TEST(test_the_in_position_window_and_settling_time_come_from_the_profile);
     RUN_TEST(test_the_speed_tuning_is_the_same_speed_on_any_encoder_scale);
     RUN_TEST(test_a_gentle_ramp_on_a_coarse_encoder_is_still_a_ramp);
     RUN_TEST(test_a_move_parks_on_the_belt_encoder);

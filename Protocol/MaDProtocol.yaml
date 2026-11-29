@@ -8,7 +8,12 @@
 # check refuses to publish until a firmware release speaks its protocol.
 # 3: a NACK carries a reason byte ([0x55][0x00][CMD][REASON]).
 # 4: WaveformMove gains endFrequency (chirp).
-protocol_version: 4
+# 5: SampleProfile lengths and speed carry fractions of a millimetre
+#    (displacement in nm, speed in um/s, width and thickness in um), and
+#    test_move / test_waveform uploads start with their program position;
+#    MachineConfiguration gains servoInPositionWindow and servoSettlingTime,
+#    and FaultedReason gains FORCE_OVERLOAD and SERVO_SETTLING_TIMEOUT.
+protocol_version: 5
 
 nodes:
   - ui
@@ -60,9 +65,10 @@ enums:
       - SERVO_COMMUNICATION
       - FORCE_GAUGE_COMMUNICATION
       - SERVO_STALL
-      # Appended within the enum's four bits, so no protocol_version bump: the
-      # load cell past 120% of its rated capacity, in tension or compression.
+      # The load cell past 120% of its rated capacity, in tension or compression.
       - FORCE_OVERLOAD
+      # Appended, so every earlier reason keeps its value on the wire.
+      - SERVO_SETTLING_TIMEOUT
 
   RestrictedReason:
     description: "Motion restriction codes"
@@ -143,49 +149,58 @@ structs:
   Sample:
     encoding: packed
     description: "Live sample data sent periodically"
+    # POSITION_RANGE: positions are nanometres held in int32, so a field spans
+    # at most 2^31 codes (a 32-bit code would not decode back to int32 without
+    # overflow); +-1,000 mm is the widest whole range at 1 nm, twice the
+    # 500 mm travel the gantry is built for.
+    # FORCE_RANGE: forces are millinewtons held in int32, with the same 2^31
+    # bound: +-1,000,000 N. The force gauge reads at most 7.8 mV/V either side
+    # of its zero (ADS122U04 at gain 128, ratiometric), so a load cell of at
+    # least 0.5 mV/V reads at most ~31x its capacity: up to a 32 kN cell.
+    # Past either end a value is held at that end, never wrapped.
     fields:
       - name: machineForce
         type: int32
         unit: N
         scale: 1000        # struct stores mN; use set/get accessors for N
         raw_storage: true
-        min: -100
-        max: 100
+        min: -1000000     # see FORCE_RANGE below
+        max: 1000000
       - name: machinePosition
         type: int32
         unit: mm
         scale: 1000000     # struct stores NANOMETRES; one encoder count is 122 nm,
         raw_storage: true  # so micrometres were coarser than the sensor itself
-        min: -200
-        max: 200
+        min: -1000         # see POSITION_RANGE below
+        max: 1000
       - name: machineSetpoint
         type: int32
         unit: mm
         scale: 1000000     # struct stores NANOMETRES; one encoder count is 122 nm,
         raw_storage: true  # so micrometres were coarser than the sensor itself
-        min: -200
-        max: 200
+        min: -1000         # see POSITION_RANGE below
+        max: 1000
       - name: sampleForce
         type: int32
         unit: N
         scale: 1000        # struct stores mN; use set/get accessors for N
         raw_storage: true
-        min: -100
-        max: 100
+        min: -1000000     # see FORCE_RANGE below
+        max: 1000000
       - name: samplePosition
         type: int32
         unit: mm
         scale: 1000000     # struct stores NANOMETRES; one encoder count is 122 nm,
         raw_storage: true  # so micrometres were coarser than the sensor itself
-        min: -200
-        max: 200
+        min: -1000         # see POSITION_RANGE below
+        max: 1000
       - name: machineCommanded
         type: int32
         unit: mm
         scale: 1000000     # NANOMETRES: where the trajectory says the machine should be NOW
         raw_storage: true  # (machineSetpoint is where the move ENDS); position - this = following error
-        min: -200
-        max: 200
+        min: -1000         # see POSITION_RANGE below
+        max: 1000
 
   Move:
     encoding: packed
@@ -315,15 +330,15 @@ structs:
         unit: N
         scale: 1000        # stored as mN wire steps
         raw_storage: true
-        min: -100
-        max: 100
+        min: -1000000     # FORCE_RANGE, as Sample
+        max: 1000000
       - name: position
         type: int32
         unit: mm
         scale: 1000000     # struct stores NANOMETRES; one encoder count is 122 nm,
         raw_storage: true  # so micrometres were coarser than the sensor itself
-        min: -200
-        max: 200
+        min: -1000         # POSITION_RANGE, as Sample
+        max: 1000
       - name: time
         type: uint32
         unit: us
@@ -335,8 +350,8 @@ structs:
         unit: mm
         scale: 1000000     # struct stores NANOMETRES; one encoder count is 122 nm,
         raw_storage: true  # so micrometres were coarser than the sensor itself
-        min: -200
-        max: 200
+        min: -1000         # POSITION_RANGE, as Sample
+        max: 1000
 
   # ── Config structs (infrequent, byte-aligned) ──
 
@@ -417,7 +432,24 @@ structs:
         scale: 1
         min: 0
         max: 1
+      - name: servoInPositionWindow
+        type: int32        # a move is in position once the encoder is within
+        unit: um           # this of its target; the servo holds still inside it
+        scale: 1
+        min: 1
+        max: 1000
+      - name: servoSettlingTime
+        type: int32        # how long after the trajectory reaches its target the
+        unit: ms           # encoder may stay outside the window before it faults
+        scale: 1
+        min: 10
+        max: 5000
 
+  # The limits are whole numbers in the units the firmware works in, so a
+  # fractional limit reaches the machine as set (2.6 mm is 2,600,000 nm). Each
+  # field is a uint32, which sets the largest value it can hold: 4294.967295 mm
+  # of displacement, 4,294,967.295 N of force, and 4,294,967.295 mm or mm/s for
+  # the rest. MaD Control refuses a profile beyond them.
   SampleProfile:
     encoding: aligned
     description: "Sample profile — material test limits"
@@ -430,19 +462,23 @@ structs:
       - name: maxVelocity
         type: uint32
         unit: mm/s
-        scale: 1
+        scale: 1000       # um/s, as Move.f
+        raw_storage: true
       - name: maxDisplacement
         type: uint32
         unit: mm
-        scale: 1
+        scale: 1000000    # NANOMETRES: the unit of the measured position it is checked against
+        raw_storage: true
       - name: sampleWidth
         type: uint32
         unit: mm
-        scale: 1
+        scale: 1000       # um
+        raw_storage: true
       - name: sampleThickness
         type: uint32
         unit: mm
-        scale: 1
+        scale: 1000       # um
+        raw_storage: true
 
   FirmwareVersion:
     encoding: aligned
@@ -508,6 +544,10 @@ nack_reasons:
     description: "The test's data file is still being written. Try again once the test has finished saving."
   - name: SD_OPEN_FAILED
     description: "The program file could not be opened for writing on the SD card."
+  - name: PROFILE_INVALID
+    description: "The machine configuration is missing or unusable (a steps/mm of 0), so the machine will not move. Set it in Settings, write it and reboot."
+  - name: PROGRAM_GAP
+    description: "The upload starts past the end of the program so far. Send the program again from the first record the machine does not hold."
 
 # ============================================================
 # Messages — routing table with timing
@@ -583,19 +623,27 @@ messages:
     priority: high
     request: Move
 
+  # A test program is opened, then uploaded as records appended in program
+  # order: moves in batches (test_move) and each G123 waveform on its own
+  # (test_waveform). Every upload of records starts with its program position,
+  # a little-endian uint32: the index of its first record, counted from the
+  # open (a move and a waveform are one record each). The firmware appends only
+  # the records the program does not hold yet, so an upload sent again (its ACK
+  # was lost, or the SD queue filled part-way through it) adds nothing twice.
+  # An upload that starts past the end of the program is refused (PROGRAM_GAP).
   test_move:
     tx_node: ui
     command_id: 4
     priority: high
-    request: Move
-    note: "Empty payload opens gcode channel; packed moves are appended"
+    request: raw
+    note: "A batch of moves is 4 + 8n bytes (n >= 1): the program position of its first move, then n packed Moves. Any other non-empty payload opens a new program named by its bytes (MaD Control sends the 6-byte ASCII id). An empty payload is refused (BAD_SIZE)."
 
   test_waveform:
     tx_node: ui
     command_id: 8
     priority: high
-    request: WaveformMove
-    note: "Appends a G123 waveform record to the open gcode channel (interleave with test_move in program order)"
+    request: raw
+    note: "4 + 21 bytes: the program position of the waveform record, then one packed WaveformMove (a G123)"
 
   sample_profile_write:
     tx_node: ui
@@ -624,7 +672,9 @@ messages:
     response: StoredSample
 
   # The machine reboots: ACKed, then the firmware restarts once the ACK has
-  # left. NACKed while a test runs. The control port (the secondary serial)
+  # left and a machine configuration being saved is on the SD card. NACKed
+  # BUSY while a test starts, runs or ends, and while a program upload is
+  # under way (a part of it arrived within the last second). The control port (the secondary serial)
   # has no reset line, so this is how MaD Control applies a saved machine
   # configuration. A new message, so no protocol_version bump: firmware
   # from before it NACKs the request.

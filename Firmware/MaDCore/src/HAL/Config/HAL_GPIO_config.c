@@ -30,7 +30,6 @@ HAL_CONFIG_USED const HAL_GPIO_channelConfig_S HAL_GPIO_channelConfig[HAL_GPIO_C
     {HW_PIN_ENDSTOP_LOWER, false},
     {HW_PIN_ENDSTOP_DOOR, false},
     {HW_PIN_ESD_POWER, false},
-    {HW_PIN_CHARGE_PUMP, false},
 };
 /**********************************************************************
  * End of File

@@ -10,7 +10,9 @@
 #include "watchdog.h"
 #include "dev_cogManager.h"
 
+#if defined(MAD_DEBUG_LOG)
 int _stdio_debug_lock;
+#endif
 
 void mad_startupNVRAM(int dev_nvram_lock)
 {
@@ -31,14 +33,16 @@ void mad_startupNVRAM(int dev_nvram_lock)
 
 void mad_begin()
 {
-  // Create a lock for the debug output
+#if defined(MAD_DEBUG_LOG)
+  // The debug log's lock: every cog prints through it (IO_Debug.h).
   _stdio_debug_lock = HAL_lock_create();
   if (_stdio_debug_lock == -1)
   {
-    printf("WARNING NO LOCKS AVAILABLE!!!, EXITING PROGRAM\n");
+    (void)printf("WARNING NO LOCKS AVAILABLE!!!, EXITING PROGRAM\n");
     HAL_time_waitMs(1000);
     HAL_system_reboot();
   }
+#endif
 
   DEBUG_INFO("%s", "Starting MaD\n");
 

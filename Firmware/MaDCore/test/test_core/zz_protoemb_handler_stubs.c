@@ -26,15 +26,13 @@ ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_test_run(const ProtoEmb_Test
 ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWriteRaw_test_run(const uint8_t *payload, uint16_t payloadSize) { (void)payload; (void)payloadSize; return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
 ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_manual_move(const ProtoEmb_Move_t *in) { (void)in; return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
 ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWriteRaw_manual_move(const uint8_t *payload, uint16_t payloadSize) { (void)payload; (void)payloadSize; return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
-ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_test_move(const ProtoEmb_Move_t *in) { (void)in; return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
-ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWriteRaw_test_move(const uint8_t *payload, uint16_t payloadSize) { (void)payload; (void)payloadSize; return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
+ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_test_move(const uint8_t *payload, uint16_t payloadSize) { (void)payload; (void)payloadSize; return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
 ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_sample_profile_write(const ProtoEmb_SampleProfile_t *in) { (void)in; return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
 ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWriteRaw_sample_profile_write(const uint8_t *payload, uint16_t payloadSize) { (void)payload; (void)payloadSize; return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
 ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_gauge_length(void) { return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
 ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_gauge_force(void) { return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
 ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_reboot(void) { return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
-ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_test_waveform(const ProtoEmb_WaveformMove_t *in) { (void)in; return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
-ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWriteRaw_test_waveform(const uint8_t *payload, uint16_t payloadSize) { (void)payload; (void)payloadSize; return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
+ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_test_waveform(const uint8_t *payload, uint16_t payloadSize) { (void)payload; (void)payloadSize; return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
 
 /* onQuery: reject */
 ProtoEmb_RuntimeQueryDisposition_E ProtoEmb_onQuery_file_download(const uint8_t *payload, uint16_t payloadSize, uint8_t *outPayload, uint16_t *outSize) { (void)payload; (void)payloadSize; (void)outPayload; (void)outSize; return PROTOEMB_RUNTIME_QUERY_DISPOSITION_NACK; }

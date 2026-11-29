@@ -1,5 +1,5 @@
 //! `SIL/mad.toml`, the machine as it runs, stepped: the Edge carrier, the
-//! P2-EC32MB module in its socket with MaD's instruction-set simulator as
+//! P2-EC module in its socket with MaD's instruction-set simulator as
 //! its processor booting the firmware off the module's flash, the module's
 //! card, the DS2 add-on on the force cable, the machine on the carrier's
 //! connectors and a `host-serial` on the carrier's control port `J4`, where
@@ -9,14 +9,14 @@
 //! are made relative to a scratch directory holding the two images it
 //! names, laid out as `make flash-image` and `make sd-image` lay them out.
 //!
-//! What the board as drawn does, held as the plan's checks are (`NODES.md`
+//! What the board as built does, held as the plan's checks are (`NODES.md`
 //! §13, review item 1):
 //!
 //! - **The protocol over `J4`.** The firmware's MAIN channel is
-//!   `P30`/`P32` (`HW_pins.h`, `HW_PIN_MAIN_RX`/`TX`), which the isolator
+//!   `P53`/`P55` (`HW_pins.h`, `HW_PIN_MAIN_RX`/`TX`), which the isolator
 //!   `IC2` carries to and from `J4`. Once the firmware has booted off the
 //!   flash, the host's protocol requests cross `J4` and `IC2` to the chip's
-//!   own `P30`, and the firmware's answers on `P32` come back through `IC2`
+//!   own `P53`, and the firmware's answers on `P55` come back through `IC2`
 //!   to the host, framed as ProtoEmb frames them and decoded with MaD's
 //!   generated codec. A state
 //!   read in the firmware's first passes can answer a core fault while its
@@ -33,12 +33,13 @@
 //!   on `J17` carries current, which the file's own wires give it
 //!   (`mad.toml`, "The machine on the carrier's connectors").
 //! - **The drive.** `IC14`, the isolator between the processor and the
-//!   drive, has its secondary ground pins on `EN_GND` (the Edge carrier
-//!   v0.3 drawing, `netlists/mad_edge.net`). At rest `R39` holds the enable
-//!   pin `P6` low, so the drive's enable reads low, and `P5` follows the
-//!   drive's ready line. The firmware enables motion and jogs the carriage
+//!   drive, has its secondary ground pins on `EN_GND` (the rework of the
+//!   built board, `netlists/mad_edge.net`), so `P5` follows the drive's
+//!   ready line. Nothing on the board pulls the enable pin `P6`, so while
+//!   the chip runs its boot ROM, its pads released, `IC14` gives its open
+//!   input's default high and the drive's enable reads high. The firmware enables motion and jogs the carriage
 //!   as the app does, and the encoder comes to rest within the firmware's
-//!   parking deadband of each target. The firmware drives `P6` from its
+//!   In-Position Window of each target. The firmware drives `P6` from its
 //!   servo loop, active high: low at rest, high once motion is enabled, low
 //!   again once it is disabled. `IC14`'s `OUTC` carries it to the drive's
 //!   enable (`JP1` on its default pads 1-2), which is energized = enabled.
@@ -48,13 +49,13 @@
 //!   the encoder, whose pairs reach `P9` and `P10` through the line
 //!   receiver `U25` and the isolator `IC16`, `A` on `P9` and `B` on `P10` in
 //!   the encoder's own phase, each pair's `-` leg the opposite of its `+`
-//!   leg. The machine's real NPN open-collector encoder on the `+` legs,
-//!   with the jumpers that tie the `-` legs to `ENC_REF` closed, reads the
-//!   same on `P9` and `P10`: `R40` and `R41` pull a released output up.
+//!   leg. With the machine's real NPN open-collector encoder on the `+`
+//!   legs and the ground jumpers closed, `P9` and `P10` stay high and the
+//!   run names `U25`'s pairs (embsim `board/tests/edge_encoder_pairs.rs`).
 //!   The bench, the probes and the open collector's three changes are the
 //!   cases' own, added to the file as loaded; the file is unchanged.
-//! - **The firmware's limits.** A full-speed jog toward the upper travel
-//!   limit stops where its switch opens, a jog further that way moves
+//! - **The firmware's limits.** Once homed, a full-speed jog toward the upper
+//!   travel limit stops where its switch opens, a jog further that way moves
 //!   nothing, a jog away runs, and homing from the limit takes its reference
 //!   on a fresh approach to the switch. With a card whose machine profile
 //!   rates the load cell at 2 N, a jog into the sample faults at 120 % of
@@ -502,10 +503,11 @@ fn the_inputs_at_rest() {
     );
     expect!(
         "enable-unreached",
-        "the drive's enable input reads low, the level that disables the drive",
-        "the carrier's pull-down holds the processor's enable pin low while the chip runs its \
-         boot ROM, and the servo isolator IC14 carries that level to the drive with the enable \
-         jumper on its default pads"
+        "while the chip runs its boot ROM, the drive's enable input reads high, the level that \
+         enables the drive",
+        "the ROM leaves the processor's enable pin released, the carrier has no pull-down on \
+         it, and the servo isolator IC14 drives an open input's default high, which the enable \
+         jumper on its default pads puts on the drive's enable"
     );
     expect!(
         "ready-unread",
@@ -517,8 +519,7 @@ fn the_inputs_at_rest() {
         "receiver-over-range",
         "the run reports the line receiver U25's supply once, at 5 volts, above its \
          recommended 3.6 volts",
-        "the drawing's 5 volt AM26C32 has no model of its own, and the AM26LV32 model standing \
-         in for it is rated to 3.6 volts"
+        "the carrier feeds its low-voltage AM26LV32 from the servo side's 5 volt rail"
     );
     let Some((dir, _)) = images("at-rest") else {
         return;
@@ -557,7 +558,7 @@ fn the_inputs_at_rest() {
     );
     assert_eq!(
         level_of(rig.state(SC_ENA)),
-        Some(Level::Low),
+        Some(Level::High),
         "{:?}",
         rig.state(SC_ENA)
     );
@@ -609,7 +610,7 @@ const ANSWER_WAIT_NS: u64 = 600_000_000;
 /// The step the case hands the engine while it waits for an answer.
 const ANSWER_STEP_NS: u64 = 1_000_000;
 
-/// The firmware's MAIN channel rate (`HAL_serial_config.c`), on `P32`.
+/// The firmware's MAIN channel rate (`HAL_serial_config.c`), on `P55`.
 const MAIN_BAUD: f64 = 2_000_000.0;
 
 /// The host's end of the line: the PTY `host-serial` made, which the case
@@ -763,7 +764,7 @@ fn ask(rig: &mut Rig, host: &mut HostPort, command: u8, mut at: u64) -> (Vec<u8>
             at - first,
             host.received(),
             rig.summary("HOST"),
-            rig.summary_line("EC32.U100", " cogs running; ")
+            rig.summary_line("P2EC.U100", " cogs running; ")
         );
     }
 }
@@ -773,7 +774,7 @@ fn ask(rig: &mut Rig, host: &mut HostPort, command: u8, mut at: u64) -> (Vec<u8>
 fn step(rig: &mut Rig, at: &mut u64) {
     virtual_clock::wait_virtual_ns(ANSWER_STEP_NS);
     *at += ANSWER_STEP_NS;
-    if let Some(failure) = rig.failure("EC32.U100") {
+    if let Some(failure) = rig.failure("P2EC.U100") {
         panic!("the core failed at {at} ns: {failure}");
     }
 }
@@ -856,7 +857,7 @@ fn the_firmware_answers_the_host_on_the_control_port() {
     expect!(
         "version-answered",
         "the host receives a data frame answering the version read, its check byte intact",
-        "the firmware's protocol channel receives on P30 and transmits on P32, which the \
+        "the firmware's protocol channel receives on P53 and transmits on P55, which the \
          carrier's isolator carries to and from the control port"
     );
     expect!(
@@ -865,8 +866,8 @@ fn the_firmware_answers_the_host_on_the_control_port() {
          as text"
     );
     expect!(
-        "requests-reach-p30",
-        "the chip's own P30 falls once for every fall of every request the host sent"
+        "requests-reach-p53",
+        "the chip's own P53 falls once for every fall of every request the host sent"
     );
     expect!(
         "state-answered",
@@ -894,7 +895,7 @@ fn the_firmware_answers_the_host_on_the_control_port() {
     );
     expect!(
         "main-at-2m",
-        "the core's summary gives the rate the firmware programmed on P32, within 0.1 percent \
+        "the core's summary gives the rate the firmware programmed on P55, within 0.1 percent \
          of 2 000 000 baud"
     );
     let Some((dir, program)) = images("protocol") else {
@@ -905,7 +906,7 @@ fn the_firmware_answers_the_host_on_the_control_port() {
     project
         .set_component_option("HOST", "path", pty.to_str().expect("UTF-8"))
         .expect("the file has a HOST");
-    let mut rig = Rig::start(project, Bench::default().probe("P30", "EC32.J203.10"));
+    let mut rig = Rig::start(project, Bench::default().probe("P53", "P2EC.J203.61"));
     let mut host = HostPort::open(&pty);
 
     // Stage-1 streams the program; the host starts asking after it.
@@ -952,7 +953,7 @@ fn the_firmware_answers_the_host_on_the_control_port() {
         "the state after enabling motion: {enabled:?} at {enabled_at} ns"
     );
     let core: Vec<String> = rig
-        .reports("EC32.U100")
+        .reports("P2EC.U100")
         .flat_map(|report| report.summary())
         .collect();
     let _ = writeln!(
@@ -972,21 +973,21 @@ fn the_firmware_answers_the_host_on_the_control_port() {
         .map(|(_, request)| frame_falls(request))
         .sum();
     assert_eq!(
-        falls(&rig.seen("P30")),
+        falls(&rig.seen("P53")),
         falls_sent,
-        "the chip's P30 fell once for each fall of the host's {} requests",
+        "the chip's P53 fell once for each fall of the host's {} requests",
         host.sent.len()
     );
 
-    let core = rig.summary_line("EC32.U100", " cogs running; ");
+    let core = rig.summary_line("P2EC.U100", " cogs running; ");
     let baud: f64 = core
-        .split_once("P32 at ")
+        .split_once("P55 at ")
         .and_then(|(_, rest)| rest.split_once(" baud"))
         .and_then(|(baud, _)| baud.parse().ok())
-        .unwrap_or_else(|| panic!("the core transmitted on P32: {core}"));
+        .unwrap_or_else(|| panic!("the core transmitted on P55: {core}"));
     assert!(
         (baud - MAIN_BAUD).abs() / MAIN_BAUD < 0.001,
-        "P32 at {baud} baud: {core}"
+        "P55 at {baud} baud: {core}"
     );
     rig.finish();
 }
@@ -1005,9 +1006,9 @@ const BENCH_HIGH_V: f64 = 3.3;
 /// The module's card-edge fingers for the processor's enable, direction
 /// and step pins, `P6`, `P7` and `P8` (read: `netlists/mad_edge.net`, `J3`
 /// pins 34, 33 and 32; the module's `J203` lands on `J3` finger for finger).
-const P6_FINGER: &str = "EC32.J203.34";
-const P7_FINGER: &str = "EC32.J203.33";
-const P8_FINGER: &str = "EC32.J203.32";
+const P6_FINGER: &str = "P2EC.J203.34";
+const P7_FINGER: &str = "P2EC.J203.33";
+const P8_FINGER: &str = "P2EC.J203.32";
 
 /// The steps: the first rise 12.107 ms after the start, then one every
 /// 2 ms, each 100 µs high, every instant off the converter pump's 250 µs
@@ -1160,7 +1161,7 @@ fn level_of(state: Option<NetState>) -> Option<Level> {
 /// The chip stayed in reset the whole walk: the package's summary says the
 /// core is held, never started.
 fn assert_held_in_reset(rig: &mut Rig) {
-    let package = rig.summary_line("EC32.U100", "core \"mad-p2iss\": ");
+    let package = rig.summary_line("P2EC.U100", "core \"mad-p2iss\": ");
     assert!(package.contains(": held in reset"), "{package}");
 }
 
@@ -1223,8 +1224,8 @@ fn the_encoders_pairs_reach_p9_and_p10() {
         "pairs-wired",
         "at every count each pair's plus leg on the carrier's encoder connector carries its \
          channel's level and its minus leg the opposite level",
-        "the encoder drives both legs of each pair, and the jumpers that would tie the minus \
-         legs to the encoder reference are open"
+        "the encoder drives both legs of each pair, and the jumpers that would ground the minus \
+         legs are open"
     );
     expect!(
         "pairs-silent",
@@ -1268,13 +1269,13 @@ fn the_encoders_pairs_reach_p9_and_p10() {
 }
 
 #[test]
-fn the_machines_open_collector_encoder_reaches_p9_and_p10() {
+fn the_machines_open_collector_encoder_sticks_p9_and_p10_high() {
     behaviour!(Test {
         id: "mad-project.open-collector-encoder",
         covers: Some("SIL/mad.toml"),
-        given: "the machine's NPN open-collector encoder on the + legs, the - legs on the \
-                encoder reference, the chip in reset from the debug header, and eight forward \
-                steps to the drive",
+        given: "the machine's real NPN open-collector encoder on the encoder connector's + \
+                legs, ground jumpers closed, a debug-header bench source holding the chip in \
+                reset, and the drive given eight forward steps",
     });
     expect!(
         "one-count-a-step",
@@ -1283,13 +1284,17 @@ fn the_machines_open_collector_encoder_reaches_p9_and_p10() {
     );
     expect!(
         "stuck-high",
-        "at every count P9 carries the encoder's A channel and P10 its B channel",
-        "the carrier pulls each + leg up to its 5 volt servo rail and ties each - leg to half \
-         of it, so a released output reads high and a sinking one low"
+        "P9 and P10 read high at every count",
+        "the carrier has no pull-up on the + legs: a released output rests at the line \
+         receiver's own input bias, a valid high against the grounded - leg, and a sinking \
+         one leaves the pair no difference, which the AM26LV32 reads as its fail-safe high"
     );
     expect!(
         "pairs-reported",
-        "no pair of the line receiver is reported inside its band"
+        "the run reports the line receiver's A and B pairs (pins 2 and 1, pins 6 and 7) once \
+         each inside their band, outputs high",
+        "the AM26LV32's datasheet guarantees no level for a pair within 0.2 volts with a \
+         common-mode voltage applied"
     );
     let Some((dir, _)) = images("open-collector") else {
         return;
@@ -1328,16 +1333,20 @@ fn the_machines_open_collector_encoder_reaches_p9_and_p10() {
     assert_eq!(steps_commanded(&mut rig), 8, "{}", rig.summary("MACHINE"));
     assert_held_in_reset(&mut rig);
     for at in &read {
-        let (a, b) = channels(at.count);
         assert_eq!(
             (at.p9, at.p10),
-            (Some(a), Some(b)),
-            "P9 and P10 at count {}: {read:?}",
+            (Some(Level::High), Some(Level::High)),
+            "at count {}: {read:?}",
             at.count
         );
     }
     let findings = rig.finish();
-    assert!(u25_pairs_reported(&findings).is_empty(), "{findings:?}");
+    let pair = |pin: &str, inverting: &str| (pin.to_string(), inverting.to_string());
+    assert_eq!(
+        u25_pairs_reported(&findings),
+        [pair("2", "1"), pair("6", "7")],
+        "{findings:?}"
+    );
 }
 
 // ============================================================
@@ -1350,10 +1359,12 @@ const SC_ENA: &str = "EDGE./MaD_Edge_Sheet3/SC_ENA";
 /// Encoder counts, and drive steps, a millimetre: `mad-machine`'s scale.
 const COUNTS_PER_MM: i64 = mad_catalog::machine::STEPS_PER_MM as i64;
 
-/// The firmware's parking deadband: a commanded position counts as reached
-/// within this many encoder counts of it (`positionDeadband`,
+/// The firmware's In-Position Window on this machine: a commanded position
+/// counts as reached within this many encoder counts of it. The default
+/// profile's 1 um at 8192 counts/mm (`servoInPositionWindow`,
+/// `Firmware/MaDCore/src/DEV/Config/dev_nvram_config.c`; `inPositionWindow`,
 /// `Firmware/MaDCore/src/DEV/dev_servo.c`).
-const DEADBAND_COUNTS: i64 = 8;
+const IN_POSITION_WINDOW_COUNTS: i64 = 8;
 
 /// The jogs, in micrometres, as the app sends them (`manualMove`,
 /// `Software/Control/src/device/DeviceSession.worker.ts`: incremental
@@ -1484,14 +1495,14 @@ fn the_firmware_jogs_the_carriage() {
     );
     expect!(
         "jog-forward",
-        "the forward jog brings the encoder to rest within the firmware's 8-count parking \
-         deadband of the position it commanded",
+        "the forward jog brings the encoder to rest within the firmware's 8-count \
+         In-Position Window of the position it commanded",
         "the step and direction lines reach the drive through the isolator and the line \
          driver, and the firmware closes its loop on the encoder"
     );
     expect!(
         "jog-back",
-        "the jog back brings the encoder to rest within the same deadband of the position it \
+        "the jog back brings the encoder to rest within the same window of the position it \
          commanded, 0.25 mm forward of the start"
     );
     expect!(
@@ -1578,12 +1589,12 @@ fn the_firmware_jogs_the_carriage() {
     let to_counts = |um: i32| i64::from(um) * COUNTS_PER_MM / 1_000;
     let forward_target = start + to_counts(JOG_FORWARD_UM);
     assert!(
-        (forward - forward_target).abs() <= DEADBAND_COUNTS,
+        (forward - forward_target).abs() <= IN_POSITION_WINDOW_COUNTS,
         "the forward jog came to rest at {forward}, against {forward_target}"
     );
     let back_target = forward_target + to_counts(JOG_BACK_UM);
     assert!(
-        (back - back_target).abs() <= DEADBAND_COUNTS,
+        (back - back_target).abs() <= IN_POSITION_WINDOW_COUNTS,
         "the jog back came to rest at {back}, against {back_target}"
     );
     assert!(
@@ -1675,8 +1686,11 @@ fn counts(mm: f64) -> i64 {
 }
 
 /// The jog onto the upper travel limit: 15 mm toward it at the profile's
-/// full 50 mm/s, from the carriage's start 10 mm short of the switch
-/// (`UPPER_MM`), so the carriage is still at speed when the switch opens.
+/// full 50 mm/s, from where homing leaves the carriage, 5 mm short of the
+/// switch, so the carriage is at full speed when the switch opens (2.1 mm to
+/// reach it at 600 mm/s²). It ends at 15 mm on the homed axis, inside the
+/// travel: before homing the travel ends at the position the machine powered
+/// up at, 10 mm short of the switch, and the firmware refuses a jog past it.
 const ONTO_THE_LIMIT_UM: i32 = -15_000;
 const FULL_SPEED_UM_S: i32 = 50_000;
 
@@ -1708,14 +1722,57 @@ const HOMING_WAIT_NS: u64 = 8_000_000_000;
 /// overrun as well, over 3 mm.
 const HOMED_WITHIN_MM: f64 = 0.8;
 
+/// Home the machine: the position the firmware reports with the carriage at
+/// rest where homing leaves it, and the instant that was read.
+fn home(rig: &mut Rig, host: &mut HostPort, at: u64) -> (i32, u64) {
+    let command = protocol::Move {
+        g: protocol::GCode::Home,
+        x: 0,
+        f: 0,
+        p: 0,
+    };
+    let (acknowledged, mut at) = write(
+        rig,
+        host,
+        protocol::MSG_WRITE_MANUAL_MOVE,
+        &command.encode(),
+        at,
+    );
+    assert!(acknowledged, "the firmware refused {command:?} at {at} ns");
+    let homing_from = at;
+    let homed_nm = ((JAW_OFFSET_MM + HOMING_OFFSET_MM) * 1e6) as i32;
+    let (mut count, mut since) = (rig.encoder_count(), at);
+    let reported = loop {
+        let (sample, read_at) = read_sample(rig, host, at);
+        at = read_at;
+        let now = rig.encoder_count();
+        if now != count {
+            (count, since) = (now, at);
+        }
+        if (sample.machine_position - homed_nm).abs() < 50_000 && at - since >= REST_NS {
+            break sample.machine_position;
+        }
+        assert!(
+            at - homing_from < HOMING_WAIT_NS,
+            "homing had not finished {} ns after it was asked for: the firmware reports \
+             {} nm; {}",
+            at - homing_from,
+            sample.machine_position,
+            rig.summary("MACHINE")
+        );
+        step_until(rig, &mut at, read_at + 10_000_000);
+    };
+    (reported, at)
+}
+
 #[test]
 fn the_firmware_holds_the_carriage_to_the_upper_travel_limit_and_homes_off_it() {
     behaviour!(Test {
         id: "mad-project.upper-travel-limit",
         covers: Some("SIL/mad.toml"),
-        given: "the machine's project file, motion enabled; a host jogs 15 mm at 50 mm/s \
-                toward the upper travel limit 10 mm away, then 1 mm further, 1 mm back, and \
-                homes",
+        given: "the machine's project file, homed, motion enabled; a host jogs 15 mm at \
+                50 mm/s toward the upper travel limit 5 mm away, then 1 mm further, 1 mm back, \
+                and homes again",
     });
     expect!(
         "stops-at-the-limit",
@@ -1754,55 +1811,20 @@ fn the_firmware_holds_the_carriage_to_the_upper_travel_limit_and_homes_off_it() 
     };
     let switch = counts(mad_catalog::machine::UPPER_MM);
 
+    let (_, homed_at) = home(&mut rig, &mut host, enabled_at);
     let (stopped, stopped_at) = jog_at(
         &mut rig,
         &mut host,
         ONTO_THE_LIMIT_UM,
         FULL_SPEED_UM_S,
         JOG_WAIT_NS,
-        enabled_at,
+        homed_at,
     );
     let (at_limit, at_limit_at) = read_state(&mut rig, &mut host, stopped_at);
     let (further, further_at) = jog(&mut rig, &mut host, -1_000, at_limit_at);
     let (away, away_at) = jog(&mut rig, &mut host, 1_000, further_at);
 
-    let home = protocol::Move {
-        g: protocol::GCode::Home,
-        x: 0,
-        f: 0,
-        p: 0,
-    };
-    let (acknowledged, mut at) = write(
-        &mut rig,
-        &mut host,
-        protocol::MSG_WRITE_MANUAL_MOVE,
-        &home.encode(),
-        away_at,
-    );
-    assert!(acknowledged, "the firmware refused {home:?} at {at} ns");
-    let homing_from = at;
-    let homed_nm = ((JAW_OFFSET_MM + HOMING_OFFSET_MM) * 1e6) as i32;
-    let (mut count, mut since) = (rig.encoder_count(), at);
-    let reported = loop {
-        let (sample, read_at) = read_sample(&mut rig, &mut host, at);
-        at = read_at;
-        let now = rig.encoder_count();
-        if now != count {
-            (count, since) = (now, at);
-        }
-        if (sample.machine_position - homed_nm).abs() < 50_000 && at - since >= REST_NS {
-            break sample.machine_position;
-        }
-        assert!(
-            at - homing_from < HOMING_WAIT_NS,
-            "homing had not finished {} ns after it was asked for: the firmware reports \
-             {} nm; {}",
-            at - homing_from,
-            sample.machine_position,
-            rig.summary("MACHINE")
-        );
-        step_until(&mut rig, &mut at, read_at + 10_000_000);
-    };
+    let (reported, at) = home(&mut rig, &mut host, away_at);
     let homed = rig.encoder_count();
     let (after, after_at) = read_state(&mut rig, &mut host, at);
     let _ = writeln!(
@@ -1826,11 +1848,11 @@ fn the_firmware_holds_the_carriage_to_the_upper_travel_limit_and_homes_off_it() 
         "the state at the limit: {at_limit:?}"
     );
     assert!(
-        (further - stopped).abs() <= DEADBAND_COUNTS,
+        (further - stopped).abs() <= IN_POSITION_WINDOW_COUNTS,
         "the jog further toward the limit moved the carriage from {stopped} to {further}"
     );
     assert!(
-        (away - (further + counts(1.0))).abs() <= 3 * DEADBAND_COUNTS,
+        (away - (further + counts(1.0))).abs() <= 3 * IN_POSITION_WINDOW_COUNTS,
         "the jog away came to rest at {away}, from {further}"
     );
     let expected = switch + counts(HOMING_OFFSET_MM);
@@ -1850,7 +1872,7 @@ const FAILSAFE_CAPACITY_MN: i32 = 100_000;
 
 /// A machine profile as the firmware keeps it on the card (`profile.bin`,
 /// the raw `MachineProfile` of `dev_nvram_machineProfile.h`: 20 bytes of
-/// name, then 16 little-endian 32-bit integers): the failsafe profile of
+/// name, then 18 little-endian 32-bit integers): the failsafe profile of
 /// `dev_nvram_config.c` with the encoder's and the drive's scales as given,
 /// and the load cell's capacity and its rated output at that capacity both
 /// scaled to `capacity_mn`: the same cell, so the force reads true, rated
@@ -1878,6 +1900,8 @@ fn profile(encoder_per_mm: i32, drive_per_mm: i32, capacity_mn: i32) -> Vec<u8> 
         8_000,          // servoKp
         0,              // servoKi
         0,              // servoEnableActiveLow
+        1,              // servoInPositionWindow, µm
+        1_000,          // servoSettlingTime, ms
     ] {
         record.extend_from_slice(&i32::to_le_bytes(field));
     }
@@ -2121,9 +2145,9 @@ const BELT_COUNTS_PER_MM: i32 = 60;
 /// encoder's, so the firmware pulses the drive by their ratio.
 const BELT_STEPS_PER_MM: i32 = 160;
 
-/// The firmware's parking deadband at 60 counts a millimetre: 1 µm is less
+/// The firmware's in-position window at 60 counts a millimetre: 1 µm is less
 /// than a count, so its two-count floor (`dev_servo.c`).
-const BELT_DEADBAND_COUNTS: i64 = 2;
+const BELT_WINDOW_COUNTS: i64 = 2;
 
 /// The jogs: 10 mm forward and 5 mm back at the jog test's 5 mm/s, each at
 /// rest within 5 s. At rest is one count held for 300 ms, not the fine
@@ -2204,13 +2228,13 @@ fn the_firmware_jogs_the_carriage_on_the_belts_encoder() {
     let per_mm = i64::from(BELT_COUNTS_PER_MM);
     let forward_target = start + i64::from(BELT_JOG_FORWARD_UM) * per_mm / 1_000;
     assert!(
-        (legs[0] - forward_target).abs() <= BELT_DEADBAND_COUNTS,
+        (legs[0] - forward_target).abs() <= BELT_WINDOW_COUNTS,
         "the forward jog came to rest at {}, against {forward_target}",
         legs[0]
     );
     let back_target = legs[0] + i64::from(BELT_JOG_BACK_UM) * per_mm / 1_000;
     assert!(
-        (legs[1] - back_target).abs() <= BELT_DEADBAND_COUNTS,
+        (legs[1] - back_target).abs() <= BELT_WINDOW_COUNTS,
         "the jog back came to rest at {}, against {back_target}",
         legs[1]
     );

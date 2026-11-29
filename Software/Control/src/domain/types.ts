@@ -40,6 +40,7 @@ export enum FaultedReason {
   FORCE_GAUGE_COMMUNICATION,
   SERVO_STALL,
   FORCE_OVERLOAD,
+  SERVO_SETTLING_TIMEOUT,
   /* Domain-only, past the end of the wire enum: the app sets this when the
    * user disables the machine, and the firmware never sends it. It therefore
    * has to stay LAST -- a new wire variant takes the next ordinal, and if
@@ -91,6 +92,12 @@ export interface MachineConfiguration {
    *  (high) enables, the DMM DYN4's default; true = energized disables, as
    *  on most stepper drivers. A property of the drive, not the board. */
   'Drive Enable Active Low': boolean;
+  /** How close the axis must be to its target to count as arrived; the servo
+   *  holds still inside it (whole micrometres, at least two encoder counts). */
+  'In-Position Window (um)': number;
+  /** How long the axis may take to come inside the window once a move's
+   *  trajectory has reached its target; longer faults the machine. */
+  'Settling Time (ms)': number;
 }
 
 export interface FirmwareVersion {
