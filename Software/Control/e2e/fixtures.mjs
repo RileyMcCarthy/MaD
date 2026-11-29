@@ -1436,8 +1436,11 @@ export function installFakeBootRom(options = 1) {
   Object.defineProperty(navigator, 'serial', {
     configurable: true,
     value: {
+      // The chooser hands back the control port when there is one (what
+      // Connect asks for), or the programming port once a test sets
+      // `__bootRom.request = 'programming'` (the operator picking J1).
       async requestPort() {
-        return control ?? port;
+        return state.request === 'programming' ? port : (control ?? port);
       },
       async getPorts() {
         if (getPortsFails) throw new DOMException('denied', 'SecurityError');

@@ -4058,7 +4058,7 @@ const scenarios = [
   },
   {
     id: 'COMPAT-update-loop',
-    name: 'Firmware compat (fake board): no-answer banner → local file chosen → Install recommended firmware → checksum checked → flashed → reconnected → ok',
+    name: 'Firmware compat (fake board): no-answer banner → disconnect → J1 chosen → local file chosen → Install recommended firmware → checksum checked → flashed → connected again → ok',
     async run() {
       const { protocol } = protocolFacts();
       const IMAGE = Buffer.from(Array.from({ length: 3000 }, (_, i) => (i * 13 + 5) & 0xff));
@@ -4094,6 +4094,26 @@ const scenarios = [
         const install = page.getByTestId('install-recommended');
         await install.filter({ hasText: 'Install recommended firmware (0.15)' }).waitFor({ timeout: DEVICE_WAIT_MS });
 
+        // A port that never answered may be J1 (a production image prints
+        // nothing there), so nothing is flashed while the session holds it:
+        // the page says to disconnect first.
+        await page.getByTestId('flash-target').filter({ hasText: /may be the programming port: disconnect/ })
+          .waitFor({ timeout: DEVICE_WAIT_MS });
+        assert(await install.isDisabled(), 'Install recommended firmware is offered while the session holds a port that never answered');
+        await page.goto(`${APP_URL_HOST}#/connect`);
+        await press(page.getByRole('button', { name: 'Disconnect' }));
+        await page.locator('.dot.connected').waitFor({ state: 'detached', timeout: DEVICE_WAIT_MS });
+        await page.goto(`${APP_URL_HOST}#/firmware`);
+        // Neither port has shown itself to be the control port, so the page
+        // asks which one is J1, and the operator picks it.
+        await page.getByTestId('flash-target').filter({ hasText: /choose which one is the programming port/ })
+          .waitFor({ timeout: DEVICE_WAIT_MS });
+        await page.evaluate(() => {
+          window.__bootRom.request = 'programming';
+        });
+        await press(page.getByTestId('choose-flash-port'));
+        await install.filter({ hasText: 'Install recommended firmware (0.15)' }).waitFor({ timeout: DEVICE_WAIT_MS });
+
         // A local file is chosen first: Install recommended must still flash the
         // release, name it in the prompt, and drop the file choice.
         const prompts = [];
@@ -4112,7 +4132,10 @@ const scenarios = [
         await page.getByTestId('flash-status').filter({ hasText: /does not match its release checksum/ })
           .waitFor({ timeout: 30_000 });
         assert((await page.evaluate(() => window.__bootRom.reset)) === 0, 'the board was reset for an image that failed its checksum');
-        assert((await page.locator('.dot.connected').count()) === 1, 'the session was dropped for an image that failed its checksum');
+        assert(
+          (await page.evaluate(() => window.__bootRom.opens.programming)) === 0,
+          'the programming port was opened for an image that failed its checksum',
+        );
         assert(
           prompts.length === 1
             && prompts[0].includes('MaD-Firmware-0.15.bin (firmware-v0.15)')
@@ -4125,7 +4148,11 @@ const scenarios = [
         // The right image: flashed, the board boots it, the app reconnects and asks again.
         served = Buffer.from(IMAGE);
         await press(install);
-        await page.getByTestId('flash-status').filter({ hasText: /Wrote .* bytes to flash/ }).waitFor({ timeout: 60_000 });
+        // With no session the app cannot ask the board what it now runs, so it
+        // says the bytes were sent and to connect to check.
+        await page.getByTestId('flash-status')
+          .filter({ hasText: /Sent .* bytes to the board's flash loader\. Connect on the Connect page to check/ })
+          .waitFor({ timeout: 60_000 });
         const rom = await page.evaluate(() => ({
           reset: window.__bootRom.reset,
           finished: window.__bootRom.finished,
@@ -4141,16 +4168,22 @@ const scenarios = [
           fetched.every((f) => f === 'manifest.json' || f === 'MaD-Firmware-0.15.bin'),
           `the app fetched ${JSON.stringify(fetched)}; the release for another protocol must not be downloaded`,
         );
-        await page.locator('.dot.connected').waitFor({ timeout: DEVICE_WAIT_MS });
+        // The flash ran with no session, so the operator connects again,
+        // picking the control port this time.
+        await page.evaluate(() => {
+          window.__bootRom.request = 'control';
+        });
+        await connectFakeBoard(page);
+        await page.goto(`${APP_URL_HOST}#/firmware`);
         await compatBanner(page).waitFor({ state: 'detached', timeout: DEVICE_WAIT_MS });
         await page.getByTestId('fw-version').filter({ hasText: '0.15' }).waitFor({ timeout: DEVICE_WAIT_MS });
         await page.getByTestId('fw-protocol').filter({ hasText: `${protocol} · this app speaks ${protocol}` })
           .waitFor({ timeout: DEVICE_WAIT_MS });
-        // Flashed through the programming port, reconnected through the
+        // Flashed through the programming port, connected again through the
         // control port: the programming port was opened for the flash only.
         const opens = await page.evaluate(() => window.__bootRom.opens);
         assert(opens.programming === 1, `the programming port was opened ${opens.programming} times; once, for the flash`);
-        assert(opens.control === 2, `the control port was opened ${opens.control} times; expected the connect and the reconnect`);
+        assert(opens.control === 2, `the control port was opened ${opens.control} times; expected the connect before the flash and the one after`);
         // Motion works on the new firmware, in the same page: no reload.
         await page.goto(`${APP_URL_HOST}#/control`);
         await press(page.getByRole('button', { name: 'Enable motion' }));
