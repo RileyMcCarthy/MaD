@@ -30,7 +30,8 @@ Per-language coding standards (grounded in this codebase, with the exact lint/ch
 
 ### Firmware (from `Firmware/MaDCore/`)
 ```bash
-pio run -e MaD                  # The firmware: one build, for the machine, the bench and the SIL (`make p2image`)
+pio run -e MaD                  # The production build (what ships and what the bench runs): no debug output, nothing on J1
+pio run -e MaD_debug            # The same firmware with the DEBUG_* log on J1 (P62) at 230400 (MAD_DEBUG_LOG)
 pio run -e MaD -t upload        # Upload to board (over J1, the programming port)
 pio test -e native_test         # Run Unity unit tests (native_test_noasan on macOS)
 pio check -e MaD --fail-on-defect=medium --fail-on-defect=high  # MISRA/cppcheck (low disabled)
@@ -52,7 +53,7 @@ npm run e2e            # node e2e/run-all.mjs — drives the SIL emulator (fakes
 
 ### SIL Testing (from `SIL/`)
 ```bash
-make p2image      # the P2 image (pio env MaD): the project files' flash, the mad-catalog/p2core/p2iss suites'
+make p2image      # the P2 images, MaD (the project files' flash, most ISS cases) and MaD_debug (the cases that read the P62 log)
 make protocol     # Regenerate the Rust codec into ../Protocol/rust/src/generated
 make emulator     # protocol, then cargo build workspace
 make test         # emulator + the image, then `cargo test`
@@ -118,21 +119,21 @@ Frontend-only browser PWA — the browser talks straight to the Propeller 2 over
 ### SIL Emulator Architecture
 Rust **Cargo workspace** under `SIL/` (see `SIL/Cargo.toml`; members are the MaD-side crates — `mad-catalog`, `mad-runner`, `models`, `p2core`, `p2iss`, and `protocol` (an out-of-tree member living at `Protocol/rust/`, next to its schema). The `embsim/*` crates below live in the `SIL/embsim` submodule, which is its own workspace, and are consumed as path deps):
 
-- **The project files** (`SIL/mad.toml`, `mad-cosim.toml`, `mad-hard-stop-cosim.toml` (`mad-cosim.toml` plus a hard stop, for SERVO-stall), `mad-serial-boot.toml`, `mad-serial-boot-cosim.toml`, `mad-reflash-cosim.toml` (`mad-cosim.toml` with the host on `J1` and the Prop Plug's reset on `J1.3`, for FW1 and COMPAT-reflash, `make e2e-reflash`), and the playgrounds `mad-playground.toml`, `mad-serial-boot-playground.toml`) — the machine as embsim projects: the Edge carrier as drawn (v0.3, `mad-catalog/netlists/mad_edge.net`), the P2-EC32MB module with the ISS as its core booting the firmware (pio env `MaD`) off its flash, the DS2 add-on, the machine, and one host: on the control port `J4` (through the isolator `IC2` to P30/P32) in the flash-boot files, on the programming port, the debug header `J1`, in the serial-boot files and the reflash file. `embsim run` hands them to `mad-runner`; `mad-catalog/tests/projects.rs` holds them to one another. The e2e suite runs on `mad-cosim.toml` (the host's Chrome on the board's clock, `make e2e`); the scenarios that move the carriage run there too (`make e2e-motion`), since the drawing grounds `IC14`'s drive side (MaD #299). FW-ISS runs on `mad-serial-boot-cosim.toml` (`make e2e-rom`). The playgrounds are headed copies of `mad-cosim.toml` and of the serial boot's.
+- **The project files** (`SIL/mad.toml`, `mad-cosim.toml`, `mad-hard-stop-cosim.toml` (`mad-cosim.toml` plus a hard stop, for SERVO-stall), `mad-serial-boot.toml`, `mad-serial-boot-cosim.toml`, `mad-reflash-cosim.toml` (`mad-cosim.toml` with the host on `J1` and the Prop Plug's reset on `J1.3`, for FW1 and COMPAT-reflash, `make e2e-reflash`), and the playgrounds `mad-playground.toml`, `mad-serial-boot-playground.toml`) — the machine as embsim projects: the Edge carrier PCBA as built (the 2023 fab with its `IC14` ground rework, `mad-catalog/netlists/mad_edge.net`; never a drawing in progress), the module fitted in its socket, a plain P2-EC (embsim's `p2-ec`), with the ISS as its core booting the firmware (pio env `MaD`; the reflash file the debug build `MaD_debug`, whose boot line on `J1` FW1 reads) off its flash, the DS2 add-on, the machine, and one host: on the control port `J4` (through the isolator `IC2` to P53/P55) in the flash-boot files, on the programming port, the debug header `J1`, in the serial-boot files and the reflash file. `embsim run` hands them to `mad-runner`; `mad-catalog/tests/projects.rs` holds them to one another. The e2e suite runs on `mad-cosim.toml` (the host's Chrome on the board's clock, `make e2e`); the scenarios that move the carriage run there too (`make e2e-motion`), since the built board's `IC14` drive side is grounded (MaD #299). FW-ISS runs on `mad-serial-boot-cosim.toml` (`make e2e-rom`). The playgrounds are headed copies of `mad-cosim.toml` and of the serial boot's.
 - **`mad-catalog/`** — MaD's kinds (`mad-edge`, `mad-ds2`, `mad-p2iss`, `mad-machine`) and the project files' tests; **`mad-runner/`** — the embsim command over them.
 - **`p2core/`** — the Propeller 2 instruction-set simulator (ISS); **`p2iss/`** — the ISS as an embsim component, in the P2 package the project files' module holds (`mad-p2iss`).
 - **`embsim/cdp`** — `chrome-cdp`: the host's Chrome on a host's serial pins, metered over DevTools, its Web Serial a shim on the line.
 - **`embsim/core`** — PTY, timing, shared plumbing.
 - **`embsim/board`** — the board engine: nets, netlists, and the one interface between a part and the board (`PinDecl` with its role and thresholds, `Drive`, `Sense`).
 - **`protocol`** (at `Protocol/rust/`, next to the schema) — **generated** Rust codec under `src/generated/` (do not hand-edit; `make protocol`). Imported by nothing; exists so the generated code + roundtrip tests stay compiled in `cargo test`.
-- **`embsim/boards`** — the P2-EC32MB module from its vendor netlist, and the P2 package a CPU core sits in.
+- **`embsim/boards`** — the P2 Edge modules (the P2-EC the machine fits, and the P2-EC32MB) from their vendor netlists, and the P2 package a CPU core sits in.
 - **`embsim/models`** — part and machine models (flash, SD card, ADS122U04, stepper, encoder, switches, rails).
 - **`embsim/tools/*`** — trace viewer, memory inspect, UI shell helpers.
 
 End-to-end coverage lives with the app it exercises: `Software/Control/e2e/` drives the shipped app against the project's board (`SIL/scripts/board-route.sh`).
 
 ### Communication Protocol
-Firmware ↔ UI communicates over serial (2,000,000 baud on hardware) using the generated protocol from `Protocol/MaDProtocol.yaml`. Two ports, two roles: the protocol runs on the **control port**, the secondary serial P30/P32 (the Edge carrier's J4 through isolator IC2; an FTDI adapter on a P2-EVAL bench), which never resets the chip. **J1** (P62/P63, the Prop Plug / P2-EVAL USB) is the **programming port** only — its adapter's DTR resets the P2 — and carries the debug log. MaD Control connects on the control port and flashes on J1; it reboots the machine with the protocol's `reboot` command. Motion profiles become G-code (`G0`, `G1`, `G4`, `G28`, `G90`, `G91`, `G122`, `G123`) and are streamed line-by-line.
+Firmware ↔ UI communicates over serial (2,000,000 baud on hardware) using the generated protocol from `Protocol/MaDProtocol.yaml`. Two ports, two roles: the protocol runs on the **control port**, P53 (RX) / P55 (TX) (the Edge carrier's J4 through isolator IC2; an FTDI adapter on a P2-EVAL bench), which never resets the chip. The Edge carrier takes a plain P2-EC module: the P2-EC32MB's PSRAM uses P40–P57. **J1** (P62/P63, the Prop Plug / P2-EVAL USB) is the **programming port** only — its adapter's DTR resets the P2. The production build (`MaD`) prints nothing there; the debug build (`MaD_debug`) carries its debug log on it. MaD Control connects on the control port and flashes on J1; it reboots the machine with the protocol's `reboot` command. Motion profiles become G-code (`G0`, `G1`, `G4`, `G28`, `G90`, `G91`, `G122`, `G123`) and are streamed line-by-line.
 
 ## Firmware Naming & File Conventions
 

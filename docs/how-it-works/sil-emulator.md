@@ -11,8 +11,8 @@ the virtual serial port exactly as it would to a real board.
 One system runs it:
 
 - **The machine's project files** (`SIL/mad.toml` and the others, under
-  `embsim run`): the Edge carrier and the P2-EC32MB module from their
-  netlists, the ISS as the module's processor booting the firmware image
+  `embsim run`): the Edge carrier as built and the P2-EC module fitted in
+  its socket, from their netlists, the ISS as the module's processor booting the firmware image
   (`pio run -e MaD`) off the module's flash, the DS2 add-on and the
   machine on the carrier's connectors, the host on the carrier's control port
   `J4` (or, on the serial-boot files that flash it, the debug header `J1`). The e2e suite runs here (`make e2e`, on `mad-cosim.toml`); so do the
@@ -83,7 +83,7 @@ through the carrier's netlist (`mad-catalog/netlists/mad_edge.net`).
 ## The virtual serial port
 
 The host end sits on the protocol nets at 2,000,000 baud 8N1: on the project,
-the carrier's control port `J4`, through the isolator `IC2` to `P30`/`P32`,
+the carrier's control port `J4`, through the isolator `IC2` to `P53`/`P55`,
 as on the machine (the serial-boot files and the reflash file put it on the
 debug header `J1`, `P63`/`P62`, where the Prop Plug sits, to flash). It is
 one of two components:
@@ -94,8 +94,8 @@ one of two components:
   (USB `0403:6001` on `J4`, `0403:6015` on `J1`), by Chrome's own
   rules; every page and dedicated worker lives the board's time, a 1 ms
   quantum at a time over DevTools, so the app's 2 s response timeout is 2 s
-  of the board's time. Its rail pins are wired to a 3.3 V rail and the
-  board's ground.
+  of the board's time. Its rail pins are wired to the adapter's rail (5 V on
+  `J4`, 3.3 V on `J1`) and the board's ground.
 - **A PTY** (`host-serial`: `mad.toml`'s `HOST`, `embsim run mad.toml --pty
   PATH`; `make playground-pty`, `embsim run mad.toml --pty /tmp/tty.iss`),
   for a serial console or a program. A browser behind it (the WS↔PTY

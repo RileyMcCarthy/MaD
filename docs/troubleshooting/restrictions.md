@@ -10,8 +10,13 @@ What a restriction does:
 - **It does not switch motion off.** The carriage can still be moved, so a
   sample is never left stranded under load.
 - **It caps the speed** of every move at **Restricted Velocity** from the
-  [machine configuration](../user-guide/machine-configuration.md), including
-  one already under way.
+  [machine configuration](../user-guide/machine-configuration.md): jogs, test
+  moves, **Home** and waveforms, including one already under way, which slows
+  to the cap at once. A waveform that would need more speed than the cap is
+  refused while the restriction lasts; one already running is held to the cap
+  and catches up with its program once it ends. A move started or queued
+  while the machine is restricted keeps the cap to its end, even if the
+  restriction clears first.
 - **An end stop also stops travel toward it.** A move heading into an active
   end stop is stopped, and further moves that way are refused, in a jog and in
   a test. A move away from it runs. A waveform does not start on an end stop.

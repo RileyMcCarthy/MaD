@@ -106,6 +106,23 @@ inputs; the drive isn't acting on it.
 The app sent the jog and the machine refused it. Usually motion isn't enabled
 (a fault just appeared, or STOP was pressed), or the machine is busy with a
 test. Check the State badges.
+**Home was rejected** and **Enable motion was rejected** read the same way;
+the machine refuses to enable motion only while it has a
+[fault](faults.md).
+
+## "… got no answer from the machine"
+
+The app sent the command and no answer came back, so it doesn't know whether
+the machine carried it out. Watch the State badges and the readouts for what
+the machine is actually doing, and see
+[Connection problems](connection.md) if it keeps happening.
+
+If the toast names `PROFILE_INVALID`, the machine configuration it read when it
+started is missing or has an **Encoder** or **Servo** steps/mm of 0, so it
+refuses every jog and every test. It also said so when it connected
+(*Machine profile is missing or invalid*). Set both in the
+[machine configuration](../user-guide/machine-configuration.md), **Write to
+device**, then **Reboot now**.
 
 ## "Enter a valid jog distance and a speed greater than 0"
 

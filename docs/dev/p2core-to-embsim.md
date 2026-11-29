@@ -16,13 +16,15 @@ silicon. This is the promotion step the P4 entry in
 Scoped 2026-09-18 against `feat/iss-rom-serial-flash` (uncommitted WIP included)
 and embsim `origin/main` at `21a25d5`. Revised 2026-09-19: embsim receives P2
 ISS items only, and flashing gets its own embsim test. Revised again the same
-day: board ownership, the P2-EC32MB module goes to embsim, MaD's boards come
-home. Since MaD #298 (2026-11) the `p2iss` tests named below that ran
+day: board ownership, the P2 Edge modules go to embsim, MaD's boards come
+home. MaD's machine fits the plain P2-EC, embsim's `p2-ec` board kind, which
+the project files seat; the P2-EC32MB is the module this plan was scoped
+against. Since MaD #298 (2026-11) the `p2iss` tests named below that ran
 `P2Iss` on bare nets (`rom_boot_net`, `rom_serial_net`, `level_pins`,
 `protocol_on_levels`, `pty_protocol`, `sd_mount`, `sd_node`), and the
 `flashnode` they used, are gone; the module's own tests
-(`ec32mb_flash_boot`, `ec32mb_serial_flash`, `ec32mb_sd_mount`) run
-`P2IssCore` in the P2-EC32MB's package.
+(`p2ec_flash_boot`, `p2ec_serial_flash`, `p2ec_sd_mount`) run
+`P2IssCore` in the P2-EC's package.
 
 **Bottom line:** feasible and mostly mechanical. `p2core` was written dep-free
 for exactly this, and embsim already carries `embsim-cpu-oracle` as the generic
@@ -85,8 +87,9 @@ one shape: `mcus/p2/{hal, iss, iss-net, ec32mb}` under one directory.
 generic; part registry entries, harness files and plant wiring live in the
 consuming repo. Applied to boards: a **vendor module that carries the MCU** is
 part of simulating that MCU and belongs in embsim. A **board MaD designed** is
-MaD's and belongs in MaD. So the P2-EC32MB module goes to embsim, and the
-EdgeBoard carrier and the DS2 add-on come home.
+MaD's and belongs in MaD. So the P2 Edge modules (the P2-EC the machine fits,
+and the P2-EC32MB) go to embsim, and the EdgeBoard carrier and the DS2 add-on
+come home.
 
 **Where things are today**, in `embsim/board/tests/`:
 

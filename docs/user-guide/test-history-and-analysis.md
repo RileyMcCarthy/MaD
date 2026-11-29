@@ -14,16 +14,18 @@ start time, and a **status** badge:
 | Status | Meaning |
 |---|---|
 | `running` | The test is in progress |
-| `completed` | The motion finished; data is on the machine but not yet downloaded |
+| `completed` | The program ran to its end, or the sample reached a limit of its sample profile; data is on the machine but not yet downloaded |
 | `downloaded` | The CSV has been pulled to your data folder and can be viewed |
-| `error` | The run failed to start, was marked failed, or recorded no data. The reason shows under the badge. |
+| `error` | The run failed to start, the machine ended it early (STOP, **Disable motion**, a fault, a waveform it couldn't deliver, or a program it couldn't open), it was marked failed, or it recorded no data. The reason shows under the badge. |
 
 Row actions:
 
 - **Download data** — pull the recorded CSV off the machine (a progress bar shows
   transfer). Status becomes *downloaded*.
 - **View** — open the run viewer (available once downloaded).
-- **Export CSV** — save the CSV (with a metadata header) to a file.
+- **Export CSV** — save the CSV (with a metadata header) to a file. If the
+  run's data file has gone from the data folder, you get an error instead, and
+  the run goes back to *completed* so you can **Download data** again.
 - **Delete** — remove the run (with a confirmation dialog).
 - **Mark done / Mark failed** — resolve a run stuck in *running*.
 
@@ -48,7 +50,11 @@ It shows:
   **Max displacement** reference line. Divergence between the three is the
   quickest way to spot a slipping grip or a limit being hit.
 - **Stress–strain** — stress (σ = |F| / (width·thickness), MPa) against strain
-  (ΔL / gauge length, %), with **Max Stress / Max Strain** limit lines.
+  (ΔL from the first recorded point / gauge length, %), with **Max Stress**
+  (max force / area) and **Max Strain** (max displacement / gauge length) limit
+  lines. A run that recorded no gauge length shows *Not recorded* in its
+  details and no strain; one whose gauge length was zero or less shows that
+  length and no strain.
 
 The Y axes fit the recorded data. Drag across a chart to zoom into that stretch,
 hover to read the values under the cursor, and use the reset button to zoom back
@@ -57,7 +63,9 @@ out. A run that finished without any data shows why instead of the charts.
 ## The data
 
 Results are stored as **CSV** in your [data folder](settings-and-data.md), so you
-can open them in a spreadsheet or analysis tool. The run viewer and the **Export CSV**
-action both show values in the usual units (N and mm); the raw CSV records them in
-finer units, so expect larger numbers if you open the file directly.
-[File formats](file-formats.md) has the exact column layout.
+can open them in a spreadsheet or analysis tool. The run viewer shows values in the
+usual units (N and mm). The CSV, downloaded or exported, keeps the machine's finer
+units (mN, nm and µs), so expect larger numbers if you open the file directly.
+Its values are in the sample frame, measured from **Zero force** and **Zero
+length**. [File formats](file-formats.md#recorded-data-csv) has the exact column
+layout.

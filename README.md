@@ -94,16 +94,19 @@ npm run app               # opens your browser; connect on the control port via 
 ### Build the firmware
 ```bash
 cd Firmware/MaDCore
-pio run -e MaD                 # the firmware: hardware and the SIL run this image
+pio run -e MaD                 # the production firmware: hardware and the SIL run this image
+pio run -e MaD_debug           # the same firmware with its debug log on J1
 pio run -e MaD -t upload       # flash a connected board through J1 (the programming port)
 pio test -e native_test        # unit tests
 pio check -e MaD --fail-on-defect=medium --fail-on-defect=high  # MISRA (medium+high)
 ```
 
-The machine has two serial ports: the **control port** (the secondary serial on
-P30/P32, J4 on the Edge carrier v0.3), which carries the protocol and never
-resets the chip, and the **programming port** (J1, or the P2-EVAL's own USB),
-whose DTR resets the chip for flashing and which carries the debug log.
+The machine has two serial ports: the **control port** (J4 on the Edge carrier,
+through isolator IC2 to P53/P55), which carries the protocol and never resets
+the chip, and the **programming port** (a Prop Plug on J1, or the P2-EVAL's own
+USB), whose DTR resets the chip for flashing; the debug build (`MaD_debug`) carries its debug log there.
+The Edge carrier takes a plain P2-EC module (the P2-EC32MB's PSRAM uses
+P40-P57).
 
 ### Run the full simulation (no hardware)
 ```bash

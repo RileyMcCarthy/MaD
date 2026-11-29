@@ -14,13 +14,20 @@ the **New test** runner and live charts, all updating while you're connected.
 | **Machine Force** | The absolute force at the load cell |
 | **Machine Position** | Jaw separation, from the encoder |
 | **Machine Setpoint** | Where the motion trajectory says the gantry should be right now, acceleration included. **Machine Position** follows it, and a test run records it as the setpoint. |
-| **Machine Target** | Where the current move ends. It changes in one step when a move starts. |
+| **Machine Target** | Where the current move ends. It changes in one step when a move starts. A move stopped short (**STOP**, a fault, the end of a test) no longer ends anywhere, so it then reads where the gantry came to rest. |
 | **Sample Force** | Force since **Zero force** |
 | **Sample Position** | Extension since **Zero length** |
 
 Forces are in **N**, positions in **mm**. The numbers refresh four times a
 second so they stay readable; the charts draw every sample. Hover a readout for
 its description.
+
+The machine reports positions from **-1,000 mm to +1,147.48 mm** and forces from
+**-1,000,000 N to +1,147,483 N**, more than any travel or load cell the machine
+takes. Past either end a reading holds at that end — a carriage at -1,005 mm
+reads -1,000 mm — and recorded test data holds the same way.
+A reading sitting exactly at one of those values means the true value may be
+further out.
 
 ## State
 
@@ -75,14 +82,16 @@ A 60-second rolling chart of **Position**, **Setpoint** and **Expected**
   zeroing. **Sample** shows position and force only.
 - The dashed lines are the limits: **Max Position** and **Max Force** from the
   machine configuration, and the sample profile's limits once one is selected
-  for a run.
+  for a run. Each axis reaches up to its own limit, so the two lines often
+  share the top row: there they alternate dashes in their two colours, with
+  the labels one above the other.
 - **Pause** freezes the sweep so you can inspect a moment. The connection and
   recording are unaffected.
 - Hover the chart for a vertical line and a tooltip with every series' value
   at that moment.
 
-When you connect, the chart is filled with the machine's most recent readings
-rather than starting empty.
+The chart starts empty when you connect and fills from that moment, keeping
+the last 60 seconds. Each new connection starts it again.
 
 ## Stress–strain chart
 

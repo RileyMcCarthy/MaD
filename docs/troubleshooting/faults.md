@@ -4,31 +4,23 @@ A **fault** switches motion off. The **Fault** badge on the Control screen turns
 red, the status banner turns red with the fault's remedy, the machine refuses
 to enable motion, and a running test is ended.
 
-The machine re-checks every fault condition continuously:
+Every fault **latches**. When one stops a machine that had motion enabled, it
+stays showing after its cause has gone, and motion stays off, until you click
+**Disable motion** to acknowledge it. Then click **Enable motion**. If the
+cause is still there when you acknowledge (the emergency stop still pressed),
+the fault stays until it is gone.
 
-- Six faults **latch**: the four emergency-stop faults
-  ([`ESD_SWITCH`](#esd_switch), [`ESD_UPPER`](#esd_upper),
-  [`ESD_LOWER`](#esd_lower), [`ESD_POWER`](#esd_power)),
-  [`FORCE_OVERLOAD`](#force_overload) and [`SERVO_STALL`](#servo_stall). When
-  one of them stops a machine that had motion enabled, it stays showing after
-  its cause has gone, and motion stays off, until you click **Disable motion**
-  to acknowledge it. Then click **Enable motion**. If the cause is still there
-  when you acknowledge (the emergency stop still pressed), the fault stays
-  until it is gone.
-- With motion already off, the emergency-stop faults follow their inputs: the
-  emergency stop circuit has no power until **ON** is pressed, and that needs
-  no acknowledgement.
-- `FORCE_GAUGE_COMMUNICATION` **clears by itself** when readings resume.
-- A stopped core (`COG`, `WATCHDOG`, `SERVO_COMMUNICATION`) doesn't come back
-  by itself: power-cycle the machine.
+The machine remembers that you asked for motion, and a fault overrides that
+request without cancelling it. The latch is what stops the machine switching
+back on by itself when the cause goes away: an emergency stop released, a
+force gauge plugged back in, or a stall or an overload relieved because the
+drive switched off. Disable motion withdraws the request.
 
-!!! warning "Click Disable motion while a fault is showing"
-    The machine remembers that you asked for motion. A fault that latches
-    keeps the machine off until you acknowledge it, but if a fault that does
-    not latch clears by itself, **motion comes back on without another
-    click**. Clicking **Disable motion** while faulted withdraws the request,
-    so the machine stays off until you enable it again. This is why the button
-    offers a disable whenever a fault is showing.
+With motion already off, a fault follows its cause and needs no
+acknowledgement: the emergency stop circuit has no power until **ON** is
+pressed, and the force gauge takes a moment to answer at power-up. A stopped
+core (`COG`, `WATCHDOG`, `SERVO_COMMUNICATION`) doesn't come back by itself:
+power-cycle the machine.
 
 Only one fault is shown at a time: the first in the order below, which puts a
 cause ahead of what it causes. A pressed emergency stop shows as `ESD_SWITCH`
@@ -115,7 +107,7 @@ Despite the name, this is not a cable to the drive: it means the core that gener
 
 The controller reads the load cell through an ADC on the force gauge board. It retried and got no reply.
 
-**What to do:** Check the cable between the controller and the force gauge board and that the board has power. The fault clears by itself when readings resume. If it doesn't, power-cycle.
+**What to do:** Check the cable between the controller and the force gauge board and that the board has power. If it stopped a machine that had motion enabled, the fault stays after readings resume: click **Disable motion** to acknowledge it, then **Enable motion**. If it doesn't clear, power-cycle.
 
 ## FORCE_OVERLOAD
 
@@ -161,3 +153,27 @@ If it stalls with nothing in the way, run the
 [motor calibration](../user-guide/motor-calibration.md): the drive and encoder
 check finds wiring and steps/mm problems, and the motion calibration tells you
 whether **Acceleration Max** is too high.
+
+## SERVO_SETTLING_TIMEOUT
+
+**The axis did not settle on its target in time.**
+
+A move's trajectory reached its target, but the encoder was not inside the
+**In-Position Window** within the **Settling Time** after it (both in
+[Machine configuration](../user-guide/machine-configuration.md#in-position-and-settling)).
+An overshoot that comes back inside in time is normal and raises nothing.
+
+Typical causes: something holds the carriage just off its target (a load, a
+tight spot, a sample pulling back), **Servo Kp** is too low to close the last
+of the error in time, or the window is narrower than the machine can hold.
+
+**What to do:**
+
+1. Check for anything pushing or pulling the carriage at the target.
+2. Click **Clear settling fault (disable motion)**. The Fault badge returns to
+   `NONE`.
+3. Click **Enable motion**.
+
+If it happens with nothing in the way, raise **Servo Kp**, or widen the
+**In-Position Window** or lengthen the **Settling Time**. Like a stall, it
+latches until you disable motion.

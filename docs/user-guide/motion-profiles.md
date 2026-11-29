@@ -59,10 +59,39 @@ speed and acceleration limits, so they take longer than written. Hand-written G-
 at either peak and load faster than it unloads; see
 [Waveform motion control](../how-it-works/waveform-motion-control.md).
 
+## What a profile needs to run
+
+Every move needs the settings that make it move: a **linear** move or
+**sigmoid** a velocity above 0 (and a sigmoid an acceleration above 0), a
+**sine** an amplitude and a frequency, a **chirp** an amplitude, both
+frequencies and a duration. A set needs at least one move and a whole number
+of executions, and a profile at least one set. The editor marks each missing
+setting in red on its move or set.
+A profile with any of them can still be saved, but it can't be previewed or
+run until they are filled in.
+
+A set may run any number of executions.
+
+**Long tests.** The machine has no loop of its own: before a test starts, the
+app sends it every move the test runs, at about 1 ms a move, and the machine
+stores them on its SD card (8 bytes a move). A set of one sine is the
+exception: however many executions it has, it is sent as one command carrying
+that many cycles. So a fatigue test of a million sine cycles starts at once,
+while a million executions of a set of three straight moves take about 50
+minutes to send, and **Starting…** shows the whole time. **STOP** works
+throughout and abandons the upload.
+
 ## Preview the motion
 
 Click **Preview G-code** to see a distance-vs-time chart of exactly what the
-machine will do, along with the instructions that will be sent:
+machine will do, along with the instructions that will be sent, and how long
+the program runs. A set's repeated executions are written once, between
+`O1 REPEAT [N]` and `O1 ENDREPEAT`, so a test of a million executions previews
+as quickly as one; the chart then draws the test from its start, and says how
+much of it is shown. Here the
+preview starts at zero length; on **New test** it starts where the sample is,
+which is where the run will start (a sigmoid is planned over the distance it
+actually has to cover):
 
 ![G-code preview](../assets/screenshots/gcode-preview.png)
 
@@ -76,6 +105,11 @@ accidental over-long pull or an inverted direction obvious at a glance.
 - You can also **Save / Load individual Sets**, so a reusable set (e.g. a cyclic
   block) can be shared across profiles.
 - **Import** loads a profile from a `.mp` file — see [file formats](file-formats.md).
+  A file that is not a complete motion profile (no list of sets, a set without
+  moves, a move of an unknown type) is refused, with a message naming what is
+  missing and where.
+- Saving a profile or set under a name that is already saved asks before
+  replacing it.
 - The save button shows **Saved ✓** when it worked, and leaving with unsaved
   changes asks first.
 

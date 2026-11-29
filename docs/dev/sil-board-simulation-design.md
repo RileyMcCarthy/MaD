@@ -117,121 +117,58 @@ interface.
 
 The EdgeBoard netlist contains the **socket** (`P2_EDGE_MODULE_SOCKET`), not the
 P2 Edge Module that plugs into it — the module is a separate Parallax product
-(its own PCB: P2 chip, boot flash, LDOs, pull-ups, and on the EC32MB variant,
-PSRAM). The baseline plan folds the module into the P2 component (chip pin ≡
-edge finger, module internals behavioral). That assumption is **known to hide
-real failure classes we have already hit**: the boot-flash/SD bus sharing on
-P58–61 is module-internal wiring (it cost us the silent flash-boot failure in
-bring-up), and the EC32MB variant keeps P40–P57 for its PSRAM and brings none
-of them to its card edge, so the RPI serial pins (P53/P55) the debug build used
-until the Edge v0.3 pin move (below) had no path to the chip. Module choice is a pin-validity question the
-simulation should enforce.
+(its own PCB: P2 chip, boot flash, card socket, LDOs, pull-ups, and on the
+EC32MB variant, PSRAM). Folding the module into the P2 component (chip pin ≡
+edge finger, module internals behavioral) hides real failure classes: the
+boot-flash/SD bus sharing on P58–61 is module-internal wiring, and the EC32MB
+variant keeps P40–P57 for its PSRAM and brings none of them to its card edge.
+Module choice is a pin-validity question the simulation enforces.
 
-Parallax publishes the module schematics (PDF for both variants; their EDA
-source is DipTrace, not KiCad). Upgrade path, in increasing fidelity:
+So the module is a board of its own. Parallax publishes the module schematics
+(PDF for both variants), and embsim carries each as a committed netlist
+transcribed from the vendor PDF and pinned to its revision: `p2-ec` (the plain
+P2-EC, Rev D, `boards/netlists/p2_ec.net`) and `p2-ec32mb` (Rev B,
+`boards/netlists/p2_ec32mb.net`). The P2 *chip* is the MCU component boundary
+(`U100`, the processor slot), flash, card socket, LDOs and pull-ups are
+registry parts, and the socket↔module mate is a 1:1 80-finger harness
+(`[[mate]]`). Vendor module netlists are exempt from the CI-regeneration rule,
+which applies to boards we author in `Hardware/`.
 
-1. **Pin-map + reservation table** (cheap, phase 3): the module as a behavioral
-   component with an authoritative finger↔chip-pin map and per-variant
-   reservation list transcribed from the product guide. Catches the
-   reserved-pin and shared-bus *conflict* class.
-2. **Module-as-board** (full): transcribe the module schematic (~a few dozen
-   parts) into a committed netlist, diff-checked against the published PDF
-   revision; the P2 *chip* becomes the true MCU component boundary, flash/LDOs/
-   pull-ups become registry parts, and socket↔module mating is a generated
-   1:1 80-finger harness. This makes flash-bus contention and module power
-   domains simulable truths.
+**The machine fits a plain P2-EC**, and the project files seat one (kind
+`p2-ec`, board `P2EC`). Every P2 I/O, P0–P63, reaches its own finger on it.
+The carrier as built wires P40–P57: the isolator IC2's carrier side is on
+P52–P55 (OUTD P52, OUTC P53, INB P54, INA P55) and header J24 fans out
+P40–P47. The firmware's protocol, the MAIN channel, receives on P53 from
+IC2's OUTC and transmits on P55 into its INA, at 2,000,000 baud (`HW_pins.h`,
+`HAL_serial_config.c`), and IC2 carries the pair to the control port J4. On a
+P2-EC32MB those fingers (55, 56, 59–67, 69–77) are no-connects and a host on
+J4 receives nothing, which is why the SIL follows the module actually fitted.
 
-Sourcing for (2), decided: **export a netlist from Parallax's DipTrace sources
-once** (DipTrace free tier + a small importer for its netlist dialect). Vendor
-module netlists are one-time committed artifacts pinned to the module revision —
-exempt from the CI-regeneration rule, which applies to boards we author in
-`Hardware/`. Re-export only if the machine's module is ever revised.
+**Two ports.** The firmware is one image (`pio run -e MaD`; `make p2image`).
+Its protocol is on the control port J4; P62/P63, the debug header J1 with RESn
+on J1.3, is for programming and the debug log only, because the Prop Plug's
+DTR resets the chip whenever a port is opened on it. Each release carries the
+one image, `MaD-Firmware-<version>.bin`, which the app flashes over J1 and
+then talks to over the control port. The flash-boot project files
+(`SIL/mad.toml`, `mad-cosim.toml`, `mad-playground.toml`,
+`mad-hard-stop-cosim.toml`) put the host on J4, through IC2 to P53/P55 (USB
+`0403:6001`); the serial-boot files (`mad-serial-boot*.toml`) and
+`mad-reflash-cosim.toml` put it on J1 (`0403:6015`) to flash. The `p2core` and
+`p2iss` suites put a host straight on the chip's P53/P55.
 
-**The machine uses the EC32MB variant**, and auditing the EdgeBoard netlist
-against its reservation table (P40–P57 = PSRAM) already produced a real
-finding before any engine exists: the pre-v0.3 EdgeBoard netlist wired reserved
-pins — isolator IC2's outputs drove P52/P53 and its inputs took P54/P55 (the RPI serial path,
-matching `HW_PIN_RPI_RX/TX` = 53/55 as they then were), and header J24 fanned
-out P40–P47. None of
-these lines reached the chip: the EC32MB has no card-edge finger for P40–P57
-(fingers 55, 56, 59–67 and 69–77 are no-connects; read: the header of embsim's
-`boards/netlists/p2_ec32mb.net`, transcribed from Parallax's Rev B schematic).
-So a Pi on J4 could not talk to the firmware, and the debug build's MAIN channel
-on P53/P55 ran on the PSRAM's own pins: a host on J4 received nothing
-(measured on #278's first round, before the route below). The phase-3 tier-1
-gate is that the reservation table reproduces exactly this finding.
-
-**The route, decided (2026-10-21).** The user's decision: the app reaches the
-firmware over the carrier's debug header J1 (P62/P63, RESn on J1.3), with the
-**production** build (pio env `P2Eval`), through a Prop Plug. The app
-flashes over J1 (`Software/Control/README.md`, "Firmware flashing", which
-covers flashing only). That build's MAIN channel receives on P63 and
-transmits on P62 at 2,000,000 baud (`HW_pins.h`, `HAL_serial_config.c`),
-and J1's P62/P63 go straight to the
-socket's fingers 50 and 49 (`mad_edge.net`). `SIL/mad.toml` and the other
-project files put the host there, the production image in the module's flash, and
-nothing on J4; `SIL/mad-catalog/tests/mad.rs` holds the protocol round trip
-over J1. The debug build stays where a run needs its log on P62 or its MAIN
-channel on a bare chip's P30/P32 (P53/P55 before the move below; the
-`p2core`/`p2iss` suites, `mad-catalog/tests/boot.rs`).
-Two other ways out were not taken then: a plain P2-EC module in J3 (the
-socket symbol names it; embsim has no `p2-ec` kind or netlist), and moving
-the debug build's MAIN channel, which needs a carrier change too, since J4's
-RPI_RX/RPI_TX reach only IC2.
-
-**The debug build's MAIN moved (2026-10-25, MaD #309).** The Edge carrier
-v0.3 puts IC2's carrier side on P29–P32, pins the EC32MB brings to fingers
-11–8 (read: `p2_ec32mb.net`), and the debug build's MAIN channel follows:
-P30 receives from IC2's OUTC (pin 5) and P32 drives its INA (pin 3) (read:
-the v0.3 netlist exported from `Hardware/EdgeBoard/KiCad`; `HW_pins.h`).
-The `p2core`/`p2iss` suites put the host on P30/P32. The
-SIL's `mad_edge.net` was re-exported from the v0.3 files on 2026-11-01
-(KiCad 9's `kicad-cli`), so the project files' board has IC2 on P29–P32 as
-well; what this section finds about J4 above held for the carrier before
-v0.3. The production build's MAIN is unchanged, on P62/P63.
-
-**Was open: which image the machine runs** (resolved below). The app as shipped flashes a
-release's MaDEdge image by default, the `MaDEdge` build
-(`Software/Control/src/firmware/release.ts`, `pickFirmwareAsset`; the release
-job in `.github/workflows/ci.yml`), whose protocol is on P53/P55 in every
-release so far, which the EC32MB cannot reach (above; P30/P32 since the move
-above); the single-port production build is the
-release's `-P2Eval.bin`, which the app flashes only as a local file. The
-bench has an FT232R attached, USB `0403:6001`, beside the P2-EVAL's FT231X
-(measured: `ioreg`, 2026-10-21; what the FT232R is wired to is not known);
-`0403:6001` is the id the retired `mad-emulator` gave its host. If the machine runs the
-MaDEdge image, the route needs revisiting: a released image's protocol reaches
-the chip only on a module with fingers for P53/P55, such as the plain P2-EC
-(inferred), and one built since the move reaches it on a v0.3 carrier's J4. If it runs the production image, the app's default asset would
-need changing to match.
-
-**One firmware, two ports (2026-11-01).** Superseding the two routes above:
-the `P2Eval` and `MaDEdge` envs are gone, replaced by one, `MaD`
-(`pio run -e MaD`; `make p2image`). Its MAIN channel is always on P30/P32 at
-2,000,000 baud, and P62/P63 (J1) is for programming and the debug log only,
-because opening J1 toggled DTR and rebooted the machine on every connect. Each
-release carries the one image, `MaD-Firmware-<version>.bin`, which the app
-flashes over J1 and then talks to over the control port. The flash-boot
-project files (`SIL/mad.toml`, `mad-cosim.toml`, `mad-playground.toml`,
-`mad-hard-stop-cosim.toml`) put the host on J4, through IC2 to P30/P32 (USB
-`0403:6001`); the serial-boot files (`mad-serial-boot*.toml`) keep it on J1
-(`0403:6015`) to flash. `make p2image-production` and
-`MAD_P2_PRODUCTION_IMAGE` are gone. The real machine moves over when its v0.3
-carrier is built and stays on firmware 0.14 until then; the P2-EVAL bench
-moves its FTDI adapter (A5069RR4) from P53/P55 to P30 (FTDI TX) and P32 (FTDI
-RX).
-
-**IC14, the servo isolator.** IC14 (STEP, DIR, ENA out to the drive, SRDY
-back) had its secondary ground pins 9 and 15 on an unnamed net with only C26
-pin 2 on it, not on EN_GND (read: the pre-v0.3 `mad_edge.net`,
-`Net-(IC14-GND2_1)`; MaD #285): nothing IC14 drove reached the drive, and
-its output to P5 gave its default high whatever SRDY said. The drawing now
-grounds them on EN_GND (MaD #299), and the SIL netlist follows it since its
-2026-11-01 re-export: at rest SC_ENA reads low and P5 follows the drive's
-ready line, and the firmware jogs the carriage (`SIL/mad-catalog/tests/mad.rs`).
-The project files model the current drawing, not the boards as built (the
-user's decision, 2026-11-01). IC14 is drawn as ISO7741FDWR; its symbol's
-part name places embsim's ISO6741DWR model (same pinout).
+**The board as built.** The project files model the Edge carrier PCBA as
+built, never a drawing in progress: `SIL/mad-catalog/netlists/mad_edge.net`
+is exported from `Hardware/EdgeBoard/KiCad` as it stood before the v0.3
+revision (MaD #309), which is the 2023 fab with the owner's rework of IC14's
+ground, and its header lists what the SIL relies on. IC14 (STEP, DIR, ENA out
+to the drive, SRDY back) has its secondary ground pins 9 and 15 on EN_GND
+(MaD #285, #299), so P5 follows the drive's ready line and the firmware jogs
+the carriage (`SIL/mad-catalog/tests/mad.rs`). IC14 is the non-F ISO6741DWR
+and nothing pulls P6, so while the chip runs its boot ROM the drive's enable
+reads high (`Hardware/EdgeBoard/readme.md`, SRV-F6).
+IC2's side 2 runs from J4.1, RPI_5V, so the control-port adapter's levels are
+5 V. U25's enables are J20's Z pair, which JP4 ties on, and with no pull-up on
+the + legs the machine's NPN open-collector encoder leaves P9 and P10 high.
 
 ### Part classification (no separate "type file")
 
@@ -382,8 +319,8 @@ CI gates), then MaD bumps the submodule pin.
    stub. Latency rule of thumb: nothing on a net-resolution path may block or
    add per-event work beyond O(cluster) — a model that needs its own thread or
    timers must justify itself with a concrete failure class it catches.
-5. **The machine uses the P2 Edge Module EC32MB.** Consequences: the
-   reservation table (P40–P57) is mandatory in phase 3 tier 1 and already
-   surfaces a real EdgeBoard conflict (RPI serial via IC2 + J24 on reserved
-   pins — see "The P2 Edge Module gap"); the module netlist comes from a
-   one-time DipTrace export.
+5. **The machine uses the plain P2-EC module.** Consequences: the module is a
+   board of its own from its vendor netlist (embsim's `p2-ec`), every finger
+   carries a net, and the carrier's IC2 (P52–P55) and J24 (P40–P47) reach the
+   chip; a P2-EC32MB in the same socket would leave them unconnected (see "The
+   P2 Edge Module gap").
