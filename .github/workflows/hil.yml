@@ -1,0 +1,104 @@
+# Hardware-in-the-loop: the e2e suite on a real MaD bench, through the app's
+# buttons (Software/Control/e2e/hil, e2e/hil/bench.sh), on a self-hosted
+# runner wired to that bench. docs/dev/hil-bench.md sets a bench up.
+#
+# Run it by hand only (Actions → HIL → Run workflow, or
+# `gh workflow run hil.yml -f bench=p2-eval -f scenarios=HIL-STOP-2`). That
+# needs write access to the repository. The repository is public, so this
+# workflow has no pull_request or push trigger: code from a fork must never
+# reach a runner on someone's desk. Don't add one.
+#
+# Each bench is a runner with the labels `mad-hil` and the bench's own name,
+# registered without the default labels, so only jobs naming it land there.
+# More benches are more runners. The concurrency group, together with the
+# bench lock that bench.sh takes, means one run per bench at a time, whether
+# it came from CI or was started by hand.
+name: HIL
+
+on:
+  workflow_dispatch:
+    inputs:
+      bench:
+        description: The bench to run on (its runner label)
+        required: true
+        default: p2-eval
+        type: string
+      scenarios:
+        description: Scenario ids, comma-separated; empty runs the whole suite (hours)
+        required: false
+        default: HIL-PREFLIGHT,HIL-STOP-2
+        type: string
+      firmware:
+        description: build = flash this ref's firmware first; bench = keep the image the bench runs
+        required: true
+        default: build
+        type: choice
+        options:
+          - build
+          - bench
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hil-${{ inputs.bench }}
+  cancel-in-progress: false
+
+jobs:
+  hil:
+    name: HIL (${{ inputs.bench }})
+    runs-on: [mad-hil, "${{ inputs.bench }}"]
+    # Add required reviewers to this environment (Settings → Environments)
+    # to gate every bench run behind an approval.
+    environment: hil-bench
+    timeout-minutes: 720
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      # The image under test, stamped hil-<sha> so the suite can tell it is
+      # the one the board runs.
+      - name: Build the firmware (pio env MaD)
+        if: inputs.firmware == 'build'
+        working-directory: Firmware/MaDCore
+        run: |
+          name="hil-${GITHUB_SHA::7}"
+          PLATFORMIO_BUILD_FLAGS="-DFIRMWARE_VERSION=\\\"$name\\\"" pio run -e MaD
+          strings .pio/build/MaD/program | grep -qx "$name"
+          echo "FW_NAME=$name" >> "$GITHUB_ENV"
+          echo "FW_IMAGE=$PWD/.pio/build/MaD/program" >> "$GITHUB_ENV"
+
+      - name: Build the app
+        working-directory: Software/Control
+        run: |
+          npm ci
+          npm run build:wasm
+          npm run generate:proto
+
+      - name: Run the HIL suite
+        working-directory: Software/Control
+        env:
+          SCENARIOS: ${{ inputs.scenarios }}
+        run: |
+          args=(--out "$RUNNER_TEMP/hil")
+          if [ -n "${FW_IMAGE:-}" ]; then args+=(--image "$FW_IMAGE" --name "$FW_NAME"); fi
+          e2e/hil/bench.sh "${args[@]}"
+
+      - name: Summary
+        if: always()
+        run: |
+          report="$RUNNER_TEMP/hil/REPORT.md"
+          if [ -f "$report" ]; then head -c 900000 "$report" >> "$GITHUB_STEP_SUMMARY"; else echo 'No report: the suite wrote no results.' >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hil-${{ inputs.bench }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/hil
+            Software/Control/e2e/artifacts
+          retention-days: 30
+          if-no-files-found: warn
