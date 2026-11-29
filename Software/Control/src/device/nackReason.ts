@@ -15,6 +15,12 @@ export function nackReasonName(reason: number | undefined): string {
   return NACK_REASON_INFO[reason]?.name ?? `reason 0x${reason.toString(16).padStart(2, '0')}`;
 }
 
+/** The meaning alone (`Motion is off. Turn motion on first.`), for the operator. */
+export function nackReasonDescription(reason: number | undefined): string {
+  if (reason === undefined) return 'It gave no reason.';
+  return NACK_REASON_INFO[reason]?.description ?? `It gave a reason this app does not know (${nackReasonName(reason)}).`;
+}
+
 /** Name and meaning (`BAD_SIZE: The payload is not the size this command takes.`). */
 export function nackReasonText(reason: number | undefined): string {
   const info = reason === undefined ? undefined : NACK_REASON_INFO[reason];

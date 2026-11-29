@@ -161,3 +161,25 @@ behaviour(
     expect(nack?.data?.reason).toBe('UNKNOWN_COMMAND');
   },
 );
+
+behaviour(
+  {
+    id: 'session.refused-read-named-as-read',
+    covers: 'src/device/DeviceSession.worker.ts#DeviceSession.logRawEvent',
+    given:
+      'the board refuses the device-info read, whose command number is also the number of the sample-profile write',
+    expect: {
+      'read-named': 'the refusal in the session log names the device-info read as the refused request',
+    },
+    why: {
+      'read-named':
+        'reads and writes share command numbers, and a bug report that names the wrong command sends a developer to the wrong handler',
+    },
+  },
+  async () => {
+    clearLog();
+    await askDeviceInfo({ event: 'nack', command: MSG_READ_DEVICE_INFO, reason: NACK_REASON.UNKNOWN_COMMAND });
+    const nack = logSnapshot().entries.find((e) => e.cat === 'proto' && e.tag === 'nack');
+    expect(nack?.msg).toBe(`READ_DEVICE_INFO(${MSG_READ_DEVICE_INFO})`);
+  },
+);

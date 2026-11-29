@@ -8,12 +8,23 @@
 
 import { create } from 'zustand';
 import { deviceClient, DEFAULT_BAUD_RATE } from '@/device/session';
-import { matchControlPort } from '@/device/controlPort';
+import { matchControlPort, rememberControlPort } from '@/device/controlPort';
 import { dataStore } from '@/storage/DataStore';
-import { markRunCompleted } from '@/storage/markRunCompleted';
-import { RunTrack, staleRunningRuns, stepRunTrack } from '@/domain/runTracking';
+import { recordRunEnding } from '@/storage/recordRunEnding';
+import {
+  FollowedRun,
+  RunEnding,
+  RunTrack,
+  noticeRunTrack,
+  runInProgress,
+  runWatchdogMs,
+  runningRunToFollow,
+  staleRunningRuns,
+  stepRunTrack,
+} from '@/domain/runTracking';
 import { isRebootNotice } from '@/domain/rebootNotice';
-import { DeviceEvent } from '@/device/events';
+import { CommandResult, DeviceEvent } from '@/device/events';
+import { accepted, UNANSWERED } from '@/device/commandResult';
 import {
   MachineState,
   SampleData,
@@ -23,6 +34,8 @@ import {
   NotificationType,
   FaultedReason,
   RestrictedReason,
+  TestRunEntry,
+  generateTestGcode,
   MIN_FIRMWARE,
   CHECKING,
   describeFirmwareCompat,
@@ -34,7 +47,7 @@ import { clearExpectedPath, expectedPositionAt, planJog, planTest } from './expe
 import { reduceDeviceEvent } from './deviceEventReduce';
 import { logger } from '@/diagnostics/log';
 import { loadToken } from '@/diagnostics/github';
-import { MSG_SAMPLE_PERIOD_MS, PROTOCOL_VERSION } from '@/protocol/generated/protoemb';
+import { MSG_SAMPLE_PERIOD_MS, MSG_WRITE_TEST_RUN, PROTOCOL_VERSION } from '@/protocol/generated/protoemb';
 
 // Numeric readout refresh. 4 Hz is the classic instrument-display rate: fast
 // enough to feel live, slow enough that the digits are actually readable.
@@ -53,6 +66,14 @@ export interface ConnectArgs {
   baud?: number;
 }
 
+/**
+ * How a reboot from the app ended: `restarted` and connected again; `refused`
+ * by the machine, or by the app, because a test is starting or running;
+ * `unanswered` by the machine, which has not restarted; `reconnect-failed`
+ * after the machine restarted; `no-connection` to send it over.
+ */
+export type RebootOutcome = 'restarted' | 'refused' | 'unanswered' | 'reconnect-failed' | 'no-connection';
+
 interface AppState {
   connection: 'disconnected' | 'connecting' | 'connected';
   /** True while the firmware is actually replying (recent samples), not just port-open. */
@@ -63,18 +84,30 @@ interface AppState {
   canReconnect: boolean;
 
   machineState: MachineState | null;
-  /** The last test run the app saw finish (its run record is marked completed). */
-  finishedRun: string | null;
+  /** The run the app follows, from Run test until it ends (see domain/runTracking). */
+  run: FollowedRun | null;
   /** Bumped whenever run records change outside a screen (completion, stale cleanup). */
   runsChangedAt: number;
-  /** Start tracking a run before it is sent, so its finish is never missed. */
-  trackRun: (testName: string) => void;
-  /** The machine accepted the run's start; `gcode` draws its expected path on the live chart. */
-  confirmRunStarted: (testName: string, gcode: string[]) => void;
-  /** Stop tracking a run that failed to start. */
-  dropRun: (testName: string) => void;
+  /**
+   * Follow a run from the moment Run test is pressed, before its program is
+   * sent, so the machine accepting it and ending it are never missed.
+   * `gcode` is drawn as its expected path once the machine accepts it;
+   * `expectedSec` is how long it should take.
+   */
+  followRun: (testName: string, gcode: string[], expectedSec: number) => void;
+  /** The run's start failed, for `reason`: it is no longer followed. */
+  failRunStart: (testName: string, reason: string) => void;
   latestSample: SampleData | null;
   config: MachineConfiguration | null;
+  /**
+   * The configuration the machine runs: the one it reported before anything
+   * was written to it since it started. The machine loads its configuration
+   * only at startup, so a written one is not running until a restart. Null
+   * until read, and after a reconnect that followed a write with no restart.
+   */
+  bootConfig: MachineConfiguration | null;
+  /** Why the last configuration read brought nothing back, or null. */
+  configError: string | null;
   sampleProfile: SampleProfile | null;
   firmwareVersion: string | null;
   /** The protocol version the firmware reported; null when it reported none
@@ -108,7 +141,7 @@ interface AppState {
   /** Re-grant access to a remembered folder (user gesture). */
   grantDataFolder: () => Promise<void>;
   refreshConfig: () => Promise<void>;
-  saveConfig: (config: MachineConfiguration) => Promise<boolean>;
+  saveConfig: (config: MachineConfiguration) => Promise<CommandResult>;
   /**
    * What the open screen holds that is not saved yet (e.g. `motion profile
    * "Pull"`), or null. While set, leaving the screen asks first.
@@ -119,23 +152,33 @@ interface AppState {
   rebootNeeded: boolean;
   dismissReboot: () => void;
   /**
-   * Reboot the machine by closing and reopening its port: opening the port
-   * pulses the P2's reset line, as every connect does. Resolves whether the
-   * app is connected again afterwards.
+   * Ask the machine to restart, then reconnect to read its new boot. Resolves
+   * how it ended (see RebootOutcome).
    */
-  rebootMachine: () => Promise<boolean>;
+  rebootMachine: () => Promise<RebootOutcome>;
   /** Set the active sample profile locally (e.g. the one selected for a run) so
    *  the live charts show its limits without a device round-trip. */
   setSampleProfile: (profile: SampleProfile | null) => void;
-  setMotionEnabled: (enabled: boolean) => Promise<boolean>;
+  setMotionEnabled: (enabled: boolean) => Promise<CommandResult>;
   /** Disable all motion immediately (software stop), preempting any in-flight upload. */
   emergencyStop: () => Promise<void>;
-  manualMove: (mm: number, speed: number) => Promise<boolean>;
-  homeAxis: () => Promise<void>;
+  /**
+   * The machine's newest reading, which `latestSample` may trail by up to the
+   * 250 ms the screens are refreshed at; the screens are given it too. For
+   * anything that acts on the reading, such as the gauge length a run plans
+   * its moves from.
+   */
+  takeLatestSample: () => SampleData | null;
+  manualMove: (mm: number, speed: number) => Promise<CommandResult>;
+  homeAxis: () => Promise<CommandResult>;
   zeroForce: () => Promise<void>;
   zeroLength: () => Promise<void>;
   dismissNotification: (id: number) => void;
-  /** Append a notification (used by global error handlers and ad-hoc messages). */
+  /**
+   * Append a notification (used by global error handlers and ad-hoc messages).
+   * Its text is logged as shown and so reaches bug reports, which become public
+   * issues: it never carries text the user typed, such as a profile's name.
+   */
   notify: (type: NotificationType, message: string) => void;
 
   /** A new app version is downloaded and waiting to be applied. */
@@ -183,6 +226,8 @@ function logStateTransition(prev: MachineState | null, next: MachineState): void
 
 /**
  * Field-level diff of two machine configurations, as `field: "old→new"`.
+ * Text the operator typed (the machine name) is given by its length only: the
+ * log goes into bug reports, which become public issues.
  *
  * Only changed scalar fields survive, so a 30-field config that had one value
  * edited logs one key. Nested values are compared by JSON so a changed
@@ -204,7 +249,11 @@ function diffConfig(
         : a === b;
     if (sameByValue) continue;
     const show = (v: unknown): string =>
-      typeof v === 'object' && v !== null ? JSON.stringify(v).slice(0, 60) : String(v);
+      typeof v === 'string'
+        ? `${v.length} characters`
+        : typeof v === 'object' && v !== null
+          ? JSON.stringify(v).slice(0, 60)
+          : String(v);
     out[key] = `${show(a)}→${show(b)}`;
   }
   return out;
@@ -217,11 +266,11 @@ function diffConfig(
  * app ignored them, when usually the device NACKed. Pairing every action with
  * its outcome is what makes the breadcrumb trail trustworthy.
  */
-function logOutcome(tag: string, p: Promise<boolean>): Promise<boolean> {
+function logOutcome(tag: string, p: Promise<CommandResult>): Promise<CommandResult> {
   return p.then(
-    (ok) => {
-      if (!ok) logStore.warn(`${tag}-rejected`, 'device did not accept');
-      return ok;
+    (result) => {
+      if (!accepted(result)) logStore.warn(`${tag}-rejected`, 'device did not accept', { ...result });
+      return result;
     },
     (err: unknown) => {
       logStore.error(`${tag}-failed`, err instanceof Error ? err.message : String(err));
@@ -230,7 +279,22 @@ function logOutcome(tag: string, p: Promise<boolean>): Promise<boolean> {
   );
 }
 
+/**
+ * A stop the machine acknowledged: motion reads off from now, ahead of the
+ * next once-a-second state report, so nothing checking it sends another move.
+ */
+function motionShownOff(s: AppState): Partial<AppState> {
+  return s.machineState ? { machineState: { ...s.machineState, motionEnabled: false } } : {};
+}
+
+/** A configuration the machine reported: on screen, and the running one unless a newer one was written since it started. */
+function configRead(config: MachineConfiguration): Partial<AppState> {
+  return configWrittenSinceBoot ? { config, configError: null } : { config, bootConfig: config, configError: null };
+}
+
 let initialized = false;
+/** A configuration was written since the machine last started (cleared by a restart). */
+let configWrittenSinceBoot = false;
 let unsubscribe: (() => void) | null = null;
 let notificationSeq = 0;
 let pendingSample: SampleData | null = null;
@@ -243,6 +307,19 @@ let lastErrorToastAt = 0;
 const REBOOT_BOOT_MS = 2000;
 /** No sample within this window ⇒ "not responding". */
 const RESPONDING_TIMEOUT_MS = 2000;
+/** The connect-time configuration read got no answer. */
+/**
+ * The machine refuses all motion while its profile has no steps/mm; it says
+ * so once, early in its startup, before a connect can hear it.
+ */
+export const PROFILE_INVALID_MESSAGE = 'Machine profile is missing or invalid; motion is refused until it is set';
+
+/** Both steps/mm above 0: what the machine needs to move at all. */
+function scalesUsable(config: MachineConfiguration): boolean {
+  return config['Encoder (step/mm)'] > 0 && config['Servo (step/mm)'] > 0;
+}
+
+const CONFIG_UNANSWERED = 'The machine did not answer the configuration read. Read from device tries again.';
 
 /** Last successful connection, kept for reconnect (SerialPort isn't serializable). */
 let lastPort: SerialPort | null = null;
@@ -343,28 +420,138 @@ async function retryRead<T>(fn: () => Promise<T>, attempts = 4): Promise<T | und
 }
 
 /**
- * The run whose finish the app is watching for. Module state, not a screen's,
- * so the finish is caught on whichever page the operator is on.
+ * How the followed run's finish is decided (see domain/runTracking). Module
+ * state, not a screen's, so the run is followed on whichever page the
+ * operator is on; `run` in the store is what the screens see of it.
  */
 let runTrack: RunTrack | null = null;
+/** The followed run's program, drawn as its expected path once the machine accepts it. */
+let runGcode: string[] = [];
+/** The longest delay a timer takes: 2^31 - 1 ms. Longer ones fire at once. */
+const MAX_TIMER_MS = 2_147_483_647;
+/** Tells the operator when the followed run has gone on far longer than expected. */
+let runWatchdog: ReturnType<typeof setTimeout> | null = null;
 /** Stale "running" runs are cleaned up once per connection, at the first idle report. */
 let staleRunsChecked = false;
+/** A test found running that the app is not following is looked up once per connection. */
+let runningRunChecked = false;
+
+function clearRunWatchdog(): void {
+  if (runWatchdog !== null) {
+    clearTimeout(runWatchdog);
+    runWatchdog = null;
+  }
+}
+
+/** Mark the followed run overdue once it has gone `ms` more without ending. */
+function startRunWatchdog(testName: string, expectedSec: number, ms: number): void {
+  clearRunWatchdog();
+  const due = Date.now() + ms;
+  // A timer waits at most about 24.8 days; a longer test re-arms it until due.
+  const arm = (): void => {
+    runWatchdog = setTimeout(() => {
+      runWatchdog = null;
+      if (Date.now() < due) {
+        arm();
+        return;
+      }
+      const run = useStore.getState().run;
+      if (run?.testName !== testName || run.phase !== 'running') return;
+      logStore.warn('run-overdue', testName, { expectedSec });
+      useStore.setState({ run: { ...run, overdue: true } });
+    }, Math.min(due - Date.now(), MAX_TIMER_MS));
+  };
+  arm();
+}
+
+/** The machine acknowledged the start of the followed run. */
+function acceptFollowedRun(): void {
+  const run = useStore.getState().run;
+  if (runTrack === null || run?.phase !== 'starting' || run.testName !== runTrack.testName) return;
+  runTrack = { ...runTrack, acceptedAtMs: Date.now() };
+  planTest(runGcode);
+  logStore.info('run-accepted', run.testName);
+  const { testName, expectedSec } = run;
+  startRunWatchdog(testName, expectedSec, runWatchdogMs(expectedSec));
+  useStore.setState({ run: { testName, expectedSec, phase: 'running', overdue: false } });
+}
+
+/** How long a recorded run's program takes (s); 0 when it cannot be worked out. */
+function programSeconds(entry: TestRunEntry): number {
+  // The program set off from the sample's extension when the run started.
+  const { initialMachinePositionMm: machineMm, gaugeLengthMm } = entry;
+  const startExtensionMm = machineMm !== undefined && gaugeLengthMm !== undefined ? machineMm - gaugeLengthMm : 0;
+  try {
+    return generateTestGcode(entry.motionProfile, startExtensionMm).durationS;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * The machine is running a test the app is not following (the page was
+ * reloaded, or the app reopened, mid-test): follow its run again, so how it
+ * ends is recorded and the stuck-run watchdog covers it, as for a run started
+ * in this session.
+ */
+async function followRunningRun(): Promise<void> {
+  const following = () => runTrack !== null || runInProgress(useStore.getState().run);
+  const testName = runningRunToFollow(await dataStore.getTestRunIndex(), useStore.getState().machineState);
+  if (testName === null || following()) return;
+  const entry = await dataStore.getTestRun(testName);
+  if (entry === null || following() || !useStore.getState().machineState?.testRunning) return;
+  const now = Date.now();
+  const startedAtMs = Date.parse(entry.startedAt);
+  const acceptedAtMs = Number.isFinite(startedAtMs) ? Math.min(startedAtMs, now) : now;
+  const expectedSec = programSeconds(entry);
+  runTrack = { testName, acceptedAtMs, seenRunningAtMs: now, lastHeardAtMs: now, outOfTouch: false };
+  logStore.info('run-followed-again', testName, { expectedSec });
+  startRunWatchdog(testName, expectedSec, Math.max(0, runWatchdogMs(expectedSec) - (now - acceptedAtMs)));
+  useStore.setState({ run: { testName, expectedSec, phase: 'running', overdue: false } });
+}
+
+/** The machine ended the followed run `testName` as `ending` says: record it, then show it. */
+function endFollowedRun(testName: string, ending: RunEnding): void {
+  clearRunWatchdog();
+  if (ending.status === 'completed') logStore.info('run-ended', testName, { status: ending.status });
+  else logStore.warn('run-ended', testName, { status: ending.status, reason: ending.reason });
+  const { notify } = useStore.getState();
+  void recordRunEnding(dataStore, testName, ending, notify)
+    .catch((err: unknown) => {
+      logStore.error('run-record-failed', err instanceof Error ? err.message : String(err), { testName });
+    })
+    .then(() => {
+      const run = useStore.getState().run;
+      useStore.setState({
+        ...(run?.testName === testName
+          ? { run: { testName, expectedSec: run.expectedSec, phase: 'ended', ending } }
+          : {}),
+        runsChangedAt: Date.now(),
+      });
+    });
+}
 
 function advanceRunTracking(machine: MachineState | null): void {
+  const testName = runTrack?.testName;
   const step = stepRunTrack(runTrack, machine, Date.now());
   runTrack = step.track;
-  const { notify } = useStore.getState();
-  if (step.finished) {
-    const name = step.finished;
-    logStore.info('run-finished', name);
-    void markRunCompleted(dataStore, name, notify).then(() =>
-      useStore.setState({ finishedRun: name, runsChangedAt: Date.now() }),
-    );
-  }
+  if (step.ended && testName !== undefined) endFollowedRun(testName, step.ended);
   if (!staleRunsChecked && machine !== null && !machine.testRunning && dataStore.connected) {
     staleRunsChecked = true;
     void completeStaleRuns(machine);
   }
+  if (!runningRunChecked && machine !== null && machine.testRunning && dataStore.connected) {
+    runningRunChecked = true;
+    void followRunningRun();
+  }
+}
+
+/** A notification from the machine: the followed run ends when it says how. */
+function noticeRunTracking(message: string): void {
+  const testName = runTrack?.testName;
+  const step = noticeRunTrack(runTrack, message);
+  runTrack = step.track;
+  if (step.ended && testName !== undefined) endFollowedRun(testName, step.ended);
 }
 
 /**
@@ -375,20 +562,26 @@ function advanceRunTracking(machine: MachineState | null): void {
  */
 async function completeStaleRuns(machine: MachineState): Promise<void> {
   const rows = await dataStore.getTestRunIndex();
-  const stale = staleRunningRuns(rows, machine, runTrack?.testName ?? null);
+  // The followed run's record is written when it finishes, which may still
+  // be under way: it is never stale.
+  const stale = staleRunningRuns(rows, machine, useStore.getState().run?.testName ?? null);
   if (stale.length === 0) return;
   const { notify } = useStore.getState();
   for (const name of stale) {
     logStore.warn('stale-run-completed', name);
-    await markRunCompleted(dataStore, name, notify);
+    await recordRunEnding(dataStore, name, { status: 'completed' }, notify);
   }
   useStore.setState({ runsChangedAt: Date.now() });
 }
 
 /** Shared post-connect setup for both the serial and dev-WebSocket paths. */
 function afterConnect(set: SetState, getState: GetState, label: string): void {
-  set({ connection: 'connected', portLabel: label });
+  // The last reading of an earlier connection describes a machine that may
+  // since have reset or moved; a run takes its gauge length from latestSample,
+  // so nothing reads one until this connection has reported its own.
+  set({ connection: 'connected', portLabel: label, latestSample: null });
   staleRunsChecked = false;
+  runningRunChecked = false;
 
   if (mirrorTimer) clearInterval(mirrorTimer);
   mirrorTimer = setInterval(() => {
@@ -415,9 +608,10 @@ function afterConnect(set: SetState, getState: GetState, label: string): void {
   // The protocol question first, then the initial device info. Firmware on
   // another protocol answers the configuration reads in a layout this app
   // would misread, so they wait for the verdict and are skipped on a mismatch.
-  // Background best-effort reads: retry a transient miss (the link is up) and
-  // never raise the top-level `error` (only a user-initiated Machine→Reload
-  // should surface a config failure).
+  // Background reads retry a transient miss (the link is up). A configuration
+  // that never comes is reported on Settings (`configError`), never as the
+  // connection's `error`. A reply that outlives its connection is dropped:
+  // the next connection reads its own board.
   const generation = connectGeneration;
   void checkConnectedFirmware({
     client: deviceClient,
@@ -427,11 +621,16 @@ function afterConnect(set: SetState, getState: GetState, label: string): void {
     appProtocol: PROTOCOL_VERSION,
     minFirmware: MIN_FIRMWARE,
     afterCompatible: () => {
+      // The machine answered this app's protocol here: this is its control port.
+      if (lastPort) rememberControlPort(lastPort);
       void retryRead(() => deviceClient.readMachineConfiguration()).then((config) => {
-        if (config) set({ config });
+        if (generation !== connectGeneration) return;
+        set(config ? configRead(config) : { configError: CONFIG_UNANSWERED });
+        const running = getState().bootConfig;
+        if (running !== null && !scalesUsable(running)) getState().notify(NotificationType.ERROR, PROFILE_INVALID_MESSAGE);
       });
       void retryRead(() => deviceClient.readSampleProfile()).then((sampleProfile) => {
-        if (sampleProfile) set({ sampleProfile });
+        if (sampleProfile && generation === connectGeneration) set({ sampleProfile });
       });
     },
   });
@@ -449,16 +648,16 @@ function clearFirmwareVerdict(set: SetState): void {
 }
 
 /**
- * When the connected firmware cannot be driven, say why and refuse. The
- * device client refuses the command anyway; this is the operator hearing
- * the reason at the moment they asked.
+ * When the connected firmware cannot be driven, say why and withhold the
+ * command; null when it may be sent. The device client refuses the command
+ * anyway; this is the operator hearing the reason at the moment they asked.
  */
-function refusedForFirmware(getState: GetState, what: string): boolean {
+function refusedForFirmware(getState: GetState, what: string): CommandResult | null {
   const reason = deviceClient.motionBlockReason();
-  if (reason === null) return false;
+  if (reason === null) return null;
   logStore.warn(`${what}-refused`, reason);
   getState().notify(NotificationType.WARN, reason);
-  return true;
+  return { outcome: 'withheld', why: reason };
 }
 
 
@@ -470,7 +669,19 @@ async function connectOnce(args: ConnectArgs, set: SetState, getState: GetState)
   // Fail closed: nothing moves the gantry until the firmware has said it speaks
   // this app's protocol (checkConnectedFirmware lifts it).
   deviceClient.setMotionBlock(describeFirmwareCompat(CHECKING));
-  set({ connection: 'connecting', error: null, firmwareCompat: CHECKING, deviceProtocol: null });
+  // What the last board reported is forgotten: this connection may be another
+  // board, or the same one on new firmware, and reads its own.
+  set({
+    connection: 'connecting',
+    error: null,
+    firmwareCompat: CHECKING,
+    deviceProtocol: null,
+    firmwareVersion: null,
+    config: null,
+    bootConfig: null,
+    configError: null,
+    sampleProfile: null,
+  });
   try {
     const port = args.port ?? (await deviceClient.requestPort());
     const baud = args.baud ?? DEFAULT_BAUD_RATE;
@@ -528,21 +739,27 @@ export const useStore = create<AppState>((set, getState) => ({
   portLabel: null,
   canReconnect: false,
   machineState: null,
-  finishedRun: null,
+  run: null,
   runsChangedAt: 0,
-  trackRun: (testName) => {
-    runTrack = { testName, sawRunning: false, startedAtMs: null };
-    logStore.info('run-track', testName);
+  followRun: (testName, gcode, expectedSec) => {
+    clearRunWatchdog();
+    runTrack = { testName, acceptedAtMs: null, seenRunningAtMs: null, lastHeardAtMs: null, outOfTouch: false };
+    runGcode = gcode;
+    logStore.info('run-track', testName, { expectedSec });
+    set({ run: { testName, expectedSec, phase: 'starting' } });
   },
-  confirmRunStarted: (testName, gcode) => {
-    if (runTrack?.testName === testName) runTrack = { ...runTrack, startedAtMs: Date.now() };
-    planTest(gcode);
-  },
-  dropRun: (testName) => {
+  failRunStart: (testName, reason) => {
+    const run = getState().run;
+    if (!runInProgress(run) || run?.testName !== testName) return;
     if (runTrack?.testName === testName) runTrack = null;
+    clearRunWatchdog();
+    logStore.warn('run-start-failed', testName, { reason });
+    set({ run: { testName, expectedSec: run.expectedSec, phase: 'failed', reason } });
   },
   latestSample: null,
   config: null,
+  bootConfig: null,
+  configError: null,
   sampleProfile: null,
   firmwareVersion: null,
   deviceProtocol: null,
@@ -581,9 +798,13 @@ export const useStore = create<AppState>((set, getState) => ({
             clearExpectedPath();
           }
         }
-        if (patch.config !== undefined) set({ config: patch.config });
+        if (patch.config !== undefined) set(patch.config ? configRead(patch.config) : { config: null });
         if (patch.sampleProfile !== undefined) set({ sampleProfile: patch.sampleProfile });
         if (patch.firmwareVersion !== undefined) set({ firmwareVersion: patch.firmwareVersion });
+
+        // The ack arrives in order with the machine's notifications, so
+        // everything after it belongs to the started run.
+        if (e.kind === 'ack' && e.success && e.command === MSG_WRITE_TEST_RUN) acceptFollowedRun();
 
         if (patch.counters) {
           for (const c of patch.counters) {
@@ -602,6 +823,7 @@ export const useStore = create<AppState>((set, getState) => ({
           }
         }
 
+        if (patch.notification) noticeRunTracking(patch.notification.Message);
         if (patch.notification && isRebootNotice(patch.notification.Message)) {
           // Shown as the reboot prompt instead of a toast.
           logStore.info('reboot-needed', patch.notification.Message.trim());
@@ -751,18 +973,25 @@ export const useStore = create<AppState>((set, getState) => ({
 
   refreshConfig: async () => {
     // Firmware on another protocol lays its configuration out differently:
-    // anything read from it would be misread, so it is not asked.
+    // anything read from it would be misread, so it is not asked. Settings
+    // says so from the firmware verdict.
     if (deviceClient.motionBlockReason() !== null) return;
+    // An answer, or a failure, that outlives its connection is dropped: the
+    // next connection reads its own board.
+    const generation = connectGeneration;
     try {
       const config = await deviceClient.readMachineConfiguration();
-      set({ config });
+      if (generation === connectGeneration) set(configRead(config));
     } catch (err) {
-      set({ error: err instanceof Error ? err.message : String(err) });
+      const reason = err instanceof Error ? err.message : String(err);
+      logStore.warn('read-config-failed', reason);
+      if (generation === connectGeneration) set({ configError: `The configuration could not be read: ${reason}` });
     }
   },
 
   saveConfig: async (config) => {
-    if (refusedForFirmware(getState, 'save-config')) return false;
+    const refused = refusedForFirmware(getState, 'save-config');
+    if (refused) return refused;
     // Field-level diff, not the whole object: a wrong machine configuration is
     // a common silent root cause, and "what did they actually change" is the
     // question a report needs to answer. Values are plain numbers/strings.
@@ -771,11 +1000,14 @@ export const useStore = create<AppState>((set, getState) => ({
       changedCount: Object.keys(changed).length,
       ...changed,
     });
-    const ok = await deviceClient.writeMachineConfiguration(config);
-    logStore.info('saveConfig', ok ? 'accepted' : 'rejected', { ok });
+    const result = await deviceClient.writeMachineConfiguration(config);
+    logStore.info('saveConfig', result.outcome, { ...result });
     // The machine reads its profile from the SD card at startup only.
-    if (ok) set({ config, rebootNeeded: true });
-    return ok;
+    if (accepted(result)) {
+      configWrittenSinceBoot = true;
+      set({ config, rebootNeeded: true });
+    }
+    return result;
   },
 
   unsavedWork: null,
@@ -787,39 +1019,56 @@ export const useStore = create<AppState>((set, getState) => ({
   rebootMachine: async () => {
     const s = getState();
     const port = lastPort;
-    if (!port || s.machineState?.testRunning) {
-      logStore.warn('reboot', 'refused', { hasPort: port !== null, testRunning: Boolean(s.machineState?.testRunning) });
-      return false;
+    if (!port) {
+      logStore.warn('reboot', 'no connection');
+      return 'no-connection';
+    }
+    if (s.machineState?.testRunning) {
+      logStore.warn('reboot', 'refused: a test is running');
+      return 'refused';
     }
     const baud = lastBaud;
     // The control port has no reset line: the machine restarts on command,
     // after its ACK. Reconnecting then reads the new boot afresh.
     logStore.info('reboot', 'asking the machine to restart');
-    const acked = await deviceClient.reboot().catch(() => false);
-    if (!acked) {
-      logStore.warn('reboot', 'the machine did not acknowledge the reboot');
-      return false;
+    const answer = await deviceClient.reboot().catch(() => UNANSWERED);
+    if (!accepted(answer)) {
+      logStore.warn('reboot', 'the machine did not acknowledge the reboot', { ...answer });
+      return answer.outcome === 'refused' ? 'refused' : 'unanswered';
     }
+    // The restart loads what was written: the reconnect reads the running configuration.
+    configWrittenSinceBoot = false;
     await s.disconnect();
     await new Promise((resolve) => setTimeout(resolve, REBOOT_BOOT_MS));
     await getState().connect({ port, baud });
-    const ok = getState().connection === 'connected';
-    if (ok) set({ rebootNeeded: false });
-    return ok;
+    if (getState().connection !== 'connected') return 'reconnect-failed';
+    set({ rebootNeeded: false });
+    return 'restarted';
   },
 
   setSampleProfile: (profile) => set({ sampleProfile: profile }),
 
-  setMotionEnabled: (enabled) => {
+  setMotionEnabled: async (enabled) => {
     logStore.info('motion-enable', undefined, { enabled });
-    if (enabled && refusedForFirmware(getState, 'motion-enable')) return Promise.resolve(false);
-    return logOutcome('motion-enable', deviceClient.setMotionEnabled(enabled));
+    const refused = enabled ? refusedForFirmware(getState, 'motion-enable') : null;
+    if (refused) return refused;
+    const result = await logOutcome('motion-enable', deviceClient.setMotionEnabled(enabled));
+    if (!enabled && accepted(result)) set(motionShownOff);
+    return result;
+  },
+  takeLatestSample: () => {
+    if (pendingSample) {
+      set({ latestSample: pendingSample });
+      pendingSample = null;
+    }
+    return getState().latestSample;
   },
   emergencyStop: async () => {
     logStore.warn('estop', 'user pressed STOP');
     clearExpectedPath();
-    const ok = await deviceClient.emergencyStop().catch(() => false);
+    const ok = accepted(await deviceClient.emergencyStop().catch(() => UNANSWERED));
     logStore.warn('estop-result', undefined, { acknowledged: ok });
+    if (ok) set(motionShownOff);
     set((s) => ({
       notifications: [
         ...s.notifications.slice(-49),
@@ -836,12 +1085,13 @@ export const useStore = create<AppState>((set, getState) => ({
   },
   manualMove: (mm, speed) => {
     logStore.info('jog', undefined, { mm, speed });
-    if (refusedForFirmware(getState, 'jog')) return Promise.resolve(false);
+    const refused = refusedForFirmware(getState, 'jog');
+    if (refused) return Promise.resolve(refused);
     planJog(mm, speed);
     return logOutcome('jog', deviceClient.manualMove(mm, speed)).then(
-      (ok) => {
-        if (!ok) clearExpectedPath();
-        return ok;
+      (result) => {
+        if (!accepted(result)) clearExpectedPath();
+        return result;
       },
       (err: unknown) => {
         clearExpectedPath();
@@ -851,11 +1101,11 @@ export const useStore = create<AppState>((set, getState) => ({
   },
   homeAxis: () => {
     logStore.info('home');
-    // Refused like the device client refuses it: a rejection carrying why.
-    if (refusedForFirmware(getState, 'home')) return Promise.reject(new Error(deviceClient.motionBlockReason()!));
+    const refused = refusedForFirmware(getState, 'home');
+    if (refused) return Promise.resolve(refused);
     // Homing runs to the endstop, a path the app cannot draw.
     clearExpectedPath();
-    return deviceClient.homeAxis();
+    return logOutcome('home', deviceClient.homeAxis());
   },
   zeroForce: () => {
     logStore.info('zero-force');
@@ -909,6 +1159,7 @@ export function __resetStoreForTests(): void {
   unsubscribe = null;
   stopTimers();
   initialized = false;
+  configWrittenSinceBoot = false;
   pendingSample = null;
   lastSampleAt = 0;
   lastErrorToastAt = 0;
@@ -917,4 +1168,9 @@ export function __resetStoreForTests(): void {
   userDisconnect = false;
   pendingUpdate = null;
   connectGeneration = 0;
+  runTrack = null;
+  runGcode = [];
+  clearRunWatchdog();
+  staleRunsChecked = false;
+  runningRunChecked = false;
 }

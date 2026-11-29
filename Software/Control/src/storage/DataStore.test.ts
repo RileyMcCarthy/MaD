@@ -24,6 +24,9 @@ type FileEntry = { kind: 'file'; data: string };
 type DirEntry = { kind: 'dir'; children: Map<string, FileEntry | DirEntry> };
 type Entry = FileEntry | DirEntry;
 
+/** File names the fake refuses to remove, as a file another program holds open. */
+const lockedNames = new Set<string>();
+
 function makeMemoryRoot(): FileSystemDirectoryHandle {
   const root: DirEntry = { kind: 'dir', children: new Map() };
 
@@ -90,7 +93,8 @@ function makeMemoryRoot(): FileSystemDirectoryHandle {
         } as unknown as FileSystemFileHandle;
       },
       async removeEntry(name: string) {
-        getDir(path).delete(name);
+        if (lockedNames.has(name)) throw new DOMException('the file is in use', 'NoModificationAllowedError');
+        if (!getDir(path).delete(name)) throw new DOMException(`${name} not found`, 'NotFoundError');
       },
       async *entries(): AsyncGenerator<[string, FileSystemHandle]> {
         for (const [name, e] of getDir(path)) {
@@ -128,6 +132,7 @@ function makeMemoryRoot(): FileSystemDirectoryHandle {
 
 // Import after mocks so DataStore sees the stubbed idb-keyval.
 const { DataStore } = await import('./DataStore');
+const { RUN_NUMBERS_USED_UP } = await import('@/domain/runName');
 
 function sampleRun(testName: string, id = `id-${testName}`) {
   return {
@@ -156,6 +161,7 @@ describe('DataStore mutex + index integrity', () => {
 
   beforeEach(async () => {
     idb.clear();
+    lockedNames.clear();
     store = new DataStore();
     // Bypass chooseDirectory (needs showDirectoryPicker) by restoring a granted handle.
     const root = makeMemoryRoot();
@@ -194,6 +200,27 @@ describe('DataStore mutex + index integrity', () => {
 
   behaviour(
     {
+      id: 'storage.failed-delete-reported',
+      covers: 'src/storage/DataStore.ts#deleteTestRun',
+      given: "a run whose data file cannot be removed (another program holds it open)",
+      expect: {
+        'delete-fails': 'deleting the run fails with the reason',
+        'run-kept': 'the run stays in the history',
+      },
+      why: { 'delete-fails': 'a delete that did not happen must not read as done' },
+    },
+    async () => {
+      await store.createTestRun(sampleRun('000007'));
+      await store.saveTestCsv('000007', 'a,b\n');
+      lockedNames.add('000007.csv');
+
+      await expect(store.deleteTestRun('000007')).rejects.toThrow(/in use/);
+      expect((await store.getTestRunIndex()).map((r) => r.testName)).toContain('000007');
+    },
+  );
+
+  behaviour(
+    {
       id: 'storage.next-test-name-is-monotonic',
       covers: 'src/storage/DataStore.ts#nextTestName',
       given: 'eight requests for the next test name at the same time',
@@ -209,6 +236,67 @@ describe('DataStore mutex + index integrity', () => {
       expect(new Set(nums).size).toBe(8);
       // Contiguous block of 8 distinct names.
       expect(nums[nums.length - 1]! - nums[0]!).toBe(7);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'storage.test-name-skips-to-a-floor',
+      covers: 'src/storage/DataStore.ts#nextTestName',
+      given: 'a test counter at 4, a request for a name numbered at least 701, and then an ordinary request',
+      expect: {
+        'floor-taken': 'the first name is 000701',
+        'numbering-continues': 'the next name is 000702, so the numbers skipped are never handed out',
+      },
+    },
+    async () => {
+      idb.set('mad.testCounter', 4);
+
+      expect(await store.nextTestName(701)).toBe('000701');
+      expect(await store.nextTestName()).toBe('000702');
+    },
+  );
+
+  behaviour(
+    {
+      id: 'storage.test-names-end-at-six-digits',
+      covers: 'src/storage/DataStore.ts#nextTestName',
+      given: 'the test counter one short of 999999',
+      expect: {
+        'last-name-given': 'the next test is named 999999',
+        'refused-after': 'the test after it gets no name, and the refusal says every test number up to 999999 has been used',
+      },
+      why: {
+        'refused-after':
+          'the machine stores a run under six characters, so a seven-digit name would be recorded over the run named by its first six and could never be downloaded',
+      },
+    },
+    async () => {
+      idb.set('mad.testCounter', 999_998);
+
+      expect(await store.nextTestName()).toBe('999999');
+      await expect(store.nextTestName()).rejects.toThrow(RUN_NUMBERS_USED_UP);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'storage.long-numeric-names-ignored',
+      covers: 'src/storage/DataStore.ts#nextTestName',
+      given: 'a data folder holding run 000005 and a run file named with seven digits, 1000000',
+      expect: {
+        'numbering-continues': 'the next test is named 000006, one past the highest six-digit run in the folder',
+      },
+      why: {
+        'numbering-continues':
+          'a name longer than six digits can never be given out again, so it cannot collide with a new run and must not use up the remaining numbers',
+      },
+    },
+    async () => {
+      await store.createTestRun(sampleRun('000005'));
+      await store.createTestRun(sampleRun('1000000'));
+
+      expect(await store.nextTestName()).toBe('000006');
     },
   );
 
@@ -245,6 +333,44 @@ describe('DataStore mutex + index integrity', () => {
       expect(loaded).toHaveLength(1);
       expect(loaded[0]?.executions).toBe(9);
       expect(loaded[0]?.moves).toHaveLength(1);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'storage.profile-names-sharing-a-file-name-stay-separate',
+      covers: 'src/storage/DataStore.ts#saveSampleProfile',
+      given: 'two sample profiles saved one after the other, named "AL 1" and "AL underscore 1", whose names reduce to the same file name',
+      expect: {
+        'both-kept': 'both profiles are listed, each with the limits it was saved with',
+        'second-not-taken-as-replacement': 'saving the second without overwrite is accepted as a new profile',
+        'replace-targets-own-name': 'replacing the second profile changes only the profile with its exact name',
+      },
+    },
+    async () => {
+      const profile = (maxForce: number, serial: string) => ({
+        maxForce,
+        maxVelocity: 10,
+        maxDisplacement: 50,
+        sampleWidth: 1,
+        sampleThickness: 1,
+        serial,
+      });
+      const entry = (name: string, maxForce: number) => ({
+        id: `id-${name}-${maxForce}`,
+        name,
+        createdAt: new Date(2020, 0, 1).toISOString(),
+        profile: profile(maxForce, name),
+      });
+      expect(await store.saveSampleProfile(entry('AL 1', 10), false)).toBe(true);
+      expect(await store.saveSampleProfile(entry('AL_1', 20), false)).toBe(true);
+      let byName = new Map((await store.getSampleProfiles()).map((p) => [p.name, p.profile.maxForce]));
+      expect(byName).toEqual(new Map([['AL 1', 10], ['AL_1', 20]]));
+
+      expect(await store.saveSampleProfile(entry('AL_1', 30), false)).toBe(false);
+      expect(await store.saveSampleProfile(entry('AL_1', 30), true)).toBe(true);
+      byName = new Map((await store.getSampleProfiles()).map((p) => [p.name, p.profile.maxForce]));
+      expect(byName).toEqual(new Map([['AL 1', 10], ['AL_1', 30]]));
     },
   );
 
@@ -381,6 +507,50 @@ describe('DataStore settings', () => {
       const empty = new DataStore();
       expect(await empty.readSettings()).toEqual({});
       await expect(empty.updateSettings({ githubToken: 'ghp_x' })).rejects.toThrow(/Choose a data folder/);
+    },
+  );
+});
+
+describe('data folder names in a bug report', () => {
+  behaviour(
+    {
+      id: 'storage.report-lists-only-folder-names',
+      covers: 'src/diagnostics/report.ts#dataFolderNames',
+      given: 'a data folder named mad-e2e opened, then a save into it failing because the disk is full',
+      expect: {
+        'only-folder': 'the bug report lists mad-e2e as the only data folder name',
+      },
+      why: {
+        'only-folder': 'the report shows the folder names it will publish, so anything else listed there misleads the reviewer',
+      },
+    },
+    async () => {
+      const { clearLog, logSnapshot } = await import('@/diagnostics/log');
+      const { dataFolderNames } = await import('@/diagnostics/report');
+      clearLog();
+      const memory = makeMemoryRoot();
+      const full = Object.assign(Object.create(memory) as FileSystemDirectoryHandle, {
+        name: 'mad-e2e',
+        getDirectoryHandle: async () => {
+          throw new DOMException('The disk is full.', 'QuotaExceededError');
+        },
+      });
+      idb.clear();
+      idb.set('mad.dataDirHandle', full);
+      const store = new DataStore();
+      expect(await store.restoreDirectory()).toBe(true);
+      const entry = {
+        id: 'sp',
+        name: 'AL',
+        createdAt: '',
+        profile: { maxForce: 1, maxVelocity: 1, maxDisplacement: 1, sampleWidth: 1, sampleThickness: 1, serial: 'AL' },
+      };
+      await expect(store.saveSampleProfile(entry)).rejects.toThrow(/disk is full/);
+      await new Promise((r) => setTimeout(r, 0));
+
+      const entries = logSnapshot().entries;
+      expect(entries.some((e) => e.cat === 'fs' && e.level === 'error')).toBe(true);
+      expect(dataFolderNames({ log: { entries } })).toEqual(['mad-e2e']);
     },
   );
 });

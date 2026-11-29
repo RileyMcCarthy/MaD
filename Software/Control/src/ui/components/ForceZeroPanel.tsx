@@ -46,8 +46,7 @@ export default function ForceZeroPanel({
       <p className="muted">
         Reads the load cell for {ZERO_READ_MS / 1000} s with nothing on it: the bridge signal it reads is the
         zero balance, and how much it wanders is the smallest force the machine can tell apart. It works from
-        the load cell values the machine started with: after writing new ones, restart the machine before
-        reading.
+        the load cell values the machine is running, the ones it started with.
       </p>
       <p style={{ margin: '0 0 12px' }}>
         <span className="badge running">before reading</span> Take any sample out of the grips and let the load

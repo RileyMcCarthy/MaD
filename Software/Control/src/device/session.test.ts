@@ -6,7 +6,7 @@
  * The module constructs a singleton DeviceClient on import, so Worker must be
  * stubbed before the dynamic import.
  */
-import { describe, expect, vi, beforeAll } from 'vitest';
+import { afterEach, describe, expect, vi, beforeAll } from 'vitest';
 import { behaviour } from '@vibes/behaviour';
 import { subscribeLog } from '@/diagnostics/log';
 import type { DeviceEvent } from './events';
@@ -55,7 +55,10 @@ Object.defineProperty(globalThis, 'navigator', {
 const remote = vi.hoisted(() => ({
   connect: async (): Promise<void> => undefined,
   sent: [] as string[],
+  /** When set, how the worker answers a test start (a test leaves it pending). */
+  runTest: null as null | (() => Promise<unknown>),
 }));
+const ACCEPTED = vi.hoisted(() => ({ outcome: 'accepted' }) as const);
 
 vi.mock('comlink', () => ({
   wrap: () => ({
@@ -63,15 +66,15 @@ vi.mock('comlink', () => ({
     setLogSink: async () => undefined,
     connect: () => remote.connect(),
     disconnect: async () => undefined,
-    setMotionEnabled: async (enabled: boolean) => (remote.sent.push(`motion-enable:${enabled}`), true),
-    emergencyStop: async () => (remote.sent.push('estop'), true),
-    manualMove: async () => (remote.sent.push('jog'), true),
-    openLoopMove: async () => (remote.sent.push('open-loop-move'), true),
-    homeAxis: async () => void remote.sent.push('home'),
-    runTest: async (p: { gcodeId: string; testDataId: string }) => (
-      remote.sent.push('run-test'), { success: true, gcodeId: p.gcodeId, testDataId: p.testDataId }
-    ),
-    streamGcode: async () => (remote.sent.push('stream-gcode'), { success: true }),
+    setMotionEnabled: async (enabled: boolean) => (remote.sent.push(`motion-enable:${enabled}`), ACCEPTED),
+    emergencyStop: async () => (remote.sent.push('estop'), ACCEPTED),
+    manualMove: async () => (remote.sent.push('jog'), ACCEPTED),
+    openLoopMove: async () => (remote.sent.push('open-loop-move'), ACCEPTED),
+    homeAxis: async () => (remote.sent.push('home'), ACCEPTED),
+    runTest: async (p: { gcodeId: string; testDataId: string }) =>
+      remote.runTest
+        ? remote.runTest()
+        : (remote.sent.push('run-test'), { success: true, gcodeId: p.gcodeId, testDataId: p.testDataId }),
   }),
   proxy: <T>(v: T) => v,
   transfer: <T>(v: T) => v,
@@ -79,11 +82,13 @@ vi.mock('comlink', () => ({
 
 let DeviceClient: typeof import('./session').DeviceClient;
 let workerCrashEvents: typeof import('./session').workerCrashEvents;
+let WORKER_REPLACED_MESSAGE: string;
 
 beforeAll(async () => {
   const mod = await import('./session');
   DeviceClient = mod.DeviceClient;
   workerCrashEvents = mod.workerCrashEvents;
+  WORKER_REPLACED_MESSAGE = mod.WORKER_REPLACED_MESSAGE;
 });
 
 describe('workerCrashEvents', () => {
@@ -183,6 +188,52 @@ describe('DeviceClient worker recovery', () => {
   );
 });
 
+describe('DeviceClient calls across a new connection', () => {
+  afterEach(() => {
+    remote.runTest = null;
+  });
+
+  behaviour(
+    {
+      id: 'session.replaced-worker-settles-calls',
+      covers: 'src/device/session.ts#DeviceClient',
+      given: 'a test start still waiting on the device worker when a new connection replaces that worker',
+      expect: {
+        'start-fails': 'the start fails, saying the connection to the machine closed before it answered',
+      },
+      why: {
+        'start-fails':
+          'a worker that has been shut down never answers, and a start left waiting on it would keep the test runner starting forever',
+      },
+    },
+    async () => {
+      remote.runTest = () => new Promise(() => undefined);
+      const client = new DeviceClient({ workerFactory: () => new FakeWorker() as unknown as Worker });
+      const start = client.runTest({ gcode: ['G1 X1 F1'], gcodeId: 'g1', testDataId: 't1' });
+      client.forceRecreateWorker();
+      await expect(start).rejects.toThrow(WORKER_REPLACED_MESSAGE);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'session.new-worker-answers',
+      covers: 'src/device/session.ts#DeviceClient',
+      given: 'a device client whose worker has been replaced by a new connection',
+      expect: { 'answered': 'a test start on the new worker gets the new worker\'s answer' },
+    },
+    async () => {
+      const client = new DeviceClient({ workerFactory: () => new FakeWorker() as unknown as Worker });
+      client.forceRecreateWorker();
+      await expect(client.runTest({ gcode: ['G1 X1 F1'], gcodeId: 'g1', testDataId: 't1' })).resolves.toEqual({
+        success: true,
+        gcodeId: 'g1',
+        testDataId: 't1',
+      });
+    },
+  );
+});
+
 describe('DeviceClient motion block', () => {
   const run = { gcode: ['G1 X1 F1'], gcodeId: 'g1', testDataId: 't1' };
 
@@ -194,7 +245,7 @@ describe('DeviceClient motion block', () => {
       expect: {
         'movement-refused':
           'enabling motion, jogging, an open-loop move, homing, starting a test and sending G-code are all refused without reaching the machine',
-        'reason-given': 'the refused homing, test start and G-code report the reason the block was set with',
+        'reason-given': 'every refused command reports the reason the block was set with',
         'stop-still-sent': 'disabling motion and the STOP button still reach the machine',
       },
       why: {
@@ -206,20 +257,20 @@ describe('DeviceClient motion block', () => {
       remote.sent.length = 0;
       const client = new DeviceClient({ workerFactory: () => new FakeWorker() as unknown as Worker });
       client.setMotionBlock('firmware too old');
-      expect(await client.setMotionEnabled(true)).toBe(false);
-      expect(await client.manualMove(1, 1)).toBe(false);
-      expect(await client.openLoopMove(1, 1)).toBe(false);
-      await expect(client.homeAxis()).rejects.toThrow('firmware too old');
+      const withheld = { outcome: 'withheld', why: 'firmware too old' };
+      expect(await client.setMotionEnabled(true)).toEqual(withheld);
+      expect(await client.manualMove(1, 1)).toEqual(withheld);
+      expect(await client.openLoopMove(1, 1)).toEqual(withheld);
+      expect(await client.homeAxis()).toEqual(withheld);
       expect(await client.runTest(run)).toEqual({
         success: false,
         gcodeId: 'g1',
         testDataId: 't1',
         error: 'firmware too old',
       });
-      expect(await client.streamGcode('G1 X1')).toEqual({ success: false, error: 'firmware too old' });
       expect(client.motionBlockReason()).toBe('firmware too old');
-      expect(await client.setMotionEnabled(false)).toBe(true);
-      expect(await client.emergencyStop()).toBe(true);
+      expect(await client.setMotionEnabled(false)).toEqual({ outcome: 'accepted' });
+      expect(await client.emergencyStop()).toEqual({ outcome: 'accepted' });
       expect(remote.sent).toEqual(['motion-enable:false', 'estop']);
     },
   );
@@ -242,14 +293,12 @@ describe('DeviceClient motion block', () => {
       await client.openLoopMove(1, 1);
       await client.homeAxis();
       await client.runTest(run);
-      await client.streamGcode('G1 X1');
       expect(remote.sent).toEqual([
         'motion-enable:true',
         'jog',
         'open-loop-move',
         'home',
         'run-test',
-        'stream-gcode',
       ]);
     },
   );

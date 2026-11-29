@@ -1,8 +1,9 @@
 /**
- * The store's two configuration guards for firmware it cannot drive: a
- * configuration laid out for another protocol is neither read nor overwritten.
- * The device client and data folder are stood in with `vi.mock`, so the store
- * module loads without a worker or a file system.
+ * The store's machine configuration: the two guards for firmware it cannot
+ * drive (a configuration laid out for another protocol is neither read nor
+ * overwritten), why a read brought nothing back, and what a new connection
+ * forgets. The device client and data folder are stood in with `vi.mock`, so
+ * the store module loads without a worker or a file system.
  */
 import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 import { behaviour } from '@vibes/behaviour';
@@ -13,6 +14,7 @@ const device = vi.hoisted(() => ({
   blockReason: null as string | null,
   readMachineConfiguration: vi.fn(),
   writeMachineConfiguration: vi.fn(),
+  connect: vi.fn(),
 }));
 
 vi.mock('@/device/session', () => ({
@@ -21,6 +23,12 @@ vi.mock('@/device/session', () => ({
     motionBlockReason: () => device.blockReason,
     readMachineConfiguration: device.readMachineConfiguration,
     writeMachineConfiguration: device.writeMachineConfiguration,
+    connect: device.connect,
+    setMotionBlock: () => undefined,
+    getStoredSamples: async () => [],
+    // The board never answers the firmware check: only the moment the
+    // connection opens is under test.
+    readFirmwareVersion: () => new Promise(() => undefined),
   },
 }));
 
@@ -39,13 +47,16 @@ beforeEach(() => {
   __resetStoreForTests();
   device.blockReason = null;
   device.readMachineConfiguration.mockReset().mockResolvedValue(ON_BOARD);
-  device.writeMachineConfiguration.mockReset().mockResolvedValue(true);
-  useStore.setState({ config: null, error: null, notifications: [] });
+  device.writeMachineConfiguration.mockReset().mockResolvedValue({ outcome: 'accepted' });
+  useStore.setState({ config: null, bootConfig: null, error: null, notifications: [] });
   logged = [];
   stopLog = subscribeLog((e) => void logged.push(e));
 });
 
-afterEach(() => stopLog());
+afterEach(() => {
+  stopLog();
+  __resetStoreForTests();
+});
 
 describe('configuration guards', () => {
   behaviour(
@@ -72,7 +83,7 @@ describe('configuration guards', () => {
       expect(device.readMachineConfiguration).not.toHaveBeenCalled();
       expect(useStore.getState().config).toBe(EDITED);
 
-      expect(await useStore.getState().saveConfig(ON_BOARD)).toBe(false);
+      expect(await useStore.getState().saveConfig(ON_BOARD)).toEqual({ outcome: 'withheld', why: REASON });
       expect(device.writeMachineConfiguration).not.toHaveBeenCalled();
       expect(useStore.getState().config).toBe(EDITED);
       expect(logged).toContainEqual(
@@ -99,10 +110,163 @@ describe('configuration guards', () => {
       expect(device.readMachineConfiguration).toHaveBeenCalledTimes(1);
       expect(useStore.getState().config).toBe(ON_BOARD);
 
-      expect(await useStore.getState().saveConfig(EDITED)).toBe(true);
+      expect(await useStore.getState().saveConfig(EDITED)).toEqual({ outcome: 'accepted' });
       expect(device.writeMachineConfiguration).toHaveBeenCalledWith(EDITED);
       expect(useStore.getState().config).toBe(EDITED);
       expect(logged.some((e) => e.tag === 'save-config-refused')).toBe(false);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'store.config-read-failure-kept',
+      covers: 'src/store/useStore.ts',
+      given: 'a board whose firmware the app can drive, a configuration on screen, and a re-read the board does not answer',
+      expect: {
+        'reason-kept': 'the reason the read failed is kept for the Settings screen',
+        'config-kept': 'the configuration on screen stays',
+        'cleared-by-next-read': 'the next read that succeeds clears the reason',
+      },
+    },
+    async () => {
+      useStore.setState({ config: EDITED });
+      device.readMachineConfiguration.mockRejectedValueOnce(new Error('Timed out after 3000 ms'));
+
+      await useStore.getState().refreshConfig();
+      expect(useStore.getState().configError).toBe('The configuration could not be read: Timed out after 3000 ms');
+      expect(useStore.getState().config).toBe(EDITED);
+      expect(useStore.getState().error).toBeNull();
+
+      await useStore.getState().refreshConfig();
+      expect(useStore.getState().configError).toBeNull();
+      expect(useStore.getState().config).toBe(ON_BOARD);
+    },
+  );
+});
+
+describe('logging a configuration write', () => {
+  behaviour(
+    {
+      id: 'store.config-write-logs-text-by-length',
+      covers: 'src/store/useStore.ts',
+      given: 'a configuration written with a new machine name and a new Position Max',
+      expect: {
+        'name-by-length': 'the log gives the old and new name by their length only',
+        'number-by-value': 'the log gives the old and new Position Max by value',
+      },
+      why: { 'name-by-length': 'the log goes into bug reports, which become public issues' },
+    },
+    async () => {
+      const before = { Name: 'Default', 'Position Max (mm)': 100 } as unknown as MachineConfiguration;
+      const after = { Name: 'HILSECRET789', 'Position Max (mm)': 120 } as unknown as MachineConfiguration;
+      useStore.setState({ config: before });
+
+      await useStore.getState().saveConfig(after);
+
+      const entry = logged.find((e) => e.tag === 'saveConfig' && e.data?.changedCount === 2);
+      expect(JSON.stringify(entry)).not.toContain('HILSECRET789');
+      expect(JSON.stringify(entry)).not.toContain('Default');
+      expect(entry?.data?.Name).toBe('7 characters→12 characters');
+      expect(entry?.data?.['Position Max (mm)']).toBe('100→120');
+    },
+  );
+});
+
+describe('the configuration the machine runs', () => {
+  behaviour(
+    {
+      id: 'store.boot-config-kept-until-restart',
+      covers: 'src/store/useStore.ts',
+      given: 'the board reporting its configuration, then a new one written to it and read back, with no restart between',
+      expect: {
+        'read-is-running': 'the configuration read before the write is the one the machine runs',
+        'write-not-running': 'after the write, the machine is still taken to run the configuration it started with',
+        'editor-shows-written': 'the editor shows the configuration written',
+      },
+      why: {
+        'write-not-running':
+          'the machine loads its configuration only when it starts, so checks that compute from it must use the one it started with until it restarts',
+      },
+    },
+    async () => {
+      await useStore.getState().refreshConfig();
+      expect(useStore.getState().bootConfig).toBe(ON_BOARD);
+
+      await useStore.getState().saveConfig(EDITED);
+      device.readMachineConfiguration.mockResolvedValue(EDITED);
+      await useStore.getState().refreshConfig();
+      expect(useStore.getState().bootConfig).toBe(ON_BOARD);
+      expect(useStore.getState().config).toBe(EDITED);
+    },
+  );
+});
+
+describe('a new connection', () => {
+  behaviour(
+    {
+      id: 'store.connect-forgets-last-board',
+      covers: 'src/store/useStore.ts',
+      given:
+        'a configuration, sample profile, firmware version and configuration read failure from the last connection, and a new connection opening',
+      expect: {
+        forgotten: 'none of them is shown for the new connection until its board reports its own',
+      },
+      why: {
+        forgotten: 'the new connection may be another board, or the same one on new firmware',
+      },
+    },
+    async () => {
+      let opened: () => void = () => undefined;
+      device.connect.mockReturnValueOnce(new Promise<void>((resolve) => (opened = resolve)));
+      useStore.setState({
+        config: ON_BOARD,
+        configError: 'The configuration could not be read: Timed out after 3000 ms',
+        sampleProfile: { name: 'last sample' } as never,
+        firmwareVersion: '0.14',
+      });
+      const port = { getInfo: () => ({}) } as unknown as SerialPort;
+
+      const connecting = useStore.getState().connect({ port });
+      const s = useStore.getState();
+      expect(s.connection).toBe('connecting');
+      expect([s.config, s.configError, s.sampleProfile, s.firmwareVersion]).toEqual([null, null, null, null]);
+
+      opened();
+      await connecting;
+    },
+  );
+
+  behaviour(
+    {
+      id: 'store.config-read-outlived-dropped',
+      covers: 'src/store/useStore.ts',
+      given: 'a configuration read the operator asked for, whose answer arrives after a new connection has opened',
+      expect: {
+        'answer-dropped': 'the answer is dropped, and the new connection shows only what its own board reports',
+        'failure-dropped': 'a failure arriving that late is dropped as well',
+      },
+      why: { 'answer-dropped': 'the new connection may be another board, or the same one on new firmware' },
+    },
+    async () => {
+      const port = { getInfo: () => ({}) } as unknown as SerialPort;
+      device.connect.mockResolvedValue(undefined);
+      let answer: (config: MachineConfiguration) => void = () => undefined;
+      let fail: (err: Error) => void = () => undefined;
+      device.readMachineConfiguration
+        .mockReturnValueOnce(new Promise<MachineConfiguration>((resolve) => (answer = resolve)))
+        .mockReturnValueOnce(new Promise<MachineConfiguration>((_, reject) => (fail = reject)));
+
+      const answered = useStore.getState().refreshConfig();
+      await useStore.getState().connect({ port });
+      answer(ON_BOARD);
+      await answered;
+      expect(useStore.getState().config).toBeNull();
+
+      const failed = useStore.getState().refreshConfig();
+      await useStore.getState().connect({ port });
+      fail(new Error('Timed out after 3000 ms'));
+      await failed;
+      expect(useStore.getState().configError).toBeNull();
     },
   );
 });

@@ -10,14 +10,14 @@ describe('recordableEdit', () => {
       given: 'a number typed into a field, an option picked from a list, and a checkbox ticked',
       expect: {
         'number-kept': 'the number is recorded',
-        'choice-kept': 'the chosen option is recorded by its text',
+        'choice-kept': 'the chosen option is recorded by its value',
         'tick-kept': 'the checkbox is recorded as ticked',
       },
       why: { 'number-kept': 'the settings a user changed are what a reproduction needs' },
     },
     () => {
       expect(recordableEdit({ kind: 'text', value: '-12.5' })).toEqual({ value: '-12.5' });
-      expect(recordableEdit({ kind: 'select', value: '2', optionText: '2,000,000' })).toEqual({ value: '2,000,000' });
+      expect(recordableEdit({ kind: 'select', value: '2000000' })).toEqual({ value: '2000000' });
       expect(recordableEdit({ kind: 'checkbox', value: 'on', checked: true })).toEqual({ checked: true });
     },
   );
@@ -41,12 +41,11 @@ describe('recordableEdit', () => {
     {
       id: 'diag.action-edit-kind-rules',
       covers: 'src/diagnostics/actions.ts#recordableEdit',
-      given: 'a number field, a slider, a radio button, a chosen file and a list without option text',
+      given: 'a number field, a slider, a radio button and a chosen file',
       expect: {
         'number-kind-kept': 'a number field or slider keeps its value, even when it does not look like plain digits',
         'radio-kept': 'a radio button is recorded as picked or not',
         'file-length-only': 'a chosen file is recorded by the length of its name only',
-        'list-value-fallback': 'a list choice without option text is recorded by its value',
       },
       why: { 'file-length-only': 'a file name is something the user wrote' },
     },
@@ -56,7 +55,6 @@ describe('recordableEdit', () => {
       expect(recordableEdit({ kind: 'radio', value: 'metric', checked: true })).toEqual({ checked: true });
       expect(recordableEdit({ kind: 'radio', value: 'metric' })).toEqual({ checked: false });
       expect(recordableEdit({ kind: 'file', value: 'C:\\fakepath\\run 12.csv' })).toEqual({ length: 22 });
-      expect(recordableEdit({ kind: 'select', value: '115200' })).toEqual({ value: '115200' });
     },
   );
 });

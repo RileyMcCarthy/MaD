@@ -22,8 +22,10 @@ import {
   MotionProfileEntry,
   TestRunEntry,
   Set as MotionSet,
+  profileFileStem,
 } from '@/domain';
 import { logger, nowMs } from '@/diagnostics/log';
+import { RUN_NUMBERS_USED_UP, runName, runNumberOfFile } from '@/domain/runName';
 
 // Folder *names* are logged (they identify which data folder the user picked);
 // full paths and file contents never are — a bundle can end up in a public issue.
@@ -62,9 +64,6 @@ export interface TestRunIndexRow {
   errorMessage?: string;
 }
 
-function sanitizeName(name: string): string {
-  return (name || 'untitled').replace(/[^a-z0-9_-]/gi, '_');
-}
 
 export class DataStore {
   private root: FileSystemDirectoryHandle | null = null;
@@ -99,7 +98,7 @@ export class DataStore {
         (err: unknown) => {
           logFs.error(label, err instanceof Error ? err.message : String(err), {
             durMs: Math.round(nowMs() - started),
-            name: err instanceof Error ? err.name : undefined,
+            errorName: err instanceof Error ? err.name : undefined,
           });
         },
       );
@@ -120,7 +119,7 @@ export class DataStore {
   /** Prompt the user to choose a data directory (needs a user gesture). */
   async chooseDirectory(): Promise<void> {
     const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
-    logFs.info('folder-chosen', undefined, { name: handle.name });
+    logFs.info('folder-chosen', undefined, { folder: handle.name });
     this.root = handle;
     this.pendingHandle = null;
     await idbSet(DIR_HANDLE_KEY, handle);
@@ -141,7 +140,7 @@ export class DataStore {
     }
     if (!(await verifyPermission(handle, false))) {
       this.pendingHandle = handle; // needs a user gesture to re-grant
-      logFs.warn('folder-restore', 'permission not granted', { name: handle.name });
+      logFs.warn('folder-restore', 'permission not granted', { folder: handle.name });
       return false;
     }
     // A granted handle can still be unreachable (folder moved) — probe it, but
@@ -151,14 +150,14 @@ export class DataStore {
     } catch (err) {
       this.pendingHandle = handle;
       logFs.warn('folder-restore', 'folder unreachable', {
-        name: handle.name,
+        folder: handle.name,
         reason: err instanceof Error ? err.message : String(err),
       });
       return false;
     }
     this.root = handle;
     this.pendingHandle = null;
-    logFs.info('folder-restore', 'restored', { name: handle.name });
+    logFs.info('folder-restore', 'restored', { folder: handle.name });
     return true;
   }
 
@@ -167,7 +166,7 @@ export class DataStore {
     const handle = this.root ?? this.pendingHandle;
     if (!handle) return false;
     const ok = await verifyPermission(handle, true);
-    logFs.info('folder-permission', ok ? 'granted' : 'denied', { name: handle.name });
+    logFs.info('folder-permission', ok ? 'granted' : 'denied', { folder: handle.name });
     if (ok) {
       this.root = handle;
       this.pendingHandle = null;
@@ -215,7 +214,7 @@ export class DataStore {
   }
 
   async saveSampleProfile(entry: SampleProfileEntry, overwrite = false): Promise<boolean> {
-    return this.run(() => this.saveJsonUnique(SAMPLE_PROFILES_DIR, entry.name, entry, overwrite), 'saveSampleProfile');
+    return this.run(() => this.saveJsonUnique(SAMPLE_PROFILES_DIR, entry, overwrite), 'saveSampleProfile');
   }
 
   async deleteSampleProfile(id: string): Promise<void> {
@@ -229,7 +228,7 @@ export class DataStore {
   }
 
   async saveMotionProfile(entry: MotionProfileEntry, overwrite = false): Promise<boolean> {
-    return this.run(() => this.saveJsonUnique(MOTION_PROFILES_DIR, entry.name, entry, overwrite), 'saveMotionProfile');
+    return this.run(() => this.saveJsonUnique(MOTION_PROFILES_DIR, entry, overwrite), 'saveMotionProfile');
   }
 
   async deleteMotionProfile(id: string): Promise<void> {
@@ -243,7 +242,7 @@ export class DataStore {
   }
 
   async saveSet(set: MotionSet, overwrite = false): Promise<boolean> {
-    return this.run(() => this.saveJsonUnique(SETS_DIR, set.name, set, overwrite), 'saveSet');
+    return this.run(() => this.saveJsonUnique(SETS_DIR, set, overwrite), 'saveSet');
   }
 
   // ── Test runs ──
@@ -256,8 +255,11 @@ export class DataStore {
    * highest existing numeric name in the folder) + 1. The origin-scoped counter
    * is a floor (kept monotonic per browser profile); the folder scan prevents a
    * fresh profile / cleared site / folder switch from overwriting real results.
+   * `atLeast` raises that floor, so numbers below it are skipped and stay
+   * reserved. Past 999999 there is no name the machine can store a run under
+   * (see domain/runName), so the reservation is refused.
    */
-  async nextTestName(): Promise<string> {
+  async nextTestName(atLeast = 1): Promise<string> {
     return this.run(async () => {
       const floor = (await idbGet<number>(TEST_COUNTER_KEY)) ?? 0;
       let maxExisting = 0;
@@ -265,13 +267,15 @@ export class DataStore {
         const dir = await this.subdir(TEST_RUNS_DIR);
         for await (const [name, handle] of dir.entries()) {
           if (handle.kind !== 'file') continue;
-          const m = /^(\d{1,9})\.(json|csv)$/.exec(name);
-          if (m) maxExisting = Math.max(maxExisting, parseInt(m[1], 10));
+          const n = runNumberOfFile(name);
+          if (n !== null) maxExisting = Math.max(maxExisting, n);
         }
       }
-      const next = Math.max(floor, maxExisting) + 1;
+      const next = Math.max(floor, maxExisting, atLeast - 1) + 1;
+      const name = runName(next);
+      if (name === null) throw new Error(RUN_NUMBERS_USED_UP);
       await idbSet(TEST_COUNTER_KEY, next);
-      return String(next).padStart(6, '0');
+      return name;
     }, 'nextTestName');
   }
 
@@ -313,13 +317,13 @@ export class DataStore {
 
   async getTestRun(testName: string): Promise<TestRunEntry | null> {
     const dir = await this.subdir(TEST_RUNS_DIR);
-    return readJsonFile<TestRunEntry>(dir, `${sanitizeName(testName)}.json`);
+    return readJsonFile<TestRunEntry>(dir, `${profileFileStem(testName)}.json`);
   }
 
   async createTestRun(entry: TestRunEntry): Promise<void> {
     return this.run(async () => {
       const dir = await this.subdir(TEST_RUNS_DIR);
-      await writeJsonFile(dir, `${sanitizeName(entry.testName)}.json`, entry);
+      await writeJsonFile(dir, `${profileFileStem(entry.testName)}.json`, entry);
       await this.updateIndex((rows) => [indexRow(entry), ...rows.filter((r) => r.id !== entry.id)]);
     }, 'createTestRun');
   }
@@ -335,7 +339,7 @@ export class DataStore {
       if (!existing) return false;
       const merged = { ...existing, ...patch };
       const dir = await this.subdir(TEST_RUNS_DIR);
-      await writeJsonFile(dir, `${sanitizeName(testName)}.json`, merged);
+      await writeJsonFile(dir, `${profileFileStem(testName)}.json`, merged);
       await this.updateIndex((rows) => rows.map((r) => (r.id === merged.id ? indexRow(merged) : r)));
       return true;
     }, 'updateTestRun');
@@ -344,10 +348,11 @@ export class DataStore {
   async deleteTestRun(testName: string): Promise<void> {
     return this.run(async () => {
       const dir = await this.subdir(TEST_RUNS_DIR);
-      const base = sanitizeName(testName);
+      const base = profileFileStem(testName);
       const existing = await this.getTestRun(testName);
-      await removeIfExists(dir, `${base}.json`);
+      // The data file first: if it cannot go, the run's record still lists it.
       await removeIfExists(dir, `${base}.csv`);
+      await removeIfExists(dir, `${base}.json`);
       if (existing) {
         await this.updateIndex((rows) => rows.filter((r) => r.id !== existing.id));
       }
@@ -357,7 +362,7 @@ export class DataStore {
   async saveTestCsv(testName: string, csv: string): Promise<string> {
     return this.run(async () => {
       const dir = await this.subdir(TEST_RUNS_DIR);
-      const fileName = `${sanitizeName(testName)}.csv`;
+      const fileName = `${profileFileStem(testName)}.csv`;
       await writeTextFile(dir, fileName, csv);
       return `${TEST_RUNS_DIR}/${fileName}`;
     }, 'saveTestCsv');
@@ -365,7 +370,7 @@ export class DataStore {
 
   async readTestCsv(testName: string): Promise<string | null> {
     const dir = await this.subdir(TEST_RUNS_DIR);
-    return readTextFile(dir, `${sanitizeName(testName)}.csv`);
+    return readTextFile(dir, `${profileFileStem(testName)}.csv`);
   }
 
   // ── Internals ──
@@ -391,17 +396,24 @@ export class DataStore {
     return out;
   }
 
-  private async saveJsonUnique<T>(
+  /**
+   * Save a named record. A record is identified by its exact `name`: saving a
+   * name that is already stored is refused unless `overwrite`, which replaces
+   * that record's file. A new name gets the file its sanitised name gives, or
+   * the first free `<name>_2`, `<name>_3`, … when another record holds it, so
+   * names that sanitise alike stay separate records.
+   */
+  private async saveJsonUnique<T extends { name: string }>(
     dirName: string,
-    name: string,
     value: T,
     overwrite: boolean,
   ): Promise<boolean> {
     const dir = await this.subdir(dirName);
-    const fileName = `${sanitizeName(name)}.json`;
-    if (!overwrite && (await fileExists(dir, fileName))) {
-      return false; // name collision; caller decides whether to overwrite
+    const existing = await findJsonFileByName(dir, value.name);
+    if (existing !== null && !overwrite) {
+      return false; // name taken; the caller asks before replacing it
     }
+    const fileName = existing ?? (await freeJsonFileName(dir, profileFileStem(value.name)));
     await writeJsonFile(dir, fileName, value);
     return true;
   }
@@ -458,6 +470,23 @@ async function verifyPermission(
   if (!request) return false;
   if (typeof queryable.requestPermission !== 'function') return true;
   return (await queryable.requestPermission(opts)) === 'granted';
+}
+
+/** The file holding the record named exactly `name`, or null. */
+async function findJsonFileByName(dir: FileSystemDirectoryHandle, name: string): Promise<string | null> {
+  for await (const [fileName, handle] of dir.entries()) {
+    if (handle.kind !== 'file' || !fileName.endsWith('.json')) continue;
+    const value = await readJsonFile<{ name?: unknown }>(dir, fileName);
+    if (value?.name === name) return fileName;
+  }
+  return null;
+}
+
+/** `<base>.json`, or the first `<base>_N.json` (N ≥ 2) that no file holds yet. */
+async function freeJsonFileName(dir: FileSystemDirectoryHandle, base: string): Promise<string> {
+  let fileName = `${base}.json`;
+  for (let n = 2; await fileExists(dir, fileName); n++) fileName = `${base}_${n}.json`;
+  return fileName;
 }
 
 async function fileExists(dir: FileSystemDirectoryHandle, name: string): Promise<boolean> {
@@ -520,11 +549,13 @@ function writeJsonFile<T>(dir: FileSystemDirectoryHandle, name: string, value: T
   return writeTextFile(dir, name, JSON.stringify(value, null, 2));
 }
 
+/** Remove `name` from `dir`; a file that is not there is already removed. Any other failure is thrown. */
 async function removeIfExists(dir: FileSystemDirectoryHandle, name: string): Promise<void> {
   try {
     await dir.removeEntry(name);
-  } catch {
-    /* not present */
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'NotFoundError') return;
+    throw err;
   }
 }
 

@@ -33,6 +33,26 @@ describe('Live motion button', () => {
 
   behaviour(
     {
+      id: 'motion-button.settling-timeout-offers-clear',
+      covers: 'src/domain/motionControl.ts#motionButton',
+      given: 'a machine stopped by a settling timeout, which reports motion as off',
+      expect: {
+        'sends-disable': 'the motion button asks the machine to turn motion off',
+        'says-clear': 'the button says it clears the settling fault',
+      },
+      why: {
+        'sends-disable': 'the machine keeps a settling timeout until it is asked to turn motion off',
+      },
+    },
+    () => {
+      const button = motionButton({ ...idle, faultedReason: FaultedReason.SERVO_SETTLING_TIMEOUT });
+      expect(button.enable).toBe(false);
+      expect(button.label.toLowerCase()).toContain('clear settling fault');
+    },
+  );
+
+  behaviour(
+    {
       id: 'motion-button.any-fault-offers-disable',
       covers: 'src/domain/motionControl.ts#motionButton',
       given: 'a machine stopped by any fault, which reports motion as off',

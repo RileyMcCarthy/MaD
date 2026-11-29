@@ -324,6 +324,16 @@ export function moveGcodeNumber(g: GCode): number {
 }
 
 /**
+ * The gauge length (mm) a machine sample implies: its machine position less
+ * its sample position. Null without a sample, or when either is not finite.
+ */
+export function gaugeLengthFromSample(sample: SampleData | null): number | null {
+  if (!sample) return null;
+  const g = sample['Machine Position (mm)'] - sample['Sample Position (mm)'];
+  return Number.isFinite(g) ? g : null;
+}
+
+/**
  * Resolve gauge length (mm) for sample → machine G-code conversion.
  * Falls back to (machine − sample) position from the latest sample.
  */
@@ -334,27 +344,61 @@ export function resolveGaugeLengthMm(
   if (gaugeLengthMm !== undefined && Number.isFinite(gaugeLengthMm)) {
     return gaugeLengthMm;
   }
-  if (lastSample) {
-    const machineMm = lastSample['Machine Position (mm)'];
-    const sampleMm = lastSample['Sample Position (mm)'];
-    if (Number.isFinite(machineMm) && Number.isFinite(sampleMm)) {
-      const g = machineMm - sampleMm;
-      if (Number.isFinite(g)) return g;
+  return gaugeLengthFromSample(lastSample) ?? 0;
+}
+
+const REPEAT_OPEN = /^O(\d+)\s+REPEAT\s*\[\s*(\d+)\s*\]$/i;
+const REPEAT_CLOSE = /^O(\d+)\s+ENDREPEAT$/i;
+
+/**
+ * The lines a program runs, in order, with each repeated block written out
+ * as many times as it repeats. Lazy: a block repeated a million times is
+ * walked, never held.
+ *
+ * A block is the lines between `O<n> REPEAT [<count>]` and `O<n> ENDREPEAT`
+ * (the RS274NGC O-word loop); blocks do not nest. The machine has no loop of
+ * its own, so the app sends every repetition. `maxRepeat` caps how many
+ * times each block is walked, which is enough to check a program: every
+ * repetition of a block is the same lines.
+ */
+export function* expandGcode(lines: Iterable<string>, maxRepeat = Infinity): Generator<string> {
+  let block: { id: string; count: number; lines: string[] } | null = null;
+  for (const raw of lines) {
+    const code = raw.split(';')[0].trim();
+    const open = REPEAT_OPEN.exec(code);
+    const close = REPEAT_CLOSE.exec(code);
+    if (open) {
+      if (block !== null) throw new MoveValidationError(`O${open[1]} REPEAT inside O${block.id}: repeated blocks do not nest.`);
+      block = { id: open[1], count: Number(open[2]), lines: [] };
+    } else if (close) {
+      if (block === null || block.id !== close[1]) throw new MoveValidationError(`O${close[1]} ENDREPEAT without its O${close[1]} REPEAT.`);
+      const times = Math.min(block.count, maxRepeat);
+      for (let i = 0; i < times; i++) yield* block.lines;
+      block = null;
+    } else if (block !== null) {
+      block.lines.push(raw);
+    } else {
+      yield raw;
     }
   }
-  return 0;
+  if (block !== null) throw new MoveValidationError(`O${block.id} REPEAT is never closed by O${block.id} ENDREPEAT.`);
 }
 
 /**
  * Parse profile G-code (sample frame, mm) and encode moves in the machine
- * frame for the firmware SD card. Absolute G0/G1 targets get gauge length
- * added; G91 relative deltas are left unchanged.
+ * frame for the firmware SD card, in program order, repeated blocks expanded
+ * (see {@link expandGcode}; `maxRepeat` caps each block). Absolute G0/G1
+ * targets get gauge length added; G91 relative deltas are left unchanged.
+ * Lazy, so a long program streams to the machine without being held whole.
  */
-export function gcodeLinesToProgram(lines: string[], gaugeLengthMm: number): ProgramOp[] {
+export function* gcodeLinesToProgram(
+  lines: Iterable<string>,
+  gaugeLengthMm: number,
+  maxRepeat = Infinity,
+): Generator<ProgramOp> {
   let absoluteMode = true;
-  const ops: ProgramOp[] = [];
 
-  for (const line of lines) {
+  for (const line of expandGcode(lines, maxRepeat)) {
     const trimmed = line.trim();
     if (trimmed === '' || trimmed.startsWith(';')) continue;
 
@@ -364,7 +408,7 @@ export function gcodeLinesToProgram(lines: string[], gaugeLengthMm: number): Pro
     if (/^G123\b/i.test(trimmed)) {
       const wf = parseGcodeWaveform(trimmed);
       if (!wf) continue;
-      ops.push({ kind: 'waveform', buf: validateAndEncodeWaveform(wf) });
+      yield { kind: 'waveform', buf: validateAndEncodeWaveform(wf) };
       continue;
     }
 
@@ -386,10 +430,18 @@ export function gcodeLinesToProgram(lines: string[], gaugeLengthMm: number): Pro
 
     // Validate after the gauge offset (so the actual machine-frame target is
     // checked) and fail the whole upload loudly rather than wrap a value.
-    ops.push({ kind: 'move', buf: validateAndEncodeMove(move) });
+    yield { kind: 'move', buf: validateAndEncodeMove(move) };
   }
+}
 
-  return ops;
+/**
+ * Check every record of a program encodes, without walking all of it: each
+ * repeated block is walked twice, the second time in the positioning mode the
+ * first left, and every repetition after that is the same lines in the same
+ * mode. Throws as {@link gcodeLinesToProgram} would at the first bad record.
+ */
+export function checkProgram(lines: Iterable<string>, gaugeLengthMm: number): void {
+  for (const op of gcodeLinesToProgram(lines, gaugeLengthMm, 2)) void op;
 }
 
 /**
@@ -400,7 +452,7 @@ export function gcodeLinesToMachineMoveBuffers(
   lines: string[],
   gaugeLengthMm: number,
 ): Uint8Array[] {
-  return gcodeLinesToProgram(lines, gaugeLengthMm).map((op) => {
+  return Array.from(gcodeLinesToProgram(lines, gaugeLengthMm), (op) => {
     if (op.kind !== 'move') {
       throw new MoveValidationError('Program contains a G123 waveform; use gcodeLinesToProgram for upload.');
     }
@@ -408,22 +460,56 @@ export function gcodeLinesToMachineMoveBuffers(
   });
 }
 
-/** Concatenate move buffers into batches of `BATCH_MOVE_COUNT` for TEST_MOVE. */
-export function batchMoveBuffers(
-  moveBuffers: Uint8Array[],
-  batchCount = BATCH_MOVE_COUNT,
-): Uint8Array[] {
-  const batches: Uint8Array[] = [];
-  for (let i = 0; i < moveBuffers.length; i += batchCount) {
-    const slice = moveBuffers.slice(i, i + batchCount);
-    const total = slice.reduce((n, b) => n + b.length, 0);
-    const batch = new Uint8Array(total);
-    let offset = 0;
-    for (const b of slice) {
-      batch.set(b, offset);
-      offset += b.length;
+/** Bytes of the program position that starts every upload of program records. */
+export const PROGRAM_POSITION_BYTES = 4;
+
+/** One message of a program upload: a batch of moves, or a single waveform. */
+export interface ProgramUpload {
+  kind: 'moves' | 'waveform';
+  /** The program position (little-endian uint32), then the records. */
+  payload: Uint8Array;
+  /** How many records it carries. */
+  records: number;
+}
+
+/**
+ * The messages that upload a program, in program order: consecutive moves in
+ * batches of up to `batchCount` (`test_move`), each waveform on its own
+ * (`test_waveform`).
+ *
+ * Each starts with its program position, the index of its first record counted
+ * from the start of the program (a move and a waveform are one record each).
+ * The machine appends only the records it does not hold yet, so sending an
+ * upload again, after a lost acknowledgement or a refusal part-way through,
+ * adds nothing twice.
+ */
+export function* programUploads(ops: Iterable<ProgramOp>, batchCount = BATCH_MOVE_COUNT): Generator<ProgramUpload> {
+  let position = 0;
+  const upload = (kind: ProgramUpload['kind'], records: Uint8Array[]): ProgramUpload => {
+    const payload = new Uint8Array(records.reduce((n, b) => n + b.length, PROGRAM_POSITION_BYTES));
+    new DataView(payload.buffer).setUint32(0, position, true);
+    let offset = PROGRAM_POSITION_BYTES;
+    for (const record of records) {
+      payload.set(record, offset);
+      offset += record.length;
     }
-    batches.push(batch);
+    position += records.length;
+    return { kind, payload, records: records.length };
+  };
+
+  let moves: Uint8Array[] = [];
+  for (const op of ops) {
+    if (op.kind === 'move') {
+      moves.push(op.buf);
+      if (moves.length === batchCount) {
+        yield upload('moves', moves);
+        moves = [];
+      }
+    } else {
+      if (moves.length > 0) yield upload('moves', moves);
+      moves = [];
+      yield upload('waveform', [op.buf]);
+    }
   }
-  return batches;
+  if (moves.length > 0) yield upload('moves', moves);
 }

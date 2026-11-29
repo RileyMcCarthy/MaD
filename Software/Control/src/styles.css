@@ -365,6 +365,13 @@ button.estop:focus-visible {
   outline-offset: 2px;
 }
 
+/* STOP stays usable while a dialog is open: stacked above the dialog's
+ * backdrop (.modal-overlay), so a click lands on it. */
+[data-above-dialogs] {
+  position: relative;
+  z-index: 110;
+}
+
 button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -382,6 +389,10 @@ label.field {
   gap: 4px;
   font-size: 12px;
   color: var(--muted);
+}
+
+.field-hint {
+  font-size: 11px;
 }
 
 input,

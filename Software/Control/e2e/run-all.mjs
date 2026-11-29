@@ -11,8 +11,8 @@
  * Serial port is the node's, on the board's protocol pins. The browser
  * cannot outrun the board, because it lives only the time the board grants
  * it. The board is the machine's project, SIL/mad-cosim.toml, under `embsim
- * run` (embsim MIGRATING-MAD.md step 10): the Edge carrier and the P2-EC32MB
- * module as drawn, the firmware booted off the module's flash, and the node
+ * run` (embsim MIGRATING-MAD.md step 10): the Edge carrier as built and the
+ * P2-EC module in its socket, the firmware booted off the module's flash, and the node
  * on the carrier's control port J4, where the machine's FTDI adapter sits
  * (USB 0403:6001). Locally:
  *   cd SIL && make e2e-emulator          # prints "DevTools at http://127.0.0.1:9222"
@@ -71,7 +71,8 @@
  * flash, the host on the programming port J1 with the Prop Plug's reset on
  * J1.3 and the ROM's serial window open after a reset (`cd SIL && make
  * e2e-reflash`, which sets E2E_BOARD=reflash and the image to flash,
- * E2E_REFLASH_IMAGE, this tree's build stamped E2E_REFLASH_VERSION).
+ * E2E_REFLASH_IMAGE, this tree's debug build stamped E2E_REFLASH_VERSION;
+ * the board boots the debug build too, the build that logs on J1).
  * COMPAT-reflash runs there too, on the release from before the protocol
  * handshake (E2E_FIRMWARE=old), whose protocol is on J1, and installs the
  * same image from the too-old banner. The new firmware's protocol is on the
@@ -104,6 +105,8 @@ import {
   APP_URL_HOST,
   dropLink,
   BOARD,
+  HIL,
+  DEVICE,
   CDP_URL,
   boardGrantedPort,
   chromium,
@@ -116,9 +119,33 @@ import {
   DEVICE_WAIT_MS,
   awaitResponding,
   readAppLog,
+  hilSerialArg,
+  assertOnControlPort,
+  PORT_USB,
+  PROG_USB,
+  BRIDGE_URL,
+  PROG_BRIDGE_URL,
 } from './fixtures.mjs';
+import { inPosition, profileDiff, readProfile, withMachine, writeProfile } from './hil-profile.mjs';
+import {
+  reboot as hilReboot,
+  rebootCmd,
+  awaitBooted,
+  armBootMarker,
+  bootMarkerGone,
+  j1Reset,
+  reopenSession,
+  sessionState,
+  hilRecover,
+  hilSettle,
+  BOOT_LINE,
+  HIL_DEBUG_IMAGE,
+  NEEDS_DEBUG_IMAGE,
+} from './hil-reset.mjs';
+import { hilScenarios, hilImportFailures } from './hil/index.mjs';
+import { recordScenario, verdicts, BenchFault, setBenchHealth, getBenchHealth } from './hil/verdicts.mjs';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import {
@@ -133,6 +160,7 @@ import {
   resampledPathMm,
   assertSineMatch,
   assertWaveformExcursion,
+  waveformFeasible,
   sineFollowWindow,
 } from './waveformMetrics.mjs';
 
@@ -236,8 +264,20 @@ const RUN_CANNOT = process.env.E2E_PROJECT_CANNOT === 'run';
 // The suite is on a project: attached to its Chrome, or listing for
 // board-route.sh, which names the file (E2E_PROJECT) before any board is up.
 const ON_PROJECT = BOARD || Boolean(process.env.E2E_PROJECT);
+// What the real machine on the bench cannot do (E2E_ROUTE=hil), each with
+// why. Skipped there, saying so; E2E_HIL_CANNOT=run runs them anyway. The
+// special boards' scenarios (ONLY_ON: FW-ISS, FW1's board leg,
+// COMPAT-reflash) are not the bench's either: the bench is the firmware
+// board, and `onThisBoard` skips them as the board route does.
+const HIL_CANNOT = new Map([
+  ['SERVO-stall', 'drives the carriage into a hard stop; the bench motor has none'],
+  ['BUNDLE-live', 'needs the built bundle served as the app (APP_DIST)'],
+  ['D3+SR-slack', 'needs a specimen in the grips: with none, force never rises with extension'],
+  ['M9-past-slack', 'needs a specimen in the grips: with none, force never rises with extension'],
+]);
 /** Why `id` cannot run on this board, or '' when it can. */
 const cannot = (id) => {
+  if (HIL) return process.env.E2E_HIL_CANNOT === 'run' ? '' : HIL_CANNOT.get(id) || '';
   if (!ON_PROJECT || RUN_CANNOT) return '';
   if (PROJECT === HARD_STOP) return id !== 'SERVO-stall' && MOVES.has(id) ? STOPPED_WHY : '';
   return PROJECT_CANNOT.get(id) || '';
@@ -304,8 +344,31 @@ async function seedProfiles(page, { sample, motion }) {
   }, { sample, motion });
 }
 
+/** The scenario now running: names the CSV a scenario's run is kept as. */
+let runningId = '';
+
+/**
+ * Keep the run's CSV with the scenario's artifacts (e2e/artifacts/<id>.csv),
+ * so a failed motion check can be read back after the browser is gone.
+ */
+function keepCsv(text) {
+  if (!text || !runningId) return;
+  const dir = join(dirname(fileURLToPath(import.meta.url)), 'artifacts');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${runningId.replace(/[^a-z0-9_-]/gi, '_')}.csv`), text);
+}
+
 // Read the single downloaded run CSV from OPFS as parallel time(us)/position(um) arrays.
 async function readDownloadedCsvSeries(page) {
+  keepCsv(await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const tr = await (await root.getDirectoryHandle('mad-e2e')).getDirectoryHandle('testRuns');
+    let text = null;
+    for await (const [n, h] of tr.entries()) {
+      if (h.kind === 'file' && n.endsWith('.csv')) text = await (await h.getFile()).text();
+    }
+    return text;
+  }).catch(() => null));
   return page.evaluate(async () => {
     const root = await navigator.storage.getDirectory();
     const dir = await root.getDirectoryHandle('mad-e2e');
@@ -347,12 +410,15 @@ async function readDownloadedCsvSeries(page) {
   });
 }
 
-/** SIL plant: 2048-line encoder × 4× quadrature. Position_um in the CSV is this encoder. */
-const SIL_ENCODER_STEPS_PER_MM = 4 * 2048;
+/** SIL plant: 2048-line encoder × 4× quadrature. Position_um in the CSV is this encoder.
+ *  On HIL the machine's own profile says (`hilPreflight` reads it). */
+let SIL_ENCODER_STEPS_PER_MM = 4 * 2048;
 
-/** dev_servo's positionDeadband (8 counts) in micrometres — a commanded
- *  position is reached inside 1 um. */
-const DEADBAND_UM = (8 / SIL_ENCODER_STEPS_PER_MM) * 1000;
+/** The servo's In-Position Window in micrometres, as the machine works it out
+ *  from its profile (whole encoder counts, at least two): the firmware's
+ *  default 1 um is 8 counts (0.977 um) on the SIL and 2 counts (0.83 um) on a
+ *  2400/mm bench. On HIL the machine's own profile says (`hilPreflight`). */
+let IN_POSITION_WINDOW_UM = inPosition({ 'Encoder (step/mm)': SIL_ENCODER_STEPS_PER_MM }).windowUm;
 
 function assertFollowsSineUm(series, { amplitudeMm, frequencyHz, cycles, centreMm }, label) {
   // From once the commanded wave has left the peak it set off from, for all
@@ -385,7 +451,8 @@ function assertFollowsSineUm(series, { amplitudeMm, frequencyHz, cycles, centreM
  *    remaining distance rather than tracking error.
  *
  * 3. SETTLED ACCURACY. Once the machine is at rest on a commanded position,
- *    the two agree to 1 um (the servo parks inside an 8-count deadband).
+ *    the two agree to 1 um (the servo parks inside its In-Position Window,
+ *    8 counts on the SIL).
  *
  * Shape-follow while moving lives in assertFollowsLinearUm / assertFollowsSineUm:
  * after a fitted delay the commanded profile matches the request to 1 um.
@@ -759,7 +826,8 @@ async function prepareManualControl(page) {
 // accumulates until moves get restricted. The sample is anchored at the
 // gantry's boot position with 15 mm of physical slack above it
 // (embsim gantry.rs baseline), so machine 0 is the only safe starting point.
-async function zeroLength(page) {
+async function zeroLength(page, opts = {}) {
+  if (HIL) return hilZeroLength(page, opts);
   await prepareManualControl(page);
   const pos = async () =>
     parseFloat(await page.locator('.readout', { hasText: 'Machine Position' }).locator('.value').first().innerText());
@@ -771,7 +839,9 @@ async function zeroLength(page) {
   await page.locator('label.field', { hasText: 'Speed (mm/s)' }).locator('input').fill('20');
   const jog = page.locator('label.field', { hasText: 'Jog (mm)' }).locator('input');
   for (let i = 0; i < 4 && Number.isFinite(p) && Math.abs(p) > 0.5; i++) {
-    await jog.fill(Math.abs(p).toFixed(2));
+    // Rounded toward zero, so the jog stops short of machine 0 rather than
+    // past it: the machine refuses a jog that would end below 0 mm.
+    await jog.fill((Math.floor(Math.abs(p) * 100) / 100).toFixed(2));
     const setWas = parseFloat(
       await page.locator('.readout', { hasText: 'Machine Target' }).locator('.value').first().innerText(),
     );
@@ -785,6 +855,191 @@ async function zeroLength(page) {
   await press(page.getByRole('button', { name: 'Zero length' }));
   await awaitReadoutNear(page, 'Sample Position', 0, { eps: 1 });
   return p;
+}
+
+/** SERVO_STALL transitions the store logged at or after app-log time `t` (Date.now()). */
+async function stallsSince(page, t) {
+  return (await appLogEntries(page)).filter(
+    (e) => e.t >= t && e.cat === 'store' && e.tag === 'machine-state' && e.data?.faulted === 'SERVO_STALL',
+  );
+}
+
+/** Clear a latched SERVO_STALL the way the app offers it (a disable), then enable motion again. */
+async function clearStallAndEnable(page) {
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/useStore.ts');
+    await useStore.getState().setMotionEnabled(false);
+  });
+  await page.getByText('Fault: NONE').waitFor({ timeout: DEVICE_WAIT_MS });
+  await enableMotion(page);
+}
+
+/**
+ * zeroLength on the real bench, whose bare motor intermittently loses steps
+ * (SERVO_STALL on ordinary jogs, 2026-11-13): the jog to the parking point
+ * runs at 10 mm/s, and a stall on the way is cleared and the jog tried again
+ * (up to 4 jogs). The parking point not reached because of stalls is the
+ * bench's, not the machine's: it throws a BenchFault (graded BLOCKED by a
+ * verdict book). Not reached for any other reason throws a plain Error.
+ *
+ * `at` is the Machine Position (mm) to park and Zero length at (default 0).
+ * Until the first Home the travel is 0 (where the machine powered up) to
+ * Position Max, and a move that would end even a count below 0 is refused;
+ * a jog aimed exactly at 0 lands within the servo's In-Position Window of it, below it
+ * about half the time. So "machine 0" is aimed at +0.1 mm (inside the 0.5 mm
+ * the callers have always accepted), and a scenario that moves down from
+ * its zero parks higher (`{ at: 5 }`, ...) so it has room below.
+ * Returns the Machine Position it zeroed at.
+ */
+async function hilZeroLength(page, { speed = 10, at = 0 } = {}) {
+  const aim = at === 0 ? 0.1 : at;
+  const t0 = await page.evaluate(() => Date.now());
+  await prepareManualControl(page);
+  const stalls = [];
+  let p = NaN;
+  for (let i = 0; i < 40 && !Number.isFinite(p); i++) {
+    p = await readoutNum(page, 'Machine Position');
+    if (!Number.isFinite(p)) await waitPageTime(page, 250);
+  }
+  for (let i = 0; i < 4 && Number.isFinite(p) && Math.abs(p - at) > 0.5; i++) {
+    if (Math.abs(p - aim) > 60) throw new Error(`HARNESS: machine position ${p} mm is over 60 mm from ${aim}; not jogging that far`);
+    await fieldInput(page, 'Speed (mm/s)').fill(String(speed));
+    await fieldInput(page, 'Jog (mm)').fill(Math.abs(p - aim).toFixed(2));
+    const setWas = await readoutNum(page, 'Machine Target');
+    const t = await page.evaluate(() => Date.now());
+    await press(page.getByRole('button', { name: p > aim ? '− Jog down' : '+ Jog up' }));
+    try {
+      await settleMotion(page, { setpointWas: Number.isFinite(setWas) && stalls.length === 0 ? setWas : null });
+    } catch (err) {
+      if (!(await stallsSince(page, t)).length) throw err;
+    }
+    p = await readoutNum(page, 'Machine Position');
+    if ((await stallsSince(page, t)).length) {
+      stalls.push(`SERVO_STALL at ${p.toFixed(3)} mm`);
+      console.log(`    (zeroLength: a bench stall on the jog to ${aim} mm at ${p.toFixed(3)} mm; cleared, jogging again)`);
+      await clearStallAndEnable(page);
+    }
+  }
+  if (!Number.isFinite(p) || Math.abs(p - at) > 0.5) {
+    const refused = (await appLogEntries(page)).filter((e) => e.t >= t0 && /Move refused/.test(`${e.msg ?? ''} ${JSON.stringify(e.data ?? '')}`)).at(-1);
+    const why =
+      `zeroLength: gantry never reached machine ${at} (got ${p})` +
+      (refused ? `; the machine said ${JSON.stringify(refused.msg ?? refused.data)}` : '');
+    if (stalls.length) {
+      throw new BenchFault(
+        `${why}: the bench motor latched SERVO_STALL on ${stalls.length} jog(s) at ${speed} mm/s (${stalls.join('; ')}); ` +
+          'a person must check the drive and motor (current, supply, coupling), then rerun',
+      );
+    }
+    throw new Error(why);
+  }
+  await press(page.getByRole('button', { name: 'Zero length' }));
+  await awaitReadoutNear(page, 'Sample Position', 0, { eps: 1 });
+  return p;
+}
+
+/**
+ * The bench's motor health, once per run (the preflight): two out-and-back
+ * jogs from where the axis is, 2 mm at 5 mm/s and 10 mm at Velocity Max
+ * (capped at 30 mm/s), each watched sample by sample in the page for the
+ * following error (|Machine Commanded - Machine Position|) and a SERVO_STALL.
+ * Returns `{ degraded, note, legs, stalled, maxFollowingErrorMm }`;
+ * degraded = a stall, a leg that ended over 0.05 mm off its target, or a
+ * following error over 0.3 mm. Motion is off again afterwards.
+ */
+async function benchMotion(page) {
+  const vmax = Math.min(30, Number(HIL_MACHINE.config?.['Velocity Max (mm/s)']) || 30);
+  const legs = [];
+  await prepareManualControl(page);
+  try {
+    for (const [mm, speed] of [
+      [2, 5],
+      [10, vmax],
+    ]) {
+      for (const dir of [1, -1]) {
+        const target = (await readoutNum(page, 'Machine Position')) + dir * mm;
+        await fieldInput(page, 'Speed (mm/s)').fill(String(speed));
+        await fieldInput(page, 'Jog (mm)').fill(String(mm));
+        const setWas = await readoutNum(page, 'Machine Target');
+        const t = await page.evaluate(() => Date.now());
+        await page.evaluate(async () => {
+          const { useStore } = await import('/src/store/useStore.ts');
+          globalThis.__benchFollow = { max: 0, n: 0 };
+          globalThis.__benchFollowOff?.();
+          globalThis.__benchFollowOff = useStore.subscribe((st) => {
+            const smp = st.latestSample;
+            if (!smp) return;
+            const e = Math.abs(smp['Machine Commanded (mm)'] - smp['Machine Position (mm)']);
+            if (Number.isFinite(e)) {
+              globalThis.__benchFollow.max = Math.max(globalThis.__benchFollow.max, e);
+              globalThis.__benchFollow.n += 1;
+            }
+          });
+        });
+        await press(page.getByRole('button', { name: dir > 0 ? '+ Jog up' : '− Jog down' }));
+        let settleErr = null;
+        await settleMotion(page, { setpointWas: Number.isFinite(setWas) ? setWas : null, timeoutMs: 15000 }).catch((e) => {
+          settleErr = e.message;
+        });
+        const follow = await page.evaluate(() => {
+          globalThis.__benchFollowOff?.();
+          return globalThis.__benchFollow;
+        });
+        const at = await readoutNum(page, 'Machine Position');
+        const stalled = (await stallsSince(page, t)).length > 0;
+        legs.push({ mm: dir * mm, speed, endErrMm: Math.abs(at - target), followMm: follow.max, samples: follow.n, stalled, settleErr });
+        if (stalled) {
+          await clearStallAndEnable(page);
+          break;
+        }
+      }
+      if (legs.some((l) => l.stalled)) break;
+    }
+  } finally {
+    await page.evaluate(async () => {
+      const { useStore } = await import('/src/store/useStore.ts');
+      await useStore.getState().setMotionEnabled(false);
+    }).catch(() => {});
+  }
+  const stalled = legs.some((l) => l.stalled);
+  const maxFollowingErrorMm = Math.max(0, ...legs.map((l) => l.followMm));
+  const offTarget = legs.filter((l) => !(l.endErrMm <= 0.05));
+  const degraded = stalled || offTarget.length > 0 || maxFollowingErrorMm > 0.3;
+  const leg = (l) =>
+    `${l.mm > 0 ? '+' : ''}${l.mm} mm @ ${l.speed} mm/s: follow ${l.followMm.toFixed(3)} mm, end ${l.endErrMm.toFixed(3)} mm off` +
+    `${l.stalled ? ', SERVO_STALL' : ''}${l.settleErr ? ` (${l.settleErr})` : ''}`;
+  const note = `${degraded ? 'DEGRADED' : 'ok'}: ${legs.map(leg).join('; ')}`;
+  const bad = legs.find((l) => l.stalled) ?? offTarget[0] ?? legs.find((l) => l.followMm > 0.3);
+  const summary = bad
+    ? `${bad.stalled ? 'SERVO_STALL' : `following error ${bad.followMm.toFixed(3)} mm`} on a ${bad.mm > 0 ? '+' : ''}${bad.mm} mm jog ` +
+      `at ${bad.speed} mm/s, ended ${bad.endErrMm.toFixed(3)} mm off`
+    : 'ok';
+  return { degraded, note, summary, legs, stalled, maxFollowingErrorMm };
+}
+
+/**
+ * Answer the Reboot needed prompt with 'Do it later', and keep answering it
+ * until it has stayed away for a second: it opens on the Write's ACK and
+ * again on the firmware's 'saved to SD card, please reboot' notification,
+ * which can land after the first answer. Returns how many times it asked.
+ */
+async function dismissRebootPrompt(page, { quietMs = 1000, timeoutMs = DEVICE_WAIT_MS } = {}) {
+  const later = page.getByTestId('reboot-later');
+  const clock = await pageClock(page);
+  let asked = 0;
+  let quietSince = await clock.elapsed();
+  while ((await clock.elapsed()) < timeoutMs) {
+    if (await later.count()) {
+      asked += 1;
+      await press(later);
+      await later.waitFor({ state: 'detached', timeout: DEVICE_WAIT_MS });
+      quietSince = await clock.elapsed();
+    } else if ((await clock.elapsed()) - quietSince >= quietMs) {
+      return asked;
+    }
+    await waitPageTime(page, 100);
+  }
+  throw new Error('the Reboot needed prompt kept reopening');
 }
 
 // Go to Control and pick the (only) seeded sample + motion profile in the runner.
@@ -808,12 +1063,74 @@ async function selectSeeded(page) {
 }
 
 // Press Run test, accepting the limit warning when the profiles go beyond the
-// machine's or sample's limits (several scenarios do, on purpose).
+// machine's or sample's limits (several scenarios do, on purpose). Returns
+// `{ dialog, clickedAt }`: the issues 'Run past the limits?' listed (null when
+// it did not ask) and the page's wall time (ms, timeOrigin + now) of the click
+// that started the run ('Run anyway' when asked, else 'Run test').
 async function startRun(page) {
+  const wall = () => page.evaluate(() => performance.timeOrigin + performance.now());
+  const prevRunName = await storeRunName(page);
+  let clickedAt = await wall();
   await press(page.getByTestId('run-test'));
   const anyway = page.getByTestId('run-anyway');
   const asked = await anyway.waitFor({ timeout: 1500 }).then(() => true, () => false);
-  if (asked) await press(anyway);
+  let dialog = null;
+  if (asked) {
+    dialog = await page.locator('.limit-confirm-list li').allInnerTexts();
+    clickedAt = await wall();
+    await press(anyway);
+  }
+  return { dialog, clickedAt, prevRunName };
+}
+
+/**
+ * The name of the run the app follows (useStore run.testName), or null. Null
+ * too on a page served from anywhere but the dev server (the built bundle):
+ * only the dev server serves the store's module.
+ */
+async function storeRunName(page) {
+  if (new URL(page.url()).origin !== new URL(APP_URL).origin) return null;
+  return page.evaluate(async () => {
+    const { useStore } = await import('/src/store/useStore.ts');
+    return useStore.getState().run?.testName ?? null;
+  });
+}
+
+/**
+ * The name of the run a Run press started, from the app's store, never from
+ * the runner's text: Run test first reserves a name the SD card does not hold
+ * (one probe per number), and until it follows the new run the runner still
+ * shows the previous run's 'Test <old> finished.'. `prevRunName` is the
+ * store's run before the press (startRun returns it). Resolves
+ * `{ name, phase, reason }` once the store follows a different run, or
+ * `{ name: null, message }` when the runner says why no run was started
+ * (a message shown with Run test enabled again and no new run followed).
+ */
+async function awaitRunName(page, prevRunName, { timeoutMs = 60_000 } = {}) {
+  const clock = await pageClock(page);
+  while ((await clock.elapsed()) < timeoutMs) {
+    const st = await page.evaluate(async () => {
+      const { useStore } = await import('/src/store/useStore.ts');
+      const run = useStore.getState().run;
+      const runBtn = document.querySelector('[data-testid="run-test"]');
+      const row = runBtn?.parentElement;
+      const texts = row ? [...row.querySelectorAll('span.muted:not([data-testid="run-status"])')].map((e) => e.textContent ?? '') : [];
+      return {
+        name: run?.testName ?? null,
+        phase: run?.phase ?? null,
+        reason: run?.reason ?? null,
+        idle: runBtn ? !runBtn.disabled && /^Run test$/.test(runBtn.textContent ?? '') : false,
+        texts,
+      };
+    });
+    if (st.name !== null && st.name !== prevRunName) return { name: st.name, phase: st.phase, reason: st.reason };
+    if ((await clock.elapsed()) > 1000 && st.idle) {
+      const message = st.texts.join(' ').trim();
+      if (message) return { name: null, message };
+    }
+    await waitPageTime(page, 100);
+  }
+  throw new Error(`no new run was followed within ${timeoutMs} ms of Run (the previous run was ${prevRunName})`);
 }
 
 // Wait on Control until the runner reports the run finished. The store marks
@@ -995,7 +1312,7 @@ function boardLog() {
   }
 }
 
-/** The firmware's boot line on P62 (src/Main/main.c), naming `version`. */
+/** The debug build's boot line on P62 (src/Main/main.c), naming `version`. */
 const bootLine = (version) => `P62 "Starting MaD Board ${version}"`;
 
 /**
@@ -1079,7 +1396,7 @@ async function flashTheBoard() {
     const hostStart = Date.now();
     const logFrom = boardLog().length;
     await press(page.getByTestId('flash-firmware'));
-    await page.getByTestId('flash-status').filter({ hasText: /Wrote .* bytes to flash/ })
+    await page.getByTestId('flash-status').filter({ hasText: /Sent .* bytes to the board's flash loader/ })
       .waitFor({ timeout: FLASH_WAIT_MS });
     const flashedMs = await clock.elapsed();
     console.log(
@@ -1326,7 +1643,7 @@ const scenarios = [
         await fieldInput(page, 'Max force (N)').fill('500');
         await fieldInput(page, 'Sample name').fill('E2E-Sample');
         await press(page.getByRole('button', { name: 'Save sample profile' }));
-        await page.getByText(/Sample profile "E2E-Sample" saved/i).waitFor({ timeout: DEVICE_WAIT_MS });
+        await page.getByText(/Saved "E2E-Sample" at/).waitFor({ timeout: DEVICE_WAIT_MS });
         await page
           .locator('.panel', { hasText: 'Saved sample profiles' })
           .getByText('E2E-Sample')
@@ -1564,7 +1881,7 @@ const scenarios = [
           }
           return last;
         };
-        await settledValue(field);
+        const original = await settledValue(field);
         await field.fill(target);
         // And confirm the edit actually stuck — a late repaint would have wiped
         // it, and saving an unchanged form proves nothing.
@@ -1576,11 +1893,28 @@ const scenarios = [
           (await field.inputValue()) === target,
           'the jaw offset edit did not stick before saving — the form was repainted mid-edit',
         );
-        await press(page.getByRole('button', { name: 'Write to device' }));
-        await page.getByText(/Saved to device/i).waitFor({ timeout: DEVICE_WAIT_MS });
+        // Write: 'Written to the machine at <time>.' below the buttons, and
+        // the Reboot needed prompt (the machine loads its profile at boot);
+        // 'Do it later' keeps the session, whose read-back is the machine's
+        // copy in RAM.
+        const writeForm = async () => {
+          await press(page.getByTestId('save-machine-config'));
+          const ok = page.locator('p.save-ok', { hasText: /^Written to the machine at / });
+          const refused = page.locator('p.run-error', { hasText: /^Not saved:/ });
+          await ok.or(refused).first().waitFor({ timeout: DEVICE_WAIT_MS });
+          assert((await refused.count()) === 0, `the machine refused the configuration: ${await refused.first().textContent().catch(() => '')}`);
+          await dismissRebootPrompt(page);
+        };
+        await writeForm();
         await press(page.getByRole('button', { name: 'Read from device' }));
         const val = await settledValue(field);
         assert(Number(val) === Number(target), `jaw offset did not round-trip: got ${val}`);
+        // Put the machine's profile back: on the real machine (HIL) it is the
+        // bench's own, and it outlives the run.
+        if (original !== null && original !== target) {
+          await field.fill(original);
+          await writeForm();
+        }
         assert(errors.length === 0, `page errors: ${errors.join('; ')}`);
       } finally {
         await browser.close();
@@ -1627,6 +1961,17 @@ const scenarios = [
       try {
         await connectToSil(page);
         await prepareManualControl(page);
+        // The motion calibration swings half its longest move, a tenth of
+        // Position Max (the SIL's is 100 mm), either side of where it starts,
+        // and the machine refuses a move that would end below 0 mm: start it
+        // 10 mm up, inside the 15 mm of grip slack.
+        await page.locator('label.field', { hasText: 'Speed (mm/s)' }).locator('input').fill('20');
+        await page.locator('label.field', { hasText: 'Jog (mm)' }).locator('input').fill('10');
+        const targetWas = parseFloat(
+          await page.locator('.readout', { hasText: 'Machine Target' }).locator('.value').first().innerText(),
+        );
+        await press(page.getByRole('button', { name: '+ Jog up' }));
+        await settleMotion(page, { setpointWas: Number.isFinite(targetWas) ? targetWas : null });
         await page.goto(`${APP_URL}#/settings`);
         await page.getByRole('heading', { name: 'Motor calibration' }).waitFor({ timeout: DEVICE_WAIT_MS });
         const check = page.getByRole('button', { name: 'Run check' });
@@ -1739,7 +2084,7 @@ const scenarios = [
         await page.locator('.move-row select').first().selectOption('dwell');
         await page.locator('.move-row label.field', { hasText: 'Time (ms)' }).locator('input').fill('1500');
         await press(page.getByRole('button', { name: 'Save motion profile' }));
-        await page.getByText(/Motion profile .* saved/i).waitFor({ timeout: DEVICE_WAIT_MS });
+        await page.getByText(/Saved "E2E-Motion-Build" at/).waitFor({ timeout: DEVICE_WAIT_MS });
         // The list refreshes from the data folder after the save is reported:
         // a storage read, which completes in a later slice of the page's time.
         // Wait for it rather than reading the list the instant the notice shows.
@@ -1913,10 +2258,9 @@ const scenarios = [
             { moveType: 'linear', moveParameters: { position: 20, velocity: 4, time: 0 } },
           ] },
         });
-        await page.goto(`${APP_URL}#/control`);
+        // Seeded while on Control: selectSeeded remounts the runner to list them.
+        await selectSeeded(page);
         const runner = page.locator('.panel', { hasText: 'New Test' });
-        await runner.locator('select').nth(0).selectOption({ index: 1 });
-        await runner.locator('select').nth(1).selectOption({ index: 1 });
         await startRun(page);
         await runner.getByText(/started/i).waitFor({ timeout: DEVICE_WAIT_MS });
         await awaitRunFinished(page);
@@ -2049,13 +2393,17 @@ const scenarios = [
             `${nmDuringMove.length} samples were off a whole micrometre)`,
         );
 
-        // Endpoint accuracy. The servo parks as soon as it is inside
-        // positionDeadband (8 counts = 0.977 um) and stops correcting there,
-        // so a commanded move lands one deadband out BY CONSTRUCTION.
+        // Endpoint accuracy. The servo parks as soon as it is inside its
+        // In-Position Window (8 counts = 0.977 um on the SIL) and stops
+        // correcting there, so a commanded move lands up to one window out BY
+        // CONSTRUCTION.
         // Sub-micron is the RESOLUTION of the reading; 1 um is the accuracy
         // of the stop. The two are separate claims.
         const offUm = Math.abs(after.machinePosition - after.machineSetpoint) * 1000;
-        assert(offUm <= DEADBAND_UM * 1.5, `parked within the servo's deadband (off by ${offUm.toFixed(2)} um, deadband ${DEADBAND_UM})`);
+        assert(
+          offUm <= IN_POSITION_WINDOW_UM * 1.5,
+          `parked within the servo's In-Position Window (off by ${offUm.toFixed(2)} um, window ${IN_POSITION_WINDOW_UM.toFixed(2)} um)`,
+        );
         console.log(`    [manual] jog: moved ${movedMm.toFixed(4)} mm, parked ${offUm.toFixed(2)} um from setpoint, position ${nm} nm`);
 
         assert(errors.length === 0, `page errors: ${errors.join('; ')}`);
@@ -2114,6 +2462,7 @@ const scenarios = [
           velocityMmS: cell.velocityMmS,
           distanceMm: cell.distanceMm,
           targetMm: cell.absolute ? cell.targetMm : undefined,
+          windowUm: IN_POSITION_WINDOW_UM,
           label: cell.id,
         });
         assert(errors.length === 0, `page errors: ${errors.join('; ')}`);
@@ -2191,6 +2540,31 @@ const scenarios = [
           ] },
         });
         await selectSeeded(page);
+        // A wave the machine's profile cannot deliver is refused, not run
+        // smaller (dev_servo_private_solveTraverse): on the bench, whose
+        // profile allows 30 mm/s and 200 mm/s^2, that is three of these cells.
+        const limits = machineLimits();
+        const feasible = limits ? waveformFeasible({ shape: wf.shape, amplitudeMm: wf.amplitude, frequencyHz: wf.frequency }, limits) : { ok: true };
+        if (!feasible.ok) {
+          // Runner and readouts share Control. Run anyway past the limit
+          // check (the sample's 500 N is above the bench's Tensile Force Max).
+          const before = await awaitRest(page);
+          await startRun(page);
+          await page.locator('.toast').getByText(/Test aborted: waveform refused/).first().waitFor({ timeout: DEVICE_WAIT_MS });
+          await page.getByText('Test: idle').waitFor({ timeout: DEVICE_WAIT_MS });
+          // The program moves to the wave's start first (a plain linear move to
+          // its trough, wf.distance - wf.amplitude), and the firmware refuses
+          // only the wave itself: the carriage parks there and never swings.
+          const after = await awaitRest(page);
+          const start = before + (wf.distance - wf.amplitude);
+          assert(
+            Math.abs(after - start) < 0.05,
+            `${wf.id}: a refused wave should leave the carriage on its start ${start} mm (got ${after} mm)`,
+          );
+          console.log(`    [wave] ${wf.id}: refused as it should be (${feasible.why})`);
+          assert(errors.length === 0, `page errors: ${errors.join('; ')}`);
+          return;
+        }
         await runAndDownload(page);
         const s = await readDownloadedCsvSeries(page);
         // Linear arrival is 1 um; a waveform's closing settle is a profiled
@@ -2200,7 +2574,7 @@ const scenarios = [
           assertSineMatch(s, { amplitudeMm: wf.amplitude, frequencyHz: wf.frequency, cycles: wf.cycles, centreMm: wf.distance }, wf.id);
           assertFollowsSineUm(s, { amplitudeMm: wf.amplitude, frequencyHz: wf.frequency, cycles: wf.cycles, centreMm: wf.distance }, wf.id);
         } else {
-          assertWaveformExcursion(s, { amplitudeMm: wf.amplitude, cycles: wf.cycles, frequencyHz: wf.frequency }, wf.id);
+          assertWaveformExcursion(s, { amplitudeMm: wf.amplitude, cycles: wf.cycles, frequencyHz: wf.frequency, maxAccelMmS2: limits?.maxAccelMmS2 }, wf.id);
         }
         assert(errors.length === 0, `page errors: ${errors.join('; ')}`);
       } finally { await browser.close(); }
@@ -2929,7 +3303,7 @@ const scenarios = [
         );
 
         // A jog away from the stop moves the carriage that far. The firmware
-        // parks within 1 um of its target (dev_servo, positionDeadband), and
+        // parks within 1 um of its target (its In-Position Window), and
         // the readout's last digit is 1 um.
         await jog.fill('2');
         await press(page.getByRole('button', { name: '− Jog down' }));
@@ -2994,7 +3368,7 @@ const scenarios = [
         });
 
         await press(page.getByTestId('flash-firmware'));
-        await page.getByTestId('flash-status').filter({ hasText: /Wrote .* bytes to flash/ })
+        await page.getByTestId('flash-status').filter({ hasText: /Sent .* bytes to the board's flash loader/ })
           .waitFor({ timeout: 30_000 });
 
         const rom = await page.evaluate(() => ({
@@ -3063,7 +3437,7 @@ const scenarios = [
         const install = page.getByTestId('install-recommended');
         await install.filter({ hasText: 'Install recommended firmware (9.9)' }).waitFor({ timeout: DEVICE_WAIT_MS });
         await install.click();
-        await page.getByTestId('flash-status').filter({ hasText: /Wrote .* bytes to flash/ })
+        await page.getByTestId('flash-status').filter({ hasText: /Sent .* bytes to the board's flash loader/ })
           .waitFor({ timeout: 30_000 });
 
         assert(JSON.stringify(fetched) === JSON.stringify(['MaD-Firmware-9.9.bin']), `downloaded ${JSON.stringify(fetched)}`);
@@ -3096,7 +3470,7 @@ const scenarios = [
         });
         await page.goto(`${APP_URL_HOST}#/connect`);
         await page.getByTestId('granted-programming-port').waitFor();
-        await page.getByTestId('control-port-hint').filter({ hasText: /P30\/P32/ }).waitFor();
+        await page.getByTestId('control-port-hint').filter({ hasText: /P53\/P55/ }).waitFor();
         await page.getByTestId('control-port-hint').filter({ hasText: /J1/ }).waitFor();
         await page.goto(`${APP_URL_HOST}#/firmware`);
         await page.getByTestId('programming-port-hint').filter({ hasText: /J1/ }).waitFor();
@@ -3133,7 +3507,7 @@ const scenarios = [
         });
 
         await press(page.getByTestId('flash-firmware'));
-        await page.getByTestId('flash-status').filter({ hasText: /Wrote .* bytes to flash/ })
+        await page.getByTestId('flash-status').filter({ hasText: /Sent .* bytes to the board's flash loader/ })
           .waitFor({ timeout: 120_000 });
         assert(errors.length === 0, `page errors: ${errors.join('; ')}`);
       } finally {
@@ -3266,7 +3640,7 @@ const scenarios = [
           await page.evaluate(() => window.__bootRom.closedAt === null),
           'the port was closed while flash was being written',
         );
-        await page.getByTestId('flash-status').filter({ hasText: /Wrote .* bytes to flash/ })
+        await page.getByTestId('flash-status').filter({ hasText: /Sent .* bytes to the board's flash loader/ })
           .waitFor({ timeout: RUN_WAIT_MS });
         // 4096 + 496 bytes: the write estimate is at least its fixed second.
         const held = await page.evaluate(() => window.__bootRom.closedAt - window.__bootRom.finishedAt);
@@ -3428,7 +3802,9 @@ const scenarios = [
         });
         await selectSeeded(page);
         const runner = page.locator('.panel', { hasText: 'New Test' });
-        await press(page.getByTestId('run-test'));
+        // Run anyway past the limit check: a machine whose Tensile Force Max is
+        // below the sample's 500 N (the bench's is 5 N) asks first.
+        await startRun(page);
         await runner.getByText(/started/i).waitFor({ timeout: DEVICE_WAIT_MS });
         await awaitRunFinished(page);
         // Home: the seek starts moving the gantry. Disabling motion stops it,
@@ -3568,6 +3944,9 @@ const scenarios = [
     async run() {
       const { protocol } = protocolFacts();
       const IMAGE = Buffer.from(Array.from({ length: 3000 }, (_, i) => (i * 7 + 3) & 0xff));
+      // Every image carries its version string, which the app looks for in the
+      // image once the board reports it after the flash.
+      IMAGE.write('0.15\0', 2990, 'latin1');
       // The release for this app's protocol, and one for the board's that
       // this app must not offer.
       const manifest = { releases: [manifestEntry('0.99', protocol + 1, IMAGE), manifestEntry('0.15', protocol, IMAGE)] };
@@ -3683,6 +4062,9 @@ const scenarios = [
     async run() {
       const { protocol } = protocolFacts();
       const IMAGE = Buffer.from(Array.from({ length: 3000 }, (_, i) => (i * 13 + 5) & 0xff));
+      // Every image carries its version string, which the app looks for in the
+      // image once the board reports it after the flash.
+      IMAGE.write('0.15\0', 2990, 'latin1');
       const entry = (version, proto) => manifestEntry(version, proto, IMAGE);
       // The release for this app's protocol, and a newer one for the next
       // protocol that this app must not offer.
@@ -3863,7 +4245,7 @@ const scenarios = [
         const hostStart = Date.now();
         const logFrom = boardLog().length;
         await press(install.filter({ hasText: `Install recommended firmware (${version})` }));
-        await page.getByTestId('flash-status').filter({ hasText: /Wrote .* bytes to flash/ })
+        await page.getByTestId('flash-status').filter({ hasText: /Sent .* bytes to the board's flash loader/ })
           .waitFor({ timeout: FLASH_WAIT_MS });
         console.log(
           `  COMPAT-reflash: the recommended ${image.length}-byte image written in ` +
@@ -3966,8 +4348,8 @@ const scenarios = [
         assert(converged, 'homing brought the gantry onto its setpoint');
         assert(stillTicks >= 4, 'the axis came to rest after homing');
         // Homing ends with an ordinary profiled backoff move and app_motion
-        // only leaves HOME_BACKOFF on atTarget -- the servo's own "encoder
-        // settled on target", inside positionDeadband -- so on the ISS it
+        // only leaves HOME_BACKOFF on atTarget -- the servo's own "in
+        // position", inside its In-Position Window -- so on the ISS it
         // lands exactly as a jog does: measured 0.98 um, against the same
         // bound M13-jog-endpoint uses.
         //
@@ -3975,11 +4357,11 @@ const scenarios = [
         // this being the tautology it was, where the loop exited on "within
         // X" and then checked "within X" and could only fail by timing out.
         const offUm = Math.abs(after.machinePosition - after.machineSetpoint) * 1000;
-        const homeTolUm = DEADBAND_UM * 1.5;
+        const homeTolUm = IN_POSITION_WINDOW_UM * 1.5;
         assert(
           offUm <= homeTolUm,
           `homing parked on its setpoint (off by ${offUm.toFixed(2)} um, tolerance ${homeTolUm.toFixed(2)} um` +
-            `, deadband ${DEADBAND_UM})`,
+            `, window ${IN_POSITION_WINDOW_UM.toFixed(2)} um)`,
         );
         console.log(`    [manual] home: parked ${offUm.toFixed(2)} um from setpoint at ${(after.machinePosition * 1e6).toFixed(0)} nm`);
 
@@ -3988,6 +4370,68 @@ const scenarios = [
     },
   },
 ];
+
+// The scenarios that need the real machine (E2E_ROUTE=hil): e2e/hil/, each
+// recording a verdict per behaviour it covers (e2e/hil/behaviours.json).
+// .hil/harness-api.md documents every helper here for the module authors.
+const HIL_HELPERS = {
+  assert,
+  fieldInput,
+  seedProfiles,
+  readDownloadedCsvSeries,
+  readDownloadedCsvStats,
+  describeNewestRun,
+  runAndDownload,
+  startRun,
+  storeRunName,
+  awaitRunName,
+  awaitRunFinished,
+  openHistory,
+  settleMotion,
+  ensureTestIdle,
+  awaitRest,
+  readoutNum,
+  awaitReadoutNear,
+  clickReconnect,
+  prepareManualControl,
+  zeroLength,
+  benchMotion,
+  benchHealth: getBenchHealth,
+  BenchFault,
+  stallsSince,
+  clearStallAndEnable,
+  selectSeeded,
+  dismissRebootPrompt,
+  appLogEntries,
+  awaitLogged,
+  assertRecordedMotion,
+  machineLimits,
+  machine: () => HIL_MACHINE,
+  verdicts,
+  RUN_WAIT_MS,
+  // Rebooting on purpose (e2e/hil-reset.mjs): a connect no longer does.
+  reboot: hilReboot,
+  rebootCmd,
+  awaitBooted,
+  armBootMarker,
+  bootMarkerGone,
+  j1Reset,
+  reopenSession,
+  sessionState,
+  BOOT_LINE,
+  // Which image the bench runs: the production build (default) or the debug build.
+  HIL_DEBUG_IMAGE,
+  NEEDS_DEBUG_IMAGE,
+  // The two ports (e2e/fixtures.mjs).
+  hilSerialArg,
+  assertOnControlPort,
+  progBridgeOpens,
+  PORT_USB,
+  PROG_USB,
+  BRIDGE_URL,
+  PROG_BRIDGE_URL,
+};
+scenarios.push(...hilScenarios(HIL_HELPERS).map((s) => ({ ...s, hilOnly: true })));
 
 /**
  * The board's Chrome still answers DevTools. Asked a few seconds after the
@@ -4001,6 +4445,164 @@ async function boardAlive() {
     return res.ok;
   } catch {
     return false;
+  }
+}
+
+/**
+ * The real machine, as the suite found it (E2E_ROUTE=hil): its firmware, its
+ * saved profile, and the constants the motion scenarios take from it.
+ */
+const HIL_MACHINE = { firmware: null, protocol: null, config: null };
+
+/** The behaviours each existing scenario covers on the real machine (e2e/hil/behaviours.json). */
+const BEHAVIOURS_BY_SCENARIO = (() => {
+  const rows = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'hil', 'behaviours.json'), 'utf8'));
+  const map = new Map();
+  for (const b of rows) {
+    if (!b.scenario || b.scenario.startsWith('NEW:')) continue;
+    for (const id of b.scenario.split(/[,;]\s*/)) {
+      if (!map.has(id)) map.set(id, []);
+      map.get(id).push(b.id);
+    }
+  }
+  return map;
+})();
+
+/**
+ * The programming bridge's log (tools/hw-ws-bridge.mjs on J1), where each
+ * open it made is a line: E2E_PROG_BRIDGE_LOG, else the bench's
+ * .hil/logs/bridge-prog.log beside this worktree, when there is one.
+ */
+const PROG_BRIDGE_LOG = (() => {
+  if (process.env.E2E_PROG_BRIDGE_LOG) return process.env.E2E_PROG_BRIDGE_LOG;
+  const bench = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '.hil', 'logs', 'bridge-prog.log');
+  return existsSync(bench) ? bench : '';
+})();
+
+/**
+ * How many times the programming bridge has opened J1 (and so reset the P2)
+ * since it started, from its log; null without the log. Compare a count
+ * before and after a step to see whether anything opened J1.
+ */
+function progBridgeOpens() {
+  if (!PROG_BRIDGE_LOG) return null;
+  try {
+    return (readFileSync(PROG_BRIDGE_LOG, 'utf8').match(/client connected; opening serial/g) ?? []).length;
+  } catch {
+    return null;
+  }
+}
+
+/** The machine's motion limits (HIL), or null where the suite does not know them. */
+function machineLimits() {
+  const c = HIL_MACHINE.config;
+  if (!c) return null;
+  return { maxVelMmS: Number(c['Velocity Max (mm/s)']), maxAccelMmS2: Number(c['Acceleration Max (mm/s^2)']) };
+}
+
+/**
+ * Connect once through the Connect screen (the control port), read what the
+ * machine is, and refuse a run on a machine that would measure something
+ * else: another firmware than E2E_HIL_FIRMWARE, one that does not speak this
+ * app's protocol, or one that faults at rest (every scenario after would
+ * fail on that fault, not on what it checks). Then put the bench's own
+ * profile (E2E_HIL_PROFILE) on it, with the reboot that loads it and a
+ * read-back after the reboot.
+ */
+async function hilPreflight() {
+  const { browser, page } = await newSilPage();
+  try {
+    await connectToSil(page);
+    await page.goto(`${APP_URL}#/control`);
+    const faultBadge = page.locator('span.badge', { hasText: /^Fault: / });
+    await page.getByText(/^Motion: (enabled|disabled)$/).waitFor({ timeout: DEVICE_WAIT_MS });
+    const seen = await page.evaluate(async () => {
+      const { useStore } = await import('/src/store/useStore.ts');
+      for (let i = 0; i < 50 && !useStore.getState().config; i++) await new Promise((r) => setTimeout(r, 100));
+      const st = useStore.getState();
+      return {
+        config: st.config,
+        firmware: st.firmwareVersion ?? null,
+        compat: st.firmwareCompat?.kind ?? null,
+        deviceProtocol: st.deviceProtocol ?? null,
+      };
+    });
+    // The firmware the run expects (E2E_HIL_FIRMWARE): a scenario that
+    // flashes another image puts this one back, and a run that finds the
+    // bench on something else would measure that instead.
+    const wantFw = process.env.E2E_HIL_FIRMWARE;
+    if (wantFw && seen.firmware !== wantFw) {
+      throw new Error(
+        `the bench runs firmware ${seen.firmware}, not ${wantFw}: flash it back first over the programming ` +
+          `port (.hil/flash-bench.sh ${wantFw}, or BRIDGE_URL=${PROG_BRIDGE_URL} MAD_FIRMWARE=<image> node e2e/hw-flash.mjs)`,
+      );
+    }
+    // It speaks this app's protocol: the Firmware page says so, and no
+    // compatibility banner stands over the screens.
+    await page.goto(`${APP_URL}#/firmware`);
+    const proto = ((await page.getByTestId('fw-protocol').textContent()) ?? '').replace(/\s+/g, ' ').trim();
+    const appProto = await page.evaluate(async () => (await import('/src/protocol/generated/protoemb.ts')).PROTOCOL_VERSION);
+    if (proto !== `${appProto} · this app speaks ${appProto}` || seen.compat !== 'ok') {
+      throw new Error(`the bench's firmware does not speak this app's protocol: Firmware reads '${proto}', verdict ${seen.compat}`);
+    }
+    if (await page.getByTestId('firmware-compat').count()) {
+      throw new Error(`a compatibility banner is up: ${await page.getByTestId('firmware-compat').textContent()}`);
+    }
+    await page.goto(`${APP_URL}#/control`);
+    await faultBadge.waitFor({ timeout: DEVICE_WAIT_MS });
+    HIL_MACHINE.firmware = seen.firmware;
+    HIL_MACHINE.protocol = seen.deviceProtocol;
+    HIL_MACHINE.config = seen.config;
+    // The bench's own profile (E2E_HIL_PROFILE, a file hil-profile.mjs --save
+    // wrote): every run starts from it and is put back to it, whatever an
+    // earlier run left on the card. Written, it needs the reboot that loads
+    // it, and the read-back after it.
+    if (process.env.E2E_HIL_PROFILE) {
+      const want = JSON.parse(readFileSync(process.env.E2E_HIL_PROFILE, 'utf8'));
+      const off = profileDiff(want, seen.config);
+      if (off.length) {
+        console.log(`HIL: the machine's profile differs from ${process.env.E2E_HIL_PROFILE} (${off.join(', ')}); writing it`);
+        HIL_MACHINE.config = await writeProfile(page, want);
+        console.log(`HIL: profile written and loaded by a reboot (${HIL_MACHINE.config.__reboot?.used})`);
+      } else {
+        HIL_MACHINE.config = want;
+      }
+    }
+    await page.goto(`${APP_URL}#/control`);
+    await faultBadge.waitFor({ timeout: DEVICE_WAIT_MS });
+    // A machine just reset reports COG for its first poll (its cogs still starting): give it the next one.
+    await page.getByText('Fault: NONE', { exact: true }).waitFor({ timeout: 2500 }).catch(() => {});
+    let fault = ((await faultBadge.textContent()) ?? '').trim();
+    if (fault !== 'Fault: NONE') {
+      // A connect no longer reboots: a fault an earlier run latched (a stall,
+      // the encoder clamp) is still there. Judge the machine after a boot.
+      const booted = await hilReboot(page);
+      console.log(`HIL: the machine faulted at rest (${fault}); rebooted it (${booted.used})`);
+      await page.goto(`${APP_URL}#/control`);
+      await faultBadge.waitFor({ timeout: DEVICE_WAIT_MS });
+      await waitPageTime(page, 1500);
+      fault = ((await faultBadge.textContent()) ?? '').trim();
+    }
+    const enc = Number(HIL_MACHINE.config?.['Encoder (step/mm)']);
+    if (!(enc > 0)) throw new Error(`the machine's profile has no encoder steps/mm (${JSON.stringify(seen.config)})`);
+    SIL_ENCODER_STEPS_PER_MM = enc;
+    IN_POSITION_WINDOW_UM = inPosition(HIL_MACHINE.config).windowUm;
+    console.log(
+      `HIL: firmware ${seen.firmware} (protocol ${seen.deviceProtocol}), profile "${HIL_MACHINE.config?.Name}", encoder ${enc}/mm ` +
+        `(In-Position Window ${IN_POSITION_WINDOW_UM.toFixed(2)} um, Settling Time ${inPosition(HIL_MACHINE.config).settlingMs} ms), servo ${HIL_MACHINE.config?.['Servo (step/mm)']}/mm, ${fault}`,
+    );
+    if (fault !== 'Fault: NONE') throw new Error(`the machine faults at rest (${fault}); fix the bench first`);
+    // The bench motor's health, graded once for the run (E2E_HIL_BENCH_PROBE=0 skips it).
+    if (process.env.E2E_HIL_BENCH_PROBE !== '0') {
+      const health = await benchMotion(page);
+      setBenchHealth(health);
+      console.log(`HIL: bench motion ${health.note}`);
+      if (health.degraded) {
+        console.log('HIL: the bench motor does not track: a person must check the drive and motor before motion verdicts mean anything');
+      }
+    }
+  } finally {
+    await browser.close();
   }
 }
 
@@ -4089,6 +4691,9 @@ async function main() {
     const unknown = [...only].filter((id) => !known.has(id));
     if (unknown.length) {
       console.error(`✗ SCENARIOS names ids that do not exist: ${unknown.join(', ')}`);
+      for (const f of hilImportFailures) {
+        console.error(`  (they may be ${f.file}'s, which did not load: ${f.message})`);
+      }
       process.exit(2);
     }
   }
@@ -4097,7 +4702,7 @@ async function main() {
   // (the WS bridge's fake serial is the hardware harness's, in real time).
   // Named explicitly, that is an error; in a whole-suite run, a skip that
   // says so.
-  if (!BOARD && only) {
+  if (!DEVICE && only) {
     const needBoard = [...only].filter((id) => !BOARD_FREE.has(id));
     if (needBoard.length) {
       console.error(
@@ -4107,6 +4712,8 @@ async function main() {
       process.exit(2);
     }
   }
+
+  if (HIL && selected.some((s) => !BOARD_FREE.has(s.id))) await hilPreflight();
 
   let pass = 0;
   const failures = [];
@@ -4118,7 +4725,7 @@ async function main() {
     // board (E2E_BOARD=reflash: mad-reflash-cosim.toml) FW1 and
     // COMPAT-reflash and nothing else; the firmware's board runs everything
     // else.
-    if (BOARD && !onThisBoard(s.id) && !boardFree(s.id)) {
+    if ((BOARD || HIL) && !onThisBoard(s.id) && !boardFree(s.id)) {
       const needs = ONLY_ON.get(s.id) ?? 'firmware';
       console.log(`  ~ ${s.id}: skipped (needs the ${needs} board: ${MAKE_FOR[needs]})`);
       skipped += 1;
@@ -4129,12 +4736,17 @@ async function main() {
       skipped += 1;
       continue;
     }
+    if (s.hilOnly && !HIL) {
+      console.log(`  ~ ${s.id}: skipped (runs on the real machine: E2E_ROUTE=hil)`);
+      skipped += 1;
+      continue;
+    }
     if (cannot(s.id)) {
       console.log(`  ~ ${s.id}: skipped (${cannot(s.id)})`);
       skipped += 1;
       continue;
     }
-    if (BOARD && wrongFirmware(s.id)) {
+    if (DEVICE && wrongFirmware(s.id)) {
       console.log(`  ~ ${s.id}: skipped (${wrongFirmware(s.id)})`);
       skipped += 1;
       continue;
@@ -4144,19 +4756,30 @@ async function main() {
       skipped += 1;
       continue;
     }
-    if (!BOARD && !BOARD_FREE.has(s.id)) {
-      console.log(`  ~ ${s.id}: skipped (touches the board; set CDP_URL)`);
+    if (!DEVICE && !BOARD_FREE.has(s.id)) {
+      console.log(`  ~ ${s.id}: skipped (touches the board; set CDP_URL, or E2E_ROUTE=hil for the real machine)`);
       skipped += 1;
       continue;
     }
     process.stdout.write(`• ${s.id} ${s.name} … `);
     setCurrentScenario(s.id);
+    runningId = s.id;
     takePageTime();
     const started = Date.now();
     let verdict = 'pass';
+    // HIL: J1 is opened (the P2 reset) only by a scenario that says it may
+    // (`opensProgrammingPort`: it flashes, or resets through J1 on purpose).
+    const progBefore = HIL ? progBridgeOpens() : null;
     try {
       // eslint-disable-next-line no-await-in-loop
       await s.run();
+      const progOpened = progBefore === null ? 0 : (progBridgeOpens() ?? progBefore) - progBefore;
+      if (progOpened > 0 && !s.opensProgrammingPort && !boardFree(s.id)) {
+        throw new Error(
+          `HARNESS: the programming port (J1) was opened ${progOpened} time(s), resetting the machine, ` +
+            'by a scenario that does not flash or reset through J1 (set opensProgrammingPort: true if it should)',
+        );
+      }
       pass += 1;
     } catch (err) {
       verdict = 'FAIL';
@@ -4184,12 +4807,33 @@ async function main() {
         timings.push({ id: s.id, verdict, hostS: (Date.now() - started) / 1000, boardS: null });
         break;
       }
-      // eslint-disable-next-line no-await-in-loop
-      await recoverMachine().catch(() => {});
+      // HIL: the control port never reboots the machine, so a failure's state
+      // (motion on, a stuck test, a hung protocol cog, a latched stall) would
+      // carry into the next scenario: reboot it, through J1 if the protocol
+      // no longer answers.
+      if (HIL) {
+        // eslint-disable-next-line no-await-in-loop
+        const did = await hilRecover();
+        console.log(`    HIL recovery: ${did}`);
+      } else {
+        // eslint-disable-next-line no-await-in-loop
+        await recoverMachine().catch(() => {});
+      }
     }
     // Host time is reported, never asserted. Page time is the time the
     // scenario's pages lived: the board's on the board route.
     // A board-free scenario's host Chrome keeps host time: no board time.
+    if (HIL && !s.hilOnly && BEHAVIOURS_BY_SCENARIO.has(s.id)) {
+      const why = verdict === 'pass' ? '' : failures[failures.length - 1] ?? '';
+      recordScenario(s.id, BEHAVIOURS_BY_SCENARIO.get(s.id), verdict === 'pass' ? 'PASS' : 'FAIL', why);
+    }
+    // HIL: whatever a passing scenario left (motion on, a test still
+    // running) is put safe before the next, which a connect no longer does.
+    if (HIL && verdict === 'pass' && !boardFree(s.id)) {
+      // eslint-disable-next-line no-await-in-loop
+      const left = await hilSettle();
+      if (left) console.log(`\n    HIL settle: ${left}`);
+    }
     const hostS = (Date.now() - started) / 1000;
     const boardS = BOARD && !boardFree(s.id) ? takePageTime() / 1000 : null;
     timings.push({ id: s.id, verdict, hostS, boardS });
@@ -4206,9 +4850,34 @@ async function main() {
     }
   }
 
+  // The real machine's profile outlives the run: put back whatever a
+  // scenario left changed, with the reboot that loads it (writeProfile). A
+  // scenario can leave its edit in RAM only (written, not rebooted) or on
+  // the card only (rebooted into it): both read differently from the bench's
+  // profile after a reboot, so reboot first and compare what the machine
+  // loads.
+  if (HIL && HIL_MACHINE.config) {
+    try {
+      const now = await withMachine(async (page) => {
+        await hilReboot(page);
+        return readProfile(page);
+      });
+      const changed = profileDiff(HIL_MACHINE.config, now);
+      if (changed.length) {
+        console.log(`HIL: restoring the machine's profile (${changed.join(', ')} changed)`);
+        await withMachine((page) => writeProfile(page, HIL_MACHINE.config));
+      }
+    } catch (err) {
+      failures.push(`HIL: could not restore the machine's profile: ${err.message}`);
+    }
+  }
+
   // One line per scenario, for a CI log or a table.
   if (process.env.E2E_TIMINGS) {
-    writeFileSync(process.env.E2E_TIMINGS, JSON.stringify({ board: BOARD, timings }, null, 2));
+    writeFileSync(
+      process.env.E2E_TIMINGS,
+      JSON.stringify({ board: BOARD, hil: HIL ? HIL_MACHINE : null, timings, failures }, null, 2),
+    );
   }
 
   console.log(`\n${pass}/${selected.length - skipped} scenarios passed${skipped ? `, ${skipped} skipped` : ''}${only ? ' (filtered)' : ''}`);

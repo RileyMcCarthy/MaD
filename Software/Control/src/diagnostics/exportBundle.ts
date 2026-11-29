@@ -1,18 +1,20 @@
 /**
- * Build a diagnostics bundle for triaging a field issue without a backend.
+ * Build the diagnostics bundle a bug report carries, for triaging a field
+ * issue without a backend. The report flow (`report.ts`) shows it for review,
+ * then saves or uploads it.
  *
  * The bundle is the session log (merged main + worker), the worker's throughput
  * counters, and — when asked for — the raw serial tail. Sample values are not
  * included: they are high-volume and belong in the test CSV, not here.
  */
 
-import { logSnapshot, type LogSnapshot } from './log';
+import { logSnapshot, type LogEntry, type LogSnapshot } from './log';
 import { summariseForTriage, type TriageSummary } from './triage';
 import { logPersistence, SESSION_ID } from './boot';
 import { readPreviousSession, type PersistedSession } from './persist';
 import { deviceClient } from '@/device/session';
 import { useStore } from '@/store/useStore';
-import type { ByteRingSnapshot } from './byteRing';
+import { snapshotInSlices, type ByteRingSnapshot } from './byteRing';
 
 export interface DiagnosticsBundle {
   /** Read this first — everything below is the evidence behind it. */
@@ -52,11 +54,23 @@ export interface BundleOptions {
    */
   includePreviousSession?: boolean;
   /**
-   * Include the raw RX/TX byte window. Opt-in: it is the most useful artifact
-   * for a framing or CRC bug and also the most opaque, so the choice to attach
-   * it should be deliberate rather than silent.
+   * Include the raw RX/TX byte window, and the bytes failed commands carried
+   * (`payloadHex` on their log entries). Opt-in: they are the most useful
+   * artifact for a framing or CRC bug and also the most opaque, and a
+   * command's bytes can spell out text the operator typed (a machine name),
+   * so the choice to attach them should be deliberate rather than silent.
    */
   includeSerialTail?: boolean;
+}
+
+/** `entries` with each command's bytes left out; the byte count stays. */
+function withoutCommandBytes(entries: LogEntry[]): LogEntry[] {
+  return entries.map((e) => {
+    if (e.data === undefined || !('payloadHex' in e.data)) return e;
+    const data = { ...e.data };
+    delete data.payloadHex;
+    return { ...e, data };
+  });
 }
 
 export async function buildDiagnosticsBundle(
@@ -80,7 +94,7 @@ export async function buildDiagnosticsBundle(
   let serialTail: ByteRingSnapshot | undefined;
   if (opts.includeSerialTail) {
     try {
-      serialTail = await deviceClient.getByteTail();
+      serialTail = await snapshotInSlices(await deviceClient.getByteTail());
     } catch {
       // A dead or never-started worker has no tail; the rest of the bundle is
       // still worth producing.
@@ -97,7 +111,12 @@ export async function buildDiagnosticsBundle(
     }
   }
 
-  const log = logSnapshot();
+  const snapshot = logSnapshot();
+  const log = opts.includeSerialTail ? snapshot : { ...snapshot, entries: withoutCommandBytes(snapshot.entries) };
+  const previous =
+    previousSession && !opts.includeSerialTail
+      ? { ...previousSession, entries: withoutCommandBytes(previousSession.entries) }
+      : previousSession;
   return {
     triage: summariseForTriage(log),
     sessionId: SESSION_ID,
@@ -119,6 +138,6 @@ export async function buildDiagnosticsBundle(
     worker,
     log,
     ...(serialTail ? { serialTail } : {}),
-    ...(previousSession ? { previousSession } : {}),
+    ...(previous ? { previousSession: previous } : {}),
   };
 }

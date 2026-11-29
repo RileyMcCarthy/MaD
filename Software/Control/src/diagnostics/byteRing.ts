@@ -11,8 +11,10 @@
  *
  * `push()` sits directly in the ~100 Hz read path, so it is one `set()` memcpy
  * plus a handful of typed-array stores: no allocation, no GC pressure, and a
- * hard memory ceiling that never moves. All the expensive work (base64, object
- * construction) happens in `snapshot()`, which is only called at export time.
+ * hard memory ceiling that never moves. At export time the worker hands over
+ * `window()`, one copy of the resident bytes and per-chunk numbers; the
+ * expensive work (base64, an object per chunk) is `snapshotInSlices` on the
+ * main thread, so the read loop beside the ring never waits on it.
  *
  * Residency is tracked with ABSOLUTE byte offsets rather than ring indices.
  * That is what lets `snapshot()` tell "this chunk's bytes are still here" from
@@ -34,6 +36,26 @@ export interface ByteChunk {
   b64: string;
   /** Present when the front of the chunk was overwritten: bytes lost. */
   clipped?: number;
+}
+
+/**
+ * The resident window as copied out of the ring: the bytes of every resident
+ * chunk back to back, oldest first, and one entry per chunk in each array.
+ * Typed arrays only, so taking it is a few memcpys and it crosses to the main
+ * thread as a structured clone of a few buffers.
+ */
+export interface RawByteWindow {
+  bytes: Uint8Array;
+  at: Float64Array;
+  /** 0 received, 1 sent. */
+  dir: Uint8Array;
+  len: Int32Array;
+  /** Bytes lost off the front of each chunk (0 when it is whole). */
+  clipped: Int32Array;
+  droppedChunks: number;
+  totalRxBytes: number;
+  totalTxBytes: number;
+  capacityBytes: number;
 }
 
 export interface ByteRingSnapshot {
@@ -175,42 +197,44 @@ export class ByteRing {
     this.written += len;
   }
 
-  /**
-   * Walk the metadata oldest → newest and materialise the resident window.
-   * Allocates freely — only called when building a diagnostics bundle.
-   */
-  snapshot(): ByteRingSnapshot {
-    const chunks: ByteChunk[] = [];
+  /** The resident window, oldest → newest, as raw bytes and numbers (see RawByteWindow). */
+  window(): RawByteWindow {
     // Bytes below this absolute offset have been overwritten by later writes.
     const oldestResident = Math.max(0, this.written - this.capacity);
     const first = (this.metaHead - this.metaCount + this.metaCapacity) % this.metaCapacity;
+    const slot = (k: number) => (first + k) % this.metaCapacity;
+    // Chunks fully overwritten are the oldest ones: skip past them.
+    let skip = 0;
+    while (skip < this.metaCount && this.metaAbs[slot(skip)] + this.metaLen[slot(skip)] <= oldestResident) skip += 1;
+    const count = this.metaCount - skip;
+    const fromAbs = count > 0 ? Math.max(this.metaAbs[slot(skip)], oldestResident) : this.written;
 
-    for (let k = 0; k < this.metaCount; k++) {
-      const i = (first + k) % this.metaCapacity;
-      const abs = this.metaAbs[i];
-      const len = this.metaLen[i];
-      const end = abs + len;
-      if (end <= oldestResident) continue; // fully overwritten
-
-      const from = Math.max(abs, oldestResident);
-      const residentLen = end - from;
-      const chunk: ByteChunk = {
-        at: this.metaAt[i],
-        dir: this.metaDir[i] === DIR_RX ? 'rx' : 'tx',
-        len: residentLen,
-        b64: toBase64(this.read(from, residentLen)),
-      };
-      if (from > abs) chunk.clipped = from - abs;
-      chunks.push(chunk);
-    }
-
-    return {
-      chunks,
-      droppedChunks: this.chunksPushed - chunks.length,
+    const raw: RawByteWindow = {
+      bytes: this.read(fromAbs, this.written - fromAbs).slice(),
+      at: new Float64Array(count),
+      dir: new Uint8Array(count),
+      len: new Int32Array(count),
+      clipped: new Int32Array(count),
+      droppedChunks: this.chunksPushed - count,
       totalRxBytes: this.rxBytes,
       totalTxBytes: this.txBytes,
       capacityBytes: this.capacity,
     };
+    for (let k = 0; k < count; k++) {
+      const i = slot(skip + k);
+      const abs = this.metaAbs[i];
+      const from = Math.max(abs, oldestResident);
+      raw.at[k] = this.metaAt[i];
+      raw.dir[k] = this.metaDir[i];
+      raw.len[k] = abs + this.metaLen[i] - from;
+      raw.clipped[k] = from - abs;
+    }
+    return raw;
+  }
+
+  /** The resident window in report form, at once. Allocates freely: for tests and small rings. */
+  snapshot(): ByteRingSnapshot {
+    return snapshotOf(this.window());
   }
 
   /** Copy `len` bytes starting at absolute offset `from`, un-wrapping as needed. */
@@ -281,6 +305,61 @@ export class ByteRing {
     // bytes are unreachable (nothing references them) and zeroing 1 MiB is
     // pointless work.
   }
+}
+
+function chunkAt(raw: RawByteWindow, k: number, offset: number): ByteChunk {
+  const chunk: ByteChunk = {
+    at: raw.at[k],
+    dir: raw.dir[k] === DIR_RX ? 'rx' : 'tx',
+    len: raw.len[k],
+    b64: toBase64(raw.bytes.subarray(offset, offset + raw.len[k])),
+  };
+  if (raw.clipped[k] > 0) chunk.clipped = raw.clipped[k];
+  return chunk;
+}
+
+function emptySnapshot(raw: RawByteWindow): ByteRingSnapshot {
+  return {
+    chunks: [],
+    droppedChunks: raw.droppedChunks,
+    totalRxBytes: raw.totalRxBytes,
+    totalTxBytes: raw.totalTxBytes,
+    capacityBytes: raw.capacityBytes,
+  };
+}
+
+/** A raw window in report form, all at once. */
+export function snapshotOf(raw: RawByteWindow): ByteRingSnapshot {
+  const out = emptySnapshot(raw);
+  let offset = 0;
+  for (let k = 0; k < raw.len.length; k++) {
+    out.chunks.push(chunkAt(raw, k, offset));
+    offset += raw.len[k];
+  }
+  return out;
+}
+
+/** Yield to the event loop, so samples and clicks are handled between slices. */
+const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/**
+ * A raw window in report form, `sliceChunks` chunks at a time with `yieldNow`
+ * between slices: a full window is tens of thousands of chunks, and turning
+ * them to text in one go would hold up the thread that does it.
+ */
+export async function snapshotInSlices(
+  raw: RawByteWindow,
+  sliceChunks = 2000,
+  yieldNow: () => Promise<void> = nextTask,
+): Promise<ByteRingSnapshot> {
+  const out = emptySnapshot(raw);
+  let offset = 0;
+  for (let k = 0; k < raw.len.length; k++) {
+    if (k > 0 && k % sliceChunks === 0) await yieldNow();
+    out.chunks.push(chunkAt(raw, k, offset));
+    offset += raw.len[k];
+  }
+  return out;
 }
 
 /**

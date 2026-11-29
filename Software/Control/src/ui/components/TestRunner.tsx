@@ -1,22 +1,33 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   SampleProfileEntry,
+  MotionProfile,
   MotionProfileEntry,
   TestProfile,
   TestRunEntry,
   generateTestGcode,
+  motionProfileEntryToSave,
+  motionProfileProblems,
+  parseMotionProfile,
+  parseMotionProfileJson,
   parseSampleProfileJson,
   sampleProfileNameFromFile,
   RestrictedReason,
+  gaugeLengthFromSample,
 } from '@/domain';
 import { checkTestLimits } from '@/domain/testLimits';
-import { legacyProfileProblem } from '@/domain/legacyProfile';
+import { followedRunMessage, runInProgress } from '@/domain/runTracking';
 import { dataStore } from '@/storage/DataStore';
+import { saveAskingBeforeReplace } from '@/ui/saveAskingBeforeReplace';
 import { deviceClient } from '@/device/session';
 import { useStore } from '@/store/useStore';
 import Modal from './Modal';
 import GcodePreview from './GcodePreview';
 import { startTestOnDevice } from './startTestOnDevice';
+import { reserveTestName } from './reserveTestName';
+
+/** Shown while the machine has not yet reported a position to take the gauge length from. */
+const WAITING_FOR_POSITION = 'Waiting for the machine position, which gives the gauge length.';
 
 interface TestRunnerProps {
   /** Called after a run is created/started/completed so the history can refresh. */
@@ -27,18 +38,18 @@ interface TestRunnerProps {
  * Profile-driven test runner: pick a saved sample + motion profile, preview the
  * generated G-code, then run. On run it captures the gauge length / initial
  * machine position (for later strain analysis), pushes the sample profile to
- * firmware, uploads the generated G-code, and marks the run completed when
- * firmware reports `testRunning` has cleared.
+ * firmware and uploads the generated G-code. The store follows the run from
+ * the press until it ends (src/domain/runTracking.ts), on whichever screen is
+ * open; this shows where it is.
  */
 export default function TestRunner({ onChanged }: TestRunnerProps) {
   const connected = useStore((s) => s.connection === 'connected');
   const testRunning = useStore((s) => Boolean(s.machineState?.testRunning));
   const folderReady = useStore((s) => s.dataFolderReady);
   const setSampleProfile = useStore((s) => s.setSampleProfile);
-  const finishedRun = useStore((s) => s.finishedRun);
-  const trackRun = useStore((s) => s.trackRun);
-  const confirmRunStarted = useStore((s) => s.confirmRunStarted);
-  const dropRun = useStore((s) => s.dropRun);
+  const followed = useStore((s) => s.run);
+  const followRun = useStore((s) => s.followRun);
+  const failRunStart = useStore((s) => s.failRunStart);
   const machineConfig = useStore((s) => s.config);
   const latestSample = useStore((s) => s.latestSample);
   const restricted = useStore((s) => (s.machineState?.restrictedReason ?? RestrictedReason.NONE) !== RestrictedReason.NONE);
@@ -47,22 +58,11 @@ export default function TestRunner({ onChanged }: TestRunnerProps) {
   const [motions, setMotions] = useState<MotionProfileEntry[]>([]);
   const [sampleId, setSampleId] = useState('');
   const [motionId, setMotionId] = useState('');
+  /** Preparing a run (naming it, creating its record) before the store follows it. */
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-
-  /** The run this runner started and is waiting on (for its messages). The
-   *  store decides when it has finished, on whichever screen is open. */
-  const activeTestName = useRef<string | null>(null);
-  const watchdog = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearWatchdog = () => {
-    if (watchdog.current) {
-      clearTimeout(watchdog.current);
-      watchdog.current = null;
-    }
-  };
 
   const loadProfiles = async () => {
     if (!dataStore.connected) return;
@@ -73,10 +73,37 @@ export default function TestRunner({ onChanged }: TestRunnerProps) {
     void loadProfiles();
   }, [folderReady]);
 
+  // Where the sample is now. The limit checks, the preview and the profile
+  // check follow it; a run captures it when it starts.
+  const extensionMm = latestSample?.['Sample Position (mm)'];
+  const gaugeLengthMm = gaugeLengthFromSample(latestSample);
+  const roundedGauge = gaugeLengthMm === null ? null : Math.round(gaugeLengthMm * 10) / 10;
+  const roundedExtension = Math.round((extensionMm ?? 0) * 10) / 10;
+
   const selectedSample = samples.find((s) => s.id === sampleId)?.profile;
-  const selectedMotion = motions.find((m) => m.id === motionId)?.profile;
-  // An old-format profile would run as something else; it is refused, with why.
-  const legacyMotion = selectedMotion ? legacyProfileProblem(selectedMotion) : null;
+  // A saved profile that cannot be read as the current format (an old-format
+  // one would run as something else), or that cannot run as written, is
+  // refused, with why.
+  const parsedMotion = useMemo((): { profile: MotionProfile | null; error: string | null } => {
+    const entry = motions.find((m) => m.id === motionId);
+    if (!entry) return { profile: null, error: null };
+    try {
+      return { profile: parseMotionProfile(entry.profile), error: null };
+    } catch (err) {
+      return { profile: null, error: err instanceof Error ? err.message : String(err) };
+    }
+  }, [motions, motionId]);
+  const selectedMotion = parsedMotion.profile;
+  const motionProblems = useMemo(
+    () =>
+      parsedMotion.error !== null
+        ? [parsedMotion.error]
+        : parsedMotion.profile
+          ? motionProfileProblems(parsedMotion.profile).map((p) => p.message)
+          : [],
+    [parsedMotion],
+  );
+  const motionRefused = motionProblems.length > 0;
 
   // Reflect the chosen sample as the active profile so the live charts show its
   // force/displacement (and stress/strain) limit lines as soon as it's selected.
@@ -84,30 +111,11 @@ export default function TestRunner({ onChanged }: TestRunnerProps) {
     if (selectedSample) setSampleProfile(selectedSample);
   }, [sampleId, selectedSample, setSampleProfile]);
 
-  // The store marks the run completed when the machine finishes it
-  // (src/domain/runTracking.ts); this only reports it.
+  // The store records the run's ending; the history refreshes with it.
+  const endedRun = followed?.phase === 'ended' ? followed.testName : null;
   useEffect(() => {
-    if (finishedRun === null || finishedRun !== activeTestName.current) return;
-    activeTestName.current = null;
-    clearWatchdog();
-    setMessage(`Test ${finishedRun} finished. Download its data from Test runs.`);
-    onChanged();
-  }, [finishedRun, onChanged]);
-
-  // Losing the UI link mid-test is a non-event: the machine runs the program
-  // autonomously from its SD card (and is protected by its own hardware e-stop +
-  // sensors). Keep the run 'running' and keep tracking it, so a reconnect can
-  // still catch the completion edge (or the operator resolves it from History).
-  useEffect(() => {
-    if (!connected && activeTestName.current) {
-      setMessage(
-        `Disconnected during ${activeTestName.current}; the test continues on the machine. Reconnect to monitor.`,
-      );
-    }
-  }, [connected]);
-
-  // Cancel the stuck-run watchdog if the runner unmounts.
-  useEffect(() => clearWatchdog, []);
+    if (endedRun !== null) onChanged();
+  }, [endedRun, onChanged]);
 
   const importSample = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -121,7 +129,13 @@ export default function TestRunner({ onChanged }: TestRunnerProps) {
         createdAt: new Date().toISOString(),
         profile,
       };
-      await dataStore.saveSampleProfile(entry, true);
+      const saved = await saveAskingBeforeReplace(`sample profile "${entry.name}"`, (overwrite) =>
+        dataStore.saveSampleProfile(entry, overwrite),
+      );
+      if (!saved) {
+        setMessage(`Sample profile not imported: "${entry.name}" is already saved and was kept.`);
+        return;
+      }
       await loadProfiles();
       setSampleId(entry.id);
     } catch {
@@ -133,21 +147,28 @@ export default function TestRunner({ onChanged }: TestRunnerProps) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || !dataStore.connected) return;
+    let profile: MotionProfile;
     try {
-      const profile = JSON.parse(await file.text());
-      const legacy = legacyProfileProblem(profile);
-      if (legacy) {
-        setMessage(`Motion profile not imported: ${legacy}`);
+      profile = parseMotionProfileJson(await file.text());
+    } catch (err) {
+      setMessage(`Motion profile not imported: ${err instanceof Error ? err.message : String(err)}`);
+      return;
+    }
+    try {
+      const name = profile.name || file.name.replace(/\.mp$/i, '') || 'imported';
+      const entry = motionProfileEntryToSave(
+        { ...profile, name },
+        motions,
+        crypto.randomUUID(),
+        new Date().toISOString(),
+      );
+      const saved = await saveAskingBeforeReplace(`motion profile "${entry.name}"`, (overwrite) =>
+        dataStore.saveMotionProfile(entry, overwrite),
+      );
+      if (!saved) {
+        setMessage(`Motion profile not imported: "${entry.name}" is already saved and was kept.`);
         return;
       }
-      const entry: MotionProfileEntry = {
-        id: crypto.randomUUID(),
-        name: profile.name || file.name.replace(/\.mp$/i, '') || 'imported',
-        description: profile.description || '',
-        createdAt: new Date().toISOString(),
-        profile,
-      };
-      await dataStore.saveMotionProfile(entry, true);
       await loadProfiles();
       setMotionId(entry.id);
     } catch {
@@ -156,33 +177,35 @@ export default function TestRunner({ onChanged }: TestRunnerProps) {
   };
 
   const run = async () => {
-    if (!selectedSample || !selectedMotion || legacyMotion) return;
+    if (!selectedSample || !selectedMotion || motionRefused) return;
+    // One test at a time: never start while a run is under way or the machine
+    // reports one running.
+    const store = useStore.getState();
+    if (busy || runInProgress(store.run) || store.machineState?.testRunning) return;
     if (!dataStore.connected) {
       setMessage('Choose a data folder in Settings first.');
       return;
     }
+    // The gauge length and starting machine position the run is recorded
+    // with (for its strain analysis), from the machine's latest position.
+    const snap = store.takeLatestSample();
+    const gaugeLengthMm = gaugeLengthFromSample(snap);
+    if (snap === null || gaugeLengthMm === null) {
+      setMessage(WAITING_FOR_POSITION);
+      return;
+    }
+    const initialMachinePositionMm = snap['Machine Position (mm)'];
     setBusy(true);
     setMessage(null);
+    /** The run the store follows, once it does. */
+    let followedName: string | null = null;
     try {
-      const profile: TestProfile = { ...selectedMotion, sampleProfile: selectedSample };
-      const { gcode, time } = generateTestGcode(profile);
-      const expectedSec = time.length > 0 ? time[time.length - 1] : 0;
+      // Planned from where the sample actually starts: an S-curve is planned
+      // over the distance it has to cover.
+      const startExtensionMm = snap['Sample Position (mm)'];
+      const { gcode, durationS: expectedSec } = generateTestGcode(selectedMotion, startExtensionMm);
 
-      // Capture gauge length + initial machine position from the latest sample.
-      const snap = useStore.getState().latestSample;
-      let gaugeLengthMm: number | undefined;
-      let initialMachinePositionMm: number | undefined;
-      if (snap) {
-        const machineMm = snap['Machine Position (mm)'];
-        const sampleMm = snap['Sample Position (mm)'];
-        if (Number.isFinite(machineMm)) initialMachinePositionMm = machineMm;
-        if (Number.isFinite(machineMm) && Number.isFinite(sampleMm)) {
-          const g = machineMm - sampleMm;
-          if (Number.isFinite(g)) gaugeLengthMm = g;
-        }
-      }
-
-      const testName = await dataStore.nextTestName();
+      const testName = await reserveTestName(dataStore, deviceClient);
       const entry: TestRunEntry = {
         id: crypto.randomUUID(),
         testName,
@@ -191,88 +214,74 @@ export default function TestRunner({ onChanged }: TestRunnerProps) {
         sampleProfile: selectedSample,
         motionProfile: selectedMotion,
         gcode,
-        ...(gaugeLengthMm !== undefined ? { gaugeLengthMm } : {}),
-        ...(initialMachinePositionMm !== undefined ? { initialMachinePositionMm } : {}),
+        gaugeLengthMm,
+        initialMachinePositionMm,
         startedAt: new Date().toISOString(),
         status: 'running',
       };
       await dataStore.createTestRun(entry);
       onChanged();
 
-      // Register the run for completion tracking BEFORE the test starts, so the
-      // firmware testRunning true→false transition is never missed — a short
-      // test can finish before runTest() resolves, which previously left the run
-      // stuck 'running' (machine idle but history still "running").
-      activeTestName.current = testName;
-      trackRun(testName);
+      // Followed from here: a short test can be accepted and end before the
+      // start below resolves.
+      followRun(testName, gcode, expectedSec);
+      followedName = testName;
+      setBusy(false);
 
       // Enable motion, push the sample profile, then upload + start the test.
       // A refused sample profile write fails the start before runTest(), so a
-      // test never runs on the previous profile's limits.
-      const started = await startTestOnDevice(deviceClient, dataStore, selectedSample, {
-        gcode,
-        gcodeId: testName,
-        testDataId: testName,
-        ...(gaugeLengthMm !== undefined ? { gaugeLengthMm } : {}),
-      });
+      // test never runs on the previous profile's limits; a failed start puts
+      // motion back as the operator had it.
+      const motionWasEnabled = useStore.getState().machineState?.motionEnabled === true;
+      const started = await startTestOnDevice(
+        deviceClient,
+        dataStore,
+        selectedSample,
+        {
+          gcode,
+          gcodeId: testName,
+          testDataId: testName,
+          gaugeLengthMm,
+        },
+        motionWasEnabled,
+      );
 
-      if (!started.ok) {
-        // startTestOnDevice already marked the run 'error'.
-        activeTestName.current = null;
-        dropRun(testName);
-        clearWatchdog();
-        setMessage(started.error);
-      } else {
-        confirmRunStarted(testName, gcode);
-        setMessage(`Test ${testName} started.`);
-        // Stuck-run watchdog: if firmware never reports completion well past
-        // the profile's expected duration, tell the user instead of waiting
-        // forever (resolution is manual — History has mark done/failed).
-        const watchdogMs = Math.max(30_000, expectedSec * 2 * 1000 + 15_000);
-        clearWatchdog();
-        watchdog.current = setTimeout(() => {
-          if (activeTestName.current === testName) {
-            setMessage(
-              `${testName} has run ~${Math.round(watchdogMs / 1000)}s (expected ~${Math.max(1, Math.round(expectedSec))}s). ` +
-                'The firmware may be stuck — you can mark the run done or failed in History.',
-            );
-          }
-        }, watchdogMs);
-      }
+      // startTestOnDevice has already recorded a failed start on the run.
+      if (!started.ok) failRunStart(testName, started.error);
       onChanged();
     } catch (err) {
-      // If we'd already registered the run, don't leave it dangling (it would
-      // never complete and could spuriously complete on a later test's edge).
-      const name = activeTestName.current;
-      if (name) {
-        activeTestName.current = null;
-        dropRun(name);
-        clearWatchdog();
-        void dataStore.updateTestRun(name, { status: 'error' }).then(onChanged);
-      }
-      setMessage(err instanceof Error ? err.message : String(err));
+      const why = err instanceof Error ? err.message : String(err);
+      // A followed run whose start could not finish is not left under way.
+      if (followedName !== null) failRunStart(followedName, why);
+      else setMessage(why);
     } finally {
       setBusy(false);
     }
   };
 
   const previewProfile: TestProfile | null =
-    selectedSample && selectedMotion && !legacyMotion
+    selectedSample && selectedMotion && !motionRefused
       ? { ...selectedMotion, sampleProfile: selectedSample }
       : null;
 
-  const runDisabled = !connected || busy || testRunning || !selectedSample || !selectedMotion || legacyMotion !== null;
+  const inProgress = runInProgress(followed);
+  // A run records its gauge length, so it waits for the machine's position.
+  const positionKnown = gaugeLengthMm !== null;
+  const runDisabled =
+    !connected ||
+    !positionKnown ||
+    busy ||
+    inProgress ||
+    testRunning ||
+    !selectedSample ||
+    !selectedMotion ||
+    motionRefused;
+  const runLabel =
+    busy || followed?.phase === 'starting' ? 'Starting…' : inProgress || testRunning ? 'Test running…' : 'Run test';
+  const runStatus = followedRunMessage(followed, connected);
 
   // Where the test asks for more than the machine or the sample allows. Checked
   // against the machine's live configuration and state, so it updates as they do.
-  const machineMm = latestSample?.['Machine Position (mm)'];
-  const extensionMm = latestSample?.['Sample Position (mm)'];
-  const gaugeLengthMm =
-    machineMm !== undefined && extensionMm !== undefined && Number.isFinite(machineMm - extensionMm)
-      ? machineMm - extensionMm
-      : null;
-  const roundedGauge = gaugeLengthMm === null ? null : Math.round(gaugeLengthMm * 10) / 10;
-  const roundedExtension = Math.round((extensionMm ?? 0) * 10) / 10;
   const restrictedVelocity = restricted ? (machineConfig?.['Restricted Velocity (mm/s)'] ?? null) : null;
   const limitIssues = useMemo(
     () =>
@@ -340,14 +349,18 @@ export default function TestRunner({ onChanged }: TestRunnerProps) {
         </div>
       </div>
 
-      {legacyMotion && (
+      {motionRefused && (
         <div className="limit-warnings" data-testid="legacy-profile">
           <div className="limit-warnings-title">This motion profile can't be run</div>
-          <p>{legacyMotion}</p>
+          <ul>
+            {motionProblems.map((problem) => (
+              <li key={problem}>{problem}</li>
+            ))}
+          </ul>
         </div>
       )}
 
-      {!legacyMotion && limitIssues.length > 0 && (
+      {!motionRefused && limitIssues.length > 0 && (
         <div className="limit-warnings" data-testid="limit-warnings">
           <div className="limit-warnings-title">This test goes beyond the machine or sample limits</div>
           <ul>
@@ -368,12 +381,18 @@ export default function TestRunner({ onChanged }: TestRunnerProps) {
           disabled={runDisabled}
           data-testid="run-test"
         >
-          {testRunning ? 'Test running…' : busy ? 'Starting…' : 'Run test'}
+          {runLabel}
         </button>
         <button onClick={() => setPreviewOpen(true)} disabled={!previewProfile}>
           Preview G-code
         </button>
         {!connected && <span className="muted">Connect a device to run.</span>}
+        {runStatus && (
+          <span className="muted" data-testid="run-status">
+            {runStatus}
+          </span>
+        )}
+        {connected && !positionKnown && <span className="muted">{WAITING_FOR_POSITION}</span>}
         {message && <span className="muted">{message}</span>}
       </div>
 
@@ -399,7 +418,7 @@ export default function TestRunner({ onChanged }: TestRunnerProps) {
       </Modal>
 
       <Modal open={previewOpen} title="Generated G-code & Motion" onClose={() => setPreviewOpen(false)}>
-        {previewProfile && <GcodePreview profile={previewProfile} />}
+        {previewProfile && <GcodePreview profile={previewProfile} startExtensionMm={roundedExtension} />}
       </Modal>
     </div>
   );

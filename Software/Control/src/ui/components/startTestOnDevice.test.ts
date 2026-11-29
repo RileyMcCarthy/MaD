@@ -7,7 +7,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { behaviour } from '@vibes/behaviour';
 import type { SampleProfile } from '@/domain';
-import type { RunTestParams, RunTestResult } from '@/device/events';
+import type { CommandResult, RunTestParams, RunTestResult } from '@/device/events';
+import { ACCEPTED } from '@/device/commandResult';
 import {
   SAMPLE_PROFILE_WRITE_FAILED,
   startTestOnDevice,
@@ -31,12 +32,12 @@ const RUN_ARGS: RunTestParams = {
 };
 
 /** A fake device that logs each call, in order. */
-function fakeDevice(write: () => Promise<boolean>, run?: Partial<RunTestResult>) {
+function fakeDevice(write: () => Promise<CommandResult>, run?: Partial<RunTestResult>) {
   const calls: string[] = [];
   const device = {
-    setMotionEnabled: vi.fn(async (_enabled: boolean) => {
-      calls.push('setMotionEnabled');
-      return true;
+    setMotionEnabled: vi.fn(async (enabled: boolean): Promise<CommandResult> => {
+      calls.push(enabled ? 'setMotionEnabled' : 'setMotionDisabled');
+      return ACCEPTED;
     }),
     writeSampleProfile: vi.fn(async (_profile: SampleProfile) => {
       calls.push('writeSampleProfile');
@@ -70,10 +71,10 @@ describe('startTestOnDevice', () => {
       },
     },
     async () => {
-      const { device, calls } = fakeDevice(async () => true);
+      const { device, calls } = fakeDevice(async () => ACCEPTED);
       const store = fakeStore();
 
-      const started = await startTestOnDevice(device, store, SAMPLE, RUN_ARGS);
+      const started = await startTestOnDevice(device, store, SAMPLE, RUN_ARGS, false);
 
       expect(started).toEqual({ ok: true });
       expect(device.writeSampleProfile).toHaveBeenCalledWith(SAMPLE);
@@ -95,13 +96,16 @@ describe('startTestOnDevice', () => {
       },
     },
     async () => {
-      const { device } = fakeDevice(async () => false);
+      const { device } = fakeDevice(async () => ({ outcome: 'refused' }));
       const store = fakeStore();
 
-      const started = await startTestOnDevice(device, store, SAMPLE, RUN_ARGS);
+      const started = await startTestOnDevice(device, store, SAMPLE, RUN_ARGS, false);
 
       expect(device.runTest).not.toHaveBeenCalled();
-      expect(store.updateTestRun).toHaveBeenCalledWith('000238', { status: 'error' });
+      expect(store.updateTestRun).toHaveBeenCalledWith('000238', {
+        status: 'error',
+        errorMessage: SAMPLE_PROFILE_WRITE_FAILED,
+      });
       expect(started).toEqual({ ok: false, error: SAMPLE_PROFILE_WRITE_FAILED });
     },
   );
@@ -124,10 +128,10 @@ describe('startTestOnDevice', () => {
       });
       const store = fakeStore();
 
-      const started = await startTestOnDevice(device, store, SAMPLE, RUN_ARGS);
+      const started = await startTestOnDevice(device, store, SAMPLE, RUN_ARGS, false);
 
       expect(device.runTest).not.toHaveBeenCalled();
-      expect(store.updateTestRun).toHaveBeenCalledWith('000238', { status: 'error' });
+      expect(store.updateTestRun).toHaveBeenCalledWith('000238', expect.objectContaining({ status: 'error' }));
       expect(started.ok).toBe(false);
       if (started.ok) return;
       expect(started.error).toContain(SAMPLE_PROFILE_WRITE_FAILED);
@@ -136,12 +140,109 @@ describe('startTestOnDevice', () => {
   );
 
   it('marks the run as an error when the machine rejects the test itself', async () => {
-    const { device } = fakeDevice(async () => true, { success: false, error: 'busy' });
+    const { device } = fakeDevice(async () => ACCEPTED, { success: false, error: 'busy' });
     const store = fakeStore();
 
-    const started = await startTestOnDevice(device, store, SAMPLE, RUN_ARGS);
+    const started = await startTestOnDevice(device, store, SAMPLE, RUN_ARGS, false);
 
-    expect(store.updateTestRun).toHaveBeenCalledWith('000238', { status: 'error' });
+    expect(store.updateTestRun).toHaveBeenCalledWith('000238', { status: 'error', errorMessage: 'Test failed: busy' });
     expect(started).toEqual({ ok: false, error: 'Test failed: busy' });
   });
+
+  behaviour(
+    {
+      id: 'test-runner.refused-start-restores-motion',
+      covers: 'src/ui/components/startTestOnDevice.ts#startTestOnDevice',
+      given: 'motion turned off, and a test start the app refuses after turning motion on for it',
+      expect: {
+        'motion-off-again': 'motion is turned off again once the start has failed',
+        'run-records-why': 'the run is recorded as an error with the reason the start failed',
+      },
+      why: {
+        'motion-off-again': 'a start that did not happen must leave the machine as the operator had it',
+      },
+    },
+    async () => {
+      const refusal = 'Move F=5000 mm/s exceeds the limit; refusing to send.';
+      const { device, calls } = fakeDevice(async () => ACCEPTED, { success: false, error: refusal });
+      const store = fakeStore();
+
+      const started = await startTestOnDevice(device, store, SAMPLE, RUN_ARGS, false);
+
+      expect(calls).toEqual(['setMotionEnabled', 'writeSampleProfile', 'runTest', 'setMotionDisabled']);
+      expect(store.updateTestRun).toHaveBeenCalledWith('000238', {
+        status: 'error',
+        errorMessage: `Test failed: ${refusal}`,
+      });
+      expect(started).toEqual({ ok: false, error: `Test failed: ${refusal}` });
+    },
+  );
+
+  behaviour(
+    {
+      id: 'test-runner.lost-start-restores-motion',
+      covers: 'src/ui/components/startTestOnDevice.ts#startTestOnDevice',
+      given: 'motion turned off, and a test start whose upload fails with an error part-way',
+      expect: {
+        'motion-off-again': 'motion is turned off again once the start has failed',
+        'operator-told': 'the start fails with the error, for the operator',
+      },
+    },
+    async () => {
+      const { device, calls } = fakeDevice(async () => ACCEPTED);
+      device.runTest.mockRejectedValueOnce(new Error('the connection to the machine was closed before it answered'));
+      const store = fakeStore();
+
+      const started = await startTestOnDevice(device, store, SAMPLE, RUN_ARGS, false);
+
+      expect(calls).toEqual(['setMotionEnabled', 'writeSampleProfile', 'setMotionDisabled']);
+      expect(started).toEqual({
+        ok: false,
+        error: 'Test failed: the connection to the machine was closed before it answered',
+      });
+    },
+  );
+
+  behaviour(
+    {
+      id: 'test-runner.refused-enable-left-as-it-was',
+      covers: 'src/ui/components/startTestOnDevice.ts#startTestOnDevice',
+      given: 'motion turned off, and a test start whose request to turn motion on the machine refuses (a latched fault)',
+      expect: {
+        'no-motion-off-sent': 'no request to turn motion off is sent after the start fails',
+      },
+      why: {
+        'no-motion-off-sent':
+          'turning motion off is how a latched stall is cleared, so a start that changed nothing must not send it',
+      },
+    },
+    async () => {
+      const { device, calls } = fakeDevice(async () => ACCEPTED, { success: false, error: 'MOTION_DISABLED' });
+      device.setMotionEnabled.mockImplementation(async (enabled: boolean): Promise<CommandResult> => {
+        calls.push(enabled ? 'setMotionEnabled' : 'setMotionDisabled');
+        return enabled ? { outcome: 'refused' } : ACCEPTED;
+      });
+
+      const started = await startTestOnDevice(device, fakeStore(), SAMPLE, RUN_ARGS, false);
+
+      expect(started.ok).toBe(false);
+      expect(calls).not.toContain('setMotionDisabled');
+    },
+  );
+
+  behaviour(
+    {
+      id: 'test-runner.failed-start-keeps-motion-on',
+      covers: 'src/ui/components/startTestOnDevice.ts#startTestOnDevice',
+      given: 'motion already turned on by the operator, and a test start the machine refuses',
+      expect: { 'motion-left-on': 'motion is left on' },
+    },
+    async () => {
+      const { device, calls } = fakeDevice(async () => ACCEPTED, { success: false, error: 'busy' });
+
+      await startTestOnDevice(device, fakeStore(), SAMPLE, RUN_ARGS, true);
+
+      expect(calls).not.toContain('setMotionDisabled');
+    },
+  );
 });

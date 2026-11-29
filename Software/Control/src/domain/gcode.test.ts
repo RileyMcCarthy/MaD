@@ -11,6 +11,10 @@ import {
   MoveValidationError,
   MOVE_FIELD_RANGE,
   WAVEFORM_FIELD_RANGE,
+  programUploads,
+  PROGRAM_POSITION_BYTES,
+  expandGcode,
+  checkProgram,
 } from './gcode';
 import { GCode, WaveformShape, decodeMove } from '@/protocol/generated/protoemb';
 
@@ -321,7 +325,7 @@ describe('waveform (G123) canned cycle', () => {
     },
     () => {
       // G90 is itself uploaded as a move record (sets absolute mode on firmware).
-      const ops = gcodeLinesToProgram(['G90', 'G1 X10 F5', 'G123 A5 F1 C2 W0', 'G1 X0 F5'], 0);
+      const ops = [...gcodeLinesToProgram(['G90', 'G1 X10 F5', 'G123 A5 F1 C2 W0', 'G1 X0 F5'], 0)];
       expect(ops.map((o) => o.kind)).toEqual(['move', 'move', 'waveform', 'move']);
       const wf = ops.find((o) => o.kind === 'waveform');
       expect(wf?.buf.length).toBe(21); // 21-byte WaveformMove (18 before the chirp's end frequency)
@@ -362,6 +366,120 @@ describe('waveform (G123) chirp', () => {
       expect(() => validateWaveform(wf!)).not.toThrow();
       const held = parseGcodeWaveform('G123 A1 F0.5 C4 W0 H0.2 E2');
       expect(() => validateWaveform(held!)).toThrow(MoveValidationError);
+    },
+  );
+});
+
+describe('programUploads', () => {
+  const position = (payload: Uint8Array): number =>
+    new DataView(payload.buffer, payload.byteOffset, payload.byteLength).getUint32(0, true);
+
+  behaviour(
+    {
+      id: 'gcode.program-uploads-name-their-position',
+      covers: 'src/domain/gcode.ts#programUploads',
+      given: 'a program of 70 moves, a waveform, then 3 more moves, uploaded in batches of up to 32 moves',
+      expect: {
+        'program-order': 'it uploads as batches of 32, 32 and 6 moves, the waveform, then a batch of 3, in that order',
+        'positions-count-records':
+          'each upload starts with the program position of its first record, counting every move and waveform before it',
+        'records-follow-position': 'the records follow the position unchanged',
+      },
+      why: {
+        'positions-count-records':
+          'the machine appends only the records it does not hold yet, so an upload sent again adds nothing twice',
+      },
+    },
+    () => {
+      const lines = [
+        ...Array.from({ length: 70 }, (_, i) => `G1 X${i + 1} F5`),
+        'G123 A1 F1 C2',
+        'G1 X0 F5',
+        'G1 X1 F5',
+        'G122',
+      ];
+      const ops = [...gcodeLinesToProgram(lines, 0)];
+      const uploads = [...programUploads(ops, 32)];
+
+      expect(uploads.map((u) => [u.kind, u.records])).toEqual([
+        ['moves', 32],
+        ['moves', 32],
+        ['moves', 6],
+        ['waveform', 1],
+        ['moves', 3],
+      ]);
+      expect(uploads.map((u) => position(u.payload))).toEqual([0, 32, 64, 70, 71]);
+      expect(decodeMove(uploads[1].payload.subarray(PROGRAM_POSITION_BYTES)).x).toBeCloseTo(33, 6);
+      const waveform = ops[70];
+      expect(Array.from(uploads[3].payload.subarray(PROGRAM_POSITION_BYTES))).toEqual(Array.from(waveform.buf));
+    },
+  );
+});
+
+describe('repeated blocks', () => {
+  behaviour(
+    {
+      id: 'gcode.repeat-block-runs-its-count',
+      covers: 'src/domain/gcode.ts#expandGcode',
+      given: 'a program of a move, a block of two lines marked to repeat three times, and a stop',
+      expect: {
+        'expanded': 'the block runs three times in a row between the move and the stop',
+        'markers-dropped': 'the repeat markers themselves are not run',
+      },
+    },
+    () => {
+      const lines = [...expandGcode(['G1 X1 F1', 'O1 REPEAT [3]', 'G1 X2 F1', 'G4 P5', 'O1 ENDREPEAT', 'G122'])];
+      expect(lines).toEqual(['G1 X1 F1', 'G1 X2 F1', 'G4 P5', 'G1 X2 F1', 'G4 P5', 'G1 X2 F1', 'G4 P5', 'G122']);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'gcode.malformed-repeat-refused',
+      covers: 'src/domain/gcode.ts#expandGcode',
+      given: 'a repeat block inside another, a block that is never closed, and an end marker with no block',
+      expect: { 'refused': 'each program is refused before any of it is sent' },
+    },
+    () => {
+      expect(() => [...expandGcode(['O1 REPEAT [2]', 'O2 REPEAT [2]', 'O2 ENDREPEAT', 'O1 ENDREPEAT'])]).toThrow(MoveValidationError);
+      expect(() => [...expandGcode(['O1 REPEAT [2]', 'G4 P1'])]).toThrow(MoveValidationError);
+      expect(() => [...expandGcode(['G4 P1', 'O1 ENDREPEAT'])]).toThrow(MoveValidationError);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'gcode.long-program-streams',
+      covers: 'src/domain/gcode.ts#programUploads',
+      given: 'a program of one dwell in a block marked to repeat a billion times',
+      expect: {
+        'first-at-once': 'its first upload, a batch of 32 dwells at program position 0, is ready at once',
+        'positions-continue': 'the next upload starts at program position 32',
+      },
+      why: { 'first-at-once': 'the upload walks the program as it sends it, so its length costs time on the wire and nothing in memory' },
+    },
+    () => {
+      const uploads = programUploads(gcodeLinesToProgram(['O1 REPEAT [1000000000]', 'G4 P1', 'O1 ENDREPEAT'], 0));
+      const first = uploads.next().value!;
+      const second = uploads.next().value!;
+      const at = (u: { payload: Uint8Array }) => new DataView(u.payload.buffer, u.payload.byteOffset).getUint32(0, true);
+      expect(first.records).toBe(32);
+      expect(at(first)).toBe(0);
+      expect(at(second)).toBe(32);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'gcode.check-program-covers-repeats',
+      covers: 'src/domain/gcode.ts#checkProgram',
+      given: 'a block repeated a billion times holding a move whose target is past the encodable range once the gauge length is added',
+      expect: { 'refused': 'the program is refused, at once, before any of it is sent' },
+    },
+    () => {
+      const t0 = performance.now();
+      expect(() => checkProgram(['O1 REPEAT [1000000000]', `G1 X${MOVE_FIELD_RANGE.x.max - 1} F1`, 'O1 ENDREPEAT'], 5)).toThrow(MoveValidationError);
+      expect(performance.now() - t0).toBeLessThan(100);
     },
   );
 });

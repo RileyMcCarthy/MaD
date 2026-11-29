@@ -7,5 +7,7 @@ export * from './analysis';
 export * from './exportCsv';
 export * from './stateLabels';
 export * from './profileFiles';
+export * from './sampleProfileRange';
 export * from './jogIncrements';
 export * from './firmwareCompat';
+export * from './profileProblems';

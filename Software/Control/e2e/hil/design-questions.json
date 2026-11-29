@@ -1,0 +1,167 @@
+[
+ {
+  "id": "DQ-1",
+  "title": "RESTRICTED only slows motion, the shipped cap is off, and a frame overload never stops a test",
+  "what_happens": "With Restricted Velocity 0 (firmware default and bench), an endstop, door or tension restriction leaves jogs at full speed: 19.99-20.03 mm/s with MACHINE_TENSION shown (2 runs). With the frame 2.8 N over Tensile Force Max, a test ran to 'Test Complete!' (2/2).",
+  "why_it_is_as_designed": "app_motion.c:325 caps only when restrictedFeedrate > 0 so older profiles (field reads 0) don't freeze at an endstop (#123; unit test motion.zero-cap-disables-the-clamp). RESTRICTED caps rather than refuses so a loaded specimen can be backed off. Only sample limits end a test.",
+  "risk": "Out of the box an endstop, door or overload restricts in name only, while the guide (machine-configuration.md:36, 44-46; manual-control.md:32-33) says limits are enforced. Decide: non-zero default, warn on 0 in Settings, and/or end a test on frame overload.",
+  "behaviour_ids": [
+   "HIL-LIMIT-14",
+   "HIL-LIMIT-15",
+   "HIL-LIMIT-22"
+  ]
+ },
+ {
+  "id": "DQ-2",
+  "title": "No compressive machine limit",
+  "what_happens": "Tensile Force Max is compared with the signed force, so compression past |max| never restricts: -1.18 N against a 0.5 N max, jogs ran at full speed (2/2).",
+  "why_it_is_as_designed": "MACHINE_TENSION is tension-only by name, field and docs; a compression field existed in legacy code and was dropped.",
+  "risk": "A compression overload or a reversed load cell has no machine-level guard.",
+  "behaviour_ids": [
+   "HIL-LIMIT-23"
+  ]
+ },
+ {
+  "id": "DQ-3",
+  "title": "The drive-ready input (SERVO_RDY, P5) is never read",
+  "what_happens": "A de-energised drive with motion enabled shows Fault NONE for 5 s (2/2); only a jog reveals it, as SERVO_STALL 0.49 s later.",
+  "why_it_is_as_designed": "Stall detection is the designed guard. On the as-built Edge boards P5 reads high anyway (IC14 GND2 unconnected).",
+  "risk": "A drive that is off or in alarm is reported healthy until the first move stalls.",
+  "behaviour_ids": [
+   "HIL-FAULT-13"
+  ]
+ },
+ {
+  "id": "DQ-4",
+  "title": "Disconnect during a test neither asks nor disables motion",
+  "what_happens": "Disconnect closed the port in 15-25 ms with no dialog and no disable frame; the machine finished the last 16.5 s unattended; the row stayed 'running' after reconnect (2/2).",
+  "why_it_is_as_designed": "HARDENING.md: losing or closing the UI is an intentional non-event; tests run from SD; the operator resolves the row with Mark done / Mark failed.",
+  "risk": "An operator may assume Disconnect stops the machine. The docs disagree: running-a-test.md:46-47 says a lost-link run is marked error. Fix that sentence either way.",
+  "behaviour_ids": [
+   "HIL-LINK-07"
+  ]
+ },
+ {
+  "id": "DQ-5",
+  "title": "Auto-connect runs behind the data-folder gate, which hides STOP",
+  "what_happens": "After a reload with folder permission pending, the app connected within 0.1 s (on J1 opening the port resets the P2) and streamed samples with no STOP on screen (2/2).",
+  "why_it_is_as_designed": "init() deliberately restores the last connection; DataFolderGate replaces the shell until a folder is open; app STOP is a convenience, not the safety stop.",
+  "risk": "The machine is reset and connected while the operator sees neither its state nor STOP. Option: defer auto-connect until the folder is granted, or show link state and STOP on the gate.",
+  "behaviour_ids": [
+   "HIL-SAFE-28"
+  ]
+ },
+ {
+  "id": "DQ-6",
+  "title": "The firmware-compat block covers only motion and configuration",
+  "what_happens": "On firmware the app cannot vouch for, Run test still writes the sample profile, Zero length/force are sent, and Download data decodes and saves the run (3141-3152 rows, marked 'downloaded').",
+  "why_it_is_as_designed": "The block is documented for commands that move the gantry plus config reads/writes; on v0.14 these ids and layouts are identical, so nothing was mis-set.",
+  "risk": "A future protocol change to those ids or to StoredSample would silently mis-set or mis-decode. Option: refuse at the top of startTestOnDevice and guard zero and download.",
+  "behaviour_ids": [
+   "HIL-COMPAT-07",
+   "HIL-COMPAT-10",
+   "HIL-COMPAT-15"
+  ]
+ },
+ {
+  "id": "DQ-7",
+  "title": "The firmware file picker checks size only",
+  "what_happens": "A 20 KB PNG enables 'Write to flash'; one confirm click from writing it to SPI flash.",
+  "why_it_is_as_designed": "The extensionless PlatformIO 'program' file must stay pickable and a P2 image has no signature; the confirm naming file and port is the guard.",
+  "risk": "One click from flashing a non-firmware file. A magic-byte deny-list (PNG/JPEG/ZIP/PDF/ELF) is cheap.",
+  "behaviour_ids": [
+   "HIL-FW-06"
+  ]
+ },
+ {
+  "id": "DQ-8",
+  "title": "Run is accepted while a jog is still moving",
+  "what_happens": "Run pressed 0.3 s into a 20 mm jog is accepted; the recording starts while moving at 2 mm/s and the program's first move starts ~9.7 s in (3/3).",
+  "why_it_is_as_designed": "The firmware queues the test behind accepted manual moves (app_testManagement.c:127-133, unit test manualMoveGatedWhileBusy).",
+  "risk": "The CSV and the captured start position include the jog. Option: gate Run on MotionState MOVING.",
+  "behaviour_ids": [
+   "HIL-TEST-18"
+  ]
+ },
+ {
+  "id": "DQ-9",
+  "title": "G90/G91 mode carries over from a jog into a test",
+  "what_happens": "After a UI jog (G91 + G0), a raw program without G90 ('G1 X3 F1') ended at 5.001 mm, i.e. relative (3/3).",
+  "why_it_is_as_designed": "Standard modal G-code; every program the app builds starts with G90.",
+  "risk": "Only raw or third-party programs, but they move somewhere unexpected. Option: reset to G90 at test start.",
+  "behaviour_ids": [
+   "HIL-TEST-19"
+  ]
+ },
+ {
+  "id": "DQ-10",
+  "title": "Machine configuration saves any value unvalidated",
+  "what_happens": "Velocity Max -5 and 0, Accel 0, Position Max -1, Encoder -1 and 0, Kp 0 and -1 all saved with 'Saved to device.'; a 21-character name was cut to 20 silently.",
+  "why_it_is_as_designed": "The firmware treats non-positive values as unprovisioned at boot (defaults, or motion refused with an ERROR toast); the name length is the schema's max.",
+  "risk": "Values such as Homing Velocity 0 or Encoder 0 lead straight into BUG-6 and BUG-12. Option: min/max in Config.tsx plus a firmware NACK.",
+  "behaviour_ids": [
+   "HIL-CFG-07"
+  ]
+ },
+ {
+  "id": "DQ-11",
+  "title": "Configuration writes are allowed during a test",
+  "what_happens": "Write during a running test returned 'Saved to device.' in 20 ms with a 'please reboot' toast mid-test; the save landed and no harm was seen.",
+  "why_it_is_as_designed": "The profile is read only at boot and the save runs on its own LOGGER channel.",
+  "risk": "If such a save fails, dev_nvram latches ERROR for the rest of the boot and later saves are ACKed but lost (found in review, not tested).",
+  "behaviour_ids": [
+   "HIL-CFG-08"
+  ]
+ },
+ {
+  "id": "DQ-12",
+  "title": "Live readouts keep showing the last values while 'Not responding'",
+  "what_happens": "With the board's bytes stopped, all five readouts kept their last values, unchanged in style, for 5 s after 'Not responding' appeared (runs 3-5).",
+  "why_it_is_as_designed": "Liveness is shown only by the status-bar badge (2 s watchdog), as the user guide describes.",
+  "risk": "An operator reading the number, not the badge, takes stale force/position as live. Option: grey out or blank readouts while not responding.",
+  "behaviour_ids": [
+   "HIL-LIVE-11"
+  ]
+ },
+ {
+  "id": "DQ-13",
+  "title": "A run has one status field, so downloading erases how it ended",
+  "what_happens": "Every exported CSV reads '# Status: downloaded' (3/3), STOPped or not.",
+  "why_it_is_as_designed": "Documented: status moves to 'downloaded' once data is pulled, and Export is only offered then.",
+  "risk": "Once BUG-20 records the real ending, download still overwrites it. Option: keep end reason separate from download state.",
+  "behaviour_ids": [
+   "HIL-TEST-07"
+  ]
+ },
+ {
+  "id": "DQ-14",
+  "title": "Live draws a selected sample's limits before they are active",
+  "what_happens": "Sample mode draws 3 N / 10 mm lines while the machine still holds 0 / 0; nothing on screen says so.",
+  "why_it_is_as_designed": "Selecting previews the limits; they are written at Run (documented in sample-profiles.md and running-a-test.md).",
+  "risk": "An operator may think the limits protect jogs before Run. Option: label the lines 'active at Run'.",
+  "behaviour_ids": [
+   "HIL-PROF-18"
+  ]
+ },
+ {
+  "id": "DQ-15",
+  "title": "Deleting a sample profile asks no confirmation",
+  "what_happens": "One click removes the row, the file and the New test option.",
+  "why_it_is_as_designed": "Documented in TEST_PLAN F2; motion-profile delete has none either; only run deletes confirm.",
+  "risk": "A misclick loses a profile with no undo.",
+  "behaviour_ids": [
+   "HIL-PROF-08"
+  ]
+ },
+ {
+  "id": "DQ-16",
+  "title": "A waveform the profile cannot run is refused only after the approach move",
+  "what_happens": "The program moves the carriage to the wave centre (a plain G1), then the firmware refuses the G123 for exceeding Velocity Max or Acceleration Max: the carriage has already moved by the centre offset (6 mm on WAVE-sine) and the test aborts.",
+  "why_it_is_as_designed": "The feasibility check lives in dev_servo, at the G123 itself; the approach is a separate move.",
+  "risk": "A specimen is loaded to the centre offset by a test that was never going to run. The app knows Velocity Max and Acceleration Max, so it could refuse the profile before Run (the same rule as dev_servo_private_solveTraverse).",
+  "behaviour_ids": [
+   "HIL-TEST-14",
+   "HIL-TEST-15"
+  ]
+ }
+]

@@ -75,9 +75,10 @@ automatic recovery from a crashed worker/WASM instance (each connect starts a
 fresh worker), a deferred PWA update flow (a new version is announced and applied
 only when idle and disconnected, never a silent reload mid-test), serialized +
 rebuildable file-storage (`index.json` is a cache rebuilt from the per-run
-files), and a **bug report** form on the About page that attaches the
+files), and a reviewed **bug report** (**About → Report a bug**) that saves the
 diagnostics bundle (this session's log, the previous session's log, and worker
-counters; the raw serial window unless you untick it; no sample values).
+counters; the raw serial window unless you untick it; no sample values) and opens
+a pre-filled GitHub issue.
 
 ### Real hardware vs. the SIL emulator
 
@@ -88,7 +89,7 @@ The app only ever uses the **Web Serial API** — whatever stands behind
 - **`npm run app`** — opens the app in *your own* browser, so `requestPort()` shows
   Chrome's native port chooser and connects to **real hardware** (the genuine Web
   Serial flow, with permissions that persist in your profile). Connect on the
-  control port (P30/P32); J1 is the Firmware page's programming port.
+  control port (J4, P53/P55); J1 is the Firmware page's programming port.
 - **`make playground`** (in `SIL/`) — the **SIL emulator** with the app in a Chrome
   window it launches, every page and worker held to the board's clock by embsim's
   `chrome-cdp`, whose Web Serial port is the board's protocol line (no hardware
@@ -137,8 +138,8 @@ loader directly, writing to SPI flash through a 496-byte stub. (RAM loading is
 CLI-only — `npm run hw:flash -- --ram` — since the P2 Edge boots from flash.)
 It flashes through the **programming port** only: the Debug/Programming header
 J1 (or the P2-EVAL's own USB) with an adapter that wires DTR to `RESn`. The app
-talks to the machine on a separate **control port**, the secondary serial on
-P30/P32 (J4 on the Edge carrier v0.3; an FTDI adapter on a P2-EVAL bench),
+talks to the machine on a separate **control port**, P53/P55 (J4 on the Edge
+carrier, through IC2; an FTDI adapter on a P2-EVAL bench),
 which has no reset line, so connecting never restarts the machine. A flash
 stops the control session and reconnects it to the control port afterwards;
 the port the session holds is never flashed. By default it writes the

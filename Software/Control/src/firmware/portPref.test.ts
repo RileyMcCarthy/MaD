@@ -181,7 +181,10 @@ describe('resolveFlashPort', () => {
       id: 'flash.port-control-port-skipped',
       covers: 'src/firmware/portPref.ts#resolveFlashPort',
       given: 'two granted serial ports, one of them the control port the app is connected through',
-      expect: { 'other-port-used': 'the other port is the one to program, as the only candidate' },
+      expect: {
+        'other-port-used': 'the other port is the one to program, as the only candidate',
+        'control-only-named': 'with the control port granted alone, the operator is told it cannot program the board',
+      },
       why: { 'other-port-used': 'the machine is programmed through J1, never through the control port' },
     },
     () => {
@@ -193,7 +196,28 @@ describe('resolveFlashPort', () => {
         index: 1,
         reason: 'only-port',
       });
-      expect(resolveFlashPort([control], null, control)).toEqual({ kind: 'none' });
+      expect(resolveFlashPort([control], null, control)).toEqual({ kind: 'control-only' });
+    },
+  );
+
+  behaviour(
+    {
+      id: 'flash.port-held-programming-port-not-passed-over',
+      covers: 'src/firmware/portPref.ts#resolveFlashPort',
+      given:
+        'two granted serial ports, the app connected through one of them to firmware that speaks its protocol on the programming port (0.14 or earlier)',
+      expect: {
+        'no-port-offered': 'no port is offered: the one to program is the one the app holds',
+      },
+      why: {
+        'no-port-offered':
+          'the other port is the control adapter, which has no reset line to the board; the operator disconnects and flashes the held port',
+      },
+    },
+    () => {
+      const programming = fakePort(...FTDI);
+      const control = fakePort(0x0403, 0x6001);
+      expect(resolveFlashPort([control, programming], null, programming, null, true)).toEqual({ kind: 'held-programming' });
     },
   );
 });
@@ -299,6 +323,28 @@ describe('validateFirmwareFile', () => {
     () => {
       expect(validateFirmwareFile(MAX_IMAGE_BYTES + 1)).toMatch(/hub RAM/i);
       expect(validateFirmwareFile(MAX_IMAGE_BYTES)).toBeNull();
+    },
+  );
+
+  behaviour(
+    {
+      id: 'flash.port-control-adapter-not-proposed',
+      covers: 'src/firmware/portPref.ts#resolveFlashPort',
+      given: 'the app not connected, and the only granted serial port the one the machine last answered on as its control port',
+      expect: {
+        'not-proposed': 'that port is not proposed for the load; the operator is asked for the programming port instead',
+      },
+      why: { 'not-proposed': 'the control port has no reset line to the board, so a load through it cannot start' },
+    },
+    () => {
+      const control = fakePort(0x0403, 0x6001);
+      expect(resolveFlashPort([control], null, null, { vendorId: 0x0403, productId: 0x6001 })).toEqual({
+        kind: 'control-only',
+      });
+      const programming = fakePort(...FTDI);
+      expect(
+        resolveFlashPort([control, programming], null, null, { vendorId: 0x0403, productId: 0x6001 }),
+      ).toMatchObject({ kind: 'resolved', port: programming, reason: 'only-port' });
     },
   );
 });

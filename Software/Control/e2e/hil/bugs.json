@@ -1,0 +1,1329 @@
+[
+ {
+  "id": "BUG-1",
+  "title": "A TEST_RUN while a test is busy hangs the firmware's protocol cog: nothing is answered, STOP included, until reset",
+  "severity": "P1",
+  "component": "firmware",
+  "expected": "A TEST_RUN that arrives while a test is starting, stuck or running is ACKed or NACKed promptly, and the link (polls, STOP) keeps working.",
+  "observed": "The second WRITE_TEST_RUN is never answered; every poll then times out and STOP's motion_enable(0) is not ACKed ('Emergency stop sent - confirm the machine has stopped.'). Link dead until a DTR reset (>2 min observed). 3/3 HIL-TEST-ABORT, 3/3 HIL-PROGRAMS, 3/3 HIL-EXTRAS-SAFETY, and in HIL-GAPS-RUNS. The running test is ended first and the 2 s COMM watchdog should fault the machine to DISABLED, so no motion continued; what is lost is every command, STOP included. The firmware ended the running test before the hang (its CSV stops at 0.3-0.4 s), so the machine stopped; the app is blind until a reset.",
+  "repro": "Run a 7 s program and press Run again as soon as the button re-enables (BUG-18). Or: STOP during 'Starting...' of a ~4800-move profile, Run a short profile (never starts, BUG-2), then Run again.",
+  "suspected_cause": "Firmware/MaDCore/src/APP/app_messageSlave.c:215-221 busy-waits `while (app_testManagement_isBusy())` on the COMMUNICATION cog with no timeout; ENDING never finishes because a stale pending open reopens the GCODE channel (BUG-2, app_testManagement.c:344-349).",
+  "behaviour_ids": [
+   "HIL-SAFE-19",
+   "HIL-TEST-01",
+   "HIL-TEST-28"
+  ],
+  "reports": [
+   "HIL-TEST-ABORT: A TEST_RUN sent while a previous start is stuck hangs the firmware's protocol handler: nothing is answered, STOP included",
+   "HIL-PROGRAMS: A second TEST_RUN while a test runs wedges the firmware: the protocol goes silent and STOP is not acknowledged",
+   "HIL-EXTRAS-SAFETY: A second test start during another test's start deadlocks the firmware's protocol: no reply to anything, STOP included, until reset"
+  ]
+ },
+ {
+  "id": "BUG-2",
+  "title": "An SD open on a busy channel is only latched: after a STOPped, refused or failed upload the next test is ACKed but never starts",
+  "severity": "P1",
+  "component": "firmware",
+  "expected": "After STOP during an upload, a start the app refuses, or an upload that gave up, the next Run runs its own program to 'Test Complete!'.",
+  "observed": "Next TEST_RUN ACKed and 'Test N started.', but testRunning never goes true, no notification, row 'running' until reboot. 3/3 after STOP mid-upload and 2/2 after a refused start (HIL-TEST-ABORT); 3/3 after a failed upload (HIL-SD); 6/6 after refused starts (HIL-GAPS-RUNS). The abandoned file keeps growing: a raw TEST_RUN of it ran 25.5 s of moves incl. the next run's program. Another Run then triggers BUG-1.",
+  "repro": "Connect. Run a profile with a 5000 mm/s move (the app refuses it after opening the file), or press STOP during 'Starting...' on a ~4800-move profile. Then Run a 5 mm @ 2 mm/s profile and wait 15 s.",
+  "suspected_cause": "Firmware/MaDCore/src/IO/IO_SDCard.c:474-491 only sets request.enable; ACTIVE ignores it (:162-178) and INIT reopens it right after the next close (:144-149), so IO_SDCard_isClosed (:526-540) never holds and STARTING waits forever (app_testManagement.c:302-315). App side: DeviceSession.worker.ts:862-874 'invalidates' by re-sending the open instead of closing, and the file is opened before the program is validated.",
+  "behaviour_ids": [
+   "HIL-SAFE-19",
+   "HIL-SAFE-22",
+   "HIL-SD-06",
+   "HIL-TEST-06",
+   "HIL-TEST-15"
+  ],
+  "reports": [
+   "HIL-TEST-ABORT: An aborted upload (STOP) or a refused start leaves the G-code file open; the next test is ACKed but never runs",
+   "HIL-SD: A program upload that fails midway leaves the G-code file open: the next test never starts, and the half-written program is kept and grows",
+   "HIL-GAPS-RUNS: A start the app refuses leaves the program file open: the next test is accepted but never runs, and another Run stops the board answering"
+  ]
+ },
+ {
+  "id": "BUG-3",
+  "title": "Items queued for a failed SD open leak into the next file: the next test runs the stale program",
+  "severity": "P1",
+  "component": "firmware",
+  "expected": "Moves or samples pushed for a session whose file failed to open are discarded; the next test runs only its own moves and records only its own samples.",
+  "observed": "Next +2 mm run peaked at +3.00 mm (the failed run's program), ended 'Test Complete!', filed 'completed' (2/2, HIL-SD). Next +2 mm program drove to 8.000 mm and ended at the stale G122; the next recording's CSV starts with 63 rows of the failed run (HIL-EXTRAS-RUNS).",
+  "repro": "In-page deviceClient.runTest({gcode:['G90','G1 X8 F2','G122'], gcodeId:'??????'}) (or pull the SD card for one run), then Run any normal profile.",
+  "suspected_cause": "Firmware/MaDCore/src/IO/IO_SDCard.c:150-161 (failed OPEN->INIT keeps the queue), :564-572 (push accepted in any state), :331-346 (only CLOSE empties the queue).",
+  "behaviour_ids": [
+   "HIL-SD-01",
+   "HIL-SD-07",
+   "HIL-REC-16"
+  ],
+  "reports": [
+   "HIL-SD: After a failed program open, the next run runs the stale queued program instead of its own (seen on SD-01's 'card back in' path)",
+   "HIL-EXTRAS-RUNS: Queued items of an SD channel whose open failed leak into the channel's next file (stale G-code runs; stale samples open the next CSV)"
+  ]
+ },
+ {
+  "id": "BUG-4",
+  "title": "Position Max is not a travel limit: jogs, G1 targets and waveforms run past it and below 0",
+  "severity": "P1",
+  "component": "firmware",
+  "expected": "Per machine-configuration.md:33, a move outside 0..Position Max is refused with a toast or stops at the limit.",
+  "observed": "Position Max 10, 2/2 runs: jog +15 passed 10 mm (STOP at 10.55); jog -5 from 0 reached -0.57; G1 X15 reached 15.01 with 'Test Complete!'; sine centre 5, A 10 covered -5.00..15.04. All ACKed, no toast.",
+  "repro": "Settings: Position Max 10, Write, reconnect. Jog +15 mm; run G90 G1 X15 F5.",
+  "suspected_cause": "Firmware/MaDCore/src/APP/app_motion.c:303-351 (G0/G1/G124) and :378- (G123) never bound the target; maxPosition is used only for homing (:244). App validateMove (Software/Control/src/domain/gcode.ts:94-104) checks codec range only.",
+  "behaviour_ids": [
+   "HIL-LIMIT-06"
+  ],
+  "reports": [
+   "HIL-TRAVEL: Position Max is not a travel limit: jogs, absolute G1 targets and waveforms run past it and below 0"
+  ]
+ },
+ {
+  "id": "BUG-5",
+  "title": "Restricted Velocity is not applied to Home, G123 waveforms, or moves already running",
+  "severity": "P1",
+  "component": "firmware",
+  "expected": "While RESTRICTED, every motion is held to Restricted Velocity.",
+  "observed": "Restricted Velocity 2 with MACHINE_TENSION active: Home ran at 9.99-10.00 mm/s (2 runs); a G123 sine ran up to 5.95 mm/s. Jogs and a test G1 were correctly held at 2.00 mm/s.",
+  "repro": "Settings: Tensile Force Max -5 N, Restricted Velocity 2, Write, reconnect. Enable (badge MACHINE_TENSION), press Home; run a sine A 2, 0.5 Hz, 2 cycles.",
+  "suspected_cause": "Firmware/MaDCore/src/APP/app_motion.c:325-331 is the only clamp (G0/G1/G124 at start). Homing (:244, :274) and G123 (:377-436) skip it; limitSpeed is read only when a move starts.",
+  "behaviour_ids": [
+   "HIL-LIMIT-18"
+  ],
+  "reports": [
+   "HIL-RESTRICT: Restricted Velocity cap is not applied to homing (G28), waveforms (G123), or moves already in flight"
+  ]
+ },
+ {
+  "id": "BUG-6",
+  "title": "A zero feedrate reaching the servo runs at Velocity Max (Homing Velocity 0; crawl jogs below 1 count/s)",
+  "severity": "P1",
+  "component": "firmware",
+  "expected": "Zero or crawl speeds never become full speed; Home with Homing Velocity 0 is refused or runs at a safe default.",
+  "observed": "Homing Velocity 0: Home moved at 30.9 and 30.3 mm/s, the bench Velocity Max (2/2). Encoder 600/mm: a jog at 0.0006 mm/s ran 5.04-5.06 mm/s, Velocity Max (2/2). No toast.",
+  "repro": "Settings: Homing Velocity 0, Write, reconnect, Enable, Home. Or Encoder 600, Servo 1600, Velocity Max 5; jog 5 mm at 0.0006 mm/s.",
+  "suspected_cause": "Firmware/MaDCore/src/DEV/dev_servo.c:1276-1278 maps feedrate <= 0 to maxVelocity ('0/invalid => full speed'). Unguarded callers: app_motion.c:244/:274 (homingVelocity*stepsPerMM) and app_motion.c:313 (integer F*stepsPerMM/1000 truncates to 0 after the F==0 guard at :304).",
+  "behaviour_ids": [
+   "HIL-LIMIT-09",
+   "HIL-HOME-02"
+  ],
+  "reports": [
+   "HIL-JOG-EDGES: With fewer than 1000 encoder counts/mm, a near-zero jog speed runs at Velocity Max",
+   "HIL-TRAVEL: Homing Velocity 0 is accepted and makes Home run at Velocity Max"
+  ]
+ },
+ {
+  "id": "BUG-7",
+  "title": "An F0 move as the first motion after Enable never completes: the test hangs and later jogs never run",
+  "severity": "P1",
+  "component": "firmware",
+  "expected": "An F0 move is refused or skipped; the test or the next jog continues.",
+  "observed": "G1 X5 F0 as a test's first move: testRunning true 12+ s, nothing moves, no notification; only STOP ends it (runs 1, 3, 4). F=0 jog right after Enable: every later jog ACKed and never runs until STOP + Enable (2/2). After any completed move the same F0 is skipped silently.",
+  "repro": "Fresh connect, Enable; run a profile [abs X5 velocity 0, dwell 3000]. Or jog at Speed 0.0004 then jog 1 mm at 5 mm/s.",
+  "suspected_cause": "Firmware/MaDCore/src/APP/app_motion.c:304-307 issues no servo command for F==0, but :466 still waits for atTarget, which dev_servo never sets in the velocity mode dev_servo_stop leaves (dev_servo.c:1048-1054, :1392).",
+  "behaviour_ids": [
+   "HIL-LIMIT-09",
+   "HIL-TEST-09"
+  ],
+  "reports": [
+   "HIL-JOG-EDGES: A zero-feedrate jog as the first move after Enable wedges the motion queue: every later jog is ACKed and never runs",
+   "HIL-PROGRAMS: A G1 with F0 as a test's first move hangs the test forever"
+  ]
+ },
+ {
+  "id": "BUG-8",
+  "title": "Homing that never finds the endstop ends silently as a completed move",
+  "severity": "P1",
+  "component": "firmware",
+  "expected": "If Home runs the full Position Max without the endstop, the operator is told it failed and no origin is set.",
+  "observed": "2/2: Home travelled -10.001 mm (full Position Max) at 10 mm/s and stopped; no toast or notification; state identical to a successful home.",
+  "repro": "Position Max 10, no endstop wired; Enable, Home.",
+  "suspected_cause": "Firmware/MaDCore/src/APP/app_motion.c:254-258 only logs DEBUG_INFO 'Homing Failed' and goes to HOME_COMPLETE (:285); no app_notification_send.",
+  "behaviour_ids": [
+   "HIL-HOME-01"
+  ],
+  "reports": [
+   "HIL-TRAVEL: Homing without an endstop ends silently as a completed move: no failure toast or notification"
+  ]
+ },
+ {
+  "id": "BUG-9",
+  "title": "Encoder reading sticks at the +/-1,000,000-count clamp until reboot",
+  "severity": "P1",
+  "component": "firmware",
+  "expected": "Past the encoder range the machine faults cleanly; after clearing, moving back reads true positions.",
+  "observed": "2/2: reading froze at 416.667 mm (1e6 counts) while the setpoint went to 425 mm; SERVO_STALL; after Clear + Enable a -20 mm jog read 0.000 mm and stalled again; only a reset recovered. At the default 8192 counts/mm the clamp is at +/-122 mm.",
+  "repro": "Bench profile (2400/mm): jog +50 x8 then +25 at 20 mm/s on a free shaft; Clear stall, Enable, jog -20 mm.",
+  "suspected_cause": "Firmware/MaDCore/src/HAL/P2/HAL_encoder.c:123-131 sets offset = limit instead of limit - raw (the port dropped jm_quadrature's pin reset).",
+  "behaviour_ids": [
+   "HIL-SERVO-04"
+  ],
+  "reports": [
+   "HIL-TRAVEL: Encoder reading sticks at the \u00b11,000,000-count clamp and never recovers without a reboot"
+  ]
+ },
+ {
+  "id": "BUG-10",
+  "title": "Sample Max velocity is ignored",
+  "severity": "P1",
+  "component": "firmware",
+  "expected": "A move faster than the sample's Max velocity is capped, refused, or stopped with a notification (sample-profiles.md:18).",
+  "observed": "2/2: machine read back maxVelocity 1 mm/s; the move ran at 5.000 mm/s for the full 10 mm and ended 'Test Complete!'.",
+  "repro": "Sample Max velocity 1 mm/s; run +10 mm at 5 mm/s; fit the CSV.",
+  "suspected_cause": "Firmware/MaDCore/src/APP/app_monitor.c:238-240 hard-codes velocityExceeded = false; app_testManagement.c:121-122 checks force/displacement only; Software/Control/src/domain/testProfile.ts:119,123 never caps F.",
+  "behaviour_ids": [
+   "HIL-LIMIT-12"
+  ],
+  "reports": [
+   "HIL-SAMPLE-LIMITS: Sample Max velocity is ignored: a test runs at 5 mm/s with sample Max velocity 1 mm/s, with no cap, stop or toast"
+  ]
+ },
+ {
+  "id": "BUG-11",
+  "title": "A recording whose file cannot open is reported as dropped samples and filed 'completed'",
+  "severity": "P1",
+  "component": "firmware",
+  "expected": "The operator is told the run was not recorded; the run is not shown as cleanly completed.",
+  "observed": "Failed SAMPLE_DATA open: 'Sample logging is falling behind...' and 'Recording incomplete: 5067 samples were dropped'; run 'completed'. Download then fetched an older same-named 000002.bin (45 s, 5->4 mm, not this 5 s 8->13 mm run) and marked it downloaded.",
+  "repro": "Wrap deviceClient.runTest to send testDataId '??????'; run a 5 s profile on a card that already holds that run number; press Download data.",
+  "suspected_cause": "Firmware/MaDCore/src/APP/app_monitor.c:297-311 treats IO_SDCard_open's always-true return as success and never checks IO_SDCard_lastOpenFailed(SAMPLE_DATA). The wrong-file download is BUG-23.",
+  "behaviour_ids": [
+   "HIL-REC-16"
+  ],
+  "reports": [
+   "HIL-EXTRAS-RUNS: A recording that cannot be opened ends as a clean 'completed' run, and Download data can save an older same-named file as its data"
+  ]
+ },
+ {
+  "id": "BUG-12",
+  "title": "A reset shortly after 'Saved to device.' boots the firmware Default profile",
+  "severity": "P1",
+  "component": "firmware",
+  "expected": "After any reset following a save, the old or the new profile loads in full, never Default.",
+  "observed": "DTR reset 45-53 ms after the ACK booted Default (2/2): 8192 counts/mm, Velocity Max 50, Accel 600, drive enable active-high (energises the bench's active-low drive while 'disabled'). 1 of 6 save + immediate reconnect came back with the old profile. Intermittent: not reproduced in the final full run.",
+  "repro": "Write the profile, pulse DTR 40-55 ms after the ACK, read the configuration after reboot.",
+  "suspected_cause": "Firmware/MaDCore/src/APP/app_messageSlave.c:167-193 ACKs and says 'saved, please reboot' when the save is only queued; the LOGGER cog opens profile.bin 'wb' first (IO_SDCard.c:315-327); a short file at boot loads Default (dev_nvram.c:355-361).",
+  "behaviour_ids": [
+   "HIL-CFG-14"
+  ],
+  "reports": [
+   "HIL-EXTRAS-RUNS: A reset ~50 ms after a machine-profile save boots the firmware Default profile"
+  ]
+ },
+ {
+  "id": "BUG-13",
+  "title": "An unusable machine profile (steps/mm <= 0) accepts jogs and Run, then drops the jogs and hangs the test",
+  "severity": "P1",
+  "component": "firmware",
+  "expected": "With an invalid profile, jogs and Run are refused with a reason.",
+  "observed": "Encoder 0 profile: jogs ACKed then vanish; Run \"started\" and stays \"Test: running\" 33 s+ until STOP (2 runs).",
+  "repro": "Settings: Encoder 0, Write, reconnect, Enable, jog, then Run any profile.",
+  "suspected_cause": "app_motion.c:556-566 refuses every move when !profileValid, but manual_move/test_run are ACKed regardless; feedMotionQueue (app_testManagement.c:244-247) reads every refusal as queue-full and retries forever.",
+  "behaviour_ids": [
+   "HIL-CFG-03"
+  ],
+  "reports": [
+   "HIL-CONFIG: An unusable machine profile (steps/mm <= 0) accepts jogs and test runs, then drops them silently or hangs forever"
+  ]
+ },
+ {
+  "id": "BUG-14",
+  "title": "The host protocol core never resyncs after a truncated reply: live data and STOP's ACK are lost for seconds",
+  "severity": "P1",
+  "component": "protocol",
+  "expected": "A lost or short reply costs at most one 250 ms poll timeout; samples resume within 0.5 s.",
+  "observed": "3 of 6 large downloads: one 1406-byte reply arrived short, then every poll timed out for 2.5-10.6 s while valid replies were logged 'undecodable'. Once (HIL-GAPS-DATA) STOP's ACK was swallowed (acknowledged:false). Offline, one reply cut to 305 bytes stalls samples 13.4 s (46 timeouts). The firmware was answering throughout; the byte loss itself is likely the bench serial path.",
+  "repro": "Feed the app's WASM core a device stream with one download reply truncated (scratchpad device-sim.mjs), or download large runs repeatedly on the bench (intermittent).",
+  "suspected_cause": "Protocol/ProtoEmb/runtime/src/client.rs:238-246 clears `pending` on a response timeout but never calls FrameParser::reset() (framing/src/lib.rs:227, no caller); the host has no partial-frame timeout.",
+  "behaviour_ids": [
+   "HIL-PROTO-04",
+   "HIL-WDOG-02",
+   "HIL-REC-01",
+   "HIL-LIVE-04",
+   "HIL-LIVE-03"
+  ],
+  "reports": [
+   "HIL-SOAK: A1: after a response timeout the host protocol core stays inside the partial reply, so one truncated reply blacks out live data for about 10 s",
+   "HIL-GAPS-DATA: The machine stopped answering every request during a test-data download, including STOP (seen once)",
+   "HIL-GAPS-MOTION: The board stops answering mid-download: one WRITE_FILE_DOWNLOAD goes unanswered, then every poll times out until the port is reopened"
+  ]
+ },
+ {
+  "id": "BUG-15",
+  "title": "A lost TEST_MOVE ACK makes the app resend the batch and the machine runs those moves twice",
+  "severity": "P1",
+  "component": "protocol",
+  "expected": "Upload retries never duplicate moves.",
+  "observed": "Runs 5 and 6: batch 3's ACK dropped, one upload-retry, the live target stepped back 3.1 mm mid-climb (batch ran twice, run 2.9-3.3 s longer); filed 'completed' with nothing shown.",
+  "repro": "Drop the 3-byte ACK of the 3rd TEST_MOVE batch of a 300-move program (HIL-PROGRAMS-LONG ack-drop tap).",
+  "suspected_cause": "Firmware/MaDCore/src/APP/app_messageSlave.c:260-288 appends every batch; Software/Control/src/device/DeviceSession.worker.ts:1514-1533 resends the whole batch; TEST_MOVE carries no batch index or offset.",
+  "behaviour_ids": [
+   "HIL-TEST-21"
+  ],
+  "reports": [
+   "HIL-PROGRAMS: A lost TEST_MOVE ACK makes the app resend the batch and the machine runs those moves twice"
+  ]
+ },
+ {
+  "id": "BUG-16",
+  "title": "Sample Max displacement is rounded to whole mm: 2.6 becomes 3 (limit loosened), 0.4 becomes 0 (instant stop)",
+  "severity": "P1",
+  "component": "protocol",
+  "expected": "A 2.6 mm limit stops near 2.6 mm; 0.4 mm runs to about 0.4 mm.",
+  "observed": "2/2: machine holds 3, 3 and 0 mm; 2.6/2.5 mm tests stopped at 3.013-3.015 mm; the 0.4 mm test stopped 18-23 ms after start at 0.004 mm.",
+  "repro": "Zero length; sample Max displacement 2.6 mm; run +10 mm at 2 mm/s. Repeat with 2.5 and 0.4.",
+  "suspected_cause": "Protocol/MaDProtocol.yaml:417-420 SampleProfile.maxDisplacement is uint32 mm, scale 1; Software/Control/src/device/DeviceSession.worker.ts:688 Math.round (and :687 for maxVelocity).",
+  "behaviour_ids": [
+   "HIL-LIMIT-10"
+  ],
+  "reports": [
+   "HIL-SAMPLE-LIMITS: Sample Max displacement is rounded to whole mm before it reaches the machine: 2.6 and 2.5 become 3 (limit loosened), 0.4 becomes 0 (instant stop)"
+  ]
+ },
+ {
+  "id": "BUG-17",
+  "title": "Disable motion and jogs wait behind a running upload or download",
+  "severity": "P1",
+  "component": "app",
+  "expected": "Disable motion takes effect at once like STOP ('STOP and disabling motion always work', firmware-and-diagnostics.md:55); a jog is refused or runs immediately.",
+  "observed": "Disable pressed during a ~5 s upload went out 3.8-4.7 s later, after WRITE_TEST_RUN; the test started then aborted, carriage moved 32-46 um (3/3). During a 34-36 s download a jog went out 33.8-35.2 s after the click and moved the axis; Disable was ACKed 33.5-34.9 s after its click (2/2).",
+  "repro": "Record a 60 s test, press Download data, go to Live, press '+ Jog up' then 'Disable motion'. Or press Disable during 'Starting...' of a 300x16-move profile.",
+  "suspected_cause": "Software/Control/src/device/DeviceSession.worker.ts:697-702 (setMotionEnabled) and :704-724 (manualMove) go through the single runOp chain (:1331-1339); only emergencyStop (:472-489) pre-empts it. Live.tsx:68 does not block jogs during a download.",
+  "behaviour_ids": [
+   "HIL-SAFE-20",
+   "HIL-SAFE-29"
+  ],
+  "reports": [
+   "HIL-TEST-ABORT: Live 'Disable motion' pressed during the program upload is queued behind runTest: the test is started anyway and motion stays on for seconds",
+   "HIL-EXTRAS-SAFETY: Disable motion and jogs are held behind a running download (34-36 s on a 60 s record)"
+  ]
+ },
+ {
+  "id": "BUG-18",
+  "title": "Run test re-enables for up to ~1 s after the start ACK, so a double-press starts a second test",
+  "severity": "P1",
+  "component": "app",
+  "expected": "Run test stays disabled from the press until the test has ended.",
+  "observed": "Button enabled from +161-180 ms until the next 1 Hz poll (+527-1069 ms), 3/3 (HIL-PROGRAMS); enabled 528/559 ms, 2/2 (HIL-GAPS-RUNS). A press 8-73 ms after 'Test 000001 started.' sent a full second start (3/3, HIL-EXTRAS-SAFETY): it rewrites A's sample profile, orphans A's run and triggers BUG-1.",
+  "repro": "Start any test of 2 s or more and press Run test again as soon as 'Test N started.' appears.",
+  "suspected_cause": "Software/Control/src/ui/components/TestRunner.tsx:247-248 clears busy when the start resolves; runDisabled (:257) uses only the polled testRunning (1 Hz; firmware reports STARTING as not running).",
+  "behaviour_ids": [
+   "HIL-TEST-01",
+   "HIL-TEST-04",
+   "HIL-TEST-28"
+  ],
+  "reports": [
+   "HIL-PROGRAMS: Run test is pressable for up to ~1 s after a test has started",
+   "HIL-GAPS-RUNS: Run test is re-enabled for up to 1 s while the machine is already running the test",
+   "HIL-EXTRAS-SAFETY: Run test re-enables between the start ACK and the first polled 'Test: running', allowing a second start into a starting test"
+  ]
+ },
+ {
+  "id": "BUG-19",
+  "title": "A test start the app refuses (or that fails) leaves motion enabled",
+  "severity": "P1",
+  "component": "app",
+  "expected": "After the refusal, motion is back to what it was ('Motion: disabled').",
+  "observed": "Runs 2 and 3: after 'Test failed: Move F=5000 mm/s ... refusing to send.' Live shows 'Motion: enabled'; the enable went out 88-94 ms before the refusal.",
+  "repro": "With motion disabled, Run a profile with one 1 mm move at 5000 mm/s, then open Live.",
+  "suspected_cause": "Software/Control/src/ui/components/startTestOnDevice.ts:44 enables motion before validation and upload; the failure exits (:36-39, :56) never restore it.",
+  "behaviour_ids": [
+   "HIL-SAFE-22"
+  ],
+  "reports": [
+   "HIL-TEST-ABORT: A test start the app refuses leaves motion enabled"
+  ]
+ },
+ {
+  "id": "BUG-20",
+  "title": "History status ignores how the firmware ended a test: aborted runs are 'completed', a failed program open stays 'running'",
+  "severity": "P1",
+  "component": "app",
+  "expected": "Runs ended by STOP, a refused waveform or a failed program open are 'error' ('The run was interrupted'), never 'completed' or stuck 'running'. A sample-limit stop may stay 'completed' (documented).",
+  "observed": "STOP after 2-4 mm of a 25 mm run: 'completed' (3/3). 'Test aborted: waveform refused': 'completed' (3/3). Firmware ERROR 'Failed to open test gcode': runner says 'started', row 'running' forever (2/2).",
+  "repro": "On #/runs run a 25 mm @ 3 mm/s profile and press STOP mid-run; read the badge. Or pull the SD card and Run.",
+  "suspected_cause": "Software/Control/src/ui/components/TestRunner.tsx:83-94 treats any testRunning true->false as completion and markRunCompleted.ts:19-22 hard-codes 'completed'; a run that never reaches RUNNING has no edge; firmware end-reason notifications only become toasts (useStore.ts:519).",
+  "behaviour_ids": [
+   "HIL-SAFE-18",
+   "HIL-TEST-07",
+   "HIL-TEST-15",
+   "HIL-SD-01"
+  ],
+  "reports": [
+   "HIL-TEST-ABORT: A test ended by STOP is recorded as 'completed' in History",
+   "HIL-GAPS-RUNS: A waveform the firmware refuses is filed 'completed' in History",
+   "HIL-SD: A test whose G-code file the machine cannot open is shown as started, and its run stays 'running' forever"
+  ]
+ },
+ {
+  "id": "BUG-21",
+  "title": "Reconnect marks an in-flight run 'completed' before any state frame, and clears the stuck-run watchdog",
+  "severity": "P1",
+  "component": "app",
+  "expected": "After a mid-test drop and Reconnect, the row stays 'running' until a state frame shows the real ending.",
+  "observed": "Row 'completed' within ~1.5-2 s of Reconnect, before the first state frame (2/2 HIL-LINK; 3 runs HIL-GAPS-CONNECT, where the board had rebooted). With the port kept open the row was 'completed' 51 ms after Reconnect although the first frame said testRunning=true and the test ended 17 s later (HIL-EXTRAS-RUNS). No watchdog message in 36 s.",
+  "repro": "Start a 5 s profile on Test runs, drop the link ~1 s in, press Reconnect.",
+  "suspected_cause": "Software/Control/src/ui/components/TestRunner.tsx:33 reads a null machineState as testRunning=false; afterConnect sets 'connected' before any frame (useStore.ts:325-326); the effect at TestRunner.tsx:83-94 fires with sawRunning still true.",
+  "behaviour_ids": [
+   "HIL-TEST-23",
+   "HIL-LINK-02",
+   "HIL-TEST-30"
+  ],
+  "reports": [
+   "HIL-LINK: Reconnect after a mid-test link drop marks the run 'completed' before any state frame, and that clears the stuck-run watchdog",
+   "HIL-GAPS-CONNECT: A run whose link drops mid-test is marked 'completed' on Reconnect, though the machine rebooted and never finished it",
+   "HIL-EXTRAS-RUNS: Reconnecting to a machine still testing marks the run 'completed' before any state frame"
+  ]
+ },
+ {
+  "id": "BUG-22",
+  "title": "A relative waveform's Centre offset is measured from Sample 0, not from the carriage",
+  "severity": "P1",
+  "component": "app",
+  "expected": "Relative Centre offset is 'a distance from where the machine already is' (motion-profiles.md:29): from Sample 5, offset 4 centres at 9.",
+  "observed": "From Sample 5, offset 4: ramp to X4, wave centred ~4.000 (crests 6, troughs 2), 3/3. From Sample 5, offset 1: carriage ramps down to Sample 1 and swings about 0.999. Offset 0 works only by luck.",
+  "repro": "Zero length, jog to Sample +5, run a relative waveform with Centre offset 1, A 1 mm, 0.2 Hz, 1 cycle.",
+  "suspected_cause": "Software/Control/src/domain/testProfile.ts:84 starts currentPosition at 0; :156-167 sets mean = start + offset, then G90 and an absolute G1 X(mean).",
+  "behaviour_ids": [
+   "HIL-TEST-14",
+   "HIL-TEST-32"
+  ],
+  "reports": [
+   "HIL-GAPS-RUNS: A relative waveform's 'Centre offset' is measured from the zero-length point, not from where the machine is",
+   "HIL-EXTRAS-RUNS: A relative waveform with a non-zero Centre offset runs about Sample <offset>, not the carriage + offset"
+  ]
+ },
+ {
+  "id": "BUG-23",
+  "title": "Run ids are not unique per machine: a reused id overwrites an SD recording and Download returns another run's data",
+  "severity": "P1",
+  "component": "app",
+  "expected": "Download data returns that run's own recording; a new run never reuses the id of a recording still on the card, or the mismatch is detected.",
+  "observed": "Two fresh browser profiles each named their first run 000001; the second truncated /sd/test/000001.bin; downloading A returned B's 5193 rows, saved as A's CSV and marked 'downloaded', no warning. Reported P2; raised to P1 (misfiled data).",
+  "repro": "Run a test in a fresh Chrome profile (folder A) without downloading; run another test in a second fresh profile (folder B); Download A's 000001.",
+  "suspected_cause": "Software/Control/src/storage/DataStore.ts:259-275 numbers runs per browser profile/folder; the firmware opens /sd/test/<id>.bin 'wb' (IO_SDCard.c:319); download matches by name only.",
+  "behaviour_ids": [
+   "HIL-REC-11"
+  ],
+  "reports": [
+   "HIL-RECORDING: A reused test id silently overwrites an earlier SD recording, and downloading the old run returns the new run's data"
+  ]
+ },
+ {
+  "id": "BUG-24",
+  "title": "A test whose program cannot be opened can enter RUNNING and stay there forever, eating the next upload",
+  "severity": "P2",
+  "component": "firmware",
+  "expected": "ERROR 'Failed to open test gcode', badge back to 'Test: idle', nothing moves.",
+  "observed": "3/3: test_run ACKed, no notification, testRunning=1 for 6.5 s+ with nothing moving; only motion-off ends it. Once, the next uploaded program's moves were drained by the stuck test and that program's run 'completed' 16 ms after its ACK with no motion.",
+  "repro": "Enable motion; send a raw test_run with a gcodeId never uploaded (e.g. 'ZJOG7N'); wait 5 s; optionally upload and run another program.",
+  "suspected_cause": "Firmware/MaDCore/src/APP/app_testManagement.c:316-320 enters RUNNING on !isClosed, which is also true while the open is only pending (IO_SDCard.c:534-536); lastOpenFailed is checked only in STARTING (:291) and RUNNING ends only on read-done.",
+  "behaviour_ids": [
+   "HIL-TEST-20"
+  ],
+  "reports": [
+   "HIL-PROTOCOL: A test_run whose program cannot be opened never reports and stays RUNNING forever, consuming the next upload"
+  ]
+ },
+ {
+  "id": "BUG-25",
+  "title": "A test started over a running one records its first ~75 ms in the previous run's file",
+  "severity": "P2",
+  "component": "firmware",
+  "expected": "Each recording holds only its own test.",
+  "observed": "A's CSV ends with 72-77 rows of B's move; B's CSV starts 0.36-0.38 mm into its move (3 runs). In 1 of 3, every later download got 'Test data not ready' until reset (SAMPLE_DATA left open by the same latch as BUG-2).",
+  "repro": "Run A (G91 G1 X12 F2 G122); 3 mm in send a raw test_run for an uploaded B; download both.",
+  "suspected_cause": "Firmware/MaDCore/src/APP/app_monitor.c:312-344: STOPPING keeps writing the closing file for 100 ms and ignores a new test; app_messageSlave.c:213-224 starts B immediately.",
+  "behaviour_ids": [
+   "HIL-REC-18"
+  ],
+  "reports": [
+   "HIL-EXTRAS-RUNS: A test started by test_run while another runs: its first ~75 ms are recorded in the previous run's file"
+  ]
+ },
+ {
+  "id": "BUG-26",
+  "title": "Jogs ACKed by the firmware are dropped silently once the motion queue is full",
+  "severity": "P2",
+  "component": "firmware",
+  "expected": "Every ACKed jog runs, or is NACKed with a toast.",
+  "observed": "80 rapid 0.5 mm jogs: all ACKed, 59-60 ran, no NACK or toast (2/2).",
+  "repro": "Live: click Jog down 80 times in about 1 s.",
+  "suspected_cause": "Firmware/MaDCore/src/APP/app_testManagement.c:142 (void)app_motion_addMove(...) discards the queue-full refusal after the ACK.",
+  "behaviour_ids": [
+   "HIL-JOG-08"
+  ],
+  "reports": [
+   "HIL-JOG-EDGES: Jogs ACKed by the firmware are silently dropped once the 100-entry motion queue is full"
+  ]
+ },
+ {
+  "id": "BUG-27",
+  "title": "Positions and forces outside the wire range wrap, live and in recordings, with no flag",
+  "severity": "P2",
+  "component": "protocol",
+  "expected": "Out-of-range values are clamped or flagged, never shown or saved wrapped.",
+  "observed": "Jog to -200 mm read '336.867 mm', -205 read '331.866 mm' (2/2); force -131.18 N shown as 130.96 N. With Load Cell Capacity x200, a true -235 N was recorded in the CSV as +26.7 N. One reviewer called the x200 case intended (codec does not promise clamping); same defect.",
+  "repro": "Jog -50 x4 then -5 at 20 mm/s and read Machine Position.",
+  "suspected_cause": "Firmware/MaDCore/src/Generated/protoemb.c:91-99, 184-190 pack (value - min) into 18/29 bits with no saturation (Sample/StoredSample ranges in Protocol/MaDProtocol.yaml: -200..336.87 mm, -100..162.14 N); the app decodes unchecked.",
+  "behaviour_ids": [
+   "HIL-LIVE-07",
+   "HIL-REC-19"
+  ],
+  "reports": [
+   "HIL-TRAVEL: Sample frame positions and forces outside their wire range wrap and are shown unflagged",
+   "HIL-EXTRAS-RUNS: Recorded and live force/position outside the 18/29-bit wire range wrap silently"
+  ]
+ },
+ {
+  "id": "BUG-28",
+  "title": "A move with an out-of-range G index is ACKed and runs as G0",
+  "severity": "P2",
+  "component": "protocol",
+  "expected": "The firmware NACKs a G index outside the 11-entry table and nothing moves.",
+  "observed": "G index 12 with x=+1, f=2 ACKed in 9-19 ms; the axis moved +1.00 mm as a rapid.",
+  "repro": "Enable; send manual_move G91, then G0 x=1 f=2 with byte0 = (byte0 & 0xF0) | 12.",
+  "suspected_cause": "Protocol/ProtoEmb/core/templates/protocol.c.j2:74, 418, 511 -> Firmware/MaDCore/src/Generated/protoemb.c:134-140: unchecked PROTOEMB_GCODE_WIRE_TO_VALUE[wire] lookup; nothing downstream checks g.",
+  "behaviour_ids": [
+   "HIL-PROTO-05"
+  ],
+  "reports": [
+   "HIL-PROTOCOL: manual_move with an out-of-range G wire index is ACKed and executed (as G0 on this image)"
+  ]
+ },
+ {
+  "id": "BUG-29",
+  "title": "An open modal covers STOP: the first STOP click only closes the modal",
+  "severity": "P2",
+  "component": "app",
+  "expected": "STOP is reachable on every screen, also while a dialog is open.",
+  "observed": "With Preview G-code open (it stays enabled during a running test) the point under STOP is .modal-overlay; a real click closed the preview and fired no STOP (runs 3, 4, 5 of HIL-EXTRAS-UI; also HIL-EXTRAS-RUNS). Tab is trapped in the dialog. One reviewer called this standard modal behaviour (HARDENING.md: app STOP is a convenience); kept as a bug because the guide says STOP always works and the modal is reachable mid-test.",
+  "repro": "Test runs: open Preview G-code, click STOP in the status bar.",
+  "suspected_cause": "Software/Control/src/styles.css:547-556 (.modal-overlay fixed, inset 0, z-index 100 over the unlayered .statusbar); Modal.tsx overlay onMouseDown closes the dialog.",
+  "behaviour_ids": [
+   "HIL-TEST-33",
+   "HIL-SAFE-30",
+   "HIL-SAFE-06"
+  ],
+  "reports": [
+   "HIL-EXTRAS-RUNS: An open modal (G-code preview) covers the status bar's STOP; a press on STOP only closes the modal",
+   "HIL-EXTRAS-UI: STOP cannot be clicked while a modal is open: the first click only closes the modal"
+  ]
+ },
+ {
+  "id": "BUG-30",
+  "title": "An unknown route blanks the whole app, STOP included, while connected",
+  "severity": "P2",
+  "component": "app",
+  "expected": "A stale or mistyped route redirects (or shows not-found) with sidebar and STOP still on screen.",
+  "observed": "#/nope while connected renders nothing: no nav, no STOP; the machine stays connected and may be moving.",
+  "repro": "Connect, go to #/nope.",
+  "suspected_cause": "Software/Control/src/App.tsx:213-231: no catch-all child inside the Shell layout route.",
+  "behaviour_ids": [
+   "HIL-SAFE-26"
+  ],
+  "reports": [
+   "HIL-STOP: Unknown route renders a blank page: no sidebar and no STOP while connected"
+  ]
+ },
+ {
+  "id": "BUG-31",
+  "title": "Leaving Test runs during a test leaves its History row 'running' forever",
+  "severity": "P2",
+  "component": "app",
+  "expected": "The run records its ending wherever the operator is, and the stuck-run watchdog keeps running.",
+  "observed": "Row and data-folder record stay 'running' after 'Test Complete!'; no watchdog text. The same run kept on #/runs completes.",
+  "repro": "Run a +3 mm @ 0.5 mm/s profile, go to Live, wait for 'Test: idle', return to Test runs.",
+  "suspected_cause": "Software/Control/src/ui/components/TestRunner.tsx:45-49, 83-94, 108-109: completion refs and watchdog live in TestRunner, mounted only on #/runs (Runs.tsx:103).",
+  "behaviour_ids": [
+   "HIL-TEST-29"
+  ],
+  "reports": [
+   "HIL-EXTRAS-RUNS: Leaving Test runs during a test leaves its History row 'running' forever"
+  ]
+ },
+ {
+  "id": "BUG-32",
+  "title": "Firmware flashing is allowed while a test is running",
+  "severity": "P2",
+  "component": "app",
+  "expected": "While testRunning, 'Write to flash' and 'Install recommended' are disabled or warn, since flashing resets the board.",
+  "observed": "Both buttons enabled during a running 20 mm test; the confirm does not mention the test. Flashing resets the P2 and ends the test.",
+  "repro": "Start a test, open Firmware, pick any file.",
+  "suspected_cause": "Software/Control/src/ui/screens/Firmware.tsx:324 and :413 never read machineState.testRunning; the confirm in program() (:172) omits it.",
+  "behaviour_ids": [
+   "HIL-FW-01"
+  ],
+  "reports": [
+   "HIL-FLASH: Firmware flashing is allowed while a test is running"
+  ]
+ },
+ {
+  "id": "BUG-33",
+  "title": "The recording time column wraps to 0 after 71.6 minutes",
+  "severity": "P2",
+  "component": "app",
+  "expected": "Recordings longer than 4294.97 s keep a monotonic time_us column.",
+  "observed": "Decoder check: samples at 4294967000 then 704 us are written as is, so time restarts at 0. Not run on hardware (needs a 72 min test). Reported P2; raised to P1 (wrong results for fatigue runs).",
+  "repro": "Encode StoredSamples with time 4294966296, 4294967000, 704, 1704 and pass them to decodeBinarySampleDataToCSV.",
+  "suspected_cause": "Software/Control/src/domain/sample.ts:36 writes the uint32 us time without unwrapping (StoredSample.time uint32, Protocol/MaDProtocol.yaml:310-315; app_monitor.c:221).",
+  "behaviour_ids": [
+   "HIL-REC-13"
+  ],
+  "reports": [
+   "HIL-SOAK: C: the recording time column wraps to 0 after 71.6 minutes (uint32 microseconds, no unwrap)"
+  ]
+ },
+ {
+  "id": "BUG-34",
+  "title": "Download gives up on the first timed-out chunk and discards everything",
+  "severity": "P2",
+  "component": "app",
+  "expected": "A transiently unanswered chunk is retried; the download resumes.",
+  "observed": "'Download of 000001 failed: response timeout' after 482, 487 and 193 good chunks; a manual retry failed after 19 (HIL-SOAK). 2 of ~16 downloads failed after 131 chunks; a second press worked (HIL-GAPS-RUNS). Intermittent: not reproduced in the final full run.",
+  "repro": "Run a 48 s+ test and press Download data a few times (intermittent; trigger is BUG-14).",
+  "suspected_cause": "Software/Control/src/device/DeviceSession.worker.ts:953-975 retries NACKs only (shouldRetryDownloadNack); the core's 2 s response timeout fires first. Firmware readDirectEx also waits up to 2 s (IO_SDCard.c:606, 700-724), the same budget, so a slow read times out instead of NACKing.",
+  "behaviour_ids": [
+   "HIL-WDOG-01",
+   "HIL-WDOG-02",
+   "HIL-TEST-12"
+  ],
+  "reports": [
+   "HIL-SOAK: A2: downloading a recording is all-or-nothing: one timed-out chunk discards the whole download",
+   "HIL-GAPS-RUNS: A run download can stall mid-transfer and the app gives up on the first timeout"
+  ]
+ },
+ {
+  "id": "BUG-35",
+  "title": "Reconnecting during an upload retry leaves the run 'running' and Run test stuck at 'Starting...'",
+  "severity": "P2",
+  "component": "app",
+  "expected": "A link drop mid-upload marks the run 'error' and the runner is usable again.",
+  "observed": "2/2: row still 'running' 30 s later; Run test read 'Starting...' until page reload; the runner said 'the test continues on the machine' though it never started.",
+  "repro": "Run ~6000 moves, drop the link during upload, press Reconnect within ~10 s.",
+  "suspected_cause": "Software/Control/src/device/session.ts:278-285 recreateWorker terminates the worker without settling pending Comlink calls, so TestRunner.tsx:206 never returns.",
+  "behaviour_ids": [
+   "HIL-LINK-06"
+  ],
+  "reports": [
+   "HIL-LINK: Reconnecting while a cut upload is still retrying leaves the run 'running' forever and Run test stuck at 'Starting\u2026'"
+  ]
+ },
+ {
+  "id": "BUG-36",
+  "title": "Motor calibration keeps moving the machine after leaving Settings, and offers a second concurrent run",
+  "severity": "P2",
+  "component": "app",
+  "expected": "Leaving Settings stops the calibration or keeps its progress visible; no second run while one is going.",
+  "observed": "After going to Live mid-calibration, 2 more openLoopMove commands went out (+5.5 s, +6.7 s), no motion-off; back on Settings 'Run calibration' was enabled with no progress.",
+  "repro": "Enable motion, Settings > Run calibration; during 'driving forward...' click Live; return to Settings.",
+  "suspected_cause": "Software/Control/src/ui/components/MotorCalibrationPanel.tsx:127-161: no abort on unmount, progress only in component state; motorCalibration.ts runLeg/runCalibration stop only on motion-off.",
+  "behaviour_ids": [
+   "HIL-CAL-10"
+  ],
+  "reports": [
+   "HIL-EXTRAS-UI: The motor calibration keeps moving the machine after you leave Settings, and the panel offers to start a second one"
+  ]
+ },
+ {
+  "id": "BUG-37",
+  "title": "Rapid repeated STOP shows the ERROR toast for presses that did stop the machine",
+  "severity": "P2",
+  "component": "app",
+  "expected": "Each STOP shows 'Emergency stop - motion disabled.'",
+  "observed": "Triple-click (~1 ms apart): toasts ERROR, ERROR, WARN while motion was in fact disabled (3/3). 120 ms apart: 3 WARN.",
+  "repro": "Enable motion, triple-click STOP.",
+  "suspected_cause": "Software/Control/src/device/DeviceSession.worker.ts:472-489 emergencyStop rejects every pending waiter, including the previous STOP's ACK waiter; useStore.ts:697-714 maps false to ERROR.",
+  "behaviour_ids": [
+   "HIL-SAFE-11"
+  ],
+  "reports": [
+   "HIL-STOP: Rapid repeated STOP shows ERROR 'Emergency stop sent \u2014 confirm the machine has stopped.' for presses that did stop it"
+  ]
+ },
+ {
+  "id": "BUG-38",
+  "title": "Home refused by the machine is silent",
+  "severity": "P2",
+  "component": "app",
+  "expected": "A refused Home shows a toast, like a refused jog.",
+  "observed": "6/6: with motion disabled the firmware NACKs WRITE_MANUAL_MOVE(3); no toast. The same gap means a failed home (BUG-8) cannot be caught app-side.",
+  "repro": "Connect (motion off), Live > Home.",
+  "suspected_cause": "Software/Control/src/device/DeviceSession.worker.ts:752-754 homeAxis is a fire-and-forget write with no writeAndAck; Live.tsx:148 only catches rejections.",
+  "behaviour_ids": [
+   "HIL-SAFE-15"
+  ],
+  "reports": [
+   "HIL-STOP: Home pressed with motion disabled is refused silently: the firmware NACKs and the operator is not told"
+  ]
+ },
+ {
+  "id": "BUG-39",
+  "title": "The editor accepts zero-velocity linear moves, and new moves default to velocity 0",
+  "severity": "P2",
+  "component": "app",
+  "expected": "The editor or Run flags F0.",
+  "observed": "No fault mark; Preview shows 'G1 X5 F0'; Run says 'Test N started.' with no toast; the firmware then hangs or skips it (BUG-7).",
+  "repro": "Motion profiles: + Add move (velocity 0), Run it.",
+  "suspected_cause": "Software/Control/src/ui/screens/Create.tsx:23-27 (default 0), :251-260 (no check); domain/testProfile.ts:119 emits F0; domain/gcode.ts:56 accepts F=0.",
+  "behaviour_ids": [
+   "HIL-TEST-09"
+  ],
+  "reports": [
+   "HIL-PROGRAMS: Editor and Run accept a zero-velocity linear move silently; a new move defaults to velocity 0"
+  ]
+ },
+ {
+  "id": "BUG-40",
+  "title": "Huge execution counts are accepted and Preview freezes the page for seconds",
+  "severity": "P2",
+  "component": "app",
+  "expected": "Executions like 1,000,000 are refused or warned; the page stays responsive.",
+  "observed": "Saved silently; Preview froze the main thread 5.3-7.1 s (2,000,008 lines); a STOP press during the freeze ran 5-7 s later and only closed the modal (BUG-29).",
+  "repro": "Motion profiles: Executions 1000000, one 1 ms dwell, Save; Test runs: Preview G-code.",
+  "suspected_cause": "Software/Control/src/ui/screens/Create.tsx:316-322 (no max); domain/testProfile.ts:96-100 expands every execution synchronously; GcodePreview renders the whole text.",
+  "behaviour_ids": [
+   "HIL-TEST-33"
+  ],
+  "reports": [
+   "HIL-EXTRAS-RUNS: Huge execution counts are accepted and Preview freezes the page for seconds"
+  ]
+ },
+ {
+  "id": "BUG-41",
+  "title": "A waveform's approach ramp is left out of the preview time and the stuck-run watchdog",
+  "severity": "P2",
+  "component": "app",
+  "expected": "The approach time is in the preview and in the watchdog's expected duration.",
+  "observed": "'G1 X24 F0.628' (A 0.5, 0.2 Hz) took 38 s; preview said 5 s; at 30 s the runner said 'The firmware may be stuck' while still approaching.",
+  "repro": "Zero length; one absolute waveform centre 24, A 0.5, 0.2 Hz, 1 cycle; Preview, then Run.",
+  "suspected_cause": "Software/Control/src/domain/testProfile.ts:163-167 never adds the ramp time to currentTime (feeds preview and expectedSec, TestRunner.tsx:162-163, 224).",
+  "behaviour_ids": [
+   "HIL-TEST-34"
+  ],
+  "reports": [
+   "HIL-EXTRAS-RUNS: The ramp to a waveform's centre runs at the wave's peak velocity and is left out of the preview time and the stuck-run watchdog"
+  ]
+ },
+ {
+  "id": "BUG-42",
+  "title": "A flash that never reached the board is reported as written",
+  "severity": "P2",
+  "component": "app",
+  "expected": "A cut upload reports failure; the screen never claims new firmware is running.",
+  "observed": "Link cut at 50%: 'Wrote 305,544 bytes to flash. The board has rebooted into the new firmware.'; the reconnect reads the old version; nothing flags it.",
+  "repro": "Start a flash and close the link at 'Uploading... 50%'.",
+  "suspected_cause": "Software/Control/src/ui/screens/Firmware.tsx:221-227 reports success unconditionally; flash mode skips the checksum (firmware/program.ts:132-152) and no post-reconnect version check exists.",
+  "behaviour_ids": [
+   "HIL-FW-10"
+  ],
+  "reports": [
+   "HIL-FLASH: A flash whose upload never reached the board is reported as written"
+  ]
+ },
+ {
+  "id": "BUG-43",
+  "title": "Settings never says why there is no configuration: a failed Read is silent, and on incompatible firmware it shows \"Reading configuration...\" forever",
+  "severity": "P2",
+  "component": "app",
+  "expected": "Settings shows the read error.",
+  "observed": "P2 held in reset: nothing on Settings in 5 s, old values kept as if read; the error shows only on the Connect page. / On v0.14: 'Reading configuration...' forever, Read does nothing. After flashing v0.14 in-session, Settings still shows the previous firmware's config. Calibration on that firmware also gives a misleading refusal reason.",
+  "repro": "Hold the P2 in reset; Settings > Read from device.",
+  "suspected_cause": "Software/Control/src/store/useStore.ts:662-672 refreshConfig returns void and never reports why no config came back (motion block at :665, read failure at :668-671); Software/Control/src/store/useStore.ts:662-666 returns silently on a motion block; ui/screens/Config.tsx:129-131; config never cleared on connect (useStore.ts:466).",
+  "behaviour_ids": [
+   "HIL-CFG-12",
+   "HIL-COMPAT-12"
+  ],
+  "reports": [
+   "HIL-CONFIG: A failed 'Read from device' is silent on Settings",
+   "HIL-FLASH: Settings never explains why it shows no configuration on incompatible firmware, and shows stale config after a flash"
+  ]
+ },
+ {
+  "id": "BUG-44",
+  "title": "Bug-report bundle leaks typed profile names and descriptions through select option text",
+  "severity": "P2",
+  "component": "app",
+  "expected": "Free text is recorded by length only, so a public issue holds none of it.",
+  "observed": "Bundle contains 'HILSECRET123 - 50N, 20mm' (twice) and 'HIL-LIN - HILSECRET456'.",
+  "repro": "Save sample 'HILSECRET123' and a motion profile described 'HILSECRET456'; select both on Test runs; About > Report a bug > Review report > Download.",
+  "suspected_cause": "Software/Control/src/diagnostics/actions.ts:40 logs a select's optionText verbatim; options are built from user text (TestRunner.tsx:273-296, Create.tsx:386-393).",
+  "behaviour_ids": [
+   "HIL-DIAG-08"
+  ],
+  "reports": [
+   "HIL-UI-WORKFLOWS: Bug-report bundle publishes typed profile names and motion descriptions through select option text"
+  ]
+ },
+ {
+  "id": "BUG-45",
+  "title": "Run viewer's Max Strain line divides by the first sample's position, not the gauge length",
+  "severity": "P2",
+  "component": "app",
+  "expected": "Max Strain = maxDisplacement / gauge length x 100, as on the live chart.",
+  "observed": "First CSV position 0.000 mm, so maxStrain is undefined and no line is drawn; a slightly positive first sample would give an absurd value.",
+  "repro": "Jog +5, Zero length, run with a 20 mm sample, download, View.",
+  "suspected_cause": "Software/Control/src/domain/analysis.ts:155-156 uses points[0].positionMm instead of gaugeLengthMm.",
+  "behaviour_ids": [
+   "HIL-VIEW-03"
+  ],
+  "reports": [
+   "HIL-UI-WORKFLOWS: Run viewer's Max Strain line divides by the first sample's position, not the gauge length"
+  ]
+ },
+ {
+  "id": "BUG-46",
+  "title": "Sample profile saves overwrite silently; names that sanitise alike overwrite each other",
+  "severity": "P2",
+  "component": "app",
+  "expected": "Saving over an existing name asks first; 'AL 1' and 'AL_1' stay separate.",
+  "observed": "HIL-AL-01 went from 10 to 20 N with no prompt; saving 'AL 1' then 'AL_1' left one AL_1.json and the 'AL 1' profile was gone.",
+  "repro": "Save 'AL 1', then save 'AL_1'.",
+  "suspected_cause": "Software/Control/src/ui/screens/Profiles.tsx:80 (also :52, TestRunner.tsx:123) passes overwrite=true; storage/DataStore.ts:64-66 sanitises both names to one file.",
+  "behaviour_ids": [
+   "HIL-PROF-07"
+  ],
+  "reports": [
+   "HIL-UI-WORKFLOWS: Re-saving a sample profile overwrites it silently; names that sanitise alike overwrite each other"
+  ]
+ },
+ {
+  "id": "BUG-47",
+  "title": "Live chart: the Max Force line is hidden under Max Position and the labels overprint",
+  "severity": "P2",
+  "component": "app",
+  "expected": "Both limit lines visible with readable labels.",
+  "observed": "Both lines on the plot's top row in Machine and Sample mode; the red line is fully covered; labels garbled. Reproduces without a board.",
+  "repro": "Connect, open Live, look at the top edge of 'Force & Position'.",
+  "suspected_cause": "Software/Control/src/ui/LiveCombinedChart.tsx:48-51, 82-83 range each scale to [0, limit], so both limits sit at the top; uplotRef.ts:29-38 draws both at the same y and label anchor.",
+  "behaviour_ids": [
+   "HIL-LIVE-05"
+  ],
+  "reports": [
+   "HIL-GAPS-CONNECT: Live chart: the Max Force line is never visible; Max Position is drawn over it at the plot's top edge and the two labels overprint"
+  ]
+ },
+ {
+  "title": "A test shorter than the 1 s state poll never completes in History",
+  "severity": "P2",
+  "component": "app",
+  "expected": "A test program that runs to its end is marked completed, however short; the firmware says \"Test Complete!\".",
+  "observed": "A 2 mm at 5 mm/s program (0.47 s) stays \"running\" forever and after 30 s the runner says \"The firmware may be stuck\" (2/2, M12-linear-2mm-5). A sample already past its limit when Run is pressed is stopped by the firmware 9 ms after the start (toast shown) and its row also stays \"running\" (HIL-TEST-31).",
+  "repro": "E2E_ROUTE=hil SCENARIOS=M12-linear-2mm-5 npm run e2e",
+  "suspected_cause": "Software/Control/src/ui/components/TestRunner.tsx:84-92 completes only after the 1 Hz READ_STATE poll has shown testRunning=true; a test that starts and ends between two polls is never seen running. The \"Test Complete!\" notification is not used.",
+  "behaviour_ids": [
+   "HIL-TEST-08",
+   "HIL-TEST-31"
+  ],
+  "reports": [
+   "M12-linear-2mm-5: run stays running after Test Complete!"
+  ],
+  "id": "BUG-48"
+ },
+ {
+  "id": "BUG-49",
+  "title": "Every move overshoots its target by about one 1 ms tick of travel, then reverses",
+  "severity": "P3",
+  "component": "firmware",
+  "expected": "A move decelerates onto its target without reversing.",
+  "observed": "Setpoint passes the target by ~F x 1 ms then returns: 2.08 um at 2 mm/s; 5/10/20 um at 5/10/20 mm/s (all 8 moves, 2 runs); 47 counts (19.6 um) on a 20 mm/s jog. Jogs park +2 counts each time; open-loop G124 moves read 0-5 counts short, skewing motor calibration.",
+  "repro": "Run a 10 mm relative move at 2 mm/s and read setpoint_nm at the end, or jog 4 mm at 20 mm/s and compare machineCommanded with machineSetpoint.",
+  "suspected_cause": "Firmware/MaDCore/src/DEV/dev_servo.c:1056-1114 (stage 1) brakes on vStop = sqrt(2ad) from the start-of-tick distance with a per-tick dv clamp, so braking starts one tick late.",
+  "behaviour_ids": [
+   "HIL-TEST-25",
+   "HIL-TEST-21",
+   "HIL-REC-03",
+   "HIL-LIVE-03",
+   "HIL-JOG-02",
+   "HIL-JOG-04",
+   "HIL-JOG-03"
+  ],
+  "reports": [
+   "HIL-PROGRAMS: Position trajectory overshoots each target by about one control tick of travel and rings back",
+   "HIL-GAPS-RUNS: A linear move's commanded setpoint overshoots its target by one tick of travel and reverses",
+   "HIL-GAPS-MOTION: Every move's commanded trajectory overshoots its target by about one 1 ms tick of travel, then comes back"
+  ]
+ },
+ {
+  "id": "BUG-50",
+  "title": "Machine Setpoint keeps showing an abandoned jog target after STOP",
+  "severity": "P3",
+  "component": "firmware",
+  "expected": "After STOP, Machine Setpoint follows where the axis stopped.",
+  "observed": "STOP 4.1-4.5 mm into a 20 mm jog: Setpoint reads 20.000, still after re-Enable (runs 3, 4, 5).",
+  "repro": "Jog 20 mm at 2 mm/s, STOP after 2 s, read Machine Setpoint.",
+  "suspected_cause": "Firmware/MaDCore/src/DEV/dev_servo.c:1387-1396 (dev_servo_stop) and :962-981 never reset req.target, which dev_servo_getTarget (:1456) reports via app_motion.c:178.",
+  "behaviour_ids": [
+   "HIL-LIVE-12"
+  ],
+  "reports": [
+   "HIL-EXTRAS-UI: Machine Setpoint keeps showing an abandoned jog target after STOP"
+  ]
+ },
+ {
+  "id": "BUG-51",
+  "title": "Very large sample limits wrap into tiny ones and the test stops at once",
+  "severity": "P3",
+  "component": "app",
+  "expected": "Max displacement >= 4295 mm and Max force >= 4,294,968 N are refused in the editor.",
+  "observed": "Max displacement 4295 stopped a 5 mm test at 0.037 mm; Max force 4,294,968 N reached the machine as 0.704 N and tripped on the -1.18 N rest load.",
+  "repro": "Save a sample profile with Max displacement 4295; run +5 mm at 1 mm/s.",
+  "suspected_cause": "Software/Control/src/ui/screens/Profiles.tsx NumberFields have no max; DeviceSession.worker.ts:684-694 + encodeSampleProfile `Math.round(N*1000)>>>0`; firmware LIB_UTILITY_MM_TO_NM 32-bit overflow (lib_utility.h:24, app_monitor.c:244-245).",
+  "behaviour_ids": [
+   "HIL-LIMIT-24"
+  ],
+  "reports": [
+   "HIL-EXTRAS-RUNS: Very large sample limits wrap into tiny ones and the test stops at once"
+  ]
+ },
+ {
+  "id": "BUG-52",
+  "title": "Toast timers restart on every notification change, so toasts pile up over controls",
+  "severity": "P3",
+  "component": "app",
+  "expected": "Each toast leaves 4 s (INFO) or 8 s (WARN/ERROR) after it appears.",
+  "observed": "Alone, toasts leave on time; with a second toast 3 s later, 7.03 s. On the bench: 13.5-24.8 s; one covered '+ Jog up' for 15 s; save toasts covered Download data for 25+ s.",
+  "repro": "notify('INFO','a'); 3 s later notify('INFO','b'); 'a' stays ~7 s.",
+  "suspected_cause": "Software/Control/src/App.tsx:133-135 passes a new onDismiss closure each render; ui/Toast.tsx:15-19 has it in the timer effect deps; Toasts mounts only notifications.slice(-5).",
+  "behaviour_ids": [
+   "HIL-NOTIF-02",
+   "HIL-COMPAT-03"
+  ],
+  "reports": [
+   "HIL-SOAK: B: toast timers restart whenever any toast is added or removed, so toasts outlive their 4 s/8 s",
+   "HIL-EXTRAS-RUNS: Toast backlog never times out off-screen and keeps covering History buttons",
+   "HIL-GAPS-COMPAT: Toasts re-arm their 8 s dismissal on every new notification, so refusal toasts pile up over the Live controls"
+  ]
+ },
+ {
+  "id": "BUG-53",
+  "title": "A refused 'Enable motion' is silent",
+  "severity": "P3",
+  "component": "app",
+  "expected": "A NACKed Enable shows a toast, like a refused jog.",
+  "observed": "2/2: firmware NACK logged as motion-enable-rejected; no toast within 3 s. (Verdict was 'unclear'; source checked: confirmed.)",
+  "repro": "Latch a fault (or have one arrive within the 1 s poll window), click Enable motion.",
+  "suspected_cause": "Software/Control/src/ui/screens/Live.tsx:141 drops setMotionEnabled's boolean; store/useStore.ts:190-201 logOutcome only logs.",
+  "behaviour_ids": [
+   "HIL-FAULT-18"
+  ],
+  "reports": [
+   "HIL-FAULT-INJECT: A refused 'Enable motion' click is silent: no toast when the machine NACKs it"
+  ]
+ },
+ {
+  "id": "BUG-54",
+  "title": "A timed-out configuration write says 'Device rejected the configuration.'",
+  "severity": "P3",
+  "component": "app",
+  "expected": "A write the machine never answered says so.",
+  "observed": "P2 held in reset: 'Device rejected the configuration.' after ~2.2 s; the log says 'response timeout'.",
+  "repro": "Hold the P2 in reset; Settings > Write to device.",
+  "suspected_cause": "Software/Control/src/device/DeviceSession.worker.ts:1472-1497 writeAndAck returns false for NACK and timeout alike; ui/screens/Config.tsx:53.",
+  "behaviour_ids": [
+   "HIL-CFG-12"
+  ],
+  "reports": [
+   "HIL-CONFIG: A timed-out configuration write is reported as 'Device rejected the configuration.'"
+  ]
+ },
+ {
+  "id": "BUG-55",
+  "title": "Waveforms with zero cycles, frequency or amplitude are dropped silently",
+  "severity": "P3",
+  "component": "app",
+  "expected": "The editor or Run warns that the move does nothing.",
+  "observed": "No G123 in Preview, run completes with no motion, no warning; for A=0 the editor claims 10.0 s.",
+  "repro": "Run a waveform with cycles 0 (or frequency 0, or amplitude 0).",
+  "suspected_cause": "Software/Control/src/domain/testProfile.ts:158 skips the move; ui/screens/Create.tsx:196-247 flags only too-fast waves.",
+  "behaviour_ids": [
+   "HIL-TEST-26"
+  ],
+  "reports": [
+   "HIL-PROGRAMS: Waveforms with zero cycles, frequency or amplitude are dropped without a word"
+  ]
+ },
+ {
+  "id": "BUG-56",
+  "title": "Skew 0 runs silently as an even wave (0.5)",
+  "severity": "P3",
+  "component": "app",
+  "expected": "Skew 0 is refused at Run, like 1.0 and -0.2.",
+  "observed": "3/3: uploaded 'G123 A1 F0.5 C1 W0' with no S; CSV shows 1.000 s down / 1.000 s up. The editor shows an unset skew as 0.",
+  "repro": "Author a sine with Skew 0, Run, check the G-code.",
+  "suspected_cause": "Software/Control/src/domain/testProfile.ts:174 `|| 0.5`; ui/screens/Create.tsx:180 `?? 0`.",
+  "behaviour_ids": [
+   "HIL-TEST-15"
+  ],
+  "reports": [
+   "HIL-GAPS-RUNS: Skew 0 runs silently as an even wave (0.5)"
+  ]
+ },
+ {
+  "id": "BUG-57",
+  "title": "Stress-strain silently assumes a 1 mm gauge length when the run has none",
+  "severity": "P3",
+  "component": "app",
+  "expected": "The assumption is shown, or no strain is plotted.",
+  "observed": "3/3 when Run was pressed before the first sample: no gaugeLengthMm saved; the chart plots 300% strain for 3 mm with no note.",
+  "repro": "Press Run within ~2 s of connecting, then View the run.",
+  "suspected_cause": "Software/Control/src/ui/screens/TestRunViewer.tsx:59 `?? 1`; ui/components/TestRunner.tsx:166-177 snapshots the gauge from a 250 ms-mirrored latestSample.",
+  "behaviour_ids": [
+   "HIL-VIEW-05"
+  ],
+  "reports": [
+   "HIL-PROGRAMS: Stress\u2013strain silently assumes a 1 mm gauge length when the run has none"
+  ]
+ },
+ {
+  "id": "BUG-58",
+  "title": "The 'Expected (G-code)' overlay is flat for waveform runs",
+  "severity": "P3",
+  "component": "app",
+  "expected": "Waveform runs show the oscillation in Expected, or omit it.",
+  "observed": "A 2 mm sine is drawn flat (0.99 mm range) while Actual swings 4.03 mm. The linear drift (24-440 ms lead) is by design.",
+  "repro": "Run a sine A 2, 0.5 Hz, 3 cycles; download; View.",
+  "suspected_cause": "Software/Control/src/domain/analysis.ts:19-80 generateExpectedMotion has no G123 branch.",
+  "behaviour_ids": [
+   "HIL-VIEW-04"
+  ],
+  "reports": [
+   "HIL-UI-WORKFLOWS: Expected (G-code) overlay drifts ahead of the machine with every move, and is flat for G123 waveforms"
+  ]
+ },
+ {
+  "id": "BUG-59",
+  "title": "Motion-profile import is not validated: a malformed .mp crashes the screen",
+  "severity": "P3",
+  "component": "app",
+  "expected": "A malformed .mp is refused at import.",
+  "observed": "A set without moves: 'This screen hit an error' (items.length). '{}' imported on Test runs is saved and Preview G-code crashes (sets.forEach), again after reload.",
+  "repro": "Import an .mp of {} on Test runs, press Preview G-code.",
+  "suspected_cause": "Software/Control/src/ui/screens/Create.tsx:103-115 and ui/components/TestRunner.tsx:131-150 cast JSON without checking; domain/profileFiles.ts:64-84 parseMotionSetJson exists but is unused.",
+  "behaviour_ids": [
+   "HIL-PROF-13",
+   "HIL-TEST-24"
+  ],
+  "reports": [
+   "HIL-UI-WORKFLOWS: Importing an .mp whose set has no moves crashes the Motion profiles screen",
+   "HIL-UI-WORKFLOWS: Test runner saves an .mp of '{}' and Preview G-code then crashes Test runs"
+  ]
+ },
+ {
+  "id": "BUG-60",
+  "title": "Delete after re-saving a motion profile does nothing",
+  "severity": "P3",
+  "component": "app",
+  "expected": "Delete removes the selected profile.",
+  "observed": "After select, edit, Save (replace), Delete leaves the file and option, no message.",
+  "repro": "Select a saved profile, edit its description, Save, Delete.",
+  "suspected_cause": "Software/Control/src/ui/screens/Create.tsx:80-92 gives each save a new UUID while selectedMotionId keeps the old one; storage/DataStore.ts:408-418 matches nothing.",
+  "behaviour_ids": [
+   "HIL-PROF-12"
+  ],
+  "reports": [
+   "HIL-UI-WORKFLOWS: Delete after select, edit and re-save of a motion profile silently does nothing"
+  ]
+ },
+ {
+  "id": "BUG-61",
+  "title": "'+ Add set' reuses an existing set name",
+  "severity": "P3",
+  "component": "app",
+  "expected": "A new set gets an unused name.",
+  "observed": "[Set 1, Set 2], delete Set 1, add: ['Set 2','Set 2']; Save set asks to replace.",
+  "repro": "Add set, delete Set 1, Add set.",
+  "suspected_cause": "Software/Control/src/ui/screens/Create.tsx:382 names it `Set ${sets.length + 1}`.",
+  "behaviour_ids": [
+   "HIL-PROF-17"
+  ],
+  "reports": [
+   "HIL-UI-WORKFLOWS: '+ Add set' reuses an existing set name after a set is deleted"
+  ]
+ },
+ {
+  "id": "BUG-62",
+  "title": "Export CSV with the data file missing does nothing and says nothing",
+  "severity": "P3",
+  "component": "app",
+  "expected": "An error, or an offer to download again.",
+  "observed": "No download, toast or message; Download data not offered.",
+  "repro": "Download a run, delete testRuns/<name>.csv, press Export CSV.",
+  "suspected_cause": "Software/Control/src/ui/screens/Runs.tsx:69-73 has no else branch.",
+  "behaviour_ids": [
+   "HIL-HIST-04"
+  ],
+  "reports": [
+   "HIL-UI-WORKFLOWS: Export CSV with the run's data file missing does nothing and says nothing"
+  ]
+ },
+ {
+  "id": "BUG-63",
+  "title": "After a storage error, the bug-report review lists the exception name as a data folder",
+  "severity": "P3",
+  "component": "app",
+  "expected": "Only real data folder names are listed.",
+  "observed": "'Data folder names: mad-e2e, QuotaExceededError'.",
+  "repro": "Make a data-folder write fail, then About > Review report.",
+  "suspected_cause": "Software/Control/src/storage/DataStore.ts:98-102 logs err.name under 'name'; diagnostics/report.ts:99-106 collects every data.name.",
+  "behaviour_ids": [
+   "HIL-DIAG-05"
+  ],
+  "reports": [
+   "HIL-UI-WORKFLOWS: After a storage failure the bug-report review lists the exception name as a data folder name"
+  ]
+ },
+ {
+  "id": "BUG-64",
+  "title": "Run names longer than 6 characters can never be downloaded",
+  "severity": "P3",
+  "component": "app",
+  "expected": "A run downloads its own data whatever its name length.",
+  "observed": "Run 1000000 was recorded as 100000.bin (overwriting run 100000); Download failed 'Test data not ready' after 80 NACK retries.",
+  "repro": "Set the test counter to 999999, run a test, Download data.",
+  "suspected_cause": "Software/Control/src/device/DeviceSession.worker.ts:817, :849 cut the id to 6 chars; :947 sends the full name; storage/DataStore.ts:273 never caps it.",
+  "behaviour_ids": [
+   "HIL-REC-12"
+  ],
+  "reports": [
+   "HIL-RECORDING: A test name longer than 6 characters is recorded under its 6-character prefix but downloaded by its full name, so Download data always fails"
+  ]
+ },
+ {
+  "id": "BUG-65",
+  "title": "Machine Setpoint tooltip says 'Commanded machine position.' but shows the move's end target",
+  "severity": "P3",
+  "component": "app",
+  "expected": "The tooltip describes the value shown.",
+  "observed": "Mid 10 mm jog: readout -21.417 mm (end target) while commanded was -14.466 mm.",
+  "repro": "Jog 10 mm at 5 mm/s, hover Machine Setpoint.",
+  "suspected_cause": "Software/Control/src/ui/screens/Live.tsx:26 READOUT_HINTS['Machine Setpoint'].",
+  "behaviour_ids": [
+   "HIL-LIVE-09"
+  ],
+  "reports": [
+   "HIL-JOG-EDGES: The Machine Setpoint tooltip says 'Commanded machine position.' but the readout shows where the move ends"
+  ]
+ },
+ {
+  "id": "BUG-66",
+  "title": "App log names a NACK of READ_DEVICE_INFO as 'nack WRITE_SAMPLE_PROFILE(5)'",
+  "severity": "P3",
+  "component": "app",
+  "expected": "The log names the refused command.",
+  "observed": "Connecting to v0.14 logs 'tx READ_DEVICE_INFO(5)' then 'nack WRITE_SAMPLE_PROFILE(5)'.",
+  "repro": "Connect to v0.14, read __madLog.",
+  "suspected_cause": "Software/Control/src/device/DeviceSession.worker.ts:1189-1193 uses commandName(command, 'write') for every ack/nack.",
+  "behaviour_ids": [],
+  "reports": [
+   "HIL-FLASH: App log names a NACK of READ_DEVICE_INFO as 'nack WRITE_SAMPLE_PROFILE(5)'"
+  ]
+ },
+ {
+  "id": "BUG-67",
+  "title": "Machine-configuration guide omits that changes need a reboot, and is missing Restricted Velocity",
+  "severity": "P3",
+  "component": "docs",
+  "expected": "The guide says profile changes apply after a power-cycle and lists every field Settings shows.",
+  "observed": "Reboot is mentioned only for Drive enable; Velocity Max behaves the same. Restricted Velocity is missing (old Force Gauge rows already fixed on main by #347).",
+  "repro": "Compare the guide with Settings > Machine configuration.",
+  "suspected_cause": "docs/user-guide/machine-configuration.md (Fields table, 'Reading & writing').",
+  "behaviour_ids": [
+   "HIL-CFG-06",
+   "HIL-CFG-13"
+  ],
+  "reports": [
+   "HIL-CONFIG: The machine-configuration guide does not say profile changes need a reboot, and lists fields the screen no longer has"
+  ]
+ },
+ {
+  "id": "BUG-68",
+  "title": "Docs promise a live chart pre-filled with recent readings on connect",
+  "severity": "P3",
+  "component": "docs",
+  "expected": "Docs say history builds up from the moment of connecting.",
+  "observed": "At connect the chart held 0 samples; the PWA recreates the worker and ring on every connect.",
+  "repro": "Connect on Live and count live samples.",
+  "suspected_cause": "docs/user-guide/live-monitoring.md:51-52.",
+  "behaviour_ids": [
+   "HIL-LIVE-10"
+  ],
+  "reports": [
+   "HIL-LINK: Docs promise a live chart pre-filled with the machine's recent readings on connect; the code can only replay the new connection's own first samples"
+  ]
+ },
+ {
+  "id": "BUG-69",
+  "title": "Protocol note says an empty test_move opens the G-code channel; the firmware NACKs it",
+  "severity": "P3",
+  "component": "docs",
+  "expected": "Schema note matches the firmware (a non-multiple-of-8 payload, the ASCII id, opens; empty is NACKed).",
+  "observed": "[55 01 04 00 00 00] gets NACK [55 00 04] (2/2).",
+  "repro": "Send the raw frame 55 01 04 00 00 00.",
+  "suspected_cause": "Protocol/MaDProtocol.yaml:548-549 and docs/dev/protocol-messages.md:29.",
+  "behaviour_ids": [
+   "HIL-PROTO-06"
+  ],
+  "reports": [
+   "HIL-PROTOCOL: MaDProtocol.yaml says an empty test_move opens the gcode channel; the firmware NACKs it"
+  ]
+ },
+ {
+  "id": "BUG-70",
+  "title": "User guide documents a 'Download diagnostics' button that no longer exists",
+  "severity": "P3",
+  "component": "docs",
+  "expected": "Docs describe About > Report a bug > Review report.",
+  "observed": "No such button; the bundle is saved via Review report > Download and open issue.",
+  "repro": "Read the guide section and search About/Settings.",
+  "suspected_cause": "docs/user-guide/firmware-and-diagnostics.md:127-132; Software/Control/docs/HARDENING.md:88.",
+  "behaviour_ids": [
+   "HIL-DIAG-05"
+  ],
+  "reports": [
+   "HIL-UI-WORKFLOWS: User guide documents a 'Download diagnostics' button that does not exist"
+  ]
+ },
+ {
+  "id": "BUG-71",
+  "title": "User guide documents the wrong CSV columns and not their frame",
+  "severity": "P3",
+  "component": "docs",
+  "expected": "Docs show time_us,force_mN,position_nm,setpoint_nm, relative to Zero length / Zero force.",
+  "observed": "Docs show position_um/setpoint_um and say nothing about the sample frame; Export CSV is described as N/mm but stays mN/nm.",
+  "repro": "Compare a downloaded CSV with the guide.",
+  "suspected_cause": "docs/user-guide/file-formats.md:88-107; docs/user-guide/test-history-and-analysis.md:53-54.",
+  "behaviour_ids": [
+   "HIL-REC-15"
+  ],
+  "reports": [
+   "HIL-EXTRAS-RUNS: User guide documents the wrong CSV columns and not their frame"
+  ]
+ },
+ {
+  "id": "BUG-72",
+  "title": "Motor calibration can show a negative drive lag",
+  "severity": "P3",
+  "component": "app",
+  "expected": "A drive lag inside the encoder resolution reads as about 0 ms.",
+  "observed": "\"drive lag -0.2 ms\" on the bench (5 mm at 1 mm/s, 2400 counts/mm). The suggested gains ignore it (only a positive lag caps Kp), so only the display is wrong.",
+  "repro": "Settings, Motor calibration, Run calibration with the defaults on a well-coupled drive and encoder.",
+  "suspected_cause": "Software/Control/src/domain/motionBenchmark.ts:176-195 estimateLagSeconds returns the median gap, which can be just below 0 at the resolution floor; MotorCalibrationPanel.tsx:319 prints it as is.",
+  "behaviour_ids": [
+   "HIL-CAL-01"
+  ],
+  "reports": [
+   "HIL-GAPS-DATA-CAL: drive lag -0.2 ms"
+  ]
+ },
+ {
+  "id": "BUG-73",
+  "title": "An upload batch NACKed SD_QUEUE_FULL is partly kept, and the resend runs those moves twice",
+  "severity": "P1",
+  "component": "protocol",
+  "expected": "A batch the firmware NACKs leaves nothing behind (or the app resends only what was not kept): every move of the program runs once, in order.",
+  "observed": "With no injected fault, a 4000-move upload got WRITE_TEST_MOVE NACK SD_QUEUE_FULL; the worker resent the whole batch and the recording's setpoint stepped back (0.0179 mm on the way to target #32, 0.31 -> 0.32 mm): the moves before the full queue ran twice. Also on 300-move uploads (stepped back 0.077-0.084 mm before target #63).",
+  "repro": "Control: run a motion profile of 4000 short linear moves (0.01 mm steps up and back); download the recording and check the setpoint passes each target once, in order.",
+  "suspected_cause": "Firmware/MaDCore/src/APP/app_messageSlave.c:295-309 pushes a batch move by move and returns NACK SD_QUEUE_FULL at the first that does not fit, keeping those before it; Software/Control/src/device/DeviceSession.worker.ts uploadWithRetry (:1533) resends the whole batch.",
+  "behaviour_ids": [
+   "HIL-TEST-21"
+  ],
+  "reports": [
+   "HIL-PROGRAMS-LONG: a batch NACKed SD_QUEUE_FULL was partly kept and the resend duplicated its first moves (distinct from BUG-15's lost ACK)"
+  ]
+ },
+ {
+  "id": "BUG-74",
+  "title": "Motion calibration unlocks on the Write's ACK, before the machine runs the new steps/mm",
+  "severity": "P2",
+  "component": "app",
+  "expected": "'Run motion calibration' stays locked until the machine has restarted on the new values and the check has passed again.",
+  "observed": "Write Encoder 2401: the motion button was enabled 9 ms after the ACK while the firmware still ran the 2400 it booted with.",
+  "repro": "Settings: pass 'Run check', change Encoder (step/mm), Write, do not reboot; the motion calibration button is enabled.",
+  "suspected_cause": "Software/Control/src/store/useStore.ts:777 replaces the app's config on the ACK (the panel's `saved`); MotorCalibrationPanel.tsx:144 never clears `passed`, so trackingMayRun(passed, saved) holds.",
+  "behaviour_ids": [
+   "HIL-CAL-12"
+  ],
+  "reports": [
+   "HIL-MAIN-CAL-LOCK"
+  ]
+ },
+ {
+  "id": "BUG-75",
+  "title": "Motion calibration's room warning halves the travel: it says 0.5 mm either side, the program goes 1 mm",
+  "severity": "P3",
+  "component": "app",
+  "expected": "The warning names the furthest the program goes from the start (1 mm for a short sweep).",
+  "observed": "'up to 0.5 mm either side'; the program went -0.518..1.002 mm from the start (Position Max 10).",
+  "repro": "Settings, Motor calibration with Position Max 10; read the 'before running' warning, run it and record the travel.",
+  "suspected_cause": "Software/Control/src/domain/motionBenchmark.ts:109 travelMm = max(L, 1) is the whole travel one way; MotorCalibrationPanel.tsx:272 prints travelMm / 2.",
+  "behaviour_ids": [
+   "HIL-CAL-15"
+  ],
+  "reports": [
+   "HIL-MAIN-CAL-ROOM"
+  ]
+ },
+ {
+  "id": "BUG-76",
+  "title": "A motion calibration stopped mid-sweep is judged 'pass'",
+  "severity": "P2",
+  "component": "app",
+  "expected": "A run stopped (STOP or Disable) before the sweep finished is 'Not judged'.",
+  "observed": "STOP at move 11 and Disable at move 11 each gave 'pass The carriage kept up with Acceleration Max (200 mm/s\u00b2) at every speed up to 30 mm/s.' from 10 measured moves.",
+  "repro": "Settings, Run motion calibration, press STOP (or Disable motion) at move 11; read the verdict.",
+  "suspected_cause": "Software/Control/src/domain/motionBenchmark.ts:287-310 assessAcceleration counts a sweep share as judged with one measured move, so steps.length reaches SWEEP_SHARES.length before the sweep's moves are all in.",
+  "behaviour_ids": [
+   "HIL-CAL-16"
+  ],
+  "reports": [
+   "HIL-MAIN-CAL-SWEEP"
+  ]
+ },
+ {
+  "id": "BUG-77",
+  "title": "Force zero read after a Write without a reboot is computed from the unsaved zero (about 2Z)",
+  "severity": "P2",
+  "component": "app",
+  "expected": "The read is refused until the machine restarts, or computed from the zero the firmware runs.",
+  "observed": "Second read offered 0.114255 mV/V as 'steady' (the firmware still used zero 0; the right value was about 0.057122 \u00b1 0.000645 mV/V): ratio 2.000.",
+  "repro": "Settings: read and Write a force zero, do not reboot, read the zero again.",
+  "suspected_cause": "Software/Control/src/ui/components/ForceZeroPanel.tsx:26-38 computes from the app's config, which Config.tsx:94-98 / useStore.ts:777 replaced on the Write's ACK, while the firmware keeps the zero it booted with.",
+  "behaviour_ids": [
+   "HIL-CAL-19"
+  ],
+  "reports": [
+   "HIL-MAIN-LOADCELL-ZERO"
+  ]
+ },
+ {
+  "id": "BUG-78",
+  "title": "A refused reboot (NACK BUSY) is reported as 'could not reconnect'",
+  "severity": "P3",
+  "component": "app",
+  "expected": "The Reboot needed prompt says the machine refused the reboot (a test is running), and the app stays connected.",
+  "observed": "'The app could not reconnect after the reboot. Reconnect from the Connect page, or power-cycle the machine.' while the app stayed connected and Responding.",
+  "repro": "Start a test, open the Reboot needed prompt (a config Write), and get Reboot now pressed while the machine answers NACK BUSY.",
+  "suspected_cause": "Software/Control/src/store/useStore.ts:787-801 rebootMachine returns false both for a NACK (before any disconnect) and for a failed reconnect; RebootPrompt.tsx sets `failed` for any false and shows the reconnect text.",
+  "behaviour_ids": [
+   "HIL-CTRL-18"
+  ],
+  "reports": [
+   "HIL-MAIN-CONTROL-REBOOT"
+  ]
+ },
+ {
+  "id": "BUG-79",
+  "title": "A link lost mid-test never shows 'Disconnected during <name>\u2026': Control unmounts the runner while disconnected",
+  "severity": "P2",
+  "component": "app",
+  "expected": "With a test running and the link dropped, the runner says 'Disconnected during <name>; the test continues on the machine. Reconnect to monitor.'",
+  "observed": "Control shows only 'Connect a device to see live data.' while disconnected, so TestRunner and its message are gone; nothing on screen says a test is still running on the machine. After Reconnect the run is followed again and its recording downloads (HIL-GAPS-CONNECT-RUNS, run 000191).",
+  "repro": "Start a 40 mm at 2 mm/s test on Control, drop the link 5 s in (bridge close), and look at Control before pressing Reconnect.",
+  "suspected_cause": "Software/Control/src/ui/screens/Control.tsx:115-119 returns the 'Connect a device to see live data.' panel when !connected, so the 'running' + !connected branch of followedRunMessage (src/domain/runTracking.ts:126-129) is dead copy in the app.",
+  "behaviour_ids": [
+   "HIL-LINK-02"
+  ],
+  "reports": [
+   "HIL-GAPS-CONNECT-RUNS"
+  ]
+ }
+]

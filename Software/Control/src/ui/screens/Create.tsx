@@ -1,21 +1,25 @@
 import { useEffect, useState } from 'react';
 import {
-  EMPTY_SAMPLE_PROFILE,
   MotionProfile,
   MotionProfileEntry,
   Move,
   NotificationType,
   Set as MotionSet,
-  TestProfile,
   WaveformFn,
   replaceSetAt,
+  motionProfileEntryToSave,
+  moveProblems,
+  nextSetName,
+  motionProfileProblems,
+  parseMotionProfile,
+  parseMotionProfileJson,
   chirpCycles,
   planSigmoid,
   sinePeakVelocity,
   sinePeakAcceleration,
 } from '@/domain';
 import { dataStore } from '@/storage/DataStore';
-import { legacyProfileProblem } from '@/domain/legacyProfile';
+import { saveAskingBeforeReplace } from '@/ui/saveAskingBeforeReplace';
 import { useStore } from '@/store/useStore';
 import SortableList, { reorder } from '@/ui/components/SortableList';
 import Modal from '@/ui/components/Modal';
@@ -24,10 +28,11 @@ import NumberField from '@/ui/components/NumberField';
 import { useSavedFlash, useUnsavedWork } from '@/ui/useUnsavedWork';
 
 /* The G-code generator/preview only reads sets; sample limits are applied at
- * run time by the Test Runner (sample profiles live on the Samples page). */
+ * run time by the Test Runner (sample profiles live on the Samples page). A new
+ * move starts as one that can run: a linear move needs a speed. */
 const newMove = (): Move => ({
   moveType: 'linear',
-  moveParameters: { position: 0, velocity: 0, time: 0 },
+  moveParameters: { position: 0, velocity: 5, time: 0 },
 });
 
 /** What counts as the editor's content, for telling saved from unsaved. */
@@ -94,27 +99,28 @@ export default function Create() {
       say('Enter a motion profile name before saving.', 'error');
       return;
     }
-    const entry: MotionProfileEntry = {
-      id: crypto.randomUUID(),
-      name: motionProfile.name,
-      description: motionProfile.description,
-      createdAt: new Date().toISOString(),
-      profile: { ...motionProfile, sets },
-    };
+    const entry = motionProfileEntryToSave(
+      { ...motionProfile, sets },
+      savedMotions,
+      crypto.randomUUID(),
+      new Date().toISOString(),
+    );
     try {
-      const ok = await dataStore.saveMotionProfile(entry, false);
-      if (!ok && !window.confirm(`A motion profile "${motionProfile.name}" exists. Replace it?`)) return;
-      if (!ok) await dataStore.saveMotionProfile(entry, true);
+      const saved = await saveAskingBeforeReplace(`motion profile "${motionProfile.name}"`, (overwrite) =>
+        dataStore.saveMotionProfile(entry, overwrite),
+      );
+      if (!saved) return;
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err);
       say(`Not saved: ${why}`, 'error');
-      notify(NotificationType.ERROR, `Motion profile "${motionProfile.name}" was not saved: ${why}`);
+      notify(NotificationType.ERROR, `The motion profile was not saved: ${why}`);
       return;
     }
     setSavedSnapshot(profileFingerprint(motionProfile, sets));
+    setSelectedMotionId(entry.id);
     flashSaved();
     say(`Saved "${motionProfile.name}" at ${new Date().toLocaleTimeString()}.`, 'ok');
-    notify(NotificationType.SUCCESS, `Motion profile "${motionProfile.name}" saved.`);
+    notify(NotificationType.SUCCESS, 'Motion profile saved.');
     await loadSaved();
   };
 
@@ -125,17 +131,19 @@ export default function Create() {
   const loadMotionProfile = (id: string) => {
     if (!discardOk()) return;
     const entry = savedMotions.find((p) => p.id === id);
-    const legacy = entry ? legacyProfileProblem(entry.profile) : null;
-    if (legacy) {
-      say(`Motion profile not opened: ${legacy}`, 'error');
+    let profile: MotionProfile | null = null;
+    try {
+      profile = entry ? parseMotionProfile(entry.profile) : null;
+    } catch (err) {
+      say(`Motion profile not opened: ${err instanceof Error ? err.message : String(err)}`, 'error');
       return;
     }
     setSelectedMotionId(id);
-    if (entry) {
-      const loadedSets = entry.profile.sets.length > 0 ? entry.profile.sets : [newSet('Set 1')];
-      setMotionProfile(entry.profile);
+    if (profile) {
+      const loadedSets = profile.sets.length > 0 ? profile.sets : [newSet('Set 1')];
+      setMotionProfile(profile);
       setSets(loadedSets);
-      setSavedSnapshot(profileFingerprint(entry.profile, loadedSets));
+      setSavedSnapshot(profileFingerprint(profile, loadedSets));
       setMessage(null);
     }
   };
@@ -146,18 +154,12 @@ export default function Create() {
     if (!file) return;
     if (!discardOk()) return;
     try {
-      const raw: unknown = JSON.parse(await file.text());
-      const legacy = legacyProfileProblem(raw);
-      if (legacy) {
-        say(`Motion profile not imported: ${legacy}`, 'error');
-        return;
-      }
-      const parsed = raw as MotionProfile;
+      const parsed = parseMotionProfileJson(await file.text());
       setMotionProfile(parsed);
       setSets(parsed.sets.length > 0 ? parsed.sets : [newSet('Set 1')]);
       say('Motion profile imported (not yet saved).');
-    } catch {
-      say('Failed to import motion profile.', 'error');
+    } catch (err) {
+      say(`Motion profile not imported: ${err instanceof Error ? err.message : String(err)}`, 'error');
     }
   };
 
@@ -222,9 +224,8 @@ export default function Create() {
       say('Enter a set name before saving.', 'error');
       return;
     }
-    const ok = await dataStore.saveSet(set, false);
-    if (!ok && !window.confirm(`A set "${set.name}" exists. Replace it?`)) return;
-    if (!ok) await dataStore.saveSet(set, true);
+    const saved = await saveAskingBeforeReplace(`set "${set.name}"`, (overwrite) => dataStore.saveSet(set, overwrite));
+    if (!saved) return;
     say(`Set "${set.name}" saved.`, 'ok');
   };
 
@@ -323,7 +324,14 @@ export default function Create() {
     );
   };
 
-  const testProfile: TestProfile = { ...motionProfile, sets, sampleProfile: EMPTY_SAMPLE_PROFILE };
+  const editedProfile: MotionProfile = { ...motionProfile, sets };
+  // Problems are marked where they are: on a move, on a set, or (the profile's
+  // own, such as having no sets) beside Preview. Saving is allowed; running is
+  // not. The editor is not tied to a run, so it previews from zero length; New
+  // test previews from where the sample is.
+  const problems = motionProfileProblems(editedProfile);
+  const setProblems = (si: number) => problems.filter((p) => p.set === si && p.move === null);
+  const profileProblems = problems.filter((p) => p.set === null);
 
   return (
     <div>
@@ -407,6 +415,11 @@ export default function Create() {
                         <option value="math">Waveform</option>
                       </select>
                       {moveParamInputs(move, si, mi)}
+                      {moveProblems(move).map((what) => (
+                        <span key={what} className="fault" style={{ alignSelf: 'flex-end' }} data-testid="move-problem">
+                          {what}
+                        </span>
+                      ))}
                       <button
                         className="danger"
                         style={{ marginLeft: 'auto' }}
@@ -417,6 +430,12 @@ export default function Create() {
                     </div>
                   )}
                 />
+
+                {setProblems(si).map((p) => (
+                  <p key={p.message} className="fault" data-testid="set-problem">
+                    {p.message}
+                  </p>
+                ))}
 
                 <div className="row" style={{ marginTop: 8 }}>
                   <button onClick={() => updateSet(si, { moves: [...set.moves, newMove()] })}>+ Add move</button>
@@ -429,7 +448,7 @@ export default function Create() {
         </div>
 
         <div className="row" style={{ marginTop: 12 }}>
-          <button onClick={() => updateSets([...sets, newSet(`Set ${sets.length + 1}`)])}>+ Add set</button>
+          <button onClick={() => updateSets([...sets, newSet(nextSetName(sets))])}>+ Add set</button>
         </div>
 
         <div className="row" style={{ marginTop: 16 }}>
@@ -472,6 +491,11 @@ export default function Create() {
           </label>
           <button onClick={() => setPreviewOpen(true)}>Preview G-code</button>
         </div>
+        {profileProblems.map((p) => (
+          <p key={p.message} className="fault" data-testid="profile-problem">
+            {p.message}
+          </p>
+        ))}
         {message && (
           <p className={message.tone === 'ok' ? 'save-ok' : message.tone === 'error' ? 'run-error' : 'muted'} data-testid="create-message">
             {message.text}
@@ -480,7 +504,7 @@ export default function Create() {
       </div>
 
       <Modal open={previewOpen} title="Generated G-code & Motion" onClose={() => setPreviewOpen(false)}>
-        <GcodePreview profile={testProfile} />
+        <GcodePreview profile={editedProfile} startExtensionMm={0} />
       </Modal>
 
       <Modal open={loadSetTarget !== null} title="Load set" onClose={() => setLoadSetTarget(null)}>

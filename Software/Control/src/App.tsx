@@ -14,7 +14,7 @@ import Modal from './ui/components/Modal';
 import CapabilityGate from './ui/CapabilityGate';
 import DataFolderGate from './ui/DataFolderGate';
 import ErrorBoundary from './ui/ErrorBoundary';
-import Toast from './ui/Toast';
+import { Toasts } from './ui/Toast';
 import FirmwareCompatBanner from './ui/components/FirmwareCompatBanner';
 import { useStore } from './store/useStore';
 import { NotificationType } from './domain';
@@ -121,22 +121,11 @@ function StatusBar() {
           title="Disable all machine motion immediately. Software control stop — not a safety-rated hardware E-stop."
           aria-label="Emergency stop: disable all motion"
           data-testid="estop"
+          data-above-dialogs
         >
           ⏹ STOP
         </button>
       )}
-    </div>
-  );
-}
-
-function Toasts() {
-  const notifications = useStore((s) => s.notifications);
-  const dismiss = useStore((s) => s.dismissNotification);
-  return (
-    <div className="toasts">
-      {notifications.slice(-5).map((n) => (
-        <Toast key={n.id} n={n} onDismiss={() => dismiss(n.id)} />
-      ))}
     </div>
   );
 }
@@ -268,6 +257,34 @@ function Shell() {
   );
 }
 
+/** Every screen, inside the shell (sidebar, status bar, STOP). */
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<Shell />}>
+        <Route index element={<Navigate to="/connect" replace />} />
+        <Route path="/connect" element={<Connect />} />
+        <Route path="/control" element={<Control />} />
+        {/* Old addresses of moved screens redirect, for deep links and
+            bookmarks: Live is now Control, and the machine configuration
+            lives within Settings. */}
+        <Route path="/live" element={<Navigate to="/control" replace />} />
+        <Route path="/config" element={<Navigate to="/settings" replace />} />
+        <Route path="/profiles" element={<Profiles />} />
+        <Route path="/create" element={<Create />} />
+        <Route path="/runs" element={<Runs />} />
+        <Route path="/view/:testName" element={<TestRunViewer />} />
+        <Route path="/firmware" element={<Firmware />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/settings" element={<Settings />} />
+        {/* A stale or mistyped link lands on Connect, inside the shell, so
+            the sidebar and STOP stay on screen. */}
+        <Route path="*" element={<Navigate to="/connect" replace />} />
+      </Route>
+    </Routes>
+  );
+}
+
 export default function App() {
   const init = useStore((s) => s.init);
   useGlobalErrorHandlers();
@@ -280,23 +297,7 @@ export default function App() {
       <CapabilityGate>
         <DataFolderGate>
         <HashRouter>
-        <Routes>
-          <Route element={<Shell />}>
-            <Route index element={<Navigate to="/connect" replace />} />
-            <Route path="/connect" element={<Connect />} />
-            <Route path="/control" element={<Control />} />
-            {/* Machine configuration now lives within Settings; keep the old
-                path as a redirect for deep links / bookmarks. */}
-            <Route path="/config" element={<Navigate to="/settings" replace />} />
-            <Route path="/profiles" element={<Profiles />} />
-            <Route path="/create" element={<Create />} />
-            <Route path="/runs" element={<Runs />} />
-            <Route path="/view/:testName" element={<TestRunViewer />} />
-            <Route path="/firmware" element={<Firmware />} />
-            <Route path="/about" element={<About />} />
-            <Route path="/settings" element={<Settings />} />
-          </Route>
-        </Routes>
+          <AppRoutes />
         </HashRouter>
         </DataFolderGate>
       </CapabilityGate>

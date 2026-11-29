@@ -7,10 +7,18 @@ import {
   generateExpectedMotion,
   interpolateExpected,
   computeStressStrain,
+  setOffFromRecord,
+  usableGaugeLength,
 } from '@/domain';
 import { dataStore } from '@/storage/DataStore';
+import { useStore } from '@/store/useStore';
 import StaticLineChart from '@/ui/components/StaticLineChart';
 import StaticScatterChart from '@/ui/components/StaticScatterChart';
+
+/** Whether a run recorded a gauge length at all (zero or less cannot scale strain). */
+function gaugeRecorded(gaugeLengthMm: number | undefined): gaugeLengthMm is number {
+  return gaugeLengthMm !== undefined && Number.isFinite(gaugeLengthMm);
+}
 
 export default function TestRunViewer() {
   const { testName } = useParams<{ testName: string }>();
@@ -19,6 +27,11 @@ export default function TestRunViewer() {
   const [points, setPoints] = useState<TestDataPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // The machine's acceleration and encoder scale: the Expected curve ramps and
+  // sets off as the machine did. Without a connection it is the ideal path.
+  const machine = useStore((s) => s.bootConfig ?? s.config);
+  const accelMmPerS2 = machine?.['Acceleration Max (mm/s^2)'];
+  const encoderStepsPerMM = machine?.['Encoder (step/mm)'];
 
   useEffect(() => {
     if (!testName) return;
@@ -51,12 +64,16 @@ export default function TestRunViewer() {
   const expected = useMemo(() => {
     if (!run?.gcode?.length || points.length === 0) return null;
     const initial = points[0].positionMm ?? points[0].setpointMm ?? 0;
-    return interpolateExpected(generateExpectedMotion(run.gcode, initial), times);
-  }, [run?.gcode, points, times]);
+    const setOffAt =
+      encoderStepsPerMM !== undefined && encoderStepsPerMM > 0
+        ? setOffFromRecord(points, encoderStepsPerMM)
+        : undefined;
+    return interpolateExpected(generateExpectedMotion(run.gcode, initial, { accelMmPerS2, setOffAt }), times);
+  }, [run?.gcode, points, times, accelMmPerS2, encoderStepsPerMM]);
 
   const stressStrain = useMemo(() => {
     if (!run?.sampleProfile || points.length === 0) return null;
-    return computeStressStrain(points, run.sampleProfile, run.gaugeLengthMm ?? 1);
+    return computeStressStrain(points, run.sampleProfile, run.gaugeLengthMm);
   }, [run?.sampleProfile, run?.gaugeLengthMm, points]);
 
   if (loading) {
@@ -112,9 +129,12 @@ export default function TestRunViewer() {
                 <tr><td>Completed</td><td className="muted">{new Date(run.completedAt).toLocaleString()}</td></tr>
               )}
               <tr><td>Data points</td><td>{points.length}</td></tr>
-              {run.gaugeLengthMm !== undefined && Number.isFinite(run.gaugeLengthMm) && (
-                <tr><td>Gauge length</td><td>{run.gaugeLengthMm.toFixed(3)} mm</td></tr>
-              )}
+              <tr>
+                <td>Gauge length</td>
+                <td data-testid="run-gauge-length">
+                  {gaugeRecorded(run.gaugeLengthMm) ? `${run.gaugeLengthMm.toFixed(3)} mm` : 'Not recorded'}
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -169,7 +189,13 @@ export default function TestRunViewer() {
                 }
               />
             ) : (
-              <p className="muted">No valid stress–strain data (needs sample width × thickness).</p>
+              <p className="muted" data-testid="stress-strain-missing">
+                {usableGaugeLength(run.gaugeLengthMm)
+                  ? 'No valid stress–strain data (needs sample width × thickness).'
+                  : gaugeRecorded(run.gaugeLengthMm)
+                    ? 'No strain: this run\'s gauge length is not above zero.'
+                    : 'No strain: this run recorded no gauge length.'}
+              </p>
             )}
           </div>
         </>

@@ -39,7 +39,8 @@ export function assertArrivedAtUm(
   series: MotionSeries,
   targetUm: number,
   label: string,
-  opts?: { log?: (line: string) => void },
+  /** windowUm: the servo's In-Position Window as a length (default: 8 counts at 8192/mm). */
+  opts?: { log?: (line: string) => void; windowUm?: number },
 ): void;
 
 export function assertFollowsLinearUm(
@@ -49,6 +50,7 @@ export function assertFollowsLinearUm(
     distanceMm?: number;
     targetMm?: number;
     accelMmS2?: number;
+    windowUm?: number;
     label: string;
     log?: (line: string) => void;
   },
