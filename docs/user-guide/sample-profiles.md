@@ -53,7 +53,8 @@ into **strain** — that's what produces the stress–strain curve in the
   kept. Names that differ only in spaces or punctuation, such as `AL 1` and
   `AL_1`, are separate profiles.
 - The list of saved profiles lets you **load** a profile back into the editor or
-  **delete** it.
+  **delete** it. Delete asks first, since it cannot be undone; runs that used
+  the profile keep their own copy of it.
 - **Import `.sp`** loads a profile from a JSON `.sp` file (interchangeable with
   saved profiles). See the [file formats reference](file-formats.md).
 - There is nothing to send to the machine from here: when you start a test,

@@ -147,7 +147,7 @@ runs against the live SIL emulator with no page errors and the listed assertions
 ### F. Sample + motion profiles / Create (§6, §7, §8)
 - F1. Choose OPFS data folder (Settings).
 - F2. Create + save a **sample profile**; it appears in the load dropdown; reload page →
-  still listed; delete removes it.
+  still listed; delete asks for confirmation, then removes it.
 - F3. Import a `.sp` file → fields populate. *Unit-locked by `parseSampleProfileJson`.*
 - F4. Build a **motion profile**: add set, add moves, drag-reorder, Save; load restores it.
 - F5. Save/Load an individual **Set**. *Unit-locked by `parseMotionSetJson` / `replaceSetAt` / DataStore `saveSet`.*
