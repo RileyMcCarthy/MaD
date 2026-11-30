@@ -1,0 +1,90 @@
+name: Gantry prints
+
+# Every printed part of the frame as STL and STEP, and Bambu Studio projects (one for the whole kit, one per
+# released batch), built from Hardware/Gantry by tools/release.py and uploaded as one artifact. A frame-v* tag
+# publishes the same files as the frame's GitHub Release.
+
+on:
+  push:
+    branches: [main]
+    tags: ['frame-v*']
+    paths:
+      - 'Hardware/Gantry/**'
+      - '.github/workflows/gantry-prints.yml'
+  pull_request:
+    paths:
+      - 'Hardware/Gantry/**'
+      - '.github/workflows/gantry-prints.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # Bambu Studio's command line arranges, slices and saves the projects. Pinned, so a new release cannot change the
+  # files under a commit; bump it here.
+  BAMBU_STUDIO_TAG: v02.09.02.62
+  BAMBU_STUDIO_APPIMAGE: BambuStudio_ubu24-v02.09.02.62-20261124164959.AppImage
+
+jobs:
+  prints:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: Hardware/Gantry
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: Hardware/Gantry/requirements.txt
+
+      - name: Install the CAD model's dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install Bambu Studio (AppImage, extracted: no FUSE on the runner)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1 libegl1 libglu1-mesa libgtk-3-0t64 libwebkit2gtk-4.1-0 \
+            libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 libsecret-1-0
+          cd "$RUNNER_TEMP"
+          gh release download "$BAMBU_STUDIO_TAG" -R bambulab/BambuStudio -p "$BAMBU_STUDIO_APPIMAGE"
+          chmod +x "$BAMBU_STUDIO_APPIMAGE"
+          ./"$BAMBU_STUDIO_APPIMAGE" --appimage-extract > /dev/null
+          echo "BAMBU_STUDIO=$RUNNER_TEMP/squashfs-root/AppRun" >> "$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      # Bambu Studio draws each plate's thumbnail with OpenGL, so it runs on a virtual display.
+      - name: Build the print files
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" python tools/release.py --out "$RUNNER_TEMP/dist"
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gantry-prints
+          path: ${{ runner.temp }}/dist
+          if-no-files-found: error
+
+      - name: Zip the print files for the release
+        if: startsWith(github.ref, 'refs/tags/frame-v')
+        working-directory: ${{ runner.temp }}/dist
+        run: |
+          zip -qr ../frame-parts-stl.zip parts -i '*.stl'
+          zip -qr ../frame-parts-step.zip parts -i '*.step'
+
+      - name: Publish the frame release
+        if: startsWith(github.ref, 'refs/tags/frame-v')
+        uses: softprops/action-gh-release@v3
+        with:
+          name: MaD Frame ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          body_path: ${{ runner.temp }}/dist/bambu/README.md
+          files: |
+            ${{ runner.temp }}/frame-parts-stl.zip
+            ${{ runner.temp }}/frame-parts-step.zip
+            ${{ runner.temp }}/dist/bambu/*.3mf

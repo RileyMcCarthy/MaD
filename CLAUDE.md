@@ -11,7 +11,7 @@ MaD is a low-cost open-source uniaxial tensile testing machine. The monorepo has
 - **SIL** (`SIL/`) — Software-in-the-loop: a Rust workspace (`models`, `p2core`, `p2iss`, `mad-catalog`, `mad-runner`, and the out-of-tree `protocol` crate at `Protocol/rust/`). The reusable emulator framework at `SIL/embsim/` is a **git submodule** → [RileyMcCarthy/embsim](https://github.com/RileyMcCarthy/embsim).
 - **Protocol** (`Protocol/`) — YAML schema (`MaDProtocol.yaml`) → generated C / TypeScript / Rust. The toolchain at `Protocol/ProtoEmb/` is a **git submodule** → [RileyMcCarthy/protoemb](https://github.com/RileyMcCarthy/protoemb). The shipped app runs the protocol logic as **WebAssembly** (compiled from `Protocol/ProtoEmb/runtime`).
 - **Vibes** (`Vibes/`) — the behaviour ledger that reports what each PR's tests claim. A **git submodule** → [RileyMcCarthy/vibes](https://github.com/RileyMcCarthy/vibes). MaD keeps its own `behaviours.jsonl` and the `vibes.suite.json` files; tool changes land upstream first.
-- **Hardware** (`Hardware/`) — KiCad PCB designs
+- **Hardware** (`Hardware/`) — KiCad PCB designs, and the printed frame (`Hardware/Gantry/`): a parametric build123d model with its tests, print files and buy list (see its README; `tools/release.py` builds the STL/STEP files and Bambu Studio projects)
 
 Submodules must be initialized before building: `git submodule update --init --recursive` (or clone with `--recurse-submodules`).
 
@@ -143,12 +143,14 @@ Files are prefixed with their layer: `IO_SDCard.c`, `dev_servo.c`, `app_control.
 
 Releases are triggered by pushing version tags. **MaD Control** version lives in
 `Software/Control/package.json` — never tag `madcontrol-v*` by hand (and never
-`webapp-v*`; that prefix is retired):
+`webapp-v*`; that prefix is retired). The boards release as `boards-v*` (the earlier
+`hardware-v*` releases keep their names); the printed frame as `frame-v*`:
 ```bash
 Software/Control/scripts/release.sh patch --no-tag   # bump package.json, then PR
 Software/Control/scripts/release.sh --publish        # tag origin/main as madcontrol-vX.Y.Z
 git tag firmware-v1.0.0 && git push --tags   # Firmware release
-git tag hardware-v1.0.0 && git push --tags   # Hardware release
+git tag boards-v1.0.0 && git push --tags     # Boards release (Edge, DS2 Addon: KiBot files)
+git tag frame-v1.0.0 && git push --tags      # Frame release (STL, STEP, Bambu projects)
 ```
 
 **Release order.** MaD Control drives only firmware on its own `protocol_version`

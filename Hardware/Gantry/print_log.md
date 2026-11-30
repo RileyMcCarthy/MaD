@@ -1,0 +1,73 @@
+# Print log
+
+Parts are released in batches once their design is final. Batch folders: `print_batch_<n>/` (batch 1 is `print_now/`). Riley reports what he has printed; the status column follows his word.
+
+What has been printed for the MaD test frame, so reprints and design changes can be checked against it.
+Each line names the design state the file came from: if a part's design changes later, it has to be printed again.
+
+| Date | Part | Qty | Source file | Design state | Status |
+|---|---|---|---|---|---|
+| 2026-11-20 | end_closure | 3 | print_now/end_closure.stl | round 7 tree (settled part) | printed (batch 1, done 2026-11-21) |
+| 2026-11-20 | end_closure_front | 1 | print_now/end_closure_front.stl | round 7 tree (settled part) | printed (batch 1, done 2026-11-21) |
+| 2026-11-20 | rail_jig | 1 | print_now/rail_jig.stl | round 7 tree (settled part) | printed (batch 1, done 2026-11-21) |
+| 2026-11-20 | align_gauge | 1 | print_now/align_gauge.stl | round 7 tree (settled part) | printed (batch 1, done 2026-11-21) |
+| 2026-11-20 | foot | 4 | print_now/foot.stl | round 7 tree (settled part) | printed (batch 1, done 2026-11-21) |
+| 2026-11-20 | grip_knob | 2 (light grey) | print_now/grip_knob.stl | round 7 tree (settled part) | printed (batch 1, done 2026-11-21) |
+| 2026-11-21 | grip_jaw | 2 | print_batch_2/grip_jaw.stl | round 8 tree (grips final) | printed (batch 2) |
+| 2026-11-21 | upper_grip | 1 | print_batch_2/upper_grip.stl | round 8 tree (grips final) | printed (batch 2) |
+| 2026-11-21 | carriage_plate | 1 | print_batch_2/carriage_plate.stl | round 8 tree (carriage final) | printed (batch 2) |
+| 2026-11-21 | belt_clamp | 1 | print_batch_2/belt_clamp.stl | round 8 tree (carriage final) | printed (batch 2) |
+| 2026-11-21 | endstop_soft_lo | 1 | print_batch_3/endstop_soft_lo.stl | round 8 tree (endstops final) | printed (batch 3) |
+| 2026-11-21 | endstop_esd_lo | 1 | print_batch_3/endstop_esd_lo.stl | round 8 tree (endstops final) | printed (batch 3) |
+| 2026-11-21 | navkey_mask | 1 | print_batch_3/navkey_mask.stl | round 8 tree (front console final) | printed (batch 3) |
+| 2026-11-25 | ds2_carrier | 1 | print_batch_4/ds2_carrier.stl | round 10b tree; file refreshed 2026-11-27 (ramps 45.7° → 45°, either copy is fine) | printing (batch 4, started 2026-11-29) |
+| 2026-11-25 | wago_holder | 1 | print_batch_4/wago_holder.stl | round 10b tree (passes print + access checks) | printing (batch 4, started 2026-11-29) |
+| 2026-11-25 | motor_lead_arm | 1 | print_batch_4/motor_lead_arm.stl | round 10b tree (passes print + access checks) | printing (batch 4, started 2026-11-29) |
+| 2026-11-25 | lead_clamp | 1 | print_batch_4/lead_clamp.stl | round 10b tree (passes print + access checks) | printing (batch 4, started 2026-11-29) |
+| 2026-11-25 | lead_grommet | 1 | print_batch_4/lead_grommet.stl | round 10b tree (passes print + access checks) | printing (batch 4, started 2026-11-29) |
+| 2026-11-26 | lid_rl | 1 | print_batch_5/lid_rl.stl | round 10c tree; file refreshed 2026-11-29 (nut keeper ridges, either copy is fine) | released (batch 5) |
+| 2026-11-26 | motor_bracket | 1 | print_batch_5/motor_bracket.stl | round 10c tree (whole suite 0 failed) | released (batch 5) |
+| 2026-11-26 | motor_plate | 1 | print_batch_5/motor_plate.stl | round 10c tree (whole suite 0 failed) | released (batch 5) |
+| 2026-11-26 | cell_plate | 1 | print_batch_5/cell_plate.stl | round 10c tree; file refreshed 2026-11-27 (thin neck removed, either copy is fine) | released (batch 5) |
+| 2026-11-26 | endstop_esd_hi | 1 | print_batch_5/endstop_esd_hi.stl | round 10c tree (whole suite 0 failed) | released (batch 5) |
+| 2026-11-26 | jack_block | 1 | print_batch_5/jack_block.stl | round 10c tree (whole suite 0 failed) | released (batch 5) |
+| 2026-11-26 | foot_hood | 1 | print_batch_5/foot_hood.stl | round 10c tree (whole suite 0 failed) | released (batch 5) |
+| 2026-11-26 | drip_tray | 1 (light grey) | print_batch_5/drip_tray.stl | round 10c tree (whole suite 0 failed) | released (batch 5) |
+| 2026-11-27 | endstop_soft_lo | 1 | print_batch_6/endstop_soft_lo.stl | round 10d tree (whole suite 0 failed) — REPRINT, replaces the batch 3 copy | released (batch 6) |
+| 2026-11-27 | endstop_soft_hi | 1 | print_batch_6/endstop_soft_hi.stl | round 10d tree (whole suite 0 failed) | released (batch 6) |
+| 2026-11-27 | top_plate_nx | 1 | print_batch_6/top_plate_nx.stl | round 10d tree (whole suite 0 failed) | released (batch 6) |
+| 2026-11-27 | rl_carrier | 1 | print_batch_6/rl_carrier.stl | round 10d tree (whole suite 0 failed) | released (batch 6) |
+| 2026-11-29 | upper_grip | 1 | print_batch_7/upper_grip.stl | round 11 tree, unchanged by it — REPRINT, replaces the batch 2 copy (no hand work) | released (batch 7) |
+| 2026-11-29 | belt_clamp | 1 | print_batch_7/belt_clamp.stl | round 11 tree, unchanged by it — REPRINT, replaces the batch 2 copy (no hand work) | released (batch 7) |
+| 2026-11-29 | grip_knob | 2 (light grey) | print_batch_7/grip_knob.stl | round 11 tree, unchanged by it — REPRINT, replaces the batch 1 copies (no glue) | released (batch 7) |
+| 2026-11-29 | head_cap | 1 | print_batch_8/head_cap.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
+| 2026-11-29 | cable_cover | 1 | print_batch_8/cable_cover.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
+| 2026-11-29 | idler_bracket | 1 | print_batch_8/idler_bracket.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
+| 2026-11-29 | idler_guard | 1 | print_batch_8/idler_guard.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
+| 2026-11-29 | encoder_plate | 1 | print_batch_8/encoder_plate.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
+| 2026-11-29 | encoder_ring | 1 | print_batch_8/encoder_ring.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
+| 2026-11-29 | tray_fl | 1 | print_batch_8/tray_fl.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
+| 2026-11-29 | tray_rl | 1 | print_batch_8/tray_rl.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
+| 2026-11-29 | lid_fl | 1 | print_batch_8/lid_fl.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
+| 2026-11-29 | usb_block | 1 | print_batch_8/usb_block.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
+
+Not yet printed: everything else (see README, "Print list").
+
+## Printed copies against today's design
+
+A printed or released part whose design has changed since its file was made. "Usable" means the printed copy does the job as it is; hand work is what makes it do so; otherwise it is printed again from `out/`.
+
+| Part | What changed | Printed copy | Hand work |
+|---|---|---|---|
+| endstop_soft_lo | Tie saddle moved from the port end to between the two M2 nuts, with posts either side of the screw line; end lip part of the outline; square inside corners at the lead's way; peaked trap roofs; S mark and arrow redrawn; lead line against the side wall | **reprint** | The printed copy's upper nut cannot go straight in. It may be tried once by sliding the nut in flat behind the bar; otherwise reprint |
+| endstop_esd_lo | Saddle posts moved either side of the screw line (bar still at the open end); peaked trap roofs; E mark and arrow redrawn; square inside corners at the lead's way; lead line against the side wall | usable as it is | None: tilt the lower nut in past the post and pull it home with the screw. The mark may read faint |
+| upper_grip | Cell pad is one flat bridge (the two lands and the 0.4 relief are gone) with a 0.2 skin over the two M4 holes; slot and stop lead-ins mitred; tie-nut traps have a peaked roof; washer slit 0.1 taller | usable with hand work | Scrape the two lands flat and level with each other, run a 4.5 mm drill through the two M4 holes, nick off the four whiskers at the stop corners, try an M3 nut in each tie trap and pare the roof if it will not enter |
+| belt_clamp | Nut traps are a press fit (5.6 across flats, 0.6 lead-in) and their ceilings a 0.2 skin the screw pierces | usable with hand work | Drill 3.4 mm through each hole from the trap side, pare each nut seat flat, and hold the nuts with a dab of glue or tape while fitting (the printed traps are loose) |
+| carriage_plate | Seat windows became a notch and a floored pocket; the hips carry a third 45° face; plate corners cut at the fin, and the fin has a 0.8 foot; tie-nut traps have a peaked roof; the belt ear's rear -X corner is square with a 1 mm round (the 4 mm cut across it left a knife edge along the two -X clamp-screw holes) | usable as it is | None for function. Trim loose strands under each window rail and the two hips; try an M3 nut in each tie trap and pare the roof if tight; if the thin fin along the two -X clamp-screw holes at the ear's rear face is loose, slice it off flush so it cannot lie under the belt |
+| grip_jaw (2) | The pin bore and slot end in 45° flanks under a flat level with the round's crown, in place of the last of the round (four slivers at bed z 16.6 to 17.05) | usable as it is | None beyond the README's step: turn a 3.1 mm drill through the bore and slot by hand |
+| grip_knob (2) | Socket 10.0 across flats and 4.2 deep, for the ISO 4017 M6 head (it was 10.3) | usable with hand work | Glue the bolt's head into the socket (epoxy or CA) with its bearing face seated; or reprint, it is a small part |
+| cell_plate | The gate through the +X wall: its top rises from the bay's ceiling to full height at the base's face, instead of standing at full height all the way in (+12.9 mm3 inside the gate; no outside face moved). It leaves a whole wall between the gate and the lead clamp's nut trap, where the released file has a 0.5 x 0.2 mm neck over two layers | usable as it is | None. If the neck beside the nut trap prints as a hair, pick it out |
+| ds2_carrier | The two board-boss ramps lean 45.0° from vertical instead of 45.7°: each foot is 0.1 mm further forward (+3.9 mm3 in all). The bosses' tops and holes did not move | usable as it is | None |
+| lid_rl | Two keeper ridges, 0.8 wide and 0.2 high, at the mouth of each nut pocket, one on each upright flat (+1.05 mm3 in all): the screw draws the nut past them and they keep it in when the screw is out. Nothing else moved | usable as it is | None. If a nut is loose in its pocket, a drop of glue |
+
+Unchanged since they were printed or released: end_closure, end_closure_front, rail_jig, align_gauge, foot, navkey_mask, wago_holder, motor_lead_arm, lead_clamp, lead_grommet, motor_bracket, motor_plate, endstop_esd_hi, jack_block, foot_hood, drip_tray, endstop_soft_hi, top_plate_nx, rl_carrier, and batch 6's endstop_soft_lo.

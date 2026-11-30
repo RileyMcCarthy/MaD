@@ -18,7 +18,7 @@ on:
       - 'mkdocs.yml'
     tags:
       - 'firmware-v*'
-      - 'hardware-v*'
+      - 'boards-v*'
   # Run on every PR (no path filter) so the aggregating "CI Gate" check below
   # always reports a status. Required status checks that never run would block a
   # PR forever; the per-component jobs are still gated by the `changes` job, so a
@@ -45,7 +45,7 @@ jobs:
       vibes_pin: ${{ steps.changes.outputs.vibes_pin }}
       is_release: ${{ startsWith(github.ref, 'refs/tags/') }}
       is_firmware_release: ${{ startsWith(github.ref, 'refs/tags/firmware-v') }}
-      is_hardware_release: ${{ startsWith(github.ref, 'refs/tags/hardware-v') }}
+      is_hardware_release: ${{ startsWith(github.ref, 'refs/tags/boards-v') }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -1355,13 +1355,13 @@ jobs:
 
       - name: Get tag version
         id: get_version
-        run: echo "VERSION=${GITHUB_REF#refs/tags/hardware-v}" >> $GITHUB_OUTPUT
+        run: echo "VERSION=${GITHUB_REF#refs/tags/boards-v}" >> $GITHUB_OUTPUT
 
       - name: Create Release
         uses: softprops/action-gh-release@v3
         with:
-          name: MaD Hardware ${{ steps.get_version.outputs.VERSION }}
-          tag_name: hardware-v${{ steps.get_version.outputs.VERSION }}
+          name: MaD Boards ${{ steps.get_version.outputs.VERSION }}
+          tag_name: boards-v${{ steps.get_version.outputs.VERSION }}
           files: artifacts/**/*
           draft: false
           prerelease: false
