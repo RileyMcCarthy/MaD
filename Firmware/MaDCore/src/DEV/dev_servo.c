@@ -165,8 +165,9 @@ typedef struct
     int32_t nextTarget;
     int32_t nextFeedrate;
     uint32_t handovers; /* bumped at each switch to the staged move */
-    /* Ceiling on the trajectory's speed, counts/s (dev_servo_setSpeedLimit);
-     * 0 = none. Not a command: no other command changes it. */
+    /* Ceiling on the trajectory's speed, counts/s (dev_servo_setSpeedLimit):
+     * DEV_SERVO_SPEED_UNLIMITED for none, 0 to hold the trajectory at rest.
+     * Not a command: no other command changes it. */
     int32_t speedLimit;
     /* POSITION mode with the feedback stage off (dev_servo_moveToOpenLoop):
      * the trajectory is fed straight to the drive and the encoder is only
@@ -303,19 +304,21 @@ static inline int32_t dev_servo_private_nearestCount(float pos)
     return (int32_t)((pos < 0.0f) ? (pos - 0.5f) : (pos + 0.5f));
 }
 
-/* A position move's own feedrate, lowered to the speed limit when one is set
- * below it. A move commanded or staged while the limit is set keeps that speed
- * to its end, the limit lifted or not (dev_servo_setSpeedLimit). */
+/* A position move's own feedrate, lowered to the speed limit when a moving one
+ * is set below it. A move commanded or staged while the limit is set keeps
+ * that speed to its end, the limit lifted or not (dev_servo_setSpeedLimit). A
+ * hold (a limit of 0) lowers no feedrate: the move waits under it at rest and
+ * runs at its own speed once it lifts. */
 static int32_t dev_servo_private_keepUnderLimit(int32_t feedrate, int32_t speedLimit)
 {
     return ((speedLimit > 0) && (feedrate > speedLimit)) ? speedLimit : feedrate;
 }
 
 /* The fastest the trajectory may go: maxVelocity, or the speed limit when one
- * is set below it (dev_servo_setSpeedLimit). */
+ * is set below it, a hold included (dev_servo_setSpeedLimit). */
 static float dev_servo_private_speedCeiling(const dev_servo_channelConfig_S *cfg, int32_t speedLimit)
 {
-    return ((speedLimit > 0) && (speedLimit < cfg->maxVelocity)) ? (float)speedLimit : (float)cfg->maxVelocity;
+    return ((speedLimit >= 0) && (speedLimit < cfg->maxVelocity)) ? (float)speedLimit : (float)cfg->maxVelocity;
 }
 
 /* Push the commanded velocity (counts/s, signed) to the step pin: set the
@@ -745,7 +748,7 @@ void dev_servo_init(int lock, int32_t maxVelocityCounts, int32_t maxAccelCounts,
         d->req.target = pos;
         d->req.feedrate = dev_servo_channelConfig[ch].maxVelocity;
         d->req.targetVel = 0;
-        d->req.speedLimit = 0;
+        d->req.speedLimit = DEV_SERVO_SPEED_UNLIMITED;
         d->req.frame = 0U;
         d->req.origin = pos;
         d->out.position = pos;
@@ -1737,16 +1740,13 @@ bool dev_servo_waveformFeasible(dev_servo_channel_E ch, const dev_servo_waveform
     float fracUp = 0.0f;
     float rampDown = 0.0f;
     float rampUp = 0.0f;
-    DEV_SERVO_LOCK_REQ_BLOCK();
-    const int32_t speedLimit = dev_servo_data.channel[ch].req.speedLimit;
-    DEV_SERVO_LOCK_REL();
     const dev_servo_channelConfig_S *const cfg = &dev_servo_channelConfig[ch];
     /* Rejected rather than approximated. Running whatever the limiter allows
      * instead produces data that does not match the request -- on a fatigue
      * test, a specimen that never saw the loading it is reported to have
      * seen. */
-    return dev_servo_private_planWaveform(dev_servo_private_speedCeiling(cfg, speedLimit), (float)cfg->maxAccel,
-                                          waveform, &fracHigh, &fracDown, &fracLow, &fracUp, &rampDown, &rampUp);
+    return dev_servo_private_planWaveform((float)cfg->maxVelocity, (float)cfg->maxAccel, waveform, &fracHigh,
+                                          &fracDown, &fracLow, &fracUp, &rampDown, &rampUp);
 }
 
 bool dev_servo_startWaveform(dev_servo_channel_E ch, const dev_servo_waveform_S *waveform)
@@ -1963,7 +1963,7 @@ bool dev_servo_stageNext(dev_servo_channel_E ch, int32_t targetCounts, int32_t f
 void dev_servo_setSpeedLimit(dev_servo_channel_E ch, int32_t limitCountsPerSec)
 {
     if (ch >= DEV_SERVO_CHANNEL_COUNT) { return; }
-    const int32_t limit = (limitCountsPerSec > 0) ? limitCountsPerSec : 0;
+    const int32_t limit = (limitCountsPerSec >= 0) ? limitCountsPerSec : DEV_SERVO_SPEED_UNLIMITED;
     DEV_SERVO_LOCK_REQ_BLOCK();
     dev_servo_request_S *const req = &dev_servo_data.channel[ch].req;
     req->speedLimit = limit;

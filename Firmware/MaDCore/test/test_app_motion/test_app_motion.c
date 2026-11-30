@@ -66,7 +66,7 @@ static int32_t d_lastStageTarget;
 static int32_t d_lastStageStepsPerSecond;
 static bool d_stagePending;      // a staged move the servo has not switched to
 static uint32_t d_speedLimitCount; // dev_servo_setSpeedLimit calls
-static int32_t d_speedLimit;       // the last limit set (0 = none)
+static int32_t d_speedLimit;       // the last limit set (DEV_SERVO_SPEED_UNLIMITED = none, 0 = hold)
 static int32_t d_target;      // dev_servo_getTarget(MAIN)
 static int32_t d_setpoint;    // dev_servo_getSetpoint(MAIN)
 
@@ -225,6 +225,9 @@ static uint16_t d_lastWaveSkew;
 static uint32_t d_lastWaveDwellHighUs;
 static uint32_t d_lastWaveDwellLowUs;
 static bool d_waveformAccepted = true;
+/* dev_servo_waveformFeasible: whether the machine's envelope can run it. */
+static bool d_waveformFeasible = true;
+static uint32_t d_waveformFeasibleCount;
 
 /* The driver owns which traverse profiles exist; this suite stubs the driver,
  * so it mirrors that one rule. The rule itself is pinned against the real
@@ -255,6 +258,14 @@ bool dev_servo_waveShapeFromWire(uint8_t wire, dev_servo_wave_E *shape)
     }
     *shape = (wire == (uint8_t)DEV_SERVO_WAVE_TRIANGLE) ? DEV_SERVO_WAVE_TRIANGLE : DEV_SERVO_WAVE_SINE;
     return true;
+}
+
+bool dev_servo_waveformFeasible(dev_servo_channel_E ch, const dev_servo_waveform_S *waveform)
+{
+    TEST_ASSERT_EQUAL_INT(DEV_SERVO_CHANNEL_MAIN, ch);
+    TEST_ASSERT_NOT_NULL(waveform);
+    d_waveformFeasibleCount++;
+    return d_waveformFeasible && (waveform->amplitudeCounts > 0) && (waveform->freqMicroHz != 0U);
 }
 
 static bool d_lastWaveStartHigh;
@@ -344,7 +355,7 @@ static void doubles_reset(void)
     d_lastStageStepsPerSecond = 0;
     d_stagePending = false;
     d_speedLimitCount = 0U;
-    d_speedLimit = 0;
+    d_speedLimit = DEV_SERVO_SPEED_UNLIMITED;
     d_target = 0;
     d_setpoint = 0;
     d_endstopUpperActive = false;
@@ -380,6 +391,7 @@ static void doubles_reset(void)
     d_machineProfile.homingVelocity = 5;    // mm/s
     d_machineProfile.homingOffset = 10;     // mm
     d_machineProfile.jawOffset = 3;         // mm
+    d_machineProfile.restrictedVelocity = 10; // mm/s, as the failsafe profile
 }
 
 /* Full init with the current doubles + a fresh lock id.
@@ -1640,7 +1652,7 @@ void test_a_restricted_machine_moves_at_the_capped_speed(void)
 
     d_speedLimited = false;
     app_motion_run();
-    TEST_ASSERT_EQUAL_INT32(0, d_speedLimit);
+    TEST_ASSERT_EQUAL_INT32(DEV_SERVO_SPEED_UNLIMITED, d_speedLimit);
 }
 
 void test_a_restricted_machine_homes_at_the_capped_speed(void)
@@ -1701,23 +1713,47 @@ void test_an_unrestricted_machine_moves_at_the_speed_it_was_asked_for(void)
     TEST_ASSERT_EQUAL_UINT32(0U, d_speedLimitCount);
 }
 
-void test_a_profile_without_a_cap_does_not_stop_the_machine(void)
+void test_a_zero_cap_holds_a_restricted_machine(void)
 {
-    VIBES_TEST("motion.zero-cap-disables-the-clamp",
+    VIBES_TEST("motion.zero-cap-holds-the-machine",
                "src/APP/app_motion.c#app_motion_private_applySpeedLimit",
-               "a machine profile whose restricted velocity is zero, the machine reporting restricted, and a move asking for 40 millimetres per second");
-    VIBES_EXPECT_WHY("uncapped",
-                     "the drive is commanded at 40 millimetres per second, with no limit set",
-                     "a profile written before this field existed reads back as zero, and treating that as a cap would pin an existing machine to a standstill the first time it touched an endstop");
+               "a machine profile whose restricted velocity is zero, a move under way and a second one queued, then the machine reporting restricted, then the restriction clearing");
+    VIBES_EXPECT_WHY("held",
+                     "on the cycle the restriction is seen, the drive is told to hold the move under way at rest",
+                     "a Restricted Velocity of 0 means no motion while the machine is restricted");
+    VIBES_EXPECT_WHY("queued-move-waits",
+                     "the queued move is not started while the machine is restricted, even once the move before it has finished",
+                     "a move that cannot move must not be sent to the drive and judged as if it were running");
+    VIBES_EXPECT("lifted", "when the restriction clears, the hold is lifted");
+    VIBES_EXPECT("queued-move-runs", "the queued move starts on the cycle the restriction clears");
 
     d_machineProfile.restrictedVelocity = 0;
     motion_init();
     motion_driveToWaiting();
+    runOneLinearMove(1000, 40000); /* 40 mm/s, under way */
+    app_motion_move_t next = make_move((uint8_t)G4_DWELL, 0, 0, 10);
+    TEST_ASSERT_TRUE(app_motion_addMove(&next));
+    const uint32_t moves = d_moveCount;
 
     d_speedLimited = true;
-    runOneLinearMove(1000, 40000); /* 40 mm/s */
-    TEST_ASSERT_EQUAL_INT32(40 * 100, d_lastMoveStepsPerSecond);
+    app_motion_run();
     TEST_ASSERT_EQUAL_INT32(0, d_speedLimit);
+
+    d_atTarget = true; /* the drive reports the held move parked */
+    for (int i = 0; i < 5; i++)
+    {
+        app_motion_run();
+    }
+    TEST_ASSERT_EQUAL_INT(APP_MOTION_WAITING, app_motion_data.state);
+    TEST_ASSERT_FALSE(app_motion_isIdle());
+    TEST_ASSERT_EQUAL_UINT32(moves, d_moveCount);
+    TEST_ASSERT_EQUAL_INT(G1_LINEAR_MOVE, app_motion_data.currentMove.g);
+
+    d_speedLimited = false;
+    app_motion_run(); /* lifted, and the dwell starts */
+    TEST_ASSERT_EQUAL_INT32(DEV_SERVO_SPEED_UNLIMITED, d_speedLimit);
+    TEST_ASSERT_EQUAL_INT(G4_DWELL, app_motion_data.currentMove.g);
+    TEST_ASSERT_EQUAL_INT(APP_MOTION_MOVING, app_motion_data.state);
 }
 
 void test_an_unusable_machine_profile_refuses_every_move(void)
@@ -2227,7 +2263,7 @@ void test_a_refused_waveform_is_reported_once_to_test_management(void)
                "src/APP/app_motion.c#app_motion_takeFailure",
                "G123 waveforms refused for being infeasible or for an unknown shape, and one the driver accepted");
     VIBES_EXPECT_WHY("refusal-reported",
-                     "each refusal is reported after the move has ended, as a refused waveform",
+                     "each refusal is reported after the move has ended, naming whether the waveform was too fast or of a shape the firmware does not know",
                      "test management uses it to end the test with a warning, so a refused waveform is never announced as Test Complete!");
     VIBES_EXPECT("reported-once", "a refusal is reported only once");
     VIBES_EXPECT("accepted-not-reported", "an accepted waveform reports no refusal");
@@ -2256,7 +2292,7 @@ void test_a_refused_waveform_is_reported_once_to_test_management(void)
     global_timeus += 1000U;
     app_motion_run();
     TEST_ASSERT_TRUE(app_motion_isIdle());
-    TEST_ASSERT_EQUAL_INT(APP_MOTION_FAILURE_WAVEFORM, app_motion_takeFailure());
+    TEST_ASSERT_EQUAL_INT(APP_MOTION_FAILURE_WAVEFORM_SHAPE, app_motion_takeFailure());
     TEST_ASSERT_EQUAL_INT(2, d_notify_calls);
 
     /* Accepted and run to arrival: nothing to report. */
@@ -2435,6 +2471,188 @@ void test_the_commanded_position_is_the_drive_trajectory_at_the_moment_it_is_rea
     TEST_ASSERT_EQUAL_INT32(13000000, app_motion_getCommandedPosition());
 }
 
+/**********************************************************************
+ * Program check (app_motion_checkMove)
+ **********************************************************************/
+
+/* Check `count` records from a fresh program start; returns the index of the
+ * first that breaks a rule, or `count` when none does, with that rule. */
+static uint32_t check_program(const app_motion_move_t *records, uint32_t count, app_motion_failure_E *failure,
+                              app_motion_programPoint_S *point)
+{
+    app_motion_beginProgram(point);
+    *failure = APP_MOTION_FAILURE_NONE;
+    uint32_t i = 0U;
+    for (; i < count; i++)
+    {
+        *failure = app_motion_checkMove(point, &records[i]);
+        if (*failure != APP_MOTION_FAILURE_NONE)
+        {
+            break;
+        }
+    }
+    return i;
+}
+
+void test_a_program_within_the_rules_passes_the_check(void)
+{
+    VIBES_TEST("motion.program-check-passes-a-valid-program",
+               "src/APP/app_motion.c#app_motion_checkMove",
+               "a program with absolute and relative moves, a waveform and a home command, all inside a 200 mm travel with speeds above zero, checked from 50 mm");
+    VIBES_EXPECT("passes", "every record passes");
+    VIBES_EXPECT_WHY("ends-where-the-program-does",
+                     "the check follows the program to where it leaves the gantry: after the home command, at Jaw Offset plus Homing Offset, then the moves after it from there",
+                     "a relative move is judged from where the moves before it end, as it is when it runs");
+    VIBES_EXPECT_WHY("nothing-moves",
+                     "nothing is sent to the drive",
+                     "the program is checked before the test moves at all");
+    motion_driveToWaiting();
+    d_steps = 50 * 100;
+    app_motion_run();
+    const uint32_t moves = d_moveCount;
+    const uint32_t waves = d_waveformCount;
+    const app_motion_move_t program[] = {
+        make_move((uint8_t)G1_LINEAR_MOVE, 100000, 5000, 0),  /* to 100 mm */
+        make_move((uint8_t)G91_INCREMENTAL, 0, 0, 0),
+        make_move((uint8_t)G1_LINEAR_MOVE, -40000, 5000, 0),  /* to 60 mm */
+        make_waveform(50000, 1000000U, 2U, 0U),               /* 60 to 70 mm and back */
+        make_move((uint8_t)G4_DWELL, 0, 0, 100),
+        make_move((uint8_t)G28_HOME, 0, 0, 0),                /* ends at 3 + 10 mm */
+        make_move((uint8_t)G1_LINEAR_MOVE, 7000, 5000, 0),    /* relative: to 20 mm */
+    };
+    app_motion_failure_E failure = APP_MOTION_FAILURE_NONE;
+    app_motion_programPoint_S point;
+    const uint32_t n = sizeof(program) / sizeof(program[0]);
+    TEST_ASSERT_EQUAL_UINT32(n, check_program(program, n, &failure, &point));
+    TEST_ASSERT_EQUAL_INT(APP_MOTION_FAILURE_NONE, failure);
+    TEST_ASSERT_EQUAL_INT32(20 * 100, point.position);
+    TEST_ASSERT_EQUAL_UINT32(moves, d_moveCount);
+    TEST_ASSERT_EQUAL_UINT32(waves, d_waveformCount);
+}
+
+void test_the_program_check_names_the_first_record_that_breaks_a_rule(void)
+{
+    VIBES_TEST("motion.program-check-names-the-breaking-record",
+               "src/APP/app_motion.c#app_motion_checkMove",
+               "programs on a 200 mm travel, checked from 0 mm: one whose third record is a relative move that takes the gantry past the travel after two that stay inside it, one with a move whose speed is zero, one homing on a profile whose Homing Velocity is 0, one with a waveform the machine cannot deliver, one with a waveform of an unknown shape, and one whose waveform's far peak is past the travel");
+    VIBES_EXPECT_WHY("travel-from-the-moves-before",
+                     "the relative move is the record named, as leaving the travel",
+                     "where a relative move ends depends on every move before it, so only a check of the whole program in order can judge it");
+    VIBES_EXPECT("no-speed", "the move with no speed is named, as having none");
+    VIBES_EXPECT("homing-no-speed", "the home command is named, as having no speed");
+    VIBES_EXPECT("waveform-too-fast", "the waveform the machine cannot deliver is named, as one it cannot run");
+    VIBES_EXPECT("waveform-shape", "the waveform of an unknown shape is named, as one of a shape the firmware does not know");
+    VIBES_EXPECT("waveform-travel", "the waveform whose far peak is past the travel is named, as leaving the travel");
+    VIBES_EXPECT("nothing-moves", "nothing is sent to the drive for any of them");
+    motion_driveToWaiting();
+    const uint32_t moves = d_moveCount;
+    const uint32_t waves = d_waveformCount;
+    app_motion_failure_E failure = APP_MOTION_FAILURE_NONE;
+    app_motion_programPoint_S point;
+
+    const app_motion_move_t past[] = {
+        make_move((uint8_t)G91_INCREMENTAL, 0, 0, 0),
+        make_move((uint8_t)G1_LINEAR_MOVE, 150000, 5000, 0),
+        make_move((uint8_t)G1_LINEAR_MOVE, 150000, 5000, 0),
+    };
+    TEST_ASSERT_EQUAL_UINT32(2U, check_program(past, 3U, &failure, &point));
+    TEST_ASSERT_EQUAL_INT(APP_MOTION_FAILURE_OUTSIDE_TRAVEL, failure);
+
+    const app_motion_move_t still[] = {
+        make_move((uint8_t)G1_LINEAR_MOVE, 10000, 5000, 0),
+        make_move((uint8_t)G1_LINEAR_MOVE, 20000, 0, 0),
+    };
+    TEST_ASSERT_EQUAL_UINT32(1U, check_program(still, 2U, &failure, &point));
+    TEST_ASSERT_EQUAL_INT(APP_MOTION_FAILURE_NO_SPEED, failure);
+
+    d_machineProfile.homingVelocity = 0;
+    motion_init();
+    motion_driveToWaiting();
+    const app_motion_move_t home[] = { make_move((uint8_t)G28_HOME, 0, 0, 0) };
+    TEST_ASSERT_EQUAL_UINT32(0U, check_program(home, 1U, &failure, &point));
+    TEST_ASSERT_EQUAL_INT(APP_MOTION_FAILURE_NO_SPEED, failure);
+
+    const app_motion_move_t fast[] = {
+        make_move((uint8_t)G1_LINEAR_MOVE, 50000, 5000, 0),
+        make_waveform(50000, 1000000U, 2U, 0U),
+    };
+    d_waveformFeasible = false;
+    TEST_ASSERT_EQUAL_UINT32(1U, check_program(fast, 2U, &failure, &point));
+    TEST_ASSERT_EQUAL_INT(APP_MOTION_FAILURE_WAVEFORM, failure);
+    d_waveformFeasible = true;
+
+    const app_motion_move_t odd[] = {
+        make_move((uint8_t)G1_LINEAR_MOVE, 50000, 5000, 0),
+        make_waveform(50000, 1000000U, 2U, 7U),
+    };
+    TEST_ASSERT_EQUAL_UINT32(1U, check_program(odd, 2U, &failure, &point));
+    TEST_ASSERT_EQUAL_INT(APP_MOTION_FAILURE_WAVEFORM_SHAPE, failure);
+
+    const app_motion_move_t wide[] = {
+        make_move((uint8_t)G1_LINEAR_MOVE, 190000, 5000, 0),
+        make_waveform(100000, 1000000U, 2U, 0U), /* far peak at 210 mm */
+    };
+    TEST_ASSERT_EQUAL_UINT32(1U, check_program(wide, 2U, &failure, &point));
+    TEST_ASSERT_EQUAL_INT(APP_MOTION_FAILURE_OUTSIDE_TRAVEL, failure);
+
+    TEST_ASSERT_EQUAL_UINT32(moves, d_moveCount);
+    TEST_ASSERT_EQUAL_UINT32(waves, d_waveformCount);
+}
+
+void test_a_program_starts_in_absolute_positioning(void)
+{
+    VIBES_TEST("motion.program-starts-absolute",
+               "src/APP/app_motion.c#app_motion_beginProgram",
+               "a jog run in relative positioning (G91 then a move), then a test program starting with a move to 10 mm and no G90");
+    VIBES_EXPECT_WHY("absolute",
+                     "the program's move is sent to 10 mm, measured from zero",
+                     "a program that does not set its positioning mode means the absolute positions it was written with, whatever the jog before it used");
+    motion_driveToWaiting();
+    app_motion_move_t g91 = make_move((uint8_t)G91_INCREMENTAL, 0, 0, 0);
+    TEST_ASSERT_TRUE(app_motion_addMove(&g91));
+    app_motion_run();
+    app_motion_run();
+    runOneLinearMove(5000, 5000); /* the jog: 5 mm further */
+    d_steps = 5 * 100;
+    d_atTarget = true;
+    app_motion_run();
+    TEST_ASSERT_TRUE(app_motion_isIdle());
+
+    app_motion_programPoint_S point;
+    app_motion_beginProgram(&point);
+    d_atTarget = false;
+    runOneLinearMove(10000, 5000);
+    TEST_ASSERT_EQUAL_INT32(10 * 100, d_lastMoveTarget);
+}
+
+void test_homing_is_refused_when_restricted_velocity_is_zero(void)
+{
+    VIBES_TEST("motion.homing-refused-at-zero-restricted-velocity",
+               "src/APP/app_motion.c#app_motion_private_planHoming",
+               "a machine profile whose Restricted Velocity is 0, then a home command, and the same command judged by the program check");
+    VIBES_EXPECT_WHY("refused",
+                     "homing is refused before anything moves, and the operator is told Restricted Velocity is 0",
+                     "homing ends on the upper end stop, a restriction, and backs off it, which a Restricted Velocity of 0 holds still, so it could never finish");
+    VIBES_EXPECT("reported", "the refusal is reported as a move with no speed");
+    VIBES_EXPECT("check-names-it", "the program check names the home command as having no speed");
+    d_machineProfile.restrictedVelocity = 0;
+    motion_init();
+    motion_driveToWaiting();
+    const uint32_t moves = d_moveCount;
+    app_motion_move_t g28 = make_move((uint8_t)G28_HOME, 0, 0, 0);
+    TEST_ASSERT_TRUE(app_motion_addMove(&g28));
+    app_motion_run();
+    app_motion_run();
+    TEST_ASSERT_EQUAL_UINT32(moves, d_moveCount);
+    TEST_ASSERT_TRUE(app_motion_isIdle());
+    TEST_ASSERT_NOT_NULL(strstr(d_notify_lastText, "Restricted Velocity is 0"));
+    TEST_ASSERT_EQUAL_INT(APP_MOTION_FAILURE_NO_SPEED, app_motion_takeFailure());
+
+    app_motion_programPoint_S point;
+    app_motion_beginProgram(&point);
+    TEST_ASSERT_EQUAL_INT(APP_MOTION_FAILURE_NO_SPEED, app_motion_checkMove(&point, &g28));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -2486,7 +2704,7 @@ int main(void)
     RUN_TEST(test_a_restricted_machine_homes_at_the_capped_speed);
     RUN_TEST(test_a_restricted_machine_is_not_sped_up_to_the_cap);
     RUN_TEST(test_an_unrestricted_machine_moves_at_the_speed_it_was_asked_for);
-    RUN_TEST(test_a_profile_without_a_cap_does_not_stop_the_machine);
+    RUN_TEST(test_a_zero_cap_holds_a_restricted_machine);
     RUN_TEST(test_an_unusable_machine_profile_refuses_every_move);
     RUN_TEST(test_servo_moves_are_scaled_by_the_encoder);
     RUN_TEST(test_a_profile_without_a_servo_scale_refuses_moves);
@@ -2516,6 +2734,10 @@ int main(void)
     RUN_TEST(test_the_commanded_position_is_the_drive_trajectory_at_the_moment_it_is_read);
     RUN_TEST(test_a_waveform_with_an_unknown_shape_never_reaches_the_driver);
     RUN_TEST(test_waveform_zero_frequency_completes_without_motion);
+    RUN_TEST(test_a_program_within_the_rules_passes_the_check);
+    RUN_TEST(test_the_program_check_names_the_first_record_that_breaks_a_rule);
+    RUN_TEST(test_a_program_starts_in_absolute_positioning);
+    RUN_TEST(test_homing_is_refused_when_restricted_velocity_is_zero);
 
     return UNITY_END();
 }

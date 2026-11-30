@@ -101,7 +101,7 @@ From Actions → HIL → Run workflow, or with the CLI:
 gh workflow run hil.yml --ref <branch> -f bench=p2-eval -f scenarios=HIL-PREFLIGHT,HIL-STOP-2
 ```
 
-- An empty `scenarios` runs the whole suite, which takes hours.
+- `scenarios=all` runs the whole suite, which takes hours. An empty field gets the default smoke set instead, because a dispatch replaces an empty input with its default.
 - `firmware: bench` skips the build and flash, and tests the image the bench
   already runs.
 - `E2E_ROUTE=hil node e2e/run-all.mjs --list` lists the scenario ids.

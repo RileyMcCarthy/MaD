@@ -27,9 +27,9 @@
  * VLA sized from the (runtime-indexed) channel config — flexcc has no VLA support
  * and they are a MISRA C:2023 Rule 18.8 violation.
  *
- * It must cover the LARGEST configured item, which is `MachineProfile` (72 bytes,
- * 80 once servoKp/servoKi are appended). The ceiling used to equal the profile's
- * size exactly, and a profile one field larger sat in the queue forever:
+ * It must cover the LARGEST configured item, which is `MachineProfile` (96
+ * bytes). A ceiling equal to the profile's size exactly lets a profile one field
+ * larger sit in the queue forever:
  * processWrite would not pop an item it could not stage, the queue never emptied,
  * so the write channel never left ACTIVE and profile.bin was opened (truncated)
  * and never written or closed. 128 leaves room for the profile to grow; an item

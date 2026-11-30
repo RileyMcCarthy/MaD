@@ -9,11 +9,12 @@ import {
   sampleProfileFromShared,
   notificationToShared,
 } from './mapping';
-import { NotificationType } from './types';
+import { NotificationType, DriveReadyInput } from './types';
 import {
   NotificationType as ProtoNotificationType,
   MachineConfiguration as ProtoConfig,
   SampleProfile as ProtoSampleProfile,
+  DriveReadyInput as ProtoDriveReadyInput,
 } from '@/protocol/generated/protoemb';
 
 describe('proto ↔ display mapping', () => {
@@ -21,12 +22,13 @@ describe('proto ↔ display mapping', () => {
     {
       id: 'mapping.config-round-trips',
       covers: 'src/domain/mapping.ts#configToShared',
-      given: 'a machine configuration with a name, load-cell constants, and a tensile force limit of 1234.5 N',
+      given: 'a machine configuration with a name, load-cell constants, a tensile force limit of 1234.5 N and the drive-ready input wired ready when high',
       expect: {
         'name-and-force-limit': 'the operator sees the same name and force limit',
         'load-cell-in-millivolts-per-volt':
           'the load-cell constants are shown in millivolts per volt, converted from the stored nanovolts per volt',
         'in-position-settings': 'the in-position window and settling time are shown in micrometres and milliseconds, as stored',
+        'drive-ready-input': 'how the drive-ready input is wired carries through unchanged',
         'round-trip': 'converting back gives the same machine values',
       },
     },
@@ -51,6 +53,7 @@ describe('proto ↔ display mapping', () => {
         servoEnableActiveLow: 1,
         servoInPositionWindow: 5,
         servoSettlingTime: 250,
+        servoReadyInput: ProtoDriveReadyInput.READY_WHEN_HIGH,
       };
       const shared = configToShared(proto);
       expect(shared.Name).toBe('M1');
@@ -59,6 +62,7 @@ describe('proto ↔ display mapping', () => {
       expect(shared['Load Cell Zero Balance (mV/V)']).toBe(0.005);
       expect(shared['In-Position Window (um)']).toBe(5);
       expect(shared['Settling Time (ms)']).toBe(250);
+      expect(shared['Drive Ready Input']).toBe(DriveReadyInput.READY_WHEN_HIGH);
       expect(configFromShared(shared)).toEqual(proto);
     },
   );

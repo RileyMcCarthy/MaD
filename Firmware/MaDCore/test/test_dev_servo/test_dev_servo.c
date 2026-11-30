@@ -1905,9 +1905,45 @@ void test_dev_servo_speedLimitHoldsARunningMove(void)
     TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
     TEST_ASSERT_INT32_WITHIN(dev_servo_channelConfig[CH].inPositionWindow, target, d_encoderValue);
 
-    dev_servo_setSpeedLimit(CH, 0);
+    dev_servo_setSpeedLimit(CH, DEV_SERVO_SPEED_UNLIMITED);
     TEST_ASSERT_TRUE(dev_servo_moveTo(CH, 0, counts_from_mm(20.0)));
     TEST_ASSERT_TRUE(max_setpoint_speed(300) >= (double)counts_from_mm(20.0) - 1.0);
+}
+
+void test_dev_servo_zeroSpeedLimitHoldsAndResumes(void)
+{
+    VIBES_TEST("servo.zero-speed-limit-holds",
+               "src/DEV/dev_servo.c#dev_servo_setSpeedLimit",
+               "a 30 mm move cruising at 20 mm/s on a machine allowed 600 mm/s squared, then a speed limit of 0 for half a second, then the limit lifted");
+    VIBES_EXPECT_WHY("brakes-to-rest",
+                     "the trajectory brakes to rest and the gantry stays where it stopped while the limit stands",
+                     "a Restricted Velocity of 0 means no motion while the machine is restricted");
+    VIBES_EXPECT("not-arrived", "the move is not reported arrived while it is held");
+    VIBES_EXPECT_WHY("resumes",
+                     "once the limit is lifted the same move carries on at its own speed and arrives at its target",
+                     "the move keeps its target through the hold, so a program held mid-move ends where it was written to");
+    servo_init();
+    dev_servo_enable(CH, true);
+    const int32_t target = counts_from_mm(30.0);
+    TEST_ASSERT_TRUE(dev_servo_moveTo(CH, target, counts_from_mm(20.0)));
+    for (int i = 0; i < 300; i++) { tick_with_motion(); }
+
+    dev_servo_setSpeedLimit(CH, 0);
+    /* 20 mm/s at 600 mm/s^2 is 33 ms of braking. */
+    for (int i = 0; i < 100; i++) { tick_with_motion(); }
+    const int32_t heldAt = d_encoderValue;
+    double vMax = 0.0;
+    for (int i = 0; i < 500; i++) { vMax = fmax(vMax, max_setpoint_speed(1)); }
+    TEST_ASSERT_TRUE(vMax < 1.0);
+    TEST_ASSERT_INT32_WITHIN(counts_from_mm(0.01), heldAt, d_encoderValue);
+    TEST_ASSERT_TRUE(d_encoderValue < target - counts_from_mm(1.0));
+    TEST_ASSERT_FALSE(dev_servo_atTarget(CH));
+
+    dev_servo_setSpeedLimit(CH, DEV_SERVO_SPEED_UNLIMITED);
+    TEST_ASSERT_TRUE(max_setpoint_speed(300) >= (double)counts_from_mm(20.0) - 1.0);
+    for (int i = 0; (i < 20000) && !dev_servo_atTarget(CH); i++) { tick_with_motion(); }
+    TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
+    TEST_ASSERT_INT32_WITHIN(dev_servo_channelConfig[CH].inPositionWindow, target, d_encoderValue);
 }
 
 void test_dev_servo_speedLimitHoldsTheStagedMove(void)
@@ -1946,7 +1982,7 @@ void test_dev_servo_speedLimitStaysOnAStagedMoveItReached(void)
     for (int i = 0; i < 100; i++) { tick_with_motion(); }
     dev_servo_setSpeedLimit(CH, counts_from_mm(5.0));
     tick_with_motion();
-    dev_servo_setSpeedLimit(CH, 0);
+    dev_servo_setSpeedLimit(CH, DEV_SERVO_SPEED_UNLIMITED);
     for (int i = 0; (i < 40000) && (dev_servo_getHandovers(CH) == 0U); i++) { tick_with_motion(); }
     TEST_ASSERT_EQUAL_UINT32(1U, dev_servo_getHandovers(CH));
     double vMax = 0.0;
@@ -1970,7 +2006,7 @@ void test_dev_servo_speedLimitStaysOnMovesCommandedUnderIt(void)
     TEST_ASSERT_TRUE(dev_servo_moveTo(CH, counts_from_mm(5.0), counts_from_mm(20.0)));
     TEST_ASSERT_TRUE(dev_servo_stageNext(CH, counts_from_mm(10.0), counts_from_mm(20.0)));
     tick_with_motion();
-    dev_servo_setSpeedLimit(CH, 0);
+    dev_servo_setSpeedLimit(CH, DEV_SERVO_SPEED_UNLIMITED);
     double vMax = 0.0;
     for (int i = 0; (i < 40000) && ((dev_servo_getHandovers(CH) == 0U) || !dev_servo_atTarget(CH)); i++)
     {
@@ -1992,12 +2028,15 @@ void test_dev_servo_speedLimitRefusesAFasterWaveform(void)
     VIBES_EXPECT_WHY("faster-refused",
                      "the faster waveform is refused and the slower one is started",
                      "a waveform held under the limit is not the waveform asked for, so one that cannot run within it from its start is refused, as one beyond the machine's own maximum speed is");
+    VIBES_EXPECT_WHY("feasibility-ignores-limit",
+                     "judged without starting it, the faster waveform fits the machine",
+                     "a test program is checked against the machine before it moves, and a restriction in force at that moment may have cleared by the time the waveform runs");
     servo_init();
     dev_servo_enable(CH, true);
     dev_servo_setSpeedLimit(CH, counts_from_mm(2.0));
     const int32_t amp = counts_from_mm(1.0);
     TEST_ASSERT_FALSE(dev_servo_startWaveform(CH, WF(amp, amp, 500000U, 2U, DEV_SERVO_WAVE_SINE)));
-    TEST_ASSERT_FALSE(dev_servo_waveformFeasible(CH, WF(amp, amp, 500000U, 2U, DEV_SERVO_WAVE_SINE)));
+    TEST_ASSERT_TRUE(dev_servo_waveformFeasible(CH, WF(amp, amp, 500000U, 2U, DEV_SERVO_WAVE_SINE)));
     TEST_ASSERT_TRUE(dev_servo_startWaveform(CH, WF(amp, amp, 250000U, 2U, DEV_SERVO_WAVE_SINE)));
 }
 
@@ -4529,6 +4568,7 @@ int main(void)
     RUN_TEST(test_dev_servo_arrivalSpeedLetsAShortNextMoveStop);
     RUN_TEST(test_dev_servo_stopClearsTheStagedMove);
     RUN_TEST(test_dev_servo_speedLimitHoldsARunningMove);
+    RUN_TEST(test_dev_servo_zeroSpeedLimitHoldsAndResumes);
     RUN_TEST(test_dev_servo_speedLimitHoldsTheStagedMove);
     RUN_TEST(test_dev_servo_speedLimitStaysOnAStagedMoveItReached);
     RUN_TEST(test_dev_servo_speedLimitStaysOnMovesCommandedUnderIt);

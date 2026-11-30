@@ -47,7 +47,26 @@ typedef enum
     APP_TESTMANAGEMENT_END_TRAVEL_LIMIT,
     APP_TESTMANAGEMENT_END_HOMING_FAILED,
     APP_TESTMANAGEMENT_END_RECORDING_FAILED,
+    APP_TESTMANAGEMENT_END_PROGRAM_INVALID,
 } app_testManagement_endReason_E;
+
+/* A test start, from the request to the first move:
+ *  FLUSHING  the upload's write session closes, and moves accepted before the
+ *            start (jogs) finish, so the program is checked from where the
+ *            carriage will be when it runs;
+ *  CHECKING  the program is read through once, every record judged by the
+ *            rules it is held to when it runs (app_motion_checkMove);
+ *  REWINDING that read closes;
+ *  OPENING   the program is opened again to be run, and the test runs once
+ *            it is open and the previous test's recording is closed. */
+typedef enum
+{
+    APP_TESTMANAGEMENT_START_FLUSHING,
+    APP_TESTMANAGEMENT_START_CHECKING,
+    APP_TESTMANAGEMENT_START_REWINDING,
+    APP_TESTMANAGEMENT_START_OPENING,
+    APP_TESTMANAGEMENT_START_COUNT,
+} app_testManagement_startPhase_E;
 
 typedef struct
 {
@@ -56,6 +75,7 @@ typedef struct
     bool sdGcodeOpen;
     bool sdGcodeLastOpenFailed;
     bool sdGcodeReadDone;
+    bool motionIdle;     /* nothing queued or moving (app_motion) */
     bool limitExceeded;  /* sample force/displacement limit tripped (app_monitor) */
     bool recording;      /* app_monitor is still writing a recording */
     app_motion_failure_E motionFailure; /* a move motion could not carry out (app_motion) */
@@ -95,7 +115,14 @@ typedef struct
     app_testManagement_endReason_E endReason;
 
     char gcodeId[APP_TESTMANAGEMENT_GCODE_ID_SIZE];
-    bool gcodeReadOpened;  /* STARTING: have we re-opened the gcode file for READ yet? */
+    app_testManagement_startPhase_E startPhase;
+    /* CHECKING: where the records checked so far leave the carriage, and the
+     * program position of the next record. */
+    app_motion_programPoint_S checkPoint;
+    uint32_t checkRecord;
+    /* The last program check; read by the COMMUNICATION cog, under the lock. */
+    app_testManagement_programCheck_S programCheck;
+    bool jogsWaiting;      /* manual moves accepted before the start, not yet taken by motion */
     bool allMovesFed;      /* RUNNING: G122 seen / reader done — drain motion, then end. */
     bool velocityLimitNotified; /* the operator has been told this test's moves are slowed */
 
@@ -119,7 +146,11 @@ static void app_testManagement_private_processOutputs(void);
 static void app_testManagement_private_enterEnding(app_testManagement_endReason_E reason);
 static void app_testManagement_private_feedMotionQueue(void);
 static app_testManagement_endReason_E app_testManagement_private_endReasonFor(app_motion_failure_E failure);
+static bool app_testManagement_private_capVelocity(app_motion_move_t *move);
 static void app_testManagement_private_limitVelocity(app_motion_move_t *move);
+static void app_testManagement_private_runStart(void);
+static void app_testManagement_private_checkProgram(void);
+static void app_testManagement_private_refuseProgram(void);
 /**********************************************************************
  * Private Functions
  **********************************************************************/
@@ -131,6 +162,7 @@ static void app_testManagement_private_processInputs(void)
     app_testManagement_data.inputs.sdGcodeOpen = IO_SDCard_isOpen(IO_SDCARD_CHANNEL_GCODE);
     app_testManagement_data.inputs.sdGcodeLastOpenFailed = IO_SDCard_lastOpenFailed(IO_SDCARD_CHANNEL_GCODE);
     app_testManagement_data.inputs.sdGcodeReadDone = IO_SDCard_isReadDone(IO_SDCARD_CHANNEL_GCODE);
+    app_testManagement_data.inputs.motionIdle = app_motion_isIdle();
     /* Sample-profile safety limits (force / displacement) — computed by app_monitor
      * against the loaded sample profile. Tripping one ends the test immediately. */
     app_testManagement_data.inputs.limitExceeded =
@@ -178,6 +210,7 @@ static void app_testManagement_private_processRequests(void)
     {
         app_testManagement_data.request.pendingManualMoveCount = 0U;
     }
+    app_testManagement_data.jogsWaiting = (app_testManagement_data.request.pendingManualMoveCount > 0U);
 
     if (app_testManagement_data.request.triggerTestStart &&
         (app_testManagement_data.state == APP_TESTMANAGEMENT_STATE_IDLE) &&
@@ -186,14 +219,14 @@ static void app_testManagement_private_processRequests(void)
         memcpy(app_testManagement_data.gcodeId,
                app_testManagement_data.request.pendingGcodeId,
                sizeof(app_testManagement_data.gcodeId));
-        app_testManagement_data.gcodeReadOpened = false;
+        app_testManagement_data.startPhase = APP_TESTMANAGEMENT_START_FLUSHING;
         app_testManagement_data.allMovesFed = false;
         app_testManagement_data.velocityLimitNotified = false;
         app_testManagement_data.stagedCount = 0U;
         app_testManagement_data.stagedIndex = 0U;
         /* The host uploaded the gcode by opening this channel for WRITE; close it
-         * now so the write flushes. STARTING then re-opens the same file for READ
-         * (sequenced via gcodeReadOpened) before feeding moves. */
+         * now so the write flushes. STARTING then reads the same file to check
+         * it, and again to run it (app_testManagement_private_runStart). */
         IO_SDCard_close(IO_SDCARD_CHANNEL_GCODE);
         app_testManagement_data.state = APP_TESTMANAGEMENT_STATE_STARTING;
         /* Consume the request ONLY when we actually start. motionEnabled lags
@@ -243,6 +276,9 @@ static void app_testManagement_private_enterEnding(app_testManagement_endReason_
         /* app_monitor has already said which test and why, as an error. */
         app_notification_send(APP_NOTIFICATION_TYPE_WARNING, "%s", "Test aborted: recording failed");
         break;
+    case APP_TESTMANAGEMENT_END_PROGRAM_INVALID:
+        app_testManagement_private_refuseProgram();
+        break;
     case APP_TESTMANAGEMENT_END_OPEN_FAILED:
     case APP_TESTMANAGEMENT_END_USER:
     case APP_TESTMANAGEMENT_END_NONE:
@@ -267,6 +303,7 @@ static app_testManagement_endReason_E app_testManagement_private_endReasonFor(ap
     switch (failure)
     {
     case APP_MOTION_FAILURE_WAVEFORM:
+    case APP_MOTION_FAILURE_WAVEFORM_SHAPE:
         reason = APP_TESTMANAGEMENT_END_WAVEFORM_REFUSED;
         break;
     case APP_MOTION_FAILURE_TRAVEL_LIMIT:
@@ -289,40 +326,175 @@ static app_testManagement_endReason_E app_testManagement_private_endReasonFor(ap
  * machine's Velocity Max is for every move at all: a straight move faster than
  * it runs at it, and a waveform, which cannot be slowed without changing the
  * loading it applies, carries it as the speed it may not exceed, so motion
- * refuses one that would go faster. The operator is warned once per test that
- * the program runs slower than written. Applying it twice changes nothing, so
- * a move retried on a full motion queue is safe to pass through again. */
-static void app_testManagement_private_limitVelocity(app_motion_move_t *move)
+ * refuses one that would go faster. True when a straight move was slowed.
+ * Applying it twice changes nothing, so a move retried on a full motion queue
+ * is safe to pass through again. */
+static bool app_testManagement_private_capVelocity(app_motion_move_t *move)
 {
     const int32_t limit = app_testManagement_data.inputs.velocityLimit;
-    if (limit <= 0)
+    bool slowed = false;
+    if (limit > 0)
     {
-        return;
-    }
-    switch (move->g)
-    {
-    case G0_RAPID_MOVE:
-    case G1_LINEAR_MOVE:
-    case G124_OPEN_LOOP_MOVE:
-        if (move->f > limit)
+        switch (move->g)
         {
-            move->f = limit;
-            if (app_testManagement_data.velocityLimitNotified == false)
+        case G0_RAPID_MOVE:
+        case G1_LINEAR_MOVE:
+        case G124_OPEN_LOOP_MOVE:
+            if (move->f > limit)
             {
-                app_testManagement_data.velocityLimitNotified = true;
-                app_notification_send(APP_NOTIFICATION_TYPE_WARNING,
-                                      "Moves slowed to the sample Max velocity of %u.%03u mm/s",
-                                      (unsigned)((uint32_t)limit / LIB_UTILITY_UM_PER_MM),
-                                      (unsigned)((uint32_t)limit % LIB_UTILITY_UM_PER_MM));
+                move->f = limit;
+                slowed = true;
+            }
+            break;
+        case G123_WAVEFORM:
+            if ((move->f <= 0) || (move->f > limit))
+            {
+                move->f = limit;
+            }
+            break;
+        default:
+            break;
+        }
+    }
+    return slowed;
+}
+
+/* The cap, on a move about to be run; the operator is warned once per test
+ * that the program runs slower than written. */
+static void app_testManagement_private_limitVelocity(app_motion_move_t *move)
+{
+    if (app_testManagement_private_capVelocity(move) && (app_testManagement_data.velocityLimitNotified == false))
+    {
+        const uint32_t limit = (uint32_t)app_testManagement_data.inputs.velocityLimit;
+        app_testManagement_data.velocityLimitNotified = true;
+        app_notification_send(APP_NOTIFICATION_TYPE_WARNING,
+                              "Moves slowed to the sample Max velocity of %u.%03u mm/s",
+                              (unsigned)(limit / LIB_UTILITY_UM_PER_MM),
+                              (unsigned)(limit % LIB_UTILITY_UM_PER_MM));
+    }
+}
+
+/* Read the program a chunk at a time and judge each record as it would run,
+ * with the sample's Max velocity applied as it will be, up to the G122 or the
+ * end of the file. Only the first record that breaks a rule is kept. */
+static void app_testManagement_private_checkProgram(void)
+{
+    const uint32_t count = IO_SDCard_popMultiple(IO_SDCARD_CHANNEL_GCODE, app_testManagement_data.stagedMoves,
+                                                 APP_TESTMANAGEMENT_STAGED_BUFFER_SIZE);
+    bool ended = (count == 0U) && app_testManagement_data.inputs.sdGcodeReadDone;
+    app_motion_failure_E fault = APP_MOTION_FAILURE_NONE;
+    for (uint32_t i = 0U; (i < count) && (ended == false) && (fault == APP_MOTION_FAILURE_NONE); i++)
+    {
+        app_motion_move_t move = app_testManagement_data.stagedMoves[i];
+        if (move.g == G122_STOP)
+        {
+            ended = true;
+        }
+        else
+        {
+            (void)app_testManagement_private_capVelocity(&move);
+            fault = app_motion_checkMove(&app_testManagement_data.checkPoint, &move);
+            if (fault == APP_MOTION_FAILURE_NONE)
+            {
+                app_testManagement_data.checkRecord++;
             }
         }
+    }
+
+    if (fault != APP_MOTION_FAILURE_NONE)
+    {
+        APP_TESTMANAGEMENT_LOCK_REQ_BLOCK();
+        app_testManagement_data.programCheck.fault = fault;
+        app_testManagement_data.programCheck.record = app_testManagement_data.checkRecord;
+        APP_TESTMANAGEMENT_LOCK_REL();
+        app_testManagement_private_enterEnding(APP_TESTMANAGEMENT_END_PROGRAM_INVALID);
+    }
+    else if (ended)
+    {
+        IO_SDCard_close(IO_SDCARD_CHANNEL_GCODE);
+        app_testManagement_data.startPhase = APP_TESTMANAGEMENT_START_REWINDING;
+    }
+    else
+    {
+        /* more of the program to read */
+    }
+}
+
+/* The operator is told which record broke which rule; the same is readable as
+ * data (app_testManagement_getProgramCheck). */
+static void app_testManagement_private_refuseProgram(void)
+{
+    const char *why = "breaks a rule of the machine";
+    switch (app_testManagement_data.programCheck.fault)
+    {
+    case APP_MOTION_FAILURE_NO_SPEED:
+        why = "moves at speed 0 (G28: Homing or Restricted Velocity 0)";
         break;
-    case G123_WAVEFORM:
-        if ((move->f <= 0) || (move->f > limit))
+    case APP_MOTION_FAILURE_OUTSIDE_TRAVEL:
+        why = "would leave the travel, 0 to Position Max";
+        break;
+    case APP_MOTION_FAILURE_WAVEFORM:
+        why = "is a waveform too fast for the machine or the sample";
+        break;
+    case APP_MOTION_FAILURE_WAVEFORM_SHAPE:
+        why = "is a waveform of a shape this firmware does not know";
+        break;
+    case APP_MOTION_FAILURE_NONE:
+    case APP_MOTION_FAILURE_TRAVEL_LIMIT:
+    case APP_MOTION_FAILURE_HOMING_FAILED:
+    case APP_MOTION_FAILURE_COUNT:
+    default:
+        break;
+    }
+    app_notification_send(APP_NOTIFICATION_TYPE_WARNING, "Test refused: program record %u %s",
+                          (unsigned)app_testManagement_data.programCheck.record, why);
+}
+
+/* STARTING, once the start has neither been stopped nor lost motion or its
+ * program file: the phases of app_testManagement_startPhase_E. */
+static void app_testManagement_private_runStart(void)
+{
+    switch (app_testManagement_data.startPhase)
+    {
+    case APP_TESTMANAGEMENT_START_FLUSHING:
+        if (app_testManagement_data.inputs.sdGcodeClosed && app_testManagement_data.inputs.motionIdle &&
+            (app_testManagement_data.jogsWaiting == false))
         {
-            move->f = limit;
+            IO_SDCard_open(IO_SDCARD_CHANNEL_GCODE, app_testManagement_data.gcodeId, IO_SDCARD_MODE_READ);
+            app_motion_beginProgram(&app_testManagement_data.checkPoint);
+            app_testManagement_data.checkRecord = 0U;
+            APP_TESTMANAGEMENT_LOCK_REQ_BLOCK();
+            app_testManagement_data.programCheck.fault = APP_MOTION_FAILURE_NONE;
+            app_testManagement_data.programCheck.record = 0U;
+            APP_TESTMANAGEMENT_LOCK_REL();
+            app_testManagement_data.startPhase = APP_TESTMANAGEMENT_START_CHECKING;
         }
         break;
+    case APP_TESTMANAGEMENT_START_CHECKING:
+        /* While the open is still waiting there is nothing to read; a failed
+         * open ends the start in runState. */
+        if (app_testManagement_data.inputs.sdGcodeOpen)
+        {
+            app_testManagement_private_checkProgram();
+        }
+        break;
+    case APP_TESTMANAGEMENT_START_REWINDING:
+        if (app_testManagement_data.inputs.sdGcodeClosed)
+        {
+            IO_SDCard_open(IO_SDCARD_CHANNEL_GCODE, app_testManagement_data.gcodeId, IO_SDCARD_MODE_READ);
+            app_testManagement_data.startPhase = APP_TESTMANAGEMENT_START_OPENING;
+        }
+        break;
+    case APP_TESTMANAGEMENT_START_OPENING:
+        /* A recording still being written (the previous test's tail) is
+         * closed first: the monitor records whatever runs, and this test's
+         * first moves belong in this test's file. */
+        if (app_testManagement_data.inputs.sdGcodeOpen && (app_testManagement_data.inputs.recording == false))
+        {
+            app_testManagement_data.state = APP_TESTMANAGEMENT_STATE_RUNNING;
+        }
+        break;
+    case APP_TESTMANAGEMENT_START_COUNT:
     default:
         break;
     }
@@ -412,30 +584,9 @@ static void app_testManagement_private_runState(void)
                                   app_testManagement_data.gcodeId);
             app_testManagement_private_enterEnding(APP_TESTMANAGEMENT_END_OPEN_FAILED);
         }
-        else if (app_testManagement_data.gcodeReadOpened == false)
+        else
         {
-            /* Phase 1: wait for the WRITE channel (closed in processRequests) to
-             * finish flushing+closing, then re-open the same file for READ. Only
-             * proceed once it's actually closed — otherwise we'd start running
-             * against a half-written / write-mode channel. */
-            if (app_testManagement_data.inputs.sdGcodeClosed)
-            {
-                IO_SDCard_open(IO_SDCARD_CHANNEL_GCODE,
-                               app_testManagement_data.gcodeId,
-                               IO_SDCARD_MODE_READ);
-                app_testManagement_data.gcodeReadOpened = true;
-            }
-        }
-        else if (app_testManagement_data.inputs.sdGcodeOpen &&
-                 (app_testManagement_data.inputs.recording == false))
-        {
-            /* Phase 2: the card has opened the program file for READ. Start
-             * feeding moves. While the open is still waiting there is nothing to
-             * run, and a failed open ends the start above. A recording still
-             * being written (the previous test's tail) is closed first: the
-             * monitor records whatever runs, and this test's first moves
-             * belong in this test's file. */
-            app_testManagement_data.state = APP_TESTMANAGEMENT_STATE_RUNNING;
+            app_testManagement_private_runStart();
         }
         break;
 
@@ -536,6 +687,13 @@ bool app_testManagement_isBusy(void)
         app_testManagement_data.request.triggerTestEnd;
     APP_TESTMANAGEMENT_LOCK_REL();
     return isBusy;
+}
+
+void app_testManagement_getProgramCheck(app_testManagement_programCheck_S *out)
+{
+    APP_TESTMANAGEMENT_LOCK_REQ_BLOCK();
+    *out = app_testManagement_data.programCheck;
+    APP_TESTMANAGEMENT_LOCK_REL();
 }
 
 bool app_testManagement_triggerTestStart(const char *gcodeId)

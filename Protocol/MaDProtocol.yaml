@@ -13,7 +13,10 @@
 #    test_move / test_waveform uploads start with their program position;
 #    MachineConfiguration gains servoInPositionWindow and servoSettlingTime,
 #    and FaultedReason gains FORCE_OVERLOAD and SERVO_SETTLING_TIMEOUT.
-protocol_version: 5
+# 6: MachineConfiguration gains servoReadyInput (DriveReadyInput) and
+#    FaultedReason gains SERVO_NOT_READY; ProgramFault and ProgramCheck answer
+#    the new program_check read.
+protocol_version: 6
 
 nodes:
   - ui
@@ -69,7 +72,15 @@ enums:
       - FORCE_OVERLOAD
       # Appended, so every earlier reason keeps its value on the wire.
       - SERVO_SETTLING_TIMEOUT
+      # The drive's ready output (SERVO_RDY) reads not ready while motion is
+      # on, past the time the drive is given to come up. Only raised when
+      # MachineConfiguration.servoReadyInput says the input is wired.
+      - SERVO_NOT_READY
 
+  # MACHINE_TENSION is the machine's Tensile Force Max passed in either
+  # direction: tension past +max or compression past -max. SAMPLE_LENGTH and
+  # SAMPLE_TENSION are the sample profile's limits, checked from the moment a
+  # profile is written, in and out of a test.
   RestrictedReason:
     description: "Motion restriction codes"
     variants:
@@ -109,6 +120,33 @@ enums:
     variants:
       - SINE
       - TRIANGLE
+
+  DriveReadyInput:
+    description: "How the drive's ready output (SERVO_RDY, P5) is wired: not at all (ignored), or which level means ready"
+    variants:
+      - NOT_WIRED
+      - READY_WHEN_HIGH
+      - READY_WHEN_LOW
+
+  # Why the program a test was started with was refused before it moved
+  # (program_check). Each is a rule the machine applies to the record as it
+  # runs it, judged here for the whole program at once.
+  ProgramFault:
+    description: "Why a stored test program was refused before the test moved"
+    variants:
+      - NONE
+      # A straight move (G0, G1, G124) with no speed, or a G28 on a profile
+      # whose Homing Velocity or Restricted Velocity is 0 (homing ends backing
+      # off the upper end stop, a restriction).
+      - NO_SPEED
+      # A move or waveform that would leave the travel, 0 to Position Max.
+      - OUTSIDE_TRAVEL
+      # A G123 the machine cannot run: too fast for Velocity Max,
+      # Acceleration Max or the sample's Max velocity, or holds that leave no
+      # time to move.
+      - WAVEFORM
+      # A G123 whose traverse shape this firmware does not know.
+      - WAVEFORM_SHAPE
 
   NotificationType:
     description: "Notification severity levels"
@@ -355,6 +393,13 @@ structs:
 
   # ── Config structs (infrequent, byte-aligned) ──
 
+  # min/max here are the ranges the firmware accepts: a
+  # machine_configuration_write with any value outside them is refused
+  # (CONFIG_OUT_OF_RANGE), and a notification names the field and its range.
+  # Aligned fields are not clamped by the codecs, so these are the contract
+  # rather than part of the wire layout. maxForceTensile and servoKp must also
+  # be above 0, and loadCellSensitivity not 0. The firmware keeps the same
+  # table (app_messageSlave.c).
   MachineConfiguration:
     encoding: aligned
     description: "Machine profile stored in NVRAM"
@@ -366,66 +411,97 @@ structs:
         type: int32
         unit: steps/mm
         scale: 1
+        min: 1
+        max: 100000
       - name: servoStepsPerMM
         type: int32
         unit: steps/mm
         scale: 1
+        min: 1
+        max: 100000
       - name: loadCellCapacity
         type: int32
         unit: N
         scale: 1000       # stored as mN
         raw_storage: true # struct/wire hold mN directly; codec must not re-scale
+        min: 0            # 0 switches the overload check off
+        max: 1000000
       - name: loadCellSensitivity
         type: int32
         unit: nV/V        # rated output at capacity, excitation-normalized (datasheet mV/V * 1e6)
         scale: 1
+        min: -100000000   # +-100 mV/V, and not 0
+        max: 100000000
       - name: loadCellZeroBalance
         type: int32
         unit: nV/V        # bridge signal at zero force (tare), excitation-normalized
         scale: 1
+        min: -100000000
+        max: 100000000
       - name: maxPosition
         type: int32
         unit: mm
         scale: 1
+        min: 1
+        max: 1000         # POSITION_RANGE (Sample)
       - name: maxVelocity
         type: int32
         unit: mm/s
         scale: 1
+        min: 1
+        max: 1000
       - name: maxAcceleration
         type: int32
         unit: mm/s2
         scale: 1
+        min: 1
+        max: 10000
       - name: maxForceTensile
         type: int32
         unit: N
         scale: 1000       # stored as mN
         raw_storage: true # struct/wire hold mN directly (firmware assigns mN); codec must not re-scale
+        # Above 0 (at least 1 mN; no fractional min, which the generator seeds
+        # integer roundtrips from). Restricts on |force| past it, in tension
+        # or compression.
+        max: 1000000
       - name: homingVelocity
         type: int32
         unit: mm/s
         scale: 1
+        min: 1
+        max: 1000
       - name: homingOffset
         type: int32
         unit: mm
         scale: 1
+        min: 0
+        max: 1000
       - name: jawOffset
         type: int32
         unit: mm
         scale: 1
+        min: 0
+        max: 1000
       - name: restrictedVelocity
-        type: int32
-        unit: mm/s
+        type: int32        # the speed cap while RESTRICTED; 0 holds the
+        unit: mm/s         # machine still for as long as it is restricted
         scale: 1
+        min: 0
+        max: 1000
       - name: servoKp
         type: int32
         unit: 1/s
         scale: 1000        # stored as thousandths
         raw_storage: true
+        max: 1000          # above 0 (at least 0.001 /s)
       - name: servoKi
         type: int32
         unit: 1/s2
         scale: 1000        # stored as thousandths
         raw_storage: true
+        min: 0
+        max: 1000
       - name: servoEnableActiveLow
         type: int32        # 0 = the drive's enable input energized enables it
                            # (DMM DYN4 default), 1 = energized disables it
@@ -444,6 +520,10 @@ structs:
         scale: 1
         min: 10
         max: 5000
+      # Appended (protocol 6). NOT_WIRED ignores the input, so a profile that
+      # does not set it never faults on it.
+      - name: servoReadyInput
+        type: DriveReadyInput
 
   # The limits are whole numbers in the units the firmware works in, so a
   # fractional limit reaches the machine as set (2.6 mm is 2,600,000 nm). Each
@@ -512,6 +592,20 @@ structs:
         type: string
         max_length: 7
 
+  # The outcome of the check a test start runs over its whole stored program
+  # before anything moves (program_check). fault NONE: the last program
+  # checked passed, or none has been checked since start-up.
+  ProgramCheck:
+    encoding: aligned
+    description: "The last test program check: the first record that breaks a rule, and which rule"
+    fields:
+      - name: fault
+        type: ProgramFault
+      # The record's program position: its index counted from 0, as the
+      # test_move / test_waveform uploads number records. 0 when fault is NONE.
+      - name: record
+        type: uint32
+
   Notification:
     encoding: aligned
     description: "Firmware notification message"
@@ -548,6 +642,8 @@ nack_reasons:
     description: "The machine configuration is missing or unusable (a steps/mm of 0), so the machine will not move. Set it in Settings, write it and reboot."
   - name: PROGRAM_GAP
     description: "The upload starts past the end of the program so far. Send the program again from the first record the machine does not hold."
+  - name: CONFIG_OUT_OF_RANGE
+    description: "A machine configuration value is outside the range the machine accepts. Nothing was saved; the notification names the field and its range."
 
 # ============================================================
 # Messages — routing table with timing
@@ -598,7 +694,18 @@ messages:
     priority: high
     response: DeviceInfo
 
+  # The check the last test start ran over its stored program (ProgramCheck).
+  # A start whose program breaks a rule ends before anything moves, with a
+  # warning notification naming the record; this read gives the same as data.
+  program_check:
+    tx_node: ui
+    command_id: 6
+    priority: high
+    response: ProgramCheck
+
   # ── Commands (UI transmits; ACK/NACK unless response provided) ──
+  # Refused BUSY while a test starts, runs or ends, and CONFIG_OUT_OF_RANGE
+  # when a value is outside MachineConfiguration's min/max.
   machine_configuration_write:
     tx_node: ui
     command_id: 0

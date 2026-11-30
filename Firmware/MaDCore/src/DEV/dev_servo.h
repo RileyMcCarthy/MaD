@@ -29,6 +29,8 @@
 /*********************************************************************
  * Macros
  **********************************************************************/
+/* dev_servo_setSpeedLimit: no ceiling on the trajectory's speed. */
+#define DEV_SERVO_SPEED_UNLIMITED (-1)
 
 /**********************************************************************
  * Typedefs
@@ -357,7 +359,10 @@ void dev_servo_setVelocity(dev_servo_channel_E ch, int32_t velCountsPerSec);
  * is a result that does not match the request. */
 bool dev_servo_startWaveform(dev_servo_channel_E ch, const dev_servo_waveform_S *waveform);
 
-/* Whether that request fits the envelope, without starting it.
+/* Whether that request fits the machine's envelope (maxVelocity, maxAccel)
+ * and its own maxVelocityCounts, without starting it. The speed limit in force
+ * is not part of it: a restriction comes and goes, and dev_servo_startWaveform
+ * judges a waveform against it as it starts.
  *
  * Checks EACH traverse separately, because skew and dwell make them different
  * lengths: a cycle can be perfectly achievable in one direction and impossible
@@ -414,18 +419,24 @@ bool dev_servo_atTarget(dev_servo_channel_E ch);
  * position move, so the caller never waits for a switch that cannot come. */
 bool dev_servo_stageNext(dev_servo_channel_E ch, int32_t targetCounts, int32_t feedrateCountsPerSec);
 /* A ceiling on the speed of the trajectory, in counts/s, from the next control
- * tick until it is changed; zero or less lifts it. maxVelocity still applies
- * under it. It holds every command, because it is applied where the
- * trajectory is generated: the position move running when it is set (which
- * brakes to it at maxAccel), the one staged behind it, a speed command, and a
- * waveform. A waveform is judged against it as it starts, and refused if its
- * peak speed is above it; one already running is held to it, falls behind
- * the wave, and catches up at the limit once the wave slows or the limit
- * lifts. A position move commanded or staged while it is set, and the move
- * staged when it is set, take it as their own feedrate and keep it to their
- * end, so a limit lifted a tick later does not speed them back up; the move
- * already running when it is set returns to its own speed once it lifts.
- * app_motion sets it while the machine is RESTRICTED. */
+ * tick until it is changed; DEV_SERVO_SPEED_UNLIMITED (any negative value)
+ * lifts it. maxVelocity still applies under it. It holds every command,
+ * because it is applied where the trajectory is generated: the position move
+ * running when it is set (which brakes to it at maxAccel), the one staged
+ * behind it, a speed command, and a waveform. A waveform is judged against it
+ * as it starts, and refused if its peak speed is above it; one already
+ * running is held to it, falls behind the wave, and catches up at the limit
+ * once the wave slows or the limit lifts. A position move commanded or staged
+ * while it is set, and the move staged when it is set, take it as their own
+ * feedrate and keep it to their end, so a limit lifted a tick later does not
+ * speed them back up; the move already running when it is set returns to its
+ * own speed once it lifts.
+ *
+ * A limit of 0 HOLDS: the trajectory brakes to rest at maxAccel and stays
+ * there, its target kept, for as long as the limit stands. A move commanded
+ * or staged under a hold keeps its own feedrate, and every command picks up
+ * where it was held once the limit lifts. app_motion sets the limit while the
+ * machine is RESTRICTED. */
 void dev_servo_setSpeedLimit(dev_servo_channel_E ch, int32_t limitCountsPerSec);
 /* How many times the loop has switched to a staged move; the caller compares
  * it with the count when it staged one to learn that the switch happened. */

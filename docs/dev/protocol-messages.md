@@ -6,7 +6,7 @@ For the wire framing and encoding rules, see
 [Communication protocol](../how-it-works/protocol.md) and the
 [wire-format spec](https://github.com/RileyMcCarthy/protoemb/blob/main/docs/wire-format.md).
 
-`protocol_version: 5`. Nodes: `ui`, `madcore`.
+`protocol_version: 6`. Nodes: `ui`, `madcore`.
 
 ## Reads (host requests, device responds with DATA)
 
@@ -16,13 +16,15 @@ For the wire framing and encoding rules, see
 | `state` | 1 | ~1 s | low | `MachineState` |
 | `machine_configuration` | 2 | on demand | high | `MachineConfiguration` |
 | `firmware_version` | 3 | on demand | high | `FirmwareVersion` |
-| `sample_profile` | 4 | on demand | high | `SampleProfile` |
+| `sample_profile` | 4 | on demand | high | `SampleProfile` — the profile on the machine, whose limits are in force (all zero before one is written) |
+| `device_info` | 5 | on demand | high | `DeviceInfo` |
+| `program_check` | 6 | on demand | high | `ProgramCheck` — the last test start's check of its program |
 
 ## Writes (host commands, device ACK/NACKs)
 
 | Message | CMD | Priority | Request |
 |---|---|---|---|
-| `machine_configuration_write` | 0 | high | `MachineConfiguration` |
+| `machine_configuration_write` | 0 | high | `MachineConfiguration` — refused while a test is busy, or when a value is out of range |
 | `motion_enable` | 1 | high | `bool` |
 | `test_run` | 2 | high | `TestRun` |
 | `manual_move` | 3 | high | `Move` |
@@ -44,6 +46,16 @@ one record each). The firmware appends only the records the program does not
 hold yet, so an upload sent again — its ACK was lost, or the SD queue filled
 part-way through it — adds nothing twice. An empty `test_move` is refused with
 `BAD_SIZE`.
+
+A `test_run` is ACKed once the start is accepted. Before anything moves the
+firmware waits for earlier moves (jogs) to finish, sets positioning to
+absolute (G90), and reads the whole stored program once through the same
+checks each record meets when it runs (`app_motion_checkMove`). A record that
+breaks one ends the start: a `WARNING` notification names the record and the
+rule (`Test refused: program record N ...`), the state never shows the test
+running, and `program_check` returns `{fault, record}`, where `record` is the
+program position as the upload counts it (from 0). A program that passes
+reads `{NONE, 0}`.
 
 `file_download` sends a binary request (`testName(16) + sampleIndex(u32) +
 sampleCount(u32)`) and the device streams `StoredSample` records.
@@ -69,6 +81,8 @@ a number no G-code has is refused this way, and nothing moves. The handlers
 | Message | Reason | When |
 |---|---|---|
 | `motion_enable` (on) | `FAULTED` (`0x21`) | a fault is latched |
+| `machine_configuration_write` | `BUSY` (`0x22`) | a test is starting, running or ending |
+| `machine_configuration_write` | `CONFIG_OUT_OF_RANGE` (`0x29`) | a value is outside `MachineConfiguration`'s min/max (or Load Cell Sensitivity is 0); nothing is saved, and a `WARNING` notification names the field and its range |
 | `test_run` | `MOTION_DISABLED` (`0x20`) | motion is off |
 | `test_run` | `BUSY` (`0x22`) | a test is starting, running or ending; that test carries on |
 | `sample_profile_write` | `BUSY` (`0x22`) | a test is starting, running or ending: it keeps the limits it started with |
@@ -104,7 +118,8 @@ Any other refusal is `REFUSED` (`0x00`). The codes and descriptions are
 | `Move` | packed | 8 B | A G-code move (position/velocity/dwell) |
 | `WaveformMove` | packed | 21 B | A `G123` waveform canned cycle (shape, amplitude, frequency, cycles) |
 | `StoredSample` | packed | 16 B | A logged sample as downloaded: force, position and setpoint as in `Sample`, time in µs (32 bits). On the SD card each sample is the firmware's own 16-byte record (int32 mN, int32 nm, uint32 µs, int32 nm), encoded as a `StoredSample` when it is downloaded |
-| `MachineConfiguration` | aligned | 84 B | Calibration & limits (NVRAM) |
+| `MachineConfiguration` | aligned | 93 B | Calibration & limits (NVRAM); its min/max are the ranges a write must keep to |
+| `ProgramCheck` | aligned | 5 B | `fault` (`ProgramFault`) and `record` (`uint32`): the first program record that breaks a rule |
 | `SampleProfile` | aligned | 20 B | Per-test material limits: force in mN, speed in µm/s, displacement in nm, width and thickness in µm (each a `uint32`) |
 | `TestRun` | aligned | 14 B | gcodeId + testDataId references |
 | `FirmwareVersion` | aligned | 16 B | Version string |
@@ -114,9 +129,12 @@ Any other refusal is `REFUSED` (`0x00`). The codes and descriptions are
 
 - **`FaultedReason`** — `NONE, COG, WATCHDOG, ESD_POWER, ESD_SWITCH, ESD_UPPER,
   ESD_LOWER, SERVO_COMMUNICATION, FORCE_GAUGE_COMMUNICATION, SERVO_STALL,
-  FORCE_OVERLOAD, SERVO_SETTLING_TIMEOUT`
+  FORCE_OVERLOAD, SERVO_SETTLING_TIMEOUT, SERVO_NOT_READY`
 - **`RestrictedReason`** — `NONE, SAMPLE_LENGTH, SAMPLE_TENSION, MACHINE_TENSION,
   UPPER_ENDSTOP, LOWER_ENDSTOP, DOOR`
+- **`DriveReadyInput`** — `NOT_WIRED, READY_WHEN_HIGH, READY_WHEN_LOW`
+  (`MachineConfiguration.servoReadyInput`)
+- **`ProgramFault`** — `NONE, NO_SPEED, OUTSIDE_TRAVEL, WAVEFORM, WAVEFORM_SHAPE`
 - **`MotionState`** — `DISABLED, WAITING, MOVING`
 - **`GCode`** — `RAPID_MOVE(0), LINEAR_MOVE(1), CW_ARC(2), CCW_ARC(3), DWELL(4),
   HOME(28), ABSOLUTE(90), INCREMENTAL(91), STOP(122), WAVEFORM(123),
