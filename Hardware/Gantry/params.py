@@ -45,8 +45,10 @@ RAIL_X = 0.0                # on the front face's (centred) slot
 RAIL_W = 12.0
 RAIL_H = 8.0
 RAIL_PITCH = 25.0           # M3 holes
-# The two sellers stock different lengths (595 and 600), so the rail is placed by its TOP end and either length fits:
-# its holes stand symmetric about its middle, at least RAIL_END_MIN from each end.
+# The rail is bought 635 long and cut (HIWIN MGNR12: pitch 25, standard end 10, ends at most half a pitch). Cut at both
+# ends it is 600 with 12.5 ends; where one end is a factory 10 it is cut at the other only, to 595 with 10 ends. It is
+# placed by its TOP end, so either length fits: its holes stand symmetric about its middle, at least RAIL_END_MIN from
+# each end.
 RAIL_TOP_Z = 725.0
 RAIL_LEN = 600.0
 RAIL_LENGTHS = (595.0, 600.0)
@@ -366,7 +368,8 @@ BALLAST_TOP_SCREW_X = (-135.0, -95.0)   # into the beam's top slot
 # the centre bore is unverified). At the beam ends and the rear spoke end a riser closes the opening above the extrusion.
 # The photo gives small features to +-0.2 mm (docs/extrusion.md), so the pegs seat on the chambers' OUTWARD walls
 # (the 40 mm outside less EXT_WALL: the best-known lines in the section) and keep twice that off the inward walls.
-CLOSURE_PEG = (5.9, 8.0, 1.0)     # peg: square, length into the chamber, lead-in chamfer at its tip
+CLOSURE_PEG = (5.8, 8.0, 1.0)     # peg: square (it clears the inward walls of an 80/20 LITE's 1.5 wall and 6.2
+                                  # chamber), length into the chamber, lead-in chamfer at its tip
 CLOSURE_RIB = (0.8, 3.0, 0.2)     # crush rib on each peg's two outward faces: width, start behind the peg's tip,
                                   # height (the plain peg's gap to those walls). It is drawn to the nominal wall and
                                   # crushes on a wall up to its own height thicker
@@ -619,33 +622,6 @@ FOOT_STRIP_STOP = DECK_Z + 7.6     # the back strip's foot: the foot hood's roof
 # --- CONSOLE ---------------------------------------------------------------------------
 # Controls on the front bevels and the electronics in the rear bays (spec 4, 7, 10). Bevel frame: u = +X, v = up the slant, w = out of the outer
 # bevel face (w 0 outer surface, w -WALL_PANEL inner face), centred at (x, CTRL_YZ).
-NAVKEY_X, NAVKEY_CUT_D, NAVKEY_BOSS = 70.0, 36.0, (8.0, 2.0)
-# The board's four mounting holes (u, v pitch). The NavKey's 34 x 34 is DuPPa's datasheet v1.4 fig 1.1; the
-# Adafruit 6310 (ANO wheel on a seesaw board) is the replacement if the NavKey cannot be bought: Adafruit gives its
-# pattern only as a picture (the fab print), so 'ano6310' is a tray for whoever has that board in hand to check, and
-# the machine as built and printed is the NavKey's. NAV_BOARD picks the tray's bosses. An M2 in a 3 mm hole has 0.5 mm
-# of play, so the dial is centred in its cut-out by eye before the screws are tightened.
-NAV_BOARD = "navkey"
-NAV_HOLES = {"navkey": (34.0, 34.0), "ano6310": (30.48, 35.56)}
-NAVKEY_PCB = (42.5, 42.5, 1.6)       # DuPPa I2CNavKey datasheet fig 1.1: 42.5 over the corners. Its thickness is not
-                                     # given: a standard 1.6 board, and its screws take one 10 % either way
-NAVKEY_PCB_T_BAND = 0.16
-NAVKEY_DIAL = (34.4, 6.0)            # datasheet fig 1.3 (C&K TSWB-3N): ring dia x height above the PCB (0.4 proud of the
-                                     # bevel face behind the mask, 1.2 under the trim ring's)
-NAVKEY_NUT_SLOT = (4.3, 1.8)         # M2 side-entry slot: across flats x height, opening outboard along u
-# A printed mask lies on the board's face under the bosses: through the cut-out's clearance round the dial it is
-# the mask that shows, not the bare board (requirement 50), and its bore centres the dial in the cut-out.
-NAVKEY_MASK = (0.6, 35.0)            # thickness, bore (0.3 round the dial); reprint it to suit the real dial
-NAVKEY_WASHER = (2.2, 5.0, 0.3)      # ISO 7089 M2 washer under each head (the board's holes are 3 mm): bore, dia, thickness
-# A printed trim ring lies on the bevel face round the dial: the cut-out's flat roof and its two corners (it is roofed
-# to print in the 45 deg face) are under it, so the opening reads round like the two XB5 holes under their bezels.
-NAVKEY_RING = (46.0, 1.6)            # outer dia (1.6 past the roof's corners), thickness; its bore is the cut-out's circle
-NAVKEY_RING_KEY = (6.0, 2.0)         # the notch under the cut-out for the ring's lower prong: wide, deep beyond the circle
-# The NavKey stack along w (outward): wall 3, boss 2, mask 0.6, PCB 1.6, washer 0.3: the head bears at -7.5. The
-# M2 bore stops NAVKEY_SKIN under the outer face, the nut slot NAVKEY_SLOT_SKIN under it (both >= 1.2: a thinner
-# skin on the 45 deg face ghosts through). An M2 x 6 then ends at w -1.5: 0.25 short of the bore's end, 0.35 past
-# the nut (which the screw draws down onto the slot's inner face, -3.45..-1.85).
-NAVKEY_SKIN, NAVKEY_SLOT_SKIN, NAVKEY_SCREW_L = 1.25, 1.65, 6.0
 # The two Harmony XB5 buttons, from Schneider's sheets (XB5AS8445, XB5AA61, ZB5AS844, ZB5AA6; instruction sheet
 # BRU46063). The panel cut-out: a hole of 22.3 +0.4 (22.5 recommended) and an anti-rotation notch 3.2 +0.2 wide, cut
 # right THROUGH the panel, its bottom 24.1 +0.4 from the far side of the hole. The lug's own size is not published, and
@@ -700,7 +676,7 @@ J9_KICAD = (6.985, 161.925)          # Force (Micro-Fit 2x3)
 J13_KICAD, J16_KICAD = (87.545333, 206.196), (87.545333, 195.801)   # E-stop sense; upper soft limit (silk 'Door')
 J14_KICAD, J15_KICAD = (102.87, 195.801), (102.87, 206.248)         # door link (silk 'ENDUpper'); lower soft limit
 J17_KICAD = (118.364, 206.196)       # motor-power sense
-J19_KICAD = (6.51, 131.445)          # NavKey (Micro-Fit 1x5)
+J19_KICAD = (6.51, 131.445)          # a Micro-Fit 1x5 header the machine leaves unplugged: RL-S1 stands beside it
 EDGE_PLUG_H = 15.4                   # a mated housing's top above the board's top, where its cores leave: drawn. It
                                      # gives the harness its lengths; no printed part is cut from it
 P2_CARD = (7.0, 51.8, 36.8)          # P2-EC: Parallax gives the card 2.04 x 1.45 in (Y x Z). Its thickness over the
@@ -744,12 +720,16 @@ MICROB_MOUTH = (0.7, 0.7, 1.6)       # its mouth past the PCB's edge: drawn (J1'
 PROP_HEADER = (10.41, 2.5, 8.5, 1.25)   # J2, the 4-way socket at the other end: wide, high, long, its axis over the face
 # What plugs in from outside: the largest overmold each standard allows (USB Type-C 2.x, 3.2.2: 12.35 x 6.5; Micro-USB
 # 1.01: 10.6 x 8.5), and the longest the buy rows accept. Each cable's device plug is threaded in through its mouth in
-# the rear wall, so the mouth and the plate's opening are the same size.
+# the rear wall, on the cable's own line, so a mouth passes the overmold. The plate's opening takes the overmold wherever
+# the board's socket stands: HOST_AXIS_BAND across and up, and across also the PCB's play in its grooves. Its corners
+# are square, so at every corner of that band the overmold's corner has the room.
 USB_C_PLUG = (12.35, 6.5, 26.0)      # wide, thick, long with its strain relief
 USB_MICROB_PLUG = (10.6, 8.5, 28.0)
-USB_C_OPEN = (15.0, 9.0)             # CTRL's opening and mouth: the overmold with the axis band and a millimetre round it
-USB_MICROB_OPEN = (11.6, 9.2)        # PROG's: the overmold with the axis band, and no more (the block's foot is over
-                                     # the Edge)
+USB_C_OPEN = (15.0, 9.0)             # CTRL's opening: the overmold with the band and a millimetre round it
+USB_MICROB_OPEN = (12.0, 9.2)        # PROG's: the overmold with the band and the groove play, and no more (the block's
+                                     # foot is over the Edge)
+HOST_MOUTH = {"ctrl": USB_C_OPEN, "prog": (11.6, 9.2)}   # each cable's mouth in the rear wall: PROG's passes the
+                                     # overmold with 0.5 across and 0.35 up
 # The brick's barrel plug (Mean Well GST60A24-P1J: 5.5 x 2.1 x 11, its overmold not dimensioned), drawn. The jack's
 # pocket takes any overmold up to PLUG_24V_MOST: a longer one leaves its lead a tighter turn to the same mouth, 4 x
 # the lead at the longest.
@@ -790,7 +770,8 @@ DIN_RAIL = (126.0, 171.0, 107.5)     # x0, x1, y centre: a 45 mm cut, 1 mm off t
                                      # clear of the bundle on the fuses' saddle behind it
 DIN_RAIL_SCREW_X = (135.0, 160.0)    # each 5.5 mm into one of the rail's slots
 DIN_RAIL_SLOT = (6.3, 18.0, 25.0)    # a slotted TS35's web slots: width, length, pitch (AutomationDirect DN-R35S)
-DIN_NUT_SKIN = 1.2                   # floor skin over the rail's nut pockets (entered from the floor underside)
+DIN_NUT_SKIN = FLOOR_T - NUT_H["M3"] - CLOSURE_RIB[0]   # 0.8: the floor skin over a floor nut's pocket (entered from
+                                     # the floor's underside), with the keeper ridges' width under the seated nut
 FLOOR_SCREW_L = 6.0                  # M3 x 6 for the DIN rail and the Wago holder: with its head DIN_SCREW_STACK or
 FLOOR_SCREW_STACK = 2.0              # FLOOR_SCREW_STACK (the holder's base) over the floor top it runs through the nut and
                                      # ends inside the floor
@@ -877,8 +858,11 @@ RL_STRIP_TIE_Y = 100.0               # the saddle on the rear-left floor strip: 
 TIE_POST_Z = -8.0                    # bar centre of the saddle on a post in front of J4, beside the Edge's west edge
 TIE_POST_OFF = 4.15                  # ... and its bar's centre line west of that edge
 TB6600_TERMINAL_X = {"signal": (46.0, 72.0), "motor": (77.0, 92.0), "power": (97.0, 102.0)}   # spans along its
-                                     # -Y face, signals taken as the -X half. No maker's drawing gives the order: the
-                                     # driver's arrival check reads it off the case before wiring (sourcing.py)
+                                     # -Y face with the signal block at the -X end: the model's terminal row. DFRobot's
+                                     # DRI0043 page gives the case, 96 x 71 x 37, and neither the terminals' pitch nor
+                                     # their order
+TB6600_ORDERS = ("signal west", "signal east")   # so a driver may come with its signal block at either end of the row:
+                                     # the bay is laid for both, the second the first mirrored about the case's middle
 DIN_TERMINAL_Z = (-30.0, 25.0)       # where K1's terminals may be, at its two ends: anywhere up its body. Its saddles sit
                                      # at mid-height, within reach of this whole range
 FUSE_TERMINAL_Z = (-27.5, 9.0)       # ... and a fuse holder's two: in the lower two thirds of its height (the hinged

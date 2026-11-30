@@ -418,10 +418,11 @@ ITEM_SECTION = {"EXT_WALL": 1.2, "CORNER_CAVITY": 8.6}     # item Profile 8 40x4
 
 
 def test_a_closure_drawn_for_the_item_section_seats_its_ribs_on_that_sections_chambers(monkeypatch):
-    """The extrusion's buy row accepts item 7.0.000.09 as well as the measured light 4040: set
-    EXT_WALL and CORNER_CAVITY to the one bought and reprint the four closures. Built for
-    item's section, each peg's crush ribs reach that section's outward walls, the peg keeps
-    clear of its inward walls, and nothing else of the closure enters the profile."""
+    """The closures are drawn from EXT_WALL and CORNER_CAVITY, so a section outside the
+    extrusion's checks is taken by setting the two to it and reprinting the four. Built for
+    another maker's section (item 7.0.000.09: thinner walls, wider chambers), each peg's crush
+    ribs reach that section's outward walls, the peg keeps clear of its inward walls, and
+    nothing else of the closure enters the profile."""
     for k, v in ITEM_SECTION.items():
         monkeypatch.setattr(P, k, v)
     wall_out, c = PL.chamber()

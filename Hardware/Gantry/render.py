@@ -51,7 +51,7 @@ LABELS = {
     "encoder_cover": "Encoder pod", "motor_cover": "Motor turret", "cable_cover": "Cable cover",
     "endstop_soft_lo": "Lower soft limit", "endstop_esd_lo": "Lower ESD switch",
     "endstop_soft_hi": "Upper soft limit", "endstop_esd_hi": "Upper ESD switch", "ds2_carrier": "DS2 Addon on its carrier",
-    "estop": "E-stop", "navkey": "NavKey", "reset_button": "RESET", "rocker": "Power",
+    "estop": "E-stop", "reset_button": "RESET", "rocker": "Power",
     "drip_tray": "Drip tray", "edge_board": "MaD Edge v0.3", "driver": "TB6600", "k1_relay": "Relay K1",
     "f1_fuse": "Fuses F1, F2", "dc_inlet": "24 V jack", "jack_block": "Jack block", "usb_block": "Host ports (CTRL over PROG)",
     "rl_carrier": "DC-DCs on their carrier", "wagos": "Wagos", "r_inrush": "Inrush resistor",
@@ -258,7 +258,7 @@ def _overview(meshes: dict, path: Path) -> None:
                         ("endstop_esd_hi", (-110, 0, 55)), ("endstop_soft_hi", (-120, 0, -45)),
                         ("endstop_soft_lo", (-110, 0, 40)),
                         ("endstop_esd_lo", (-90, 0, -10)),
-                        ("motor_cover", (90, 0, 60)), ("navkey", (0, -40, 70)), ("estop", (60, 0, 60)),
+                        ("motor_cover", (90, 0, 60)), ("estop", (60, 0, 60)),
                         ("drip_tray", (-30, -90, -10)), ("rocker", (-60, 0, 50))])
     _camera(p, list(meshes.values()), (0.75, -1.0, 0.42), zoom=0.85)
     _shot(p, path, "MaD tensile tester: column on a 40x40 cross inside a printed plinth")
@@ -293,10 +293,10 @@ def _console(meshes: dict, path: Path) -> None:
     p = _plotter()
     for k, m in con.items():
         _add(p, k, m)
-    _labels(p, con, [("estop", (0, 0, 75)), ("navkey", (0, 0, 70)), ("reset_button", (0, 0, 60)),
+    _labels(p, con, [("estop", (0, 0, 75)), ("reset_button", (0, 0, 60)),
                      ("rocker", (0, 0, 60)), ("drip_tray", (0, -30, 60)), ("motor_cover", (70, 0, 60))])
     _camera(p, list(con.values()), (0.35, -1.0, 0.55), zoom=1.15)
-    _shot(p, path, "Front bevels: power + RESET (left), NavKey + E-stop (right), drip tray between, motor turret behind")
+    _shot(p, path, "Front bevels: power + RESET (left), E-stop (right), drip tray between, motor turret behind")
 
 
 def _bays(meshes: dict, path: Path) -> None:
@@ -607,7 +607,7 @@ EXPLODE = {
     "driver": _RR, "k1_relay": _RR, "f1_fuse": _RR, "f2_fuse": _RR, "din_rail": _RR, "din_washers": _RR, "dc_inlet": _RR,
     "jack_block": _RR, "r_inrush": _RR,
     "wagos": _RR, "wago_holder": _RR,
-    "estop": _FR, "estop_block": _FR, "estop_legend": _FR, "navkey": _FR, "navkey_mask": _FR, "navkey_ring": _FR, "navkey_washers": _FR,
+    "estop": _FR, "estop_block": _FR, "estop_legend": _FR,
     "reset_button": _FL, "reset_block": _FL, "rocker": _FL,
     "foot_fl": (-_OUT, -_OUT, _DROP - 30), "foot_fr": (_OUT, -_OUT, _DROP - 30),
     "foot_rl": (-_OUT, _OUT, _DROP - 30), "foot_rr": (_RR[0], _RR[1], _DROP - 30),

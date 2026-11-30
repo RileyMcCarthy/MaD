@@ -21,8 +21,9 @@ For each part (assembly.printed_parts(), turned with assembly.on_bed) it reports
 (b) FACES. Every face, no size cut-off: type, area, mean width (2 x area / perimeter), z range,
     normals (min / max / mean nz and three sampled triangle normals), and a class:
       bed, wall, up, overhang<=45, overhang>45, ceiling (bridge / overhang / supported), hole
-      (horizontal, diameter, teardropped or round roof), round_under (a convex round's
-      underside), plus the tags sliver_width (< SLIVER_W), sliver_height
+      (horizontal, diameter, round roof: a concave cylinder on its side whose surface runs on
+      both sides of its crown), hole_flank (a concave round that stops by 45 degrees, as a
+      teardrop's), round_under (a convex round's underside), plus the tags sliver_width (< SLIVER_W), sliver_height
       (a non-horizontal face under one layer tall) and step_under_layer. Every down-facing face
       also carries what the slicer found under it (areas supported / bridged / unsupported, the
       longest bridge) and a verdict with the named rule that decided it. A face is judged by its
@@ -1155,6 +1156,7 @@ def face_rows(chk: Check, labels: dict[int, str], fastener_of: dict[int, str]):
     a2 = np.linalg.norm(nrm, axis=1)
     nrm = nrm / np.where(a2 > 0, a2, 1)[:, None]
     rows = []
+    bores = closed_bores(chk.faces)
     for i, f in enumerate(chk.faces):
         sel = Fi == i
         tri_n = nrm[sel]
@@ -1183,6 +1185,8 @@ def face_rows(chk: Check, labels: dict[int, str], fastener_of: dict[int, str]):
             row["d"] = round(float(mean_n @ pts.mean(0)), 3)       # the plane is n_mean . p = d
         if surf:
             row["surface"] = {k: (round(v, 3) if isinstance(v, float) else [round(x, 3) for x in v]) for k, v in surf.items()}
+        if i in bores:
+            row["bore"] = True
         cls, tags, verdict, rule = classify(f, row, surf, chk.face_slice.get(i), chk.res)
         row.update({"class": cls, "tags": tags, "verdict": verdict, "rule": rule})
         row["verts"] = [[round(float(c), 3) for c in (v.X, v.Y, v.Z)] for v in f.vertices()]   # where the face lies, for a rule
@@ -1218,11 +1222,11 @@ def classify(f, row, surf, fs, res):
         horiz_axis = abs(ax[2]) < 0.1
         concave = _concave(f, surf)
         d = 2 * surf["radius"]
-        if horiz_axis and concave:
-            teardrop = row["lean_deg"] <= LEAN_MAX
-            row["hole"] = {"d": round(d, 3), "teardrop_or_flank": teardrop}
-            if teardrop:
-                return "hole_flank", tags, *_slice_verdict(fs, "TEARDROP: this round stops below 45 deg; its roof is another face")
+        if horiz_axis and concave and row["lean_deg"] <= LEAN_MAX:
+            row["hole"] = {"d": round(d, 3), "teardrop_or_flank": True}
+            return "hole_flank", tags, *_slice_verdict(fs, "TEARDROP: this round stops below 45 deg; its roof is another face")
+        if horiz_axis and concave and row.get("bore"):
+            row["hole"] = {"d": round(d, 3), "teardrop_or_flank": False}
             if d <= HOLE_ROUND_OK + 1e-6:
                 return "hole", tags, *_slice_verdict(fs, f"HOLE_ROUND_OK: round roof d {d:.2f} <= {HOLE_ROUND_OK}: sags ~0.1", ok_override=True)
             return "hole", tags, "fail", f"HOLE_ROUND: round roof d {d:.2f} > {HOLE_ROUND_OK} without teardrop"
@@ -1237,6 +1241,55 @@ def classify(f, row, surf, fs, res):
     if row["lean_deg"] <= LEAN_MAX:
         return "overhang<=45", tags, "ok", f"OVERHANG_45: {row['lean_deg']:.1f} deg from vertical"
     return "overhang>45", tags, *_lean_verdict(row, fs, f"OVERHANG_GT45: {row['lean_deg']:.1f} deg from vertical")
+
+
+CROWN_SIDE = 1e-3              # rad: either side of a bore's crown, where its surface is looked for
+
+
+def closed_bores(faces) -> set[int]:
+    """The faces of concave cylinders lying on their side whose surface runs on both sides of
+    the crown (the top of the circle) at one place along the axis: the round roof of a hole. The
+    surface may be one face or two meeting at a seam on the crown. A concave round that stops
+    short of the crown, or ends at it with nothing beyond (a cove under a ledge), has no roof of
+    its own: it is a face like any other, judged by its steepest normal."""
+    groups: dict[tuple, list[tuple[int, list, list]]] = {}
+    for i, f in enumerate(faces):
+        surf = _surface(f)
+        if "radius" not in surf or abs(surf["axis"][2]) >= 0.1 or not _concave(f, surf):
+            continue
+        a = np.array(surf["axis"], float)
+        a = a / np.linalg.norm(a)
+        a = a if next(c for c in a if abs(c) > 1e-9) > 0 else -a
+        loc = np.array(surf["loc"], float)
+        foot = loc - (loc @ a) * a                                      # the axis line's point nearest the origin
+        key = (round(surf["radius"], 4), *np.round(a, 4).tolist(), *np.round(foot, 3).tolist())
+        up = np.array([0.0, 0.0, 1.0]) - a[2] * a
+        up = up / np.linalg.norm(up)
+        groups.setdefault(key, []).append((i, *(_crown_side(f, foot, a, up, side) for side in (-1.0, 1.0))))
+    out = set()
+    for members in groups.values():
+        left = [t for _, l, _ in members for t in l]
+        right = [t for _, _, r in members for t in r]
+        if any(l0 <= r1 + 1e-6 and r0 <= l1 + 1e-6 for l0, l1 in left for r0, r1 in right):
+            out |= {i for i, _, _ in members}
+    return out
+
+
+def _crown_side(f, foot, a, up, side):
+    """Where along the axis face f lies on the line of its cylinder just to one side of the crown:
+    the face cut by the plane through the axis and that line, the cut kept on the crown's side."""
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Section
+    from OCP.gp import gp_Dir, gp_Pln, gp_Pnt
+    from build123d import Shape
+    ray = math.cos(CROWN_SIDE) * up + side * math.sin(CROWN_SIDE) * np.cross(a, up)
+    n = np.cross(a, ray)
+    cut = BRepAlgoAPI_Section(f.wrapped, gp_Pln(gp_Pnt(*foot), gp_Dir(*n)), True)
+    out = []
+    for e in Shape(cut.Shape()).edges():
+        ts = [(np.array(tuple(e.position_at(k))) @ a) for k in (0.0, 1.0)]
+        if (np.array(tuple(e.position_at(0.5))) - foot) @ ray > 0:
+            out.append((min(ts), max(ts)))
+    return out
 
 
 def _concave(f, surf):

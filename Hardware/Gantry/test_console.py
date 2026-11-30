@@ -307,7 +307,7 @@ def test_k1_f1_and_f2_sit_on_the_rail_inside_its_length(vit):
 
 
 def test_the_din_rail_screws_clamp_the_rail_to_the_floor(trays, vit):
-    """Each nut is pressed into a pocket from the floor's underside under a DIN_NUT_SKIN skin, so
+    """Each nut is pushed into a pocket from the floor's underside under a DIN_NUT_SKIN skin, so
     the M3 clamps the rail's web and that skin (a loose nut under the floor would clamp only the
     web). Each screw stands DIN_SLOT_IN into one of the slotted rail's web slots (6.3 x 18 on a
     25 pitch: the two screws are one pitch apart). Its head bears on an ISO 7093-1 washer
@@ -342,7 +342,7 @@ def test_the_din_rail_screws_clamp_the_rail_to_the_floor(trays, vit):
 
 
 def test_no_floor_screw_shows_its_tip_under_the_tray(trays):
-    """The DIN rail's and the Wago holder's M3 x 6 go down into nuts pressed in from under the
+    """The DIN rail's and the Wago holder's M3 x 6 go down into nuts pushed in from under the
     floor. Each head bears its stack over the floor top (the rail's web and two washers,
     DIN_SCREW_STACK; the holder's base, FLOOR_SCREW_STACK), so the tip ends inside the floor,
     in its nut's pocket, and has passed right through the nut. An M3 x 8 (the next length
@@ -362,6 +362,38 @@ def test_no_floor_screw_shows_its_tip_under_the_tray(trays):
         assert f.head[2] - 8.0 < P.FLOOR_Z0                                   # why not an M3 x 8
     assert C.WAGO_BASE == pytest.approx(P.FLOOR_SCREW_STACK)                  # the holder's lands are its base
     assert VC.k1_relay().bounding_box().max.Z + 3.0 > P.WALL_TOP - 0.2         # ... nor a raised rail
+
+
+def test_each_floor_nut_is_kept_by_the_lids_two_ridges_for_any_m3_nut_and_a_pocket_a_tenth_out(trays):
+    """No floor pocket waits on a press-fit trial (round the DIN rail's and the Wago holder's
+    four M3): each is a lid's free pocket with a lid's two keeper ridges across its flats, in
+    the room the pocket keeps under the seated nut, so they start on the bed. The same band
+    as the lids': at the loose end (the largest pocket, the smallest ISO 4032 nut) the crests
+    are still under the nut, so it cannot drop out of the turned-over tray; at the tight end
+    the nut still lies free on the roof, past the ridges it crushed on its way in."""
+    rw, _, rh = P.CLOSURE_RIB
+    z0, z1, crests = C.floor_nut_ridges()
+    af, band = C.FLOOR_NUT_AF, PL.PRINT_BAND
+    lo, hi = PL.LID_NUT_AF
+    assert crests == pytest.approx(af - 2 * rh) and crests + band < lo
+    assert af - band >= hi - 1e-9 and rh + 1e-9 >= (hi - (crests - band)) / 2
+    assert z0 == P.FLOOR_Z0 and z1 - z0 == pytest.approx(rw)                     # a crush rib up the wall, from the bed
+    assert P.DIN_NUT_SKIN >= 4 * 0.2 - 1e-9                                       # ... under a four-layer skin
+    t = trays["tray_rr"]
+    fs = [f for f in t.fasteners if f.dir == (0, 0, -1) and f.size == "M3" and f.length == P.FLOOR_SCREW_L]
+    assert len(fs) == 4
+    for f in fs:
+        x, y, _ = f.head
+        seat = f.head[2] - f.nut_at - P.NUT_H["M3"]                               # the seated nut's underside
+        assert seat == pytest.approx(z1)                                          # on the ridges' top: past them
+        for z, gap in (((z0 + z1) / 2, crests), ((seat + f.head[2] - f.nut_at) / 2, af)):
+            for s in (-1, 1):                                                     # each flat (square to X), at the ridge and above it
+                inside = box(*sorted((x + s * (gap / 2 - 0.03), x)), y - 0.05, y + 0.05, z - 0.05, z + 0.05)
+                assert (t & inside).volume < 1e-6, (f.head, z, s)
+                wall = box(*sorted((x + s * (gap / 2 + 0.03), x + s * (gap / 2 + 0.2))), y - 0.05, y + 0.05, z - 0.05, z + 0.05)
+                assert (t & wall).volume == pytest.approx(wall.volume, rel=1e-3), (f.head, z, s)
+            beside = box(x - af / 2 + 0.03, x - af / 2 + 0.1, y + rw / 2 + 0.05, y + rw / 2 + 0.3, z0 + 0.05, z1 - 0.05)
+            assert (t & beside).volume < 1e-6                                     # each ridge is a rib, not a step
 
 
 def test_the_inrush_resistor_sits_on_its_saddles_off_the_floor_with_a_tie_arch_under_it(trays, vit):
@@ -429,7 +461,7 @@ def test_two_host_ports_face_west_from_the_usb_blocks_plate_with_different_usb_i
         hole = box(x - 0.1, VC.SOCKET_X + 0.1, y - w / 2, y + w / 2, z - h / 2, z + h / 2)
         assert (plate & hole).volume < 1e-3, label
         p = C.ports()[port]
-        opening = {"ctrl": P.USB_C_OPEN, "prog": P.USB_MICROB_OPEN}[port]
+        opening = P.HOST_MOUTH[port]
         zm = z - p.d_max / 2 + opening[1] / 2                                   # the label, level with its mouth
         ext = C.label_extent(label)
         zone = box(C.LABEL_X - ext, C.LABEL_X, P.PLINTH_HALF - C.DEBOSS + 0.05, P.PLINTH_HALF - 0.01,
@@ -438,7 +470,7 @@ def test_two_host_ports_face_west_from_the_usb_blocks_plate_with_different_usb_i
         assert C.LABEL_X - ext > p.x + opening[0] / 2 + 1.0                       # beside its mouth, on the viewer's left
     xs = [f.head[0] for f in trays["tray_rl"].fasteners if f.dir == (0, -1, 0) and f.size == "M3"]
     assert C.LABEL_X + P.HEAD_D["M3"] / 2 + 1.0 < min(xs)                            # clear of the arm's screws
-    west = min(C.ports()[port].x - o[0] / 2 for port, o in (("ctrl", P.USB_C_OPEN), ("prog", P.USB_MICROB_OPEN)))
+    west = min(C.ports()[port].x - o[0] / 2 for port, o in P.HOST_MOUTH.items())
     assert -(P.PLINTH_HALF - P.R_L) < west and C.LABEL_X < -P.SEAM - P.R_S      # mouths and labels on the flat rear face
     assert C.ports()["ctrl"].socket[2] > C.ports()["prog"].socket[2]
 
@@ -623,6 +655,25 @@ def test_the_usb_block_takes_each_board_at_both_ends_of_every_number_its_maker_l
         assert (plate & b.socket(b.mouth[2], off)).volume > 1e-3, off
 
 
+def test_each_plugs_overmold_goes_home_at_every_corner_of_its_sockets_band(trays, prints):
+    """The plate's opening is the plug's side of the socket's band: the largest overmold the
+    standard allows goes home through it with the socket HOST_AXIS_BAND out across and up or
+    down and the PCB hard against either groove, all four corners of that band and between.
+    Square corners leave the overmold's own corner its room there; a corner round or the
+    groove play left out of the opening would take it."""
+    band, f = P.HOST_AXIS_BAND, C.BOARD_FIT
+    plate = prints["usb_plate"]
+    for port, (w, th, length), (ow, oh) in (("ctrl", P.USB_C_PLUG, P.USB_C_OPEN), ("prog", P.USB_MICROB_PLUG, P.USB_MICROB_OPEN)):
+        assert ow >= w + 2 * (band + f) and oh >= th + 2 * band, port
+        x, y, z = VC.host_socket(port)
+        for across in (-band - f, 0.0, band + f):
+            for up in (-band, 0.0, band):
+                body = box(x - length, VC.SOCKET_X - C.HOST_LIP - 0.01, y + across - w / 2, y + across + w / 2,
+                           z + up - th / 2, z + up + th / 2)
+                assert (plate & body).volume < 1e-6, (port, across, up)
+                assert [k for k, v in (trays | prints).items() if (body & v).volume > 1e-3] == [], (port, across, up)
+
+
 def test_the_usb_block_hangs_on_its_arm_from_two_screws_through_the_rear_wall(trays, vit, prints, plinth_rest):
     """The block hangs over the Edge on an arm to the RL rear wall: two M3 x 8 go in from the
     rear face through the 3 mm wall into nuts pushed up into the arm from its underside,
@@ -727,9 +778,13 @@ def test_the_tb6600s_signal_wiring_is_recorded_with_jp1_and_the_enable_polarity(
     assert set(P.TB6600_TERMINAL_X) == {"signal", "motor", "power"}
     x0, x1, y0, _, z0, z1 = P.TB6600_BOX
     term = (VC.tb6600() & box(x0, x1, y0, y0 + 11.5, z0, z1)).bounding_box()
-    spans = sorted(P.TB6600_TERMINAL_X.values())
-    assert term.min.X <= spans[0][0] and spans[-1][1] <= term.max.X               # inside the model's terminal row
-    assert all(a[1] < b[0] for a, b in zip(spans, spans[1:]))
+    assert P.TB6600_ORDERS == ("signal west", "signal east") and VC.tb6600_terminal_x("signal west") == P.TB6600_TERMINAL_X
+    for order in P.TB6600_ORDERS:                                                  # the row either way round
+        spans = sorted(VC.tb6600_terminal_x(order).values())
+        assert term.min.X <= spans[0][0] and spans[-1][1] <= term.max.X           # inside the model's terminal row
+        assert all(a[1] < b[0] for a, b in zip(spans, spans[1:]))
+    west, east = (VC.tb6600_terminal_x(o) for o in P.TB6600_ORDERS)
+    assert east["signal"][1] == pytest.approx(x0 + x1 - west["signal"][0]) and east["power"][0] < east["motor"][0] < east["signal"][0]
 
 
 def test_new_bay_contents_stay_below_the_lid_ribs(vit, prints):
@@ -772,14 +827,12 @@ def test_every_screw_can_be_reached_with_a_driver(trays, vit, prints):
 
 
 def test_the_console_uses_few_screw_sizes():
-    """Sizes already in use: M2 x 6 (NavKey, from its real stack), M3 x 8 / M3 x 10, and the M5
-    frame bond. M3 x 6 is the one size only this package uses: the four screws that end
+    """Sizes already in use: M3 x 8 / M3 x 10, and the M5 frame bond. M3 x 6 is the one size only this package uses: the four screws that end
     inside the rear-right floor (test_no_floor_screw_shows_its_tip_under_the_tray says why).
-    The 24 V jack needs no screw of its own. They are five of the machine's 15 screw kinds
+    The 24 V jack needs no screw of its own. They are four of the machine's screw kinds
     (test_fit counts them), and each has its buy record with two sellers of distinct companies."""
     sizes = {(f.size, f.length) for q in QUADS for f in C.tray_features(*q)[2] if f.size != "M5"}
-    sizes |= {(s.size, s.length) for s in C.bevel_screws(1, -1)}
-    assert sizes == {("M2", 6.0), ("M3", 6.0), ("M3", 8.0), ("M3", 10.0)}
+    assert sizes == {("M3", 6.0), ("M3", 8.0), ("M3", 10.0)}
     assert sum(1 for f in C.tray_features(1, 1)[2] if (f.size, f.length) == ("M3", 6.0)) == 4
     records = {r.id: r for r in sourcing.RECORDS}
     for size, length in sizes | {(f.size, f.length) for f in C.tray_features(-1, 1)[2] if f.size == "M5"}:
@@ -829,102 +882,6 @@ def test_nothing_here_bears_on_an_extrusion():
         assert min(abs(bb.min.Y), abs(bb.max.Y)) > P.SEAM + P.WALL_PANEL, name
 
 
-def _bevel_tool(s: C.BevelScrew):
-    d = P.KEY[s.size] + 2.0
-    from build123d import Location, Vector
-    back = Vector(*s.dir) * -1
-    pl = Plane(origin=Vector(*s.head) + back * (TF.TOOL_L / 2 + 0.3), z_dir=back)
-    return Location(pl) * Cylinder(d / 2, TF.TOOL_L)
-
-
-def test_the_navkey_screws_reach_their_nuts_and_a_driver_reaches_them(trays, vit, prints):
-    screws = C.bevel_screws(1, -1)
-    assert len(screws) == 4
-    fr = trays["tray_fr"]
-    others = {k: v for k, v in (trays | vit | prints).items() if k not in ("navkey",)}
-    for s in screws:
-        assert s.length >= s.nut_at + P.NUT_H[s.size]                    # through the whole nut
-        assert s.length < s.nut_at + P.WALL_PANEL                       # the tip stays inside the bevel
-        tool = _bevel_tool(s)
-        assert [k for k, v in others.items() if (tool & v).volume > 0.5] == []
-    assert fr.is_valid
-
-
-def test_the_navkey_bores_and_nut_slots_leave_a_whole_skin_on_the_bevel_face(trays):
-    """At least 1.2 mm of the visible face stays over every M2 bore and nut slot, each screw's
-    tip stops inside its bore, and it passes right through its nut. The stack under the head
-    is the washer, the board and the mask."""
-    fr = trays["tray_fr"]
-    w0, w1 = C.navkey_slot_w()
-    assert P.NAVKEY_SKIN >= 1.2 and -w1 >= 1.2
-    stack = P.NAVKEY_WASHER[2] + P.NAVKEY_PCB[2] + P.NAVKEY_MASK[0] + P.NAVKEY_BOSS[1] + P.WALL_PANEL
-    assert C.NAVKEY_HEAD_W == pytest.approx(-stack)
-    for s, (hu, hv) in zip(C.bevel_screws(1, -1), VC.navkey_holes()):
-        assert s.head == pytest.approx(VC.bevel_point(P.NAVKEY_X, hu, hv, C.NAVKEY_HEAD_W))
-        tip_w = C.NAVKEY_HEAD_W + s.length
-        assert tip_w <= -P.NAVKEY_SKIN - 0.2                                 # short of the bore's end
-        assert tip_w >= w0 + P.NUT_H["M2"]                                   # past the nut's far face
-        for dt in (-P.NAVKEY_PCB_T_BAND, P.NAVKEY_PCB_T_BAND):               # ... with the board a tenth thinner or thicker
-            assert w0 + P.NUT_H["M2"] <= tip_w - dt <= -P.NAVKEY_SKIN - 1e-9
-        skin = VC.on_bevel(P.NAVKEY_X, VC.lcyl(P.CLR["M2"], -P.NAVKEY_SKIN + 0.05, -0.05, hu, hv))
-        assert (fr & skin).volume == pytest.approx(skin.volume, rel=1e-3)
-        bore = VC.on_bevel(P.NAVKEY_X, VC.lcyl(P.CLR["M2"] - 0.2, -P.NAVKEY_SKIN - 0.6, -P.NAVKEY_SKIN - 0.05, hu, hv))
-        assert (fr & bore).volume < 1e-3                                    # the bore reaches that far
-        gw = P.NAVKEY_NUT_SLOT[0]
-        sgn = 1 if hu > 0 else -1
-        reach = sorted((hu - sgn * (gw / math.sqrt(3) + 0.2), sgn * (C.NAVKEY_BOSS_OUT + C.NAVKEY_GROOVE)))
-        over = VC.lbox(*reach, hv - gw / 2, hv + gw / 2, w1 + 0.05, -0.05)
-        over = VC.on_bevel(P.NAVKEY_X, over - VC.lcyl(P.CLR["M2"] + 0.1, -5.0, 1.0, hu, hv))   # all of it but the bore
-        assert (fr & over).volume == pytest.approx(over.volume, rel=1e-3)
-        slot = VC.on_bevel(P.NAVKEY_X, VC.lbox(*sorted((hu + sgn * 2.5, sgn * (C.NAVKEY_BOSS_OUT + 4.0))), hv - gw / 2 + 0.1,
-                                               hv + gw / 2 - 0.1, w0 + 0.05, w1 - 0.05))
-        assert (fr & slot).volume < 1e-3                                    # the slot is there, under that skin
-
-
-def test_each_navkey_screw_head_bears_on_a_washer_over_the_boards_3_mm_hole(vit):
-    """The I2C NavKey's four holes are 3 mm. An M2 cap head (dia 3.8) alone bears on a 0.4 mm
-    rim and pulls into the hole once the board is shifted to centre the dial: each head sits
-    on an ISO 7089 M2 washer (dia 5), which covers the hole wherever the board ends up in
-    its 0.5 mm of play."""
-    bore, d, t = P.NAVKEY_WASHER
-    play = (VC.NAVKEY_HOLE_D - (P.CLR["M2"] - 0.4)) / 2                    # the board on a 2 mm screw
-    assert (bore, d, t) == (2.2, 5.0, 0.3)                                  # ISO 7089, M2
-    assert d / 2 - play >= VC.NAVKEY_HOLE_D / 2 + 0.2                       # still a rim round the hole, board shifted
-    assert bore < P.HEAD_D["M2"] - 1.0                                      # the head bears on the washer
-    washers = vit["navkey_washers"]
-    assert len(washers.solids()) == 4 and washers.volume == pytest.approx(
-        4 * math.pi / 4 * (d * d - bore * bore) * t, rel=1e-3)
-    screws = C.bevel_screws(1, -1)
-    assert all(s.washer == C.NAVKEY_WASHER and "ISO 7089" in s.washer for s in screws)
-    for s, (hu, hv) in zip(screws, VC.navkey_holes()):
-        under = VC.on_bevel(P.NAVKEY_X, VC.lcyl(d - 0.2, C.NAVKEY_HEAD_W + 0.05, C.NAVKEY_PCB_BACK - 0.05, hu, hv)
-                            - VC.lcyl(bore + 0.2, -20.0, 0.0, hu, hv))
-        assert (washers & under).volume == pytest.approx(under.volume, rel=1e-3)   # between the head and the board
-    hole = VC.on_bevel(P.NAVKEY_X, VC.lcyl(VC.NAVKEY_HOLE_D - 0.2, C.NAVKEY_PCB_BACK + 0.05, VC.NAVKEY_PCB_W - 0.05,
-                                           *VC.navkey_holes()[0]))
-    assert (vit["navkey"] & hole).volume < 1e-3                             # the board's holes are drawn at 3 mm
-    assert (A.clashes({"navkey_washers": washers}, vit)) == []
-
-
-def test_the_dial_boards_holes_pick_the_bosses_and_the_replacement_board_builds():
-    """The NavKey's holes are DuPPa's 34 x 34. Its replacement, Adafruit's 6310 (ANO wheel on
-    a seesaw board), is a parameter away: NAV_BOARD = 'ano6310' moves the four bosses and
-    nut slots to its 30.48 x 35.56 pattern, and that front-right tray builds as one valid
-    solid with each boss clear of the dial's cut-out."""
-    assert P.NAV_BOARD == "navkey" and P.NAV_HOLES["navkey"] == (34.0, 34.0)
-    for board, (pu, pv) in P.NAV_HOLES.items():
-        holes = VC.navkey_holes(board)
-        assert sorted({round(abs(u) * 2, 3) for u, _ in holes}) == [pu] and sorted({round(abs(v) * 2, 3) for _, v in holes}) == [pv]
-        assert min(math.hypot(u, v) for u, v in holes) - P.NAVKEY_BOSS[0] / 2 >= P.NAVKEY_CUT_D / 2 + 1.0, board
-    add, cut = C._navkey_features("ano6310")
-    t = _standin(1, -1) + add - cut
-    assert len(t.solids()) == 1 and t.is_valid
-    for u, v in VC.navkey_holes("ano6310"):
-        boss = VC.on_bevel(P.NAVKEY_X, VC.lcyl(P.NAVKEY_BOSS[0] - 1.0, -P.WALL_PANEL - P.NAVKEY_BOSS[1] + 0.1,
-                                               -P.WALL_PANEL - 0.1, u, v) - VC.lcyl(P.CLR["M2"] + 0.5, -20, 1, u, v))
-        assert (t & boss).volume > 0.8 * boss.volume                          # the boss, less its nut slot
-
-
 def test_no_fastener_head_shows_on_the_top_front_or_bevel_faces(trays):
     for f in _fasteners(trays):
         x, y, z = f.head
@@ -936,6 +893,7 @@ def test_no_fastener_head_shows_on_the_top_front_or_bevel_faces(trays):
 
 # --- the harness: strain relief and retention (requirements 64, 65, 66) -----------------------------
 STATIONS = C.saddle_stations()
+TB6600_TAG = {"signal west": "tb6600", "signal east": "tb6600 mirrored"}   # the driver's ends, by the order of its row
 ANCHORS = C.harness_anchors()
 STRAIN_RELIEF = 40.0                    # requirement 64: a tie this close to every end, in a straight line ...
 FREE_CORE = 80.0                        # ... and no more than this much free core between the two
@@ -946,9 +904,9 @@ SOUTH, NORTH, EAST, WEST = (0.0, -1.0, 0.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), (
 UP, DOWN = (0.0, 0.0, 1.0), (0.0, 0.0, -1.0)
 INTO_BAY = (0.0, math.sqrt(0.5), -math.sqrt(0.5))     # the way cores leave a control: square to the bevel, inward
 WALLS = {"RL-E3", "RL-N1", "RL-N2", "RL-N3", "RL-N4", "RL-S1", "RL-S2", "RR-E1", "RR-N2", "RR-N3", "RR-J1",
-         "RR-J2", "RR-S1", "RR-S3", "FR-S1", "FL-W1", "FL-W2"}          # the saddles on a wall's inner face
-UPRIGHT = {"RR-S1"}                     # ... the one whose bar stands upright: its cable comes down the wall
-FLOORS = {"RR-F1", "RR-F2", "RR-F3", "RR-F6", "RR-F8", "FR-F1", "FR-F2", "FR-F3", "FL-F1", "FL-F2"}
+         "RR-J2", "RR-S1", "RR-S2", "RR-S3", "FL-W1", "FL-W2"}          # the saddles on a wall's inner face
+UPRIGHT = {"RR-S1", "RR-S2"}            # ... the two whose bar stands upright: the motor's leads come down the wall
+FLOORS = {"RR-F1", "RR-F2", "RR-F3", "RR-G1", "RR-G3", "RR-F6", "RR-F8", "FR-F1", "FR-F2", "FL-F1", "FL-F2"}
 
 
 def _hold(a, d: float) -> tuple[float, float, float]:
@@ -978,15 +936,15 @@ def _saddle_boxes(a):
 
 def test_the_tie_saddles_are_one_saddle_on_a_floor_a_wall_or_a_stand_of_their_own():
     """One saddle everywhere: params.TIE_BRIDGE (a bar 3 x 2.5 standing 4 off its surface, 6
-    free between two 2 mm posts), the cable along the bar. Ten stand on a floor, eighteen on
-    a wall's inner face (one of them upright, for the motor leads that come down the wall);
+    free between two 2 mm posts), the cable along the bar. Eleven stand on a floor, seventeen
+    on a wall's inner face (two of them upright, for the motor leads that come down the wall);
     four stand on something of their own (STANDS): a post north of J4, a post north of F2
     and the corbels in the two host cables' mouths. The brick lead's mouth saddle is the
     jack_block's (test_the_jack_block_...)."""
     slot, h, gap, t = P.TIE_BRIDGE
     assert (slot, h, gap, t, P.TIE_POST, P.TIE_ROOM) == (6.0, 3.0, 4.0, 2.5, 2.0, 12.0)
     assert P.TIE_CLEAR == slot / 2 + P.TIE_POST + 0.5 and P.TIE_WINDOW_CLEAR == slot / 2 + 0.5
-    assert set(STATIONS) == WALLS | FLOORS | set(C.STANDS) and len(STATIONS) == 31 and UPRIGHT < WALLS
+    assert set(STATIONS) == WALLS | FLOORS | set(C.STANDS) and len(STATIONS) == 32 and UPRIGHT < WALLS
     faces = {P.SEAM + P.WALL_PANEL, P.PLINTH_HALF - P.WALL_PANEL}
     for name, a in STATIONS.items():
         assert a.kind == "tie saddle" and C._axis(a.along) != C._axis(a.off), name
@@ -1079,11 +1037,12 @@ def _harness_ends(vit, trays) -> dict[str, tuple[float, float, float]]:
     out["ctrl pads"] = VC.ctrl_pads()
     x0, x1, y0, _, z0, z1 = P.TB6600_BOX
     term = (VC.tb6600() & box(x0, x1, y0, y0 + 11.5, z0, z1)).bounding_box()      # the terminal blocks in the model
-    for block, span in P.TB6600_TERMINAL_X.items():
-        out[f"tb6600 {block}"] = ((span[0] + span[1]) / 2, y0, (term.min.Z + term.max.Z) / 2)
-        for k, x in enumerate(span):
-            for level, z in (("bottom", term.min.Z), ("top", term.max.Z)):
-                out[f"tb6600 {block} {k} {level}"] = (x, y0, z)
+    for order, tag in TB6600_TAG.items():                                         # the row either way round
+        for block, span in VC.tb6600_terminal_x(order).items():
+            out[f"{tag} {block}"] = ((span[0] + span[1]) / 2, y0, (term.min.Z + term.max.Z) / 2)
+            for k, x in enumerate(span):
+                for level, z in (("bottom", term.min.Z), ("top", term.max.Z)):
+                    out[f"{tag} {block} {k} {level}"] = (x, y0, z)
     yc = P.DIN_RAIL[2]
     for name, part, length, zs in (("k1", "k1_relay", P.K1_SIZE[1], P.DIN_TERMINAL_Z), ("f1", "f1_fuse", P.F1_SIZE[1], P.FUSE_TERMINAL_Z),
                                    ("f2", "f2_fuse", P.F1_SIZE[1], P.FUSE_TERMINAL_Z)):
@@ -1103,7 +1062,6 @@ def _harness_ends(vit, trays) -> dict[str, tuple[float, float, float]]:
     out["estop blocks"] = VC.bevel_point(P.ESTOP_X, 0.0, 0.0, -P.ESTOP_BEHIND)
     out["reset block"] = VC.bevel_point(P.RESET_X, 0.0, 0.0, -P.RESET_BEHIND)
     out["rocker tabs"] = VC.bevel_point(P.ROCKER_X, 0.0, 0.0, -P.ROCKER_LEADS)
-    out["navkey plug"] = VC.bevel_point(P.NAVKEY_X, 0.0, -9.0, C.NAVKEY_PCB_BACK - 6.0)
     rl, _, lead = P.R_INRUSH
     rx, ry, rz = P.R_INRUSH_XYZ
     for tag, s in (("west", -1), ("east", 1)):
@@ -1227,23 +1185,52 @@ def test_the_motor_leads_turn_down_off_their_bridge_onto_an_upright_saddle():
     assert gap_to_block < 2 * (P.TIE_CLEAR + bend)                                 # why no floor saddle can face it
 
 
-def test_the_drivers_power_block_has_a_saddle_each_side_and_its_signal_block_one(trays):
+def test_with_the_row_mirrored_the_motor_leads_run_on_along_the_wall_to_a_second_upright_saddle():
+    """With the signal block at the east end the motor block stands 21 mm further west. The
+    leads go on west along the wall at the bridge's height, over RR-S1, and turn down onto
+    RR-S2, which stands where S1 does to its own block: one line down the wall, the same
+    height, its block's same distance east. They are straight off the bridge before they turn
+    down, and the turn stands well east of RR-S3, the bridge-height saddle further west on that
+    wall, and of its tie's room."""
+    sa, s1, s2, s3 = parts.plinth.harness_anchors()["TB-RR-Sa"], STATIONS["RR-S1"], STATIONS["RR-S2"], STATIONS["RR-S3"]
+    d, bend = P.MOTOR_BUNDLE
+    west, east = (VC.tb6600_terminal_x(o)["motor"] for o in P.TB6600_ORDERS)
+    assert sum(west) / 2 - sum(east) / 2 == pytest.approx(21.0)
+    assert (s2.along, s2.off) == (s1.along, s1.off) and s2.at[1:] == pytest.approx(s1.at[1:])
+    assert s2.at[0] - sum(east) / 2 == pytest.approx(s1.at[0] - sum(west) / 2) and east[1] < s2.at[0]
+    over = _hold(sa, d)[2] - d / 2                                                 # the leads' underside along the wall
+    assert over - (s1.at[2] + P.TIE_BRIDGE[0] / 2 + P.TIE_POST) >= 1.0              # over S1's top post
+    turn = s2.at[0] + P.TIE_CLEAR + bend                                           # where the run along the wall turns down
+    assert turn - (s3.at[0] + P.TIE_BRIDGE[0] / 2 + P.TIE_POST) >= P.TIE_ROOM       # well east of S3 and its tie's room
+    assert sa.at[0] - P.TIE_BRIDGE[0] / 2 - P.TIE_POST - turn >= P.TIE_CLEAR - 1e-9   # and straight off the bridge first
+
+
+@pytest.mark.parametrize("order", P.TB6600_ORDERS)
+def test_the_drivers_power_block_has_a_saddle_each_side_and_its_signal_block_one(trays, order):
     """The TB6600's supply comes from the east (the inrush resistor), its 0 V and the sense
-    pair from the west: RR-F2 and RR-F3 stand a forming bend either side of the power
-    block, on the far lane; RR-F1 a forming bend west of the middle of the signal block, on
-    the near lane. All three stand clear of the driver's own tie arches."""
-    f1, f2, f3 = (STATIONS[k] for k in ("RR-F1", "RR-F2", "RR-F3"))
+    pair from the west. For each order of its row, a saddle stands a forming bend east of the
+    power block, on the far lane, and one a forming bend west of the middle of the signal
+    block, on the near lane. With the signal block west a saddle stands a forming bend west of
+    the power block too; with it east the block is by the bay's corner and the 0 V and the
+    sense pair are formed off the bridge above (test_harness), so none does. All of them stand
+    clear of the driver's own tie arches, and the two orders' saddles of one lane clear of each
+    other."""
+    names = C.TB6600_STATIONS[order]
+    assert ("power west" in names) == (order == "signal west")
     _, _, y0, _, _, _ = P.TB6600_BOX
     near, far = (y0 - v for v in P.TB6600_LANE)
-    mid = {k: sum(v) / 2 for k, v in P.TB6600_TERMINAL_X.items()}
+    mid = {k: sum(v) / 2 for k, v in VC.tb6600_terminal_x(order).items()}
     s75, s14 = P.TIE_CLEAR + F75 + P.TIE_EASE, P.TIE_CLEAR + F14 + P.TIE_EASE
-    assert (f1.at[0], f1.at[1]) == pytest.approx((mid["signal"] - s14, near))
-    assert (f2.at[0], f2.at[1]) == pytest.approx((mid["power"] - s75, far))
-    assert (f3.at[0], f3.at[1]) == pytest.approx((mid["power"] + s75, far))
+    want = {"signal": (mid["signal"] - s14, near), "power west": (mid["power"] - s75, far), "power east": (mid["power"] + s75, far)}
+    own = [STATIONS[names[k]] for k in want if k in names]
+    for k in names.keys() & want.keys():
+        assert tuple(STATIONS[names[k]].at[:2]) == pytest.approx(want[k]), k
     assert near - far >= P.TIE_BRIDGE[1] + 1.0                                     # two lanes: a bar's width and air apart
     ax, ay, _ = P.TIE_ARCH
     half = P.TIE_BRIDGE[0] / 2 + P.TIE_POST
-    for a in (f1, f2, f3):
+    floor = [STATIONS[n] for o in C.TB6600_STATIONS.values() for k, n in o.items() if k != "motor"]
+    for a in own:
+        assert all(b is a or b.at[1] != a.at[1] or abs(b.at[0] - a.at[0]) >= 2 * half + 1.0 for b in floor)
         for x, y in C.tb6600_arches():
             apart_x = abs(a.at[0] - x) - half - ax / 2
             apart_y = abs(a.at[1] - y) - P.TIE_BRIDGE[1] / 2 - ay / 2
@@ -1305,6 +1292,74 @@ def _formed_end(tie, way, end, out, bend: float, clear: float, step: float = 0.2
     return best
 
 
+def _formed_points(tie, way, end, out, bend: float, clear: float, step: float = 0.25) -> list[tuple[float, float, float]]:
+    """The centre line of _formed_end's shortest end as points: from the tie's middle along
+    the bar, each bend drawn as the parabola through its tangent points (inside the arc by
+    under a tenth for these bends), into the terminal."""
+    best = None
+    into = tuple(-c for c in out)
+    for i in range(int(50.0 / step) + 1):
+        s = clear + i * step
+        c = tuple(p + w * s for p, w in zip(tie, way))
+        for k in range(int(50.0 / step) + 1):
+            t = k * step
+            p = tuple(e + o * t for e, o in zip(end, out))
+            leg = tuple(b - a for a, b in zip(c, p))
+            length = math.sqrt(sum(v * v for v in leg))
+            if length < 1e-6:
+                continue
+            first, second = _turn(way, leg), _turn(leg, into)
+            if max(first, second) > math.radians(QUARTER):
+                continue
+            t1, t2 = bend * math.tan(first / 2), bend * math.tan(second / 2)
+            if s < clear + t1 - 1e-6 or t < t2 - 1e-6 or length < t1 + t2 - 1e-6:
+                continue
+            total = s + length + t - 2 * (t1 + t2) + bend * (first + second)
+            if best is None or total < best[0]:
+                best = (total, c, p, t1, t2, _unit(leg))
+    _, c, p, t1, t2, u = best
+
+    def along(a, b, n):
+        return [tuple(a[i] + (b[i] - a[i]) * k / n for i in range(3)) for k in range(n + 1)]
+
+    def bend_at(a, m, b, n=12):
+        return [tuple((1 - q) ** 2 * a[i] + 2 * (1 - q) * q * m[i] + q * q * b[i] for i in range(3)) for q in (k / n for k in range(n + 1))]
+
+    a1, b1 = tuple(c[i] - way[i] * t1 for i in range(3)), tuple(c[i] + u[i] * t1 for i in range(3))
+    a2, b2 = tuple(p[i] - u[i] * t2 for i in range(3)), tuple(p[i] + into[i] * t2 for i in range(3))
+    return along(tie, a1, 12) + bend_at(a1, c, b1) + along(b1, a2, 20) + bend_at(a2, p, b2) + along(b2, end, 4)
+
+
+@pytest.mark.parametrize("order", P.TB6600_ORDERS)
+def test_either_way_round_the_drivers_cores_climb_over_the_saddles_laid_for_the_other_order(trays, vit, order):
+    """Both orders' saddles are printed, so with the driver either way round its cores pass
+    the other order's: each formed end from its order's station to both ends and the middle
+    of its block keeps a millimetre of air to every part of tray_rr but the saddle it is
+    tied on (they climb 26 mm to the terminals' mouths, so they cross the near lane well over
+    a bar)."""
+    from build123d import Vector
+    ends = _harness_ends(vit, trays)
+    tag = TB6600_TAG[order]
+    y0, z = P.TB6600_BOX[2], ends[f"{tag} signal"][2]
+    worst = []
+    for role, way, block, d, bend in (("signal", EAST, "signal", D14, F14), ("power west", EAST, "power", D75, F75),
+                                      ("power east", WEST, "power", D75, F75),
+                                      ("motor", DOWN, "motor", P.MOTOR_LEAD_D, P.MOTOR_LEAD_FORM)):
+        if role not in C.TB6600_STATIONS[order]:
+            continue
+        a = ANCHORS[C.TB6600_STATIONS[order][role]]
+        rest = trays["tray_rr"] - C.tie_saddle(a)
+        tie = _hold(a, d)
+        lo, hi = VC.tb6600_terminal_x(order)[block]
+        for x in (lo, (lo + hi) / 2, hi):
+            if _formed_end(tie, way, (x, y0, z), SOUTH, bend, P.TIE_CLEAR) is None:
+                continue                                                         # behind its station: a core turns back
+            air = min(rest.distance_to(Vector(*q)) for q in _formed_points(tie, way, (x, y0, z), SOUTH, bend, P.TIE_CLEAR))
+            worst.append((round(air - d / 2, 2), role, x))
+    print(order, min(worst))
+    assert {role for _, role, _ in worst} == set(C.TB6600_STATIONS[order]) and min(worst)[0] >= 1.0, worst
+
+
 def test_a_formed_end_is_measured_as_it_is_laid():
     """The check itself: a quarter turn costs its two tangents and gives its arc; a tie that
     stands abeam of its terminal, or behind it, has no formed end; nor has one too close for
@@ -1333,8 +1388,10 @@ FACES = [
     ("RL-S1", WEST, "edge J19", D14, F14, UP), ("RL-S1", WEST, "edge J2", D34, F34, UP),
     ("RL-S2", WEST, "frame bond lug", D75, F75, UP),
     ("RL-P2", SOUTH, "edge J4", D14, F14, UP),
-    ("RR-F1", EAST, "tb6600 signal", D14, F14, SOUTH), ("RR-S1", DOWN, "tb6600 motor", P.MOTOR_LEAD_D, P.MOTOR_LEAD_FORM, SOUTH),
-    ("RR-F2", EAST, "tb6600 power", D75, F75, SOUTH), ("RR-F3", WEST, "tb6600 power", D75, F75, SOUTH),
+    *[(names[role], way, f"{TB6600_TAG[order]} {block}", d, form, SOUTH) for order, names in C.TB6600_STATIONS.items()
+      for role, way, block, d, form in (("signal", EAST, "signal", D14, F14), ("motor", DOWN, "motor", P.MOTOR_LEAD_D,
+                                        P.MOTOR_LEAD_FORM), ("power west", EAST, "power", D75, F75),
+                                        ("power east", WEST, "power", D75, F75)) if role in names],
     ("RR-E1", NORTH, "f1 south", D75, F75, SOUTH), ("RR-E1", NORTH, "f2 south", D34, F34, SOUTH),
     ("RR-E1", SOUTH, "k1 south", D75, F75, SOUTH), ("RR-F8", SOUTH, "k1 south", D34, F34, SOUTH),
     ("RR-F6", SOUTH, "resistor east", D75, F75, EAST),
@@ -1349,7 +1406,6 @@ FACES += [(f"WAG-{col + 1}", WEST, f"wago {2 * col + row}", D75, F75, UP) for co
 # Ends whose tie cannot face them. They are within 40 mm and are reached over an arch, as the harness lays them:
 ARCHED = {"edge J8": "the Edge's mounting screw stands 12.6 mm east of J8 and its driver comes straight down: no saddle can "
                      "stand east of J8 on the rear wall. RL-N1 is the first saddle west of the driver, 4.8 mm east of J8",
-          "navkey plug": "FR-S1 is on the front wall under the bevel, behind the NavKey's connector, which points into the bay",
           "edge J9": "RL-S1 is west of J9: the force cable's 33 mm bend cannot bring it onto the wall east of J9"}
 
 
@@ -1360,7 +1416,7 @@ def test_every_last_tie_faces_its_terminal(trays, vit):
     along the terminal's axis over at most two bends, none sharper than a quarter turn (and
     the five degrees a terminal's unverified height can cost) and none tighter than 3 x its
     diameter. The tie is within 40 mm of the terminal in a straight line and the free core
-    is no longer than 80 mm. The three ends in ARCHED are the ones whose tie cannot face
+    is no longer than 80 mm. The two ends in ARCHED are the ones whose tie cannot face
     them."""
     ends = _harness_ends(vit, trays)
     assert all(LEAD == pytest.approx(3.0 * d) for LEAD, d in ((F14, D14), (F34, D34), (F75, D75)))
@@ -1395,23 +1451,25 @@ def test_the_named_stations_relieve_the_ends_over_their_whole_unverified_range(v
     """Where a terminal's height or place along its part is unverified, the cable at its
     station is within 40 mm of the whole range: both ends of each of the TB6600's blocks,
     K1's terminals from z -30 to +25 and the fuse holders' over their lower two thirds, the
-    first and last pin of each DC-DC. So are the three ends that are reached over an arch,
+    first and last pin of each DC-DC. So are the two ends that are reached over an arch,
     and K1's front terminal from the floor saddle its wire to the resistor is tied at."""
     ends = _harness_ends(vit, trays)
     x0, x1, y0, _, z0, z1 = P.TB6600_BOX
     mouth = ends["tb6600 signal"][2]                                           # the terminals' mouths: mid-block
-    for block, span in P.TB6600_TERMINAL_X.items():
-        for k, x in enumerate(span):
-            ends[f"tb6600 {block} end {k}"] = (x, y0, mouth)
-    pairs = [(st, f"tb6600 {block} end {k}", d) for st, block, d in (
-        ("RR-F1", "signal", D14), ("RR-S1", "motor", P.MOTOR_LEAD_D), ("RR-F2", "power", D75), ("RR-F3", "power", D75))
-        for k in (0, 1)]
+    pairs = []
+    for order, names in C.TB6600_STATIONS.items():                             # the row either way round
+        for block, span in VC.tb6600_terminal_x(order).items():
+            for k, x in enumerate(span):
+                ends[f"{TB6600_TAG[order]} {block} end {k}"] = (x, y0, mouth)
+        pairs += [(names[role], f"{TB6600_TAG[order]} {block} end {k}", d) for role, block, d in (
+            ("signal", "signal", D14), ("motor", "motor", P.MOTOR_LEAD_D), ("power west", "power", D75),
+            ("power east", "power", D75)) if role in names for k in (0, 1)]
     pairs += [(st, f"{dev} {end} {tag}", d) for st, dev, end, d in (
         ("RR-E1", "f1", "south", D75), ("RR-E1", "f2", "south", D34), ("RR-E1", "k1", "south", D75),
         ("RR-N2", "f1", "north", D75), ("RR-P1", "f2", "north", D75), ("RR-N3", "k1", "north", D34)) for tag in ("low", "high")]
     pairs += [("RR-R", "resistor west", D75), ("RR-R", "resistor east", D75), ("RR-F6", "k1 south", D75),
               ("RL-N4", "dcdc_5v pins rear", D34), ("RL-N4", "dcdc_5v pins front", D34), ("CAR-1", "dcdc_12v pins front", D34),
-              ("CAR-1", "dcdc_12v pins rear", D34), ("RL-S1", "edge J1", D14), ("RL-N1", "edge J8", D14), ("RL-S1", "edge J9", D14), ("FR-S1", "navkey plug", D14)]
+              ("CAR-1", "dcdc_12v pins rear", D34), ("RL-S1", "edge J1", D14), ("RL-N1", "edge J8", D14), ("RL-S1", "edge J9", D14)]
     far = [(st, end, round(math.dist(_hold(ANCHORS[st], d), ends[end]), 1)) for st, end, d in pairs
            if math.dist(_hold(ANCHORS[st], d), ends[end]) > STRAIN_RELIEF]
     assert far == []
@@ -1495,7 +1553,7 @@ def test_the_jack_block_holds_the_jack_facing_x_on_a_fin_over_the_wago_holder(tr
     assert (jb & panel).volume == pytest.approx(panel.volume, rel=1e-3)               # the panel it clamps, whole
     assert C.JACK_HOLE_D > P.DC_JACK_BUSH[0] and C.JACK_POCKET_D > P.DC_JACK_FLANGE
     assert x0 == pytest.approx(fl - C.JACK_POCKET) and (jb & jack).volume < 1e-3
-    nut, washer = P.DC_JACK_NUT, P.DC_JACK_WASHER
+    nut = P.DC_JACK_NUT
     driver = Pos(fl + P.DC_JACK_PANEL + 30.0, ya, za) * Cylinder(nut[0] / 2 + 3.0, 60.0, rotation=(0, 90, 0))
     assert [k for k, v in (trays | prints).items() if (driver & v).volume > 1e-3] == []   # a nut driver reaches the nut
     # under the floor: the shelf's tie rooms, K1's rear cores at N3, the Wagos' levers
@@ -1730,10 +1788,10 @@ def test_each_outside_cable_is_tied_at_its_mouth_and_leaves_through_it(trays, pr
         under = box(p.x - w / 2 + 0.05, p.x + w / 2 - 0.05, *yi, sill - 2.0, sill - 0.05)
         assert (t_ & under).volume == pytest.approx(under.volume, rel=1e-3)
     else:
-        ow, oh = {"ctrl": P.USB_C_OPEN, "prog": P.USB_MICROB_OPEN}[name]
+        ow, oh = P.HOST_MOUTH[name]
         plug_w, plug_t = {"ctrl": P.USB_C_PLUG[:2], "prog": P.USB_MICROB_PLUG[:2]}[name]
         assert ow > plug_w and oh > plug_t                                         # its device plug threads through
-        win = box(p.x - ow / 2 + P.R_S, p.x + ow / 2 - P.R_S, *yw, sill + 0.05, sill + oh - 0.05)
+        win = box(p.x - ow / 2 + 0.05, p.x + ow / 2 - 0.05, *yw, sill + 0.05, sill + oh - 0.05)   # square to its corners
         assert (t_ & win).volume < 1e-3
         above = box(p.x - ow / 2, p.x + ow / 2, *yi, sill + oh + 0.2, sill + oh + 0.6)
         assert (t_ & above).volume == pytest.approx(above.volume, rel=1e-3)          # closed above: a window
@@ -1801,7 +1859,6 @@ def test_the_carriers_tie_windows_hold_its_leads_along_an_edge(trays, vit, print
         assert (trays["tray_rl"] & behind).volume < 1e-3                          # the tie passes behind the plate
         room = box(xf + 0.05, xf + P.TIE_ROOM, at[1] - half[0], at[1] + half[0], at[2] - half[1], at[2] + half[1])
         assert [n for n, v in (trays | vit | prints).items() if (room & v).volume > 1e-3] == [], name
-    r = C._module_rects()
     ty0, ty1, tz0, tz1 = C.carrier_tab()
     tips = max(v.bounding_box().max.Z for k, v in vit.items() if k.startswith("dcdc"))
     last_pin = max(VC.dcdc_pin_y(P.RL_DCDC_12V_YZ[0]).values())
@@ -1848,10 +1905,22 @@ def test_harness_anchors_gives_every_station_its_place_its_bar_and_the_side_the_
 
 
 # --- controls (spec 7, 15) ---------------------------------------------------------------------
-def test_the_estop_legend_is_20_mm_from_the_navkey_cut_out_and_the_estop_100_mm_from_the_load_line():
-    gap = abs(P.ESTOP_X - P.NAVKEY_X) - P.ESTOP_LEGEND_D / 2 - P.NAVKEY_CUT_D / 2
-    assert gap >= 20.0
+def test_the_estop_is_100_mm_from_the_load_line_and_the_bevel_inboard_of_it_is_plain(trays):
+    """The front-right bevel carries the E-stop alone. From the seam wall to the legend's edge
+    it is the plinth's own bevel, as on the front-left between its controls: the wall whole
+    over the slant, and behind it nothing but the front lid's rests (from the seam wall's
+    frame-screw pad on)."""
     assert abs(P.ESTOP_X - P.LOAD_X) >= 100.0
+    t = trays["tray_fr"]
+    x0, x1 = P.SEAM + P.WALL_PANEL + P.FRAME_PAD[1] + 0.1, P.ESTOP_X - P.ESTOP_LEGEND_D / 2
+    wall = VC.on_bevel(0.0, VC.lbox(x0, x1, -30.0, 30.0, -P.WALL_PANEL + 0.05, -0.05))
+    assert (t & wall).volume == pytest.approx(wall.volume, rel=1e-6)
+    behind = VC.on_bevel(0.0, VC.lbox(x0, x1, -30.0, 30.0, -20.0, -P.WALL_PANEL - 0.05))
+    for c in P.FRONT_LID_REST_X:
+        for s in (-1, 1):
+            behind -= box(*sorted((c + s * PL.REST_GAP / 2, c + s * (PL.REST_GAP / 2 + PL.REST_RIB))), -P.PLINTH_HALF, 0.0,
+                          P.FLOOR_Z0, P.DECK_Z)
+    assert (t & behind).volume < 1e-3
 
 
 def test_nothing_but_the_plinth_edge_lies_within_20_mm_of_the_legend(vit):
@@ -1902,10 +1971,10 @@ def test_the_estop_is_1_no_1_nc_and_only_its_head_is_red():
     assert (VC.estop_block() & behind).volume == pytest.approx(VC.estop_block().volume, rel=1e-3)
 
 
-def test_only_the_resets_head_is_blue_and_the_navkey_is_dark():
+def test_only_the_resets_head_is_blue():
     """Like the E-stop: the blue part is the head on the panel; the fixing base and its contact
     block behind the panel are a separate dark part, so the bay shows a black block."""
-    assert C.KIND["reset_button"] == "blue" and C.KIND["reset_block"] == "dark" and C.KIND["navkey"] == "dark"
+    assert C.KIND["reset_button"] == "blue" and C.KIND["reset_block"] == "dark"
     assert [k for k, v in parts.KIND.items() if v == "blue"] == ["reset_button"]
     behind = VC.on_bevel(P.RESET_X, VC.lbox(-60, 60, -60, 60, -80.0, -P.WALL_PANEL - 0.01))
     assert (VC.reset_button() & behind).volume < 1e-3
@@ -1944,9 +2013,7 @@ def test_a_37_mm_tie_passes_every_tie_arch(trays):
         assert (t & strap).volume < 1e-3, (x, y)
 
 
-BEVEL_BORES = [("tray_fl", P.RESET_X, 0.0, 0.0, P.RESET_CUT_D, -P.WALL_PANEL), ("tray_fr", P.ESTOP_X, 0.0, 0.0, P.ESTOP_CUT_D, -P.WALL_PANEL),
-               ("tray_fr", P.NAVKEY_X, 0.0, 0.0, P.NAVKEY_CUT_D, -P.WALL_PANEL)] + \
-              [("tray_fr", P.NAVKEY_X, hu, hv, P.CLR["M2"], -P.WALL_PANEL - P.NAVKEY_BOSS[1]) for hu, hv in VC.navkey_holes()]
+BEVEL_BORES = [("tray_fl", P.RESET_X, 0.0, 0.0, P.RESET_CUT_D, -P.WALL_PANEL), ("tray_fr", P.ESTOP_X, 0.0, 0.0, P.ESTOP_CUT_D, -P.WALL_PANEL)]
 
 
 def _at(tray, x: float, u: float, v: float, w: float) -> bool:
@@ -1960,10 +2027,9 @@ def test_a_bore_through_the_bevel_has_flanks_and_a_flat_roof(trays):
     than the last. Roofed, each flank's lip steps sqrt(2 tan2 + 1) layers a layer, under the
     sqrt 2 of a square corner of two 45 degree slopes, and the roof's lip is one straight
     bridge inside the printer's 25 mm. The bore still passes its whole circle, and the roof's
-    corners stay under what covers them: the RESET's bezel, the E-stop's legend, the trim ring."""
+    corners stay under what covers them: the RESET's bezel, the E-stop's legend."""
     lean = math.radians(C.BEVEL_ROOF)
     assert math.sqrt(2 * math.tan(lean) ** 2 + 1) <= math.sqrt(2.0) - 0.1
-    assert P.NAVKEY_CUT_D / 2 + C.BEVEL_EASE <= P.NAVKEY_PCB[1] / 2 - 2.0       # the roof's corners are no higher than its flat
     for name, x, cu, cv, d, w_in in BEVEL_BORES:
         t, r, half = trays[name], d / 2, C.roof_half(d)
         assert 2 * half <= TF.BRIDGE_MAX and half == pytest.approx(r / math.sqrt(3.0))
@@ -2150,8 +2216,7 @@ def test_the_edge_and_its_p2_card_are_held_whatever_the_boards_thickness_and_the
     assert P.LID_RIB_REAR_RL_X - abs(bb.min.X) >= side
 
 
-FRONT = ("estop", "estop_block", "estop_legend", "reset_button", "reset_block", "rocker", "navkey", "navkey_washers",
-         "navkey_mask", "navkey_ring")
+FRONT = ("estop", "estop_block", "estop_legend", "reset_button", "reset_block", "rocker")
 
 
 def test_no_bare_board_shows_from_outside(trays, vit, prints):
@@ -2159,9 +2224,7 @@ def test_no_bare_board_shows_from_outside(trays, vit, prints):
     rear-left bay, under its lid, and that bay's only openings are the two host cables' mouths
     (no board in sight through either) and its cable notches (under the lid). Each board's
     window in the usb_block's plate shows its socket and, over it, a slit of the PCB's edge
-    no higher than the band the socket's axis is allowed. The NavKey's board is
-    behind the bevel wall, and the clearance round its dial in the cut-out shows the printed
-    mask that lies on the board's face, not the board."""
+    no higher than the band the socket's axis is allowed."""
     lo, hi = P.SEAM + P.WALL_PANEL, P.PLINTH_HALF - P.WALL_PANEL
     boards = [k for k, kind in C.KIND.items() if kind == "pcb"]
     assert set(boards) == {"edge_board", "p2_module", "prop_plug", "ctrl_adapter"}
@@ -2174,10 +2237,11 @@ def test_no_bare_board_shows_from_outside(trays, vit, prints):
     rear = box(-(hi - P.R_L), -lo - 1.0, hi + 0.5, P.PLINTH_HALF - 0.8, z0, z1)
     side = box(-(P.PLINTH_HALF - 0.8), -(hi + 0.5), lo + 1.0, hi - P.R_L, z0, z1)
     opened = (rear - rl).volume + (side - rl).volume
-    mouths = sum(ow * oh * 1.7 for ow, oh in (P.USB_MICROB_OPEN, P.USB_C_OPEN))
-    screws = 2 * math.pi / 4 * P.CLR["M3"] ** 2 * 1.7
+    mouths = sum(ow * oh for ow, oh in P.HOST_MOUTH.values()) * ((P.PLINTH_HALF - 0.8) - (hi + 0.5))   # square-cornered
+    r = P.CLR["M3"] / 2
+    screws = 2 * (math.pi * r ** 2 + r ** 2 * (1 - math.pi / 4)) * 1.7          # two teardrop bores (the arm's screws)
     assert opened <= mouths + screws + 2.0                                      # (the lid screws' bores are above z1)
-    for port, (ow, oh) in (("ctrl", P.USB_C_OPEN), ("prog", P.USB_MICROB_OPEN)):  # straight in through a mouth: no board
+    for port, (ow, oh) in P.HOST_MOUTH.items():                                  # straight in through a mouth: no board
         p = C.ports()[port]
         sill = p.socket[2] - p.d_max / 2
         ray = box(p.x - ow / 2, p.x + ow / 2, lo, P.PLINTH_HALF, sill, sill + oh)
@@ -2197,19 +2261,6 @@ def test_no_bare_board_shows_from_outside(trays, vit, prints):
         assert (plate & lip).volume == pytest.approx(lip.volume, rel=1e-3), name    # the lip round the window, whole
         w, h = PLUG_SHELL[label]
         assert ww - w >= 0.5 and wh - h >= 0.5
-    # the NavKey: only the dial passes the cut-out; the mask covers the board's face everywhere else
-    t, bore_d = P.NAVKEY_MASK
-    assert P.NAVKEY_DIAL[0] < bore_d < P.NAVKEY_CUT_D < P.NAVKEY_PCB[0]
-    assert (bore_d - P.NAVKEY_DIAL[0]) / 2 <= 0.3 + 1e-9                        # a running clearance, no more
-    mask = prints["navkey_mask"]
-    assert VC.NAVKEY_PCB_W + t == pytest.approx(-P.WALL_PANEL - P.NAVKEY_BOSS[1])   # clamped: bosses, mask, board
-    seen = VC.on_bevel(P.NAVKEY_X, VC.lcyl(P.NAVKEY_CUT_D + 6.0, VC.NAVKEY_PCB_W + 0.05, VC.NAVKEY_PCB_W + t - 0.05)
-                       - VC.lcyl(bore_d + 0.1, -20.0, 0.0))                    # the board's face seen through the cut-out
-    assert (mask & seen).volume == pytest.approx(seen.volume, rel=1e-3)         # ... at any angle up to 45 degrees
-    assert A.clashes({"navkey_mask": mask}, trays | vit) == []
-    a, b, _ = P.NAVKEY_PCB
-    mb = C.navkey_mask_local().bounding_box()
-    assert (mb.size.X, mb.size.Y, mb.size.Z) == pytest.approx((a, b, t)) and parts.KIND["navkey_mask"] == "printed"
 
 
 def _roof_outline(d: float) -> list[tuple[float, float]]:
@@ -2217,155 +2268,6 @@ def _roof_outline(d: float) -> list[tuple[float, float]]:
     lean = C.BEVEL_ROOF
     arc = [(d / 2 * math.cos(math.radians(a)), d / 2 * math.sin(math.radians(a))) for a in range(180 - int(lean), 361 + int(lean), 3)]
     return arc + [(C.roof_half(d), d / 2), (-C.roof_half(d), d / 2)]
-
-
-def _ring_at(ring, u: float, v: float, w: float) -> bool:
-    return ring.is_inside(VC.bevel_point(P.NAVKEY_X, u, v, w))
-
-
-def test_the_navkeys_trim_ring_makes_its_roofed_cut_out_a_round_opening(trays, vit, prints):
-    """The dial's cut-out is roofed so it prints in the 45 degree bevel: a flat top with two
-    corners beyond its circle. The trim ring lies on the bevel face and covers them, and the
-    key notch under the circle, with a seat beyond the furthest corner, as an XB5's bezel
-    covers its hole's. Its own bore is the cut-out's circle, so what shows is a round
-    opening with the dial in it and a round ring about it: a third round control beside the
-    RESET and the E-stop. It is charcoal like the bevel, lies wholly on the bevel's flat, and
-    stands off the E-stop's legend."""
-    od, t = P.NAVKEY_RING
-    r, ro = P.NAVKEY_CUT_D / 2, od / 2
-    ring, fr = prints["navkey_ring"], trays["tray_fr"]
-    grow = (r + C.BEVEL_EASE) / r                                                # the mouth, eased on the face
-    corner = grow * math.hypot(C.roof_half(P.NAVKEY_CUT_D), r)
-    u0, u1, v0, _ = C.navkey_key()
-    assert ro - corner >= 1.5 and ro - math.hypot(u1, v0 - C.BEVEL_EASE) >= 1.5  # a seat past the roof's corners and the notch's
-    mouth = extrude(Plane.XY.offset(0.05) * Polygon(*[(grow * u, grow * v) for u, v in _roof_outline(P.NAVKEY_CUT_D)],
-                                                    align=None), amount=0.1)
-    mouth = mouth + VC.lbox(u0, u1, v0 - C.BEVEL_EASE - 0.2, 0.0, 0.05, 0.15) - VC.lcyl(2 * r + 0.02, 0.0, 0.2)
-    mouth = VC.on_bevel(P.NAVKEY_X, mouth)                                       # all of the opening that is not its circle
-    assert mouth.volume > 5.0 and (ring & mouth).volume == pytest.approx(mouth.volume, rel=1e-3)
-    for k in range(36):                                                          # round inside and out, flat on the face
-        a = math.radians(10.0 * k)
-        ca, sa = math.cos(a), math.sin(a)
-        assert not _ring_at(ring, (r - 0.05) * ca, (r - 0.05) * sa, t / 2), k
-        assert _ring_at(ring, (r + 0.05) * ca, (r + 0.05) * sa, 0.05) and _ring_at(ring, (ro - 0.05) * ca, (ro - 0.05) * sa, 0.05), k
-        assert not _ring_at(ring, (ro + 0.05) * ca, (ro + 0.05) * sa, t / 2), k
-        assert _ring_at(ring, (r + ro) / 2 * ca, (r + ro) / 2 * sa, t - 0.05), k
-        assert not _ring_at(ring, (r + ro) / 2 * ca, (r + ro) / 2 * sa, t + 0.05), k
-        assert _at(fr, P.NAVKEY_X, (ro + 1.0) * ca, (ro + 1.0) * sa, -0.05), k   # bevel face under all of it, and beyond
-    assert (r - P.NAVKEY_DIAL[0] / 2) >= 0.8 - 1e-9                              # the dial turns clear of it
-    assert t - (VC.NAVKEY_PCB_W + P.NAVKEY_DIAL[1]) <= 1.5                       # ... and is no deeper in it than a fingertip's pad
-    assert VC.bevel_point(P.NAVKEY_X, 0.0, ro)[2] <= PL.Z_REVEAL - 1.0           # under the lid's reveal
-    assert P.ESTOP_X - P.ESTOP_LEGEND_D / 2 - (P.NAVKEY_X + ro) >= 10.0          # off the E-stop's legend
-    assert parts.KIND["navkey_ring"] == "printed" == parts.KIND["tray_fr"]       # one colour with the bevel
-    assert A.clashes({"navkey_ring": ring}, trays | vit | {k: v for k, v in prints.items() if k != "navkey_ring"}) == []
-
-
-def test_the_trim_ring_is_pressed_in_on_three_prongs_and_held_without_glue(trays, prints):
-    """Three prongs on the ring's back go into the cut-out: one in each corner the flat roof
-    leaves beyond the circle, one in the key notch under it. A rib on each corner prong bears
-    up the slant on the roof and one on the lower prong bears down it on the notch's end, so
-    the press is taken between them and nothing but the ring's back touches the bevel face.
-    As printed each rib's crest stands RING_NIP into the face it meets; pressed home it is
-    flat on that face. Every face without a rib stands a rib's height off the tray. The
-    notch is blind (the wall is shut behind it), the prongs stop short of its floor, and none
-    is thinner than two lines. Without the lower prong the two in the corners would bear one
-    way only, and the ring would hang on the dial."""
-    rw, _, rh = P.CLOSURE_RIB
-    r = P.NAVKEY_CUT_D / 2
-    ring, fr = prints["navkey_ring"], trays["tray_fr"]
-    as_printed = VC.on_bevel(P.NAVKEY_X, C.navkey_ring_local())
-    prongs = C.ring_prongs()
-    gap = rh - C.RING_NIP
-    assert sorted(sv for _, (_, _, sv) in prongs.values()) == [-1, 1, 1]
-    assert C.RING_PRONG <= P.WALL_PANEL - C.RING_SILL - 0.2 + 1e-9 and C.RING_PRONG - C.RING_RIB_LEAD >= 1.0
-    assert C.RING_PRONG_MIN >= 0.8 and P.NAVKEY_RING_KEY[1] - rh >= 0.8 and P.NAVKEY_RING_KEY[0] - 2 * rh >= 0.8
-    u0, u1, v0, v1 = C.navkey_key()
-    w_in = -C.RING_PRONG + C.RING_RIB_LEAD + 0.2                                 # where the ribs bite: past the mouth's ease
-    assert w_in <= -C.BEVEL_EASE - 0.2
-    for name, (pts, (ur, vr, sv)) in prongs.items():
-        assert _ring_at(ring, ur, vr - sv * 0.3, w_in) and not _ring_at(ring, ur, vr - sv * 0.3, -C.RING_PRONG - 0.05), name
-        assert _ring_at(ring, ur, vr + sv * (gap - 0.03), w_in), name            # the seated rib's crest, on the tray's face
-        assert not _ring_at(ring, ur, vr + sv * (gap + 0.02), w_in) and _at(fr, P.NAVKEY_X, ur, vr + sv * (gap + 0.02), w_in), name
-        assert not _at(fr, P.NAVKEY_X, ur, vr + sv * (gap - 0.02), w_in), name
-        assert _ring_at(as_printed, ur, vr + sv * (rh - 0.03), w_in), name       # as printed it stands RING_NIP into that face
-        assert not _ring_at(as_printed, ur, vr + sv * (rh + 0.02), w_in), name
-        assert not _ring_at(ring, ur + rw / 2 + 0.05, vr + sv * 0.05, w_in), name   # ... and is a rib, not the prong's face
-        assert not _ring_at(ring, ur, vr + sv * 0.05, -C.RING_PRONG + C.RING_RIB_LEAD - 0.1), name   # the prong enters first
-        cu, cv = (sum(p[k] for p in pts[1:]) / (len(pts) - 1) for k in (0, 1)) if name != "lower" else (0.0, v0 + 1.0)
-        assert math.hypot(cu, cv) >= r + 0.3 and _ring_at(ring, cu, cv, w_in), name          # beyond the dial's circle
-    for su in (-1, 1):                                                           # the lower prong's sides stand off the notch's
-        assert not _ring_at(ring, su * (u1 - rh + 0.03), v0 + 1.0, w_in) and _ring_at(ring, su * (u1 - rh - 0.03), v0 + 1.0, w_in)
-        assert _at(fr, P.NAVKEY_X, su * (u1 + 0.05), v0 + 1.0, w_in) and not _at(fr, P.NAVKEY_X, su * (u1 - 0.05), v0 + 1.0, w_in)
-    notch = VC.on_bevel(P.NAVKEY_X, VC.lbox(u0 + 0.05, u1 - 0.05, v0 + 0.05, v1, -P.WALL_PANEL + C.RING_SILL + 0.05, -0.05))
-    assert (fr & notch).volume < 1e-6
-    sill = VC.on_bevel(P.NAVKEY_X, VC.lbox(u0, u1, v0 + 0.05, -r - 0.3, -P.WALL_PANEL + 0.05, -P.WALL_PANEL + C.RING_SILL - 0.05))
-    assert (fr & sill).volume == pytest.approx(sill.volume, rel=1e-6)
-    assert C.RING_SILL * math.sqrt(2.0) >= 0.8 + 0.3                             # the sill's width in a layer
-    for u in (u0 + 0.3, 0.0, u1 - 0.3):                                          # the notch's lip on the face is eased to a land
-        assert not _at(fr, P.NAVKEY_X, u, v0 - C.BEVEL_EASE + 0.1, -0.05) and _at(fr, P.NAVKEY_X, u, v0 - 0.05, -C.BEVEL_EASE - 0.1), u
-        assert _at(fr, P.NAVKEY_X, u, v0 - C.BEVEL_EASE - 0.1, -0.05), u
-    assert A.clashes({"navkey_ring": ring}, {"tray_fr": fr}) == []
-    assert (as_printed & fr).volume > 0.02                                       # the three crests' nip
-    back = VC.on_bevel(P.NAVKEY_X, VC.lcyl(P.NAVKEY_RING[0] + 2.0, -5.0, -1e-3) - VC.lcyl(2 * r + 2 * P.NAVKEY_RING_KEY[1] + 2.0, -6.0, 1.0))
-    assert (ring & back).volume < 1e-6                                           # nothing behind its back but the prongs
-
-
-def _edge_along_v(solid_at, v_in: float, v_out: float) -> float:
-    """v of a solid's face between v_in (inside it) and v_out (outside it), to a micron."""
-    assert solid_at(v_in) and not solid_at(v_out)
-    while abs(v_out - v_in) > 1e-3:
-        mid = (v_in + v_out) / 2
-        v_in, v_out = (mid, v_out) if solid_at(mid) else (v_in, mid)
-    return (v_in + v_out) / 2
-
-
-def test_the_trim_rings_ribs_hold_it_with_the_cut_out_and_the_ring_each_a_tenth_out_either_way(trays):
-    """The band the ring's press takes, measured on the two parts. Up the slant the cut-out
-    spans from its notch's end to its roof, and the printed ring from its lower rib's crest
-    to its upper ribs' crests, RING_NIP more at each end. With the cut-out a tenth wide and
-    the ring a tenth small (RING_FIT_BAND looser) the crests still reach both faces; with
-    the cut-out a tenth narrow and the ring a tenth large the ribs are crushed by their
-    whole height and no more, and the prongs' own faces have just arrived. Nowhere in the
-    band does the ring wait on a trial print."""
-    rw, _, rh = P.CLOSURE_RIB
-    fr = trays["tray_fr"]
-    ring = VC.on_bevel(P.NAVKEY_X, C.navkey_ring_local())                        # as printed
-    prongs = C.ring_prongs()
-    w = -C.RING_PRONG + C.RING_RIB_LEAD + 0.3
-    faces, crests, bodies = {}, {}, {}
-    for name, (_, (ur, vr, sv)) in prongs.items():
-        faces[name] = _edge_along_v(lambda v: not _at(fr, P.NAVKEY_X, ur, v, w), vr, vr + sv * 1.0)      # the tray's face
-        crests[name] = _edge_along_v(lambda v: _ring_at(ring, ur, v, w), vr - sv * 0.3, vr + sv * 1.0)   # the rib's crest
-        bodies[name] = _edge_along_v(lambda v: _ring_at(ring, ur + rw, v, w), vr - sv * 0.3, vr + sv * 1.0)   # the prong's face
-        assert sv * (crests[name] - faces[name]) == pytest.approx(C.RING_NIP, abs=2e-3), name
-        assert sv * (faces[name] - bodies[name]) == pytest.approx(rh - C.RING_NIP, abs=2e-3), name
-    assert faces["left"] == pytest.approx(faces["right"], abs=2e-3)
-    span = faces["left"] - faces["lower"]                                        # the cut-out, notch end to roof
-    over_ribs = crests["left"] - crests["lower"]                                 # the printed ring, crest to crest
-    over_body = bodies["left"] - bodies["lower"]
-    assert C.RING_FIT_BAND == pytest.approx(0.2) and over_ribs - span == pytest.approx(2 * C.RING_NIP, abs=5e-3)
-    for out in (-C.RING_FIT_BAND, 0.0, C.RING_FIT_BAND):                         # how much looser than drawn the pair came out
-        nip = (over_ribs - span - out) / 2                                       # per rib
-        assert -5e-3 <= nip <= rh + 5e-3, out                                    # still bearing; no more than a rib to crush
-        assert span + out - over_body >= -5e-3, out                              # the prongs themselves never jam
-
-
-def test_the_trim_ring_prints_on_its_visible_face_with_its_prongs_up():
-    """The ring's visible face is the one on the bed (the plate's own finish), with the bed
-    chamfer round both its edges; the prongs and their ribs stand straight up off its back,
-    so every face of them is upright or level and a rib is a ridge up a wall. The print
-    check has nothing to answer for but the ribs, the prongs' corners and the chamfers' run-out."""
-    od, t = P.NAVKEY_RING
-    p = C.print_parts(None)["navkey_ring"]
-    bb = p.bounding_box()
-    assert (bb.size.X, bb.size.Y, bb.size.Z) == pytest.approx((od, od, t + C.RING_PRONG)) and bb.min.Z == pytest.approx(0.0)
-    r, ro, c = P.NAVKEY_CUT_D / 2, od / 2, P.C_FOOT
-    for rad, inside in ((r + c + 0.05, True), (r + c - 0.1, False), (ro - c - 0.05, True), (ro - c + 0.1, False)):
-        assert p.is_inside((rad, 0.0, 0.02)) is inside, rad                      # the bed chamfer, inside and out
-    assert p.is_inside((r + 0.05, 0.0, c + 0.05)) and p.is_inside((ro - 0.05, 0.0, c + 0.05))
-    assert max(bb.size.X, bb.size.Y) <= P.BED_NEW[0] and bb.size.Z <= 4 * min(bb.size.X, bb.size.Y)
-    stands = TF.printrules.standing(A.on_bed("navkey_ring", p))
-    assert stands == [], [TF.printrules.describe(f) for f in stands]
 
 
 def test_every_bought_part_inside_the_plinth_stays_under_the_lid(vit):
@@ -2377,16 +2279,12 @@ def test_every_bought_part_inside_the_plinth_stays_under_the_lid(vit):
 # Requirement 28, amended: electronics only in the rear bays, >= 120 mm behind the load line,
 # except the bevel HMI. Named exemptions, each with its reason.
 SPLASH_EXEMPT = {
-    "navkey": "bevel HMI (req 28 amended): a bare board behind a 0.8 mm annulus; conformal-coat it",
     "rocker": "bevel HMI (req 28 amended): the power switch must be at the operator's hand",
     "estop": "sealed Harmony XB5 operator (IP66 head), a switch, not electronics",
     "estop_block": "the E-stop's contact blocks, behind its sealed head",
     "estop_legend": "a plastic legend",
     "reset_button": "sealed Harmony XB5 operator (IP66 head), a switch, not electronics",
     "reset_block": "the RESET's contact block, behind its sealed head",
-    "navkey_washers": "four steel washers on the NavKey's screws",
-    "navkey_mask": "a printed plate on the NavKey's face: it also closes the cut-out's clearance against splashes",
-    "navkey_ring": "a printed ring on the bevel face round the dial",
 }
 
 
@@ -2420,119 +2318,6 @@ def test_the_plinth_frame_screws_clear_the_electronics_and_their_screwdrivers(tr
 
 
 # --- every nut goes into its trap, and every trap, pad and boss prints -------------------------
-def _m2_nut(u0: float, u1: float, v: float, w0: float, w1: float):
-    """An M2 hex nut in the bevel frame, flats along u (as its slot holds it), w0..w1 thick,
-    swept from u0 to u1."""
-    r = P.NUT_AF["M2"] / math.sqrt(3.0)
-    hexagon = [(r * math.cos(math.radians(60 * k)), r * math.sin(math.radians(60 * k))) for k in range(6)]
-    lo, hi = sorted((u0, u1))
-    pts = [(u + (hi if u > 0 else lo), v + dv) for u, dv in hexagon]
-    return VC.on_bevel(P.NAVKEY_X, extrude(Plane.XY.offset(w0) * Polygon(*pts, align=None), amount=w1 - w0))
-
-
-def _navkey_nut_way(hu: float, hv: float, groove: float):
-    """The three places an M2 nut passes on its way into the NavKey boss at (hu, hv): down into
-    the groove beside the boss from the bay, flat in the groove, and slid under the boss."""
-    s = 1 if hu > 0 else -1
-    w0, w1 = C.navkey_slot_w()
-    lie = (w1 - 0.02 - P.NUT_H["M2"], w1 - 0.02)                               # against the groove's floor in the wall
-    uc = s * (C.NAVKEY_BOSS_OUT + groove / 2)
-    return {"into the groove": _m2_nut(uc, uc, hv, lie[0] - 8.0, lie[1]), "in the groove": _m2_nut(uc, uc, hv, *lie),
-            "under the boss": _m2_nut(uc, hu, hv, *lie)}
-
-
-def test_each_navkey_nut_is_laid_in_its_groove_and_slid_under_its_boss(trays, monkeypatch):
-    """The NavKey's four M2 nuts are side-entry: each is laid flat in the groove beside its
-    boss, which is longer than the nut is corner to corner, and slid along it under the boss,
-    where the slot's flats hold it and the boss is under it. Nothing of the tray is in its
-    way: not the boss, the groove's end or the lid's rests beside it. With a groove shorter
-    than the nut it cannot be laid in."""
-    fr = trays["tray_fr"]
-    af, h = P.NUT_AF["M2"], P.NUT_H["M2"]
-    corner = af / math.sqrt(3.0)
-    assert C.NAVKEY_GROOVE >= 2 * corner + 0.15 and P.NAVKEY_NUT_SLOT[0] >= af + 0.2 and P.NAVKEY_NUT_SLOT[1] >= h + 0.15
-    w0, _ = C.navkey_slot_w()
-    for hu, hv in VC.navkey_holes():
-        s = 1 if hu > 0 else -1
-        for step, sweep in _navkey_nut_way(hu, hv, C.NAVKEY_GROOVE).items():
-            assert (fr & sweep).volume < 1e-6, (hu, hv, step)
-        assert C.NAVKEY_BOSS_OUT - abs(hu) >= corner + 0.5                       # the seated nut is all under the boss
-        under = VC.on_bevel(P.NAVKEY_X, VC.lbox(*sorted((hu + s * 1.4, hu + s * (corner - 0.1))), hv - af / 2 + 0.2,
-                                               hv + af / 2 - 0.2, w0 - 0.4, w0 - 0.05))
-        assert (fr & under).volume == pytest.approx(under.volume, rel=1e-6)      # the boss the screw draws it onto
-    monkeypatch.setattr(C, "NAVKEY_GROOVE", 2 * corner - 0.6)
-    add, cut = C._navkey_features()
-    short = _standin(1, -1) + add - cut
-    hu, hv = VC.navkey_holes()[-1]
-    assert (short & _navkey_nut_way(hu, hv, 2 * corner - 0.6)["in the groove"]).volume > 0.05
-
-
-@pytest.mark.parametrize("board", list(P.NAV_HOLES))
-def test_the_navkey_bosses_stand_on_a_rail_from_the_front_wall_and_clear_the_cut_out(board):
-    """The bevel leans over the bay at 45 degrees, so nothing can start on its underside: each
-    side's two bosses are one piece with a rail that starts in the front wall. Walking the
-    rail's outline (navkey_boss), the only edge that faces down the slant is that foot. The
-    upper boss widens from the rail over a plane that leans 45 degrees toward the dial as
-    printed and is level front to back (navkey_upper): square to the boss's face in plan,
-    where a plane through the bevel's normal met it at an acute corner on every layer. The
-    fitted board's bosses stay NAVKEY_CLEAR off the dial's cut-out, a nut's slot has
-    NAVKEY_NUT_WALL of boss beyond it on every side, each hole has its boss round it, and
-    the outboard face stands short of the lid's rests by the nut's groove and more."""
-    hu, hv = (d / 2 for d in P.NAV_HOLES[board])
-    bh, gw, sq = P.NAVKEY_BOSS[1], P.NAVKEY_NUT_SLOT[0], math.sqrt(0.5)
-    w_face, w_root = -P.WALL_PANEL - bh, -P.WALL_PANEL
-    add, cut = C._navkey_features(board)
-    t = _standin(1, -1) + add - cut
-    assert len(t.solids()) == 1 and t.is_valid
-    assert (add - box(-500, 500, -(P.PLINTH_HALF - P.WALL_PANEL) - C.NAVKEY_FOOT - 1e-6, 0, -500, 500)).volume < 1e-6
-    for s in (-1, 1):
-        pts = C.navkey_boss(s, board)
-        area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1])) / 2
-        feet = []
-        for a, b in zip(pts, pts[1:] + pts[:1]):
-            du, dv = b[0] - a[0], b[1] - a[1]
-            if -du * math.copysign(1.0, area) < -1e-9:                           # the outward normal's v: facing down the slant
-                assert abs(dv) < 1e-9, (s, a, b)
-                feet.append((a, b))
-            if board == P.NAV_BOARD:
-                for k in range(11):
-                    u, v = a[0] + du * k / 10, a[1] + dv * k / 10
-                    assert math.hypot(u, v) >= P.NAVKEY_CUT_D / 2 + C.NAVKEY_CLEAR - 1e-9, (s, u, v)
-        assert len(feet) == 1
-        y = VC.bevel_point(P.NAVKEY_X, 0.0, feet[0][0][1], w_face)[1]
-        assert y == pytest.approx(-(P.PLINTH_HALF - P.WALL_PANEL) - C.NAVKEY_FOOT)   # the foot is in the front wall
-        assert max(abs(u) for u, _ in pts) == pytest.approx(C.NAVKEY_BOSS_OUT)
-        assert C.NAVKEY_BOSS_OUT + C.NAVKEY_GROOVE <= 25.5 - 0.5                 # the rest beside it (plinth: |u| 25.5)
-        block, k = C.navkey_upper(s, board)
-        assert min(abs(u) for u, _ in block) == pytest.approx(hu - P.NAVKEY_BOSS[0] / 2)
-        # the plane as built: solid just over it and air just under, at the boss's face and at its root
-        # The cut-out's roof corner (bevel_bore) stands outside its circle. The fitted board's plane clears it;
-        # the other board's holes are nearer the dial, and the cut-out takes that corner off its bosses' roots.
-        ear = (k + P.WALL_PANEL * sq - C.roof_half(P.NAVKEY_CUT_D) - P.NAVKEY_CUT_D / 2 * sq) / math.sqrt(1.5)
-        assert (ear > 0.0) == (board == P.NAV_BOARD), (board, ear)
-        for w in (w_face + 0.1, w_root - 0.1):
-            for v in (hv - 6.0, hv - 3.0):
-                u = k - (v + w) * sq
-                if abs(u) < C.NAVKEY_BOSS_OUT - C.NAVKEY_RAIL - 0.2 and (ear > 0.0 or w == w_face + 0.1):
-                    assert t.is_inside(VC.bevel_point(P.NAVKEY_X, s * (u + 0.1), v, w)), (s, v, w)
-                    assert not t.is_inside(VC.bevel_point(P.NAVKEY_X, s * (u - 0.1), v, w)), (s, v, w)
-        off_cut = (k + P.WALL_PANEL * sq) / math.sqrt(1.5) - P.NAVKEY_CUT_D / 2  # the plane off the cut-out's circle, at the root
-        slot_u, slot_v, slot_w = hu - gw / math.sqrt(3) - 0.2, hv - gw / 2, C.navkey_slot_w()[0]
-        wall = (slot_u + (slot_v + slot_w) * sq - k) / math.sqrt(2.0)            # ... and off the upper slot's nearest corner
-        assert wall >= C.NAVKEY_NUT_WALL - 1e-9 and off_cut > 0.0, (board, wall, off_cut)
-        if board == P.NAV_BOARD:
-            assert off_cut == pytest.approx(C.NAVKEY_CLEAR)
-        for sv in (-1, 1):
-            for a in (0.0, 1.57, 3.14, 4.71):                                    # each hole has its boss round it, at its face
-                q = VC.bevel_point(P.NAVKEY_X, s * hu + 2.0 * math.cos(a), sv * hv + 2.0 * math.sin(a), w_face + 0.1)
-                assert t.is_inside(q), (s, sv, a)
-            # NAVKEY_NUT_WALL of boss over and under the slot, from its inboard end to the boss's outboard face
-            for edge in (sv * hv + gw / 2, sv * hv - gw / 2 - C.NAVKEY_NUT_WALL):
-                cover = VC.on_bevel(P.NAVKEY_X, VC.lbox(*sorted((s * slot_u, s * (C.NAVKEY_BOSS_OUT - 0.05))), edge + 0.05,
-                                                        edge + C.NAVKEY_NUT_WALL - 0.05, slot_w + 0.05, w_root))
-                assert (t & cover).volume == pytest.approx(cover.volume, rel=1e-6), (s, sv, edge)
-
-
 def test_a_wall_pads_underside_slopes_back_to_the_wall_at_45_degrees(trays):
     """The carrier's three pads and the frame bond's pad stand on a wall's inner face. Under its
     flat each falls back to the wall at 45 degrees along its whole width, so every layer of it

@@ -244,7 +244,7 @@
    "name": "encoder_cover",
    "kind": "printed",
    "title": "Encoder pod",
-   "what": "One shell over the whole idler bracket, the coupler, the encoder and its plug, in the turret's outline. The encoder's cord turns off its gland under the roof and leaves through a notch in the rear rim at the column's corner; a lip on the rear face hides it where it crosses to the cable cover. Slides on from +X; one M3 x 10 from the rear.",
+   "what": "One shell over the whole idler bracket, the coupler, the encoder and its plug, in the turret's outline. The encoder's cord turns off its gland under the roof and leaves through a notch in the rear rim at the column's corner; a lip on the rear face hides it where it crosses to the cable cover. Its floor is open along the encoder's lowest line, so the largest body sold keeps a millimetre of air and the pod slides past it. Slides on from +X; one M3 x 10 from the rear.",
    "fasteners": "1 x M3x10 + nuts",
    "moving": false,
    "source": "",
@@ -889,7 +889,7 @@
    "name": "tray_fr",
    "kind": "printed",
    "title": "Plinth tray, front-right",
-   "what": "NavKey and E-stop on the 45-degree bevel.",
+   "what": "E-stop on the 45-degree bevel.",
    "fasteners": "3 x M5x16 + T-nuts",
    "moving": false,
    "source": "",
@@ -1216,36 +1216,6 @@
    "cable": ""
   },
   {
-   "name": "navkey",
-   "kind": "dark",
-   "title": "NavKey",
-   "what": "DuPPa I2C NavKey (envelope). Conformal-coat its board.",
-   "fasteners": "",
-   "moving": false,
-   "source": "",
-   "explode": [
-    150,
-    -150,
-    -70
-   ],
-   "cable": ""
-  },
-  {
-   "name": "navkey_washers",
-   "kind": "zinc",
-   "title": "NavKey washers",
-   "what": "Four M2 washers, ISO 7089 (5 x 0.3), under the screw heads: the board's holes are 3 mm.",
-   "fasteners": "",
-   "moving": false,
-   "source": "",
-   "explode": [
-    150,
-    -150,
-    -70
-   ],
-   "cable": ""
-  },
-  {
    "name": "edge_board",
    "kind": "pcb",
    "title": "MaD Edge v0.3",
@@ -1486,36 +1456,6 @@
    "cable": ""
   },
   {
-   "name": "navkey_mask",
-   "kind": "printed",
-   "title": "NavKey mask",
-   "what": "A 0.6 mm plate between the bosses and the board. It hides the board round the dial and centres the dial in the cut-out.",
-   "fasteners": "",
-   "moving": false,
-   "source": "",
-   "explode": [
-    150,
-    -150,
-    -70
-   ],
-   "cable": ""
-  },
-  {
-   "name": "navkey_ring",
-   "kind": "printed",
-   "title": "NavKey trim ring",
-   "what": "A flat ring on the front-right bevel round the dial. It covers the cut-out's flat top, so the opening is round like the two button holes. No screw, no glue: press its three prongs into the cut-out from the front, the single one downward.",
-   "fasteners": "",
-   "moving": false,
-   "source": "",
-   "explode": [
-    150,
-    -150,
-    -70
-   ],
-   "cable": ""
-  },
-  {
    "name": "usb_block",
    "kind": "printed",
    "title": "Host-port block",
@@ -1669,7 +1609,7 @@
    "name": "cable_w1",
    "kind": "dark",
    "title": "W1: Motor phases",
-   "what": "the motor's own lead, in the JST PH 6-way socket under its rear end to TB6600 A+ A- B+ B-. the motor's own 4 leads (1.4 mm), twisted as two pairs; cut 310 mm. Route: the motor's own 500 mm lead, used as it comes and trimmed at the driver: out of its plug under the motor's rear end, back to the lead arm, down through the grommet in the right-rear lid's slot under the turret, east on the X beam under the lid, in through the rear-right notch onto its bridge, straight down the wall through the upright saddle, and each lead across to its terminal. Held at: MOTOR-ARM, TB-RR-Sa, RR-S1.",
+   "what": "the motor's own lead, in the JST PH 6-way socket under its rear end to TB6600 A+ A- B+ B-. the motor's own 4 leads (1.4 mm), twisted as two pairs; cut 330 mm. Route: the motor's own 500 mm lead, used as it comes and trimmed at the driver: out of its plug under the motor's rear end, back to the lead arm, down through the grommet in the right-rear lid's slot under the turret, east on the X beam under the lid, in through the rear-right notch onto its bridge, west along the wall at its height to over the upright saddle just east of the driver's motor block, down through it, and each lead across to its terminal. With the driver's signal block at the east end its motor block is 21 mm further west: the lead goes on along the wall over the first upright saddle to the second. Held at: MOTOR-ARM, TB-RR-Sa, RR-S1.",
    "fasteners": "",
    "moving": false,
    "source": "",
@@ -1729,7 +1669,7 @@
    "name": "cable_w5a",
    "kind": "dark",
    "title": "W5a: Lower ESD switch",
-   "what": "Omron SS-01GL2 C and NC tabs to junction X1 (Wago 221-413): N3, N2. 2 x 0.14 mm2 hook-up wire (1.3 mm), twisted; cut 1420 mm. Route: round the hood onto the bracket's saddle, straight in behind the slot's hooks inside the bracket, up the front lane, one turn, down the rear lane, out through the mouth over the corner bracket's leg and down the left-rear lid's cut-out, west on the top ballast, in through the rear-left notch onto its bridge, east along the wall, up across the rear-left bay's corner to the y 40 notches, over the spoke at their back just under the lid, over the NavKey's cable and the two signal cables, north along the rear-right bay's wall over the driver, down to the jack's height and in onto the saddle south of the jack, past the jack through the saddle north of it, east and down past the Wago holder's end onto its shelf. Held at: ES-ESD-LO, TB-RL-Sa, RR-J2, RR-J1, WAG-1, WAG-2, WAG-3.",
+   "what": "Omron SS-01GL2 C and NC tabs to junction X1 (Wago 221-413): N3, N2. 2 x 0.14 mm2 hook-up wire (1.3 mm), twisted; cut 1420 mm. Route: round the hood onto the bracket's saddle, straight in behind the slot's hooks inside the bracket, up the front lane, one turn, down the rear lane, out through the mouth over the corner bracket's leg and down the left-rear lid's cut-out, west on the top ballast, in through the rear-left notch onto its bridge, east along the wall, up across the rear-left bay's corner to the y 40 notches, over the spoke at their back just under the lid, over the two signal cables, north along the rear-right bay's wall over the driver, down to the jack's height and in onto the saddle south of the jack, past the jack through the saddle north of it, east and down past the Wago holder's end onto its shelf. Held at: ES-ESD-LO, TB-RL-Sa, RR-J2, RR-J1, WAG-1, WAG-2, WAG-3.",
    "fasteners": "",
    "moving": false,
    "source": "",
@@ -1819,7 +1759,7 @@
    "name": "cable_w7",
    "kind": "dark",
    "title": "W7: RESET (NO)",
-   "what": "RESET's contact block to junction X1 (Wago 221-413): N3; K1 A1. 2 x 0.14 mm2 hook-up wire (1.3 mm), twisted; cut 690 mm. Route: floor saddles behind RESET and by the notch, over the X beam onto the rear-left bay's bridge, east along the wall, up across the rear-left bay's corner to the y 40 notches, over the spoke at their back just under the lid, over the NavKey's cable and the two signal cables, north along the rear-right bay's wall over the driver, down to the jack's height and in onto the saddle south of the jack, past the jack through the saddle north of it, east and down past the Wago holder's end onto its shelf; the A1 core on along the shelf and up to the rear wall's saddle behind K1. Held at: FL-F1, FL-F2, TB-FL-a, TB-RL-Sa, RR-J2, RR-J1, WAG-1, WAG-2, WAG-3, RR-N3.",
+   "what": "RESET's contact block to junction X1 (Wago 221-413): N3; K1 A1. 2 x 0.14 mm2 hook-up wire (1.3 mm), twisted; cut 690 mm. Route: floor saddles behind RESET and by the notch, over the X beam onto the rear-left bay's bridge, east along the wall, up across the rear-left bay's corner to the y 40 notches, over the spoke at their back just under the lid, over the two signal cables, north along the rear-right bay's wall over the driver, down to the jack's height and in onto the saddle south of the jack, past the jack through the saddle north of it, east and down past the Wago holder's end onto its shelf; the A1 core on along the shelf and up to the rear wall's saddle behind K1. Held at: FL-F1, FL-F2, TB-FL-a, TB-RL-Sa, RR-J2, RR-J1, WAG-1, WAG-2, WAG-3, RR-N3.",
    "fasteners": "",
    "moving": false,
    "source": "",
@@ -1834,22 +1774,7 @@
    "name": "cable_w8",
    "kind": "dark",
    "title": "W8: Power rocker (ahead of F2)",
-   "what": "rocker's two 4.8 mm tabs to the 24 V jack's + lug; F2 (rear terminal). 2 x 0.75 mm2 hook-up wire (2.3 mm), twisted; cut 640 mm. Route: the two saddles on the front-left bay's outer wall, across the bay up to the notch's level, over the X beam, east along the rear-left bay's wall above its saddles (too stiff to dip to the bridges under the notches), up across the rear-left bay's corner to the y 40 notches, over the spoke at their back just under the lid, over the NavKey's cable and the two signal cables, north along the rear-right bay's wall over the driver, down to the jack's height and in onto the saddle south of the jack; one core from there on one forming bend into the jack's + lug, the other on past the jack through the saddle north of it, down onto the Wago holder's shelf and along it to the rear wall's saddle by the fuses, east along the rear wall, a quarter turn south onto the post north of F2, and into F2. Held at: FL-W1, FL-W2, RR-J2, RR-J1, WAG-1, WAG-2, WAG-3, RR-N2, RR-P1.",
-   "fasteners": "",
-   "moving": false,
-   "source": "",
-   "explode": [
-    0,
-    0,
-    0
-   ],
-   "cable": "logic"
-  },
-  {
-   "name": "cable_w9",
-   "kind": "dark",
-   "title": "W9: NavKey (I2C)",
-   "what": "NavKey's connector, on the back of its board to Edge J19 (3V3 .1, P15 .2, P14 .3, P13 .4, GND .5). 5 x 0.14 mm2 hook-up wire (1.3 mm), twisted; cut 580 mm. Route: the saddle under the NavKey, the floor saddle beside the E-stop, over the X beam, west along the rear-right bay's wall, up and straight through the y 40 notches at their back, close under the bundle to X1 and over the two signal cables, down across the rear-left bay's corner to the saddle between J9 and J19. Held at: FR-S1, FR-F3, TB-FR-a, TB-RR-Sa, RR-S3, RL-S1.",
+   "what": "rocker's two 4.8 mm tabs to the 24 V jack's + lug; F2 (rear terminal). 2 x 0.75 mm2 hook-up wire (2.3 mm), twisted; cut 640 mm. Route: the two saddles on the front-left bay's outer wall, across the bay up to the notch's level, over the X beam, east along the rear-left bay's wall above its saddles (too stiff to dip to the bridges under the notches), up across the rear-left bay's corner to the y 40 notches, over the spoke at their back just under the lid, over the two signal cables, north along the rear-right bay's wall over the driver, down to the jack's height and in onto the saddle south of the jack; one core from there on one forming bend into the jack's + lug, the other on past the jack through the saddle north of it, down onto the Wago holder's shelf and along it to the rear wall's saddle by the fuses, east along the rear wall, a quarter turn south onto the post north of F2, and into F2. Held at: FL-W1, FL-W2, RR-J2, RR-J1, WAG-1, WAG-2, WAG-3, RR-N2, RR-P1.",
    "fasteners": "",
    "moving": false,
    "source": "",
@@ -1864,7 +1789,7 @@
    "name": "cable_w10",
    "kind": "dark",
    "title": "W10: Step, direction, enable",
-   "what": "Edge J21 (PUL+ .2, PUL- .3, DIR- .4, DIR+ .5, ENA .7, SC_5V .1) to TB6600 PUL+ PUL- DIR+ DIR- ENA+ ENA-. 6 x 0.14 mm2 hook-up wire (1.3 mm), twisted in pairs; cut 440 mm. Route: north along the rear-left bay's spoke-side wall over the two signal cables to the bridge beside J13..J16, over the spoke at y 140 with the motor-power sense pair, south along the rear-right bay's wall at the bridges' height and down the bay's corner to the floor saddle in front of the driver's signal terminals. Held at: TB-RL-E2, RL-E3, TB-RL-E5, TB-RR-W5, TB-RR-W2, RR-F1.",
+   "what": "Edge J21 (PUL+ .2, PUL- .3, DIR- .4, DIR+ .5, ENA .7, SC_5V .1) to TB6600 PUL+ PUL- DIR+ DIR- ENA+ ENA-. 6 x 0.14 mm2 hook-up wire (1.3 mm), twisted in pairs; cut 470 mm. Route: north along the rear-left bay's spoke-side wall over the two signal cables to the bridge beside J13..J16, over the spoke at y 140 with the motor-power sense pair, south along the rear-right bay's wall at the bridges' height and down the bay's corner onto the floor saddle in front of the driver's signal terminals. With the driver's signal block at the east end, on east along that lane through the first saddle to the second. Held at: TB-RL-E2, RL-E3, TB-RL-E5, TB-RR-W5, TB-RR-W2, RR-F1.",
    "fasteners": "",
    "moving": false,
    "source": "",
@@ -1879,7 +1804,7 @@
    "name": "cable_w11a",
    "kind": "dark",
    "title": "W11a: 24 V in",
-   "what": "the 24 V jack's lugs (pin 1 +, pin 2 0 V) to F1 (rear terminal); junction X1 (Wago 221-413): 0 V; TB6600 GND. 1 x 0.75 mm2 hook-up wire (2.3 mm); cut 580 mm. Route: three cores, each off the jack's lugs on one forming bend onto a saddle on the spoke-side wall beside it. The + core and X1's 0 V north through the saddle north of the jack, down past the Wago holder's end onto its shelf and east: the + core on to the rear wall's saddle by the fuses and into F1, the 0 V into its Wago. The driver's 0 V south through the saddle south of the jack, up to the bridge by the y 40 notch, down the bay's corner and east along the floor saddles in front of the driver. Held at: RR-J1, RR-J2, WAG-1, WAG-2, WAG-3, RR-N2, TB-RR-W2, RR-F1, RR-F2.",
+   "what": "the 24 V jack's lugs (pin 1 +, pin 2 0 V) to F1 (rear terminal); junction X1 (Wago 221-413): 0 V; TB6600 GND. 1 x 0.75 mm2 hook-up wire (2.3 mm); cut 580 mm. Route: three cores, each off the jack's lugs on one forming bend onto a saddle on the spoke-side wall beside it. The + core and X1's 0 V north through the saddle north of the jack, down past the Wago holder's end onto its shelf and east: the + core on to the rear wall's saddle by the fuses and into F1, the 0 V into its Wago. The driver's 0 V south through the saddle south of the jack, up to the bridge by the y 40 notch, down the bay's corner and east along the floor saddles in front of the driver to the one west of its power block. With the driver's signal block at the east end its power block is by that corner: the 0 V is formed off the bridge into it. Held at: RR-J1, RR-J2, WAG-1, WAG-2, WAG-3, RR-N2, TB-RR-W2, RR-F1, RR-F2.",
    "fasteners": "",
    "moving": false,
    "source": "",
@@ -1894,7 +1819,7 @@
    "name": "cable_w11b",
    "kind": "dark",
    "title": "W11b: Motor branch",
-   "what": "F1 (front terminal) to K1 11; K1 14 to the inrush resistor; resistor to TB6600 VCC. 1 x 0.75 mm2 hook-up wire (2.3 mm); cut 200 mm. Route: three short pieces: F1 to K1 by the saddle on the outer wall in front of the fuses; K1 to the resistor by the floor saddle under it; from the resistor (held by its own tie arch) west to the floor saddle in front of the driver's power terminals. Held at: RR-E1, RR-F6, RR-R, RR-F3.",
+   "what": "F1 (front terminal) to K1 11; K1 14 to the inrush resistor; resistor to TB6600 VCC. 1 x 0.75 mm2 hook-up wire (2.3 mm); cut 250 mm. Route: three short pieces: F1 to K1 by the saddle on the outer wall in front of the fuses; K1 to the resistor by the floor saddle under it; from the resistor (held by its own tie arch) west to the floor saddle east of the driver's power block. With the driver's signal block at the east end, on west along that lane through two more saddles to the one east of the power block there. Held at: RR-E1, RR-F6, RR-R, RR-F3.",
    "fasteners": "",
    "moving": false,
    "source": "",
@@ -1954,7 +1879,7 @@
    "name": "cable_w11f",
    "kind": "dark",
    "title": "W11f: Motor-power sense",
-   "what": "TB6600 VCC (through 2.2 kohm in heat-shrink) and GND to Edge J17 (.2, .1). 2 x 0.14 mm2 hook-up wire (1.3 mm), twisted; cut 390 mm. Route: west along the floor saddles in front of the driver, up the bay's corner to the spoke-side wall, north, over the spoke at y 140 to the bridge beside J17. Held at: RR-F2, RR-F1, TB-RR-W2, TB-RR-W5, TB-RL-E5.",
+   "what": "TB6600 VCC (through 2.2 kohm in heat-shrink) and GND to Edge J17 (.2, .1). 2 x 0.14 mm2 hook-up wire (1.3 mm), twisted; cut 390 mm. Route: west along the floor saddles in front of the driver, up the bay's corner to the spoke-side wall, north, over the spoke at y 140 to the bridge beside J17. With the driver's signal block at the east end, formed off the bridge in the bay's corner into the power block there, as the driver's 0 V is. Held at: RR-F2, RR-F1, TB-RR-W2, TB-RR-W5, TB-RL-E5.",
    "fasteners": "",
    "moving": false,
    "source": "",
@@ -2029,7 +1954,7 @@
    "name": "cable_w13",
    "kind": "dark",
    "title": "W13: Frame bond",
-   "what": "M5 ring lug on the X beam's rear slot to junction X1 (Wago 221-413): 0 V. 1 x 0.75 mm2 hook-up wire (2.3 mm); cut 430 mm. Route: from the saddle beside the lug east along the rear-left bay's wall, low, through the saddle between J9 and J19, up across the rear-left bay's corner to the y 40 notches, over the spoke at their back just under the lid, over the NavKey's cable and the two signal cables, north along the rear-right bay's wall over the driver, down to the jack's height and in onto the saddle south of the jack, past the jack through the saddle north of it, east and down past the Wago holder's end onto its shelf. Held at: RL-S2, RL-S1, RR-J2, RR-J1, WAG-1, WAG-2.",
+   "what": "M5 ring lug on the X beam's rear slot to junction X1 (Wago 221-413): 0 V. 1 x 0.75 mm2 hook-up wire (2.3 mm); cut 430 mm. Route: from the saddle beside the lug east along the rear-left bay's wall, low, through the saddle between J9 and J19, up across the rear-left bay's corner to the y 40 notches, over the spoke at their back just under the lid, over the two signal cables, north along the rear-right bay's wall over the driver, down to the jack's height and in onto the saddle south of the jack, past the jack through the saddle north of it, east and down past the Wago holder's end onto its shelf. Held at: RL-S2, RL-S1, RR-J2, RR-J1, WAG-1, WAG-2.",
    "fasteners": "",
    "moving": false,
    "source": "",
@@ -2134,7 +2059,7 @@
    "name": "hw_black_nuts",
    "kind": "bolt",
    "title": "Nuts that show",
-   "what": "Black, because they can be seen. Grips: the tie screws' M3 nuts, sunk in the fixed jaw's outer face (threadlock them, they are only snugged), and the knob bolt's thin square M6 nut in a trap in the back wall, dropped in from the channel. Switch brackets: the two M2 clamp nuts in each bracket's back face.",
+   "what": "Black, because they can be seen. Grips: the tie screws' M3 nuts, sunk in the fixed jaw's outer face (threadlock them, they are only snugged), and the knob bolt's thin square M6 nut in a trap in the back wall, dropped in from the channel. Switch brackets: the two M2 clamp nuts in each bracket's back face. Idler bracket: the four M3 nuts in its arms, under the encoder plate's screws, seen through the slot along the pod's floor.",
    "fasteners": "",
    "moving": false,
    "source": "",
@@ -2179,7 +2104,7 @@
    "name": "hw_moving_black_nuts",
    "kind": "bolt",
    "title": "Nuts that show",
-   "what": "Black, because they can be seen. Grips: the tie screws' M3 nuts, sunk in the fixed jaw's outer face (threadlock them, they are only snugged), and the knob bolt's thin square M6 nut in a trap in the back wall, dropped in from the channel. Switch brackets: the two M2 clamp nuts in each bracket's back face.",
+   "what": "Black, because they can be seen. Grips: the tie screws' M3 nuts, sunk in the fixed jaw's outer face (threadlock them, they are only snugged), and the knob bolt's thin square M6 nut in a trap in the back wall, dropped in from the channel. Switch brackets: the two M2 clamp nuts in each bracket's back face. Idler bracket: the four M3 nuts in its arms, under the encoder plate's screws, seen through the slot along the pod's floor.",
    "fasteners": "",
    "moving": true,
    "source": "",
@@ -2401,7 +2326,7 @@
    "title": "Plinth tray, front-right",
    "kind": "printed",
    "qty": 1,
-   "grams": 294.0,
+   "grams": 296.0,
    "size": [
     167,
     155,
@@ -2565,30 +2490,6 @@
    ]
   },
   {
-   "name": "navkey_mask",
-   "title": "NavKey mask",
-   "kind": "printed",
-   "qty": 1,
-   "grams": 0.0,
-   "size": [
-    42,
-    42,
-    1
-   ]
-  },
-  {
-   "name": "navkey_ring",
-   "title": "NavKey trim ring",
-   "kind": "printed",
-   "qty": 1,
-   "grams": 1.0,
-   "size": [
-    46,
-    46,
-    4
-   ]
-  },
-  {
    "name": "usb_block",
    "title": "Host-port block",
    "kind": "printed",
@@ -2725,7 +2626,7 @@
    "title": "Encoder pod",
    "kind": "printed",
    "qty": 1,
-   "grams": 63.0,
+   "grams": 61.0,
    "size": [
     81,
     79,
@@ -2760,34 +2661,34 @@
  "buy": [
   {
    "group": "Frame",
-   "what": "40 x 40 slot-8 light profile with the item Line 8 groove, one centred slot per face",
-   "qty": "5; cut to the model's lengths (800 + 340 + 150 + 150 + 140 mm)",
-   "defined": "item Profile 8 40x40 E natural 7.0.000.09 (5.07 cm2, 1.37 kg/m)",
-   "from": "item America web shop / Amazon / 80/20 shop",
-   "note": "The printed parts are drawn for the section measured (docs/extrusion.md); another maker's section is held to these bands on its cut end."
+   "what": "40 x 40 slot-8 light profile, one centred slot per face, 80/20 40-4040-LITE",
+   "qty": "5; 2 x 1 m bars: cut 800 from one; 340 + 150 + 150 + 140 from the other (four kerfs, under 1000)",
+   "defined": "80/20 40-4040-LITE (40 series light, 8 mm slot; 1.78 kg/m)",
+   "from": "Digi-Key 4876-40-4040-LITE-1M-ND / Amazon search",
+   "note": "The printed parts are drawn for the section measured (docs/extrusion.md); 80/20's light 40 passes its bands. Saw the bars square and deburr the ends."
   },
   {
    "group": "Frame",
    "what": "T-nut, slot 8, 40 series, M5, hammer-head, 3 mm boss",
-   "qty": "34; buy 40",
+   "qty": "34; 40",
    "defined": "80/20 13116 (16.0 x 7.9 head, 4.7 under the lip, 3.0 boss, 7.7 overall)",
-   "from": "Zoro / Steiner Electric / Amazon / 80/20 shop",
+   "from": "Digi-Key 4876-13116-ND / McMaster-Carr 6000N212",
    "note": "8 corner brackets, 5 top plate, 4 motor bracket, 4 ballast, 3 cable cover, 2 idler bracket, 2 arm bracket, 2 load-cell saddle, 2 head cap, 2 DS2 Addon carrier"
   },
   {
    "group": "Frame",
    "what": "T-nut, slot 8, M5, short roll-in with spring leaf",
-   "qty": "17; buy 20",
+   "qty": "17; 20",
    "defined": "80/20 13091 (16.0 x 11.8, body 4.8, 9.3 with the leaf)",
-   "from": "80/20 shop / Zoro / Neff Power / Amazon",
+   "from": "Digi-Key 4876-13091-ND / Amazon search",
    "note": "13 trays, 4 limit-switch brackets"
   },
   {
    "group": "Frame",
    "what": "Drop-in T-nut, slot 8, 15 and 40 series, M3, die-cast zinc",
-   "qty": "24; buy 30",
+   "qty": "24; 30",
    "defined": "80/20 13179 (20.0 long, 8.0 neck, 5.7 under the shoulder, 8.7 overall; lies along the slot, its neck in the mouth)",
-   "from": "Global Industrial / Zoro / 80/20 shop / Amazon",
+   "from": "Digi-Key 4876-13179-ND / Amazon search",
    "note": "24 MGN12 rail"
   },
   {
@@ -2795,15 +2696,15 @@
    "what": "Inside corner bracket, 40 series, 2 hole, black",
    "qty": "5",
    "defined": "80/20 40-4302-BLACK (40 x 40 legs, 36 wide, 6.0 thick, 8.3 holes at 20 from the heel)",
-   "from": "80/20 shop / Zoro / Steiner Electric",
+   "from": "Digi-Key 4876-40-4302-BLACK-ND / McMaster-Carr 5537T233",
    "note": "Four at the column's foot, one under the arm. Cut one leg of the foot's rear one to 26 mm from the heel (hacksaw, then file the cut square and break its edges): the force and encoder cables pass over it."
   },
   {
    "group": "Frame",
-   "what": "1018 cold-finished steel flat 5/8 x 1-1/2 in, 18 in or longer (EN 40 x 16 also fits)",
-   "qty": "1; 1 bar, cut 330 + 100",
+   "what": "1018 cold-finished steel flat 5/8 x 1-1/2 in, 2 ft",
+   "qty": "1; 1 bar of 2 ft, cut 330 + 100",
    "defined": "ASTM A108 1018 CF flat 15.875 x 38.1 mm",
-   "from": "Speedy Metals / Zoro",
+   "from": "McMaster-Carr 8910K728 / Amazon search",
    "note": "Drill 5.5 and countersink 10.6 for M5; degrease, matte black paint."
   },
   {
@@ -2811,23 +2712,23 @@
    "what": "Bumper pad, 3M Bumpon SJ5744 black, 19.05 x 4.1 mm (on the printed feet)",
    "qty": "4; one sheet of 40",
    "defined": "3M Bumpon SJ5744 Black (polyurethane, 72 Shore M)",
-   "from": "Digi-Key / Mouser",
+   "from": "Digi-Key SJ5744-0-ND / Amazon search",
    "note": ""
   },
   {
    "group": "Frame",
-   "what": "T-slot cover strip, black, soft 8 mm",
-   "qty": "6; 2 stock lengths, cut into the model's pieces",
-   "defined": "80/20 40-2823 economy T-slot cover, black",
-   "from": "Steiner Electric / 80/20 shop / Neff Power / Amazon",
-   "note": ""
+   "what": "T-slot cover strip, black, push-in, for the 40 mm 8 mm slot",
+   "qty": "6; 2 x 6 ft, cut into the model's pieces",
+   "defined": "McMaster-Carr 5537T25 dust cover for 30/40 mm single rail, 8 mm slot, black, 6 ft (its drawing: cap 8.8 wide, 3.8 overall)",
+   "from": "McMaster-Carr 5537T25 / Amazon search",
+   "note": "Rigid, and stands about 0.5 proud of the face."
   },
   {
    "group": "Motion",
-   "what": "MGN12 rail with one MGN12H long block, 24 holes, 595 or 600 mm, preload Z1 or Z0",
-   "qty": "1",
-   "defined": "HIWIN MG series MGNR12 rail + MGN12H block (27 x 13 x 45.4, 4 x M3 on 20 x 20; counterbore 6 x 4.5)",
-   "from": "KB-3D / Motion Constrained",
+   "what": "MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600",
+   "qty": "1; 1 block, 1 rail of 635 mm",
+   "defined": "HIWIN MGN12H block (27 x 13 x 45.4, 4 x M3 on 20 x 20) + MGNR12 rail (M3 on a 25 pitch, counterbore 6 x 4.5)",
+   "from": "Digi-Key 4433-MGN-12-H-Z1-HM-ND + 4433-MGN-R12-R635-HM-ND / Amazon search",
    "note": "Set the rail's top end 725 mm above the column's foot, whichever length it is."
   },
   {
@@ -2835,23 +2736,23 @@
    "what": "NEMA 17 stepper LDO-42STH40-1684AC (1.8 deg, 40 mm, 1.68 A, 0.45 N.m, 5 mm shaft)",
    "qty": "1",
    "defined": "LDO Motors LDO-42STH40-1684AC (drawing Rev A, 8/10/20)",
-   "from": "KB-3D / Filastruder / West3D",
+   "from": "Filastruder / West3D (bought elsewhere)",
    "note": "Fit socket down; leads leave one side at the rear."
   },
   {
    "group": "Motion",
-   "what": "GT2 (2GT) open belt, 2 mm pitch, 6 mm wide, fibreglass cord",
-   "qty": "1; 2 m",
-   "defined": "Gates PowerGrip 2GT LL-2GT-6 RF",
-   "from": "KB-3D / Amazon / West3D",
+   "what": "GT2 (2GT) open belt, 2 mm pitch, 6 mm wide, fibreglass cord, 2,000 mm",
+   "qty": "1; 1 x 2,000 mm length",
+   "defined": "McMaster-Carr 3682N1 cut-to-length GT belt, trade number LL2MR06 (2MGT, 6 mm, neoprene, fibreglass cord, nylon-faced teeth)",
+   "from": "McMaster-Carr 3682N1 / Amazon search",
    "note": ""
   },
   {
    "group": "Motion",
    "what": "GT2 (2GT) pulley, 20 teeth, 5 mm bore, 6 mm belt, two flanges, hub with set screws",
    "qty": "2",
-   "defined": "GT2 20T 5 mm bore 6 mm belt",
-   "from": "KB-3D / Amazon / McMaster-Carr",
+   "defined": "GT2 20T 5 mm bore 6 mm belt, two flanges",
+   "from": "Digi-Key 1188-GT2-5T20-6MM-ND / Amazon search",
    "note": ""
   },
   {
@@ -2859,23 +2760,23 @@
    "what": "625ZZ bearing (5 x 16 x 5, two metal shields)",
    "qty": "2",
    "defined": "ISO 15 625-2Z",
-   "from": "VXB / Amazon / MISUMI USA",
+   "from": "Digi-Key 1188-BEARING-625ZZ-ND / McMaster-Carr 4481N33",
    "note": ""
   },
   {
    "group": "Motion",
-   "what": "5 mm ground shaft, slip fit in a 625 bearing, cut to 43 mm",
+   "what": "5 mm ground shaft, slip fit in a 625 bearing, 50 mm, cut to 43 mm",
    "qty": "1",
    "defined": "5 mm round shaft g6..h8",
-   "from": "ServoCity / Amazon",
-   "note": ""
+   "from": "McMaster-Carr 1327K509 / Amazon search",
+   "note": "Oil it: plain carbon steel."
   },
   {
    "group": "Motion",
-   "what": "Aluminium helical (beam) coupling 5 x 6 mm, 16-26 mm diameter, 20-28 mm long",
+   "what": "Aluminium beam coupling 5 x 6 mm, set screws, 16-26 mm diameter, 20-28 mm long",
    "qty": "1",
-   "defined": "goBILDA 4002-0005-0006",
-   "from": "ServoCity / RobotShop / Amazon",
+   "defined": "McMaster-Carr 4147N156 spiral-cut beam coupling, 6 x 5 mm, 19.1 x 25.4",
+   "from": "McMaster-Carr 4147N156 / Digi-Key 3188-PSMR19-6-5-A-ND",
    "note": "Centre it between the shaft ends."
   },
   {
@@ -2883,7 +2784,7 @@
    "what": "38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V",
    "qty": "1",
    "defined": "trade model E38S6G5-600B-G24N; catalogue part RobotShop RB-Smh-06 (ShangHai Mujie)",
-   "from": "RobotShop / Amazon / Digi-Key / DFRobot shop",
+   "from": "RobotShop / Amazon (bought elsewhere)",
    "note": ""
   },
   {
@@ -2891,7 +2792,7 @@
    "what": "Omron SS-01GL2 roller-lever microswitch, SPDT, solder terminals",
    "qty": "4",
    "defined": "Omron (Aratas) SS-01GL2",
-   "from": "Digi-Key / Newark / RS",
+   "from": "Digi-Key 39-SS-01GL2-ND / Amazon search",
    "note": ""
   },
   {
@@ -2899,7 +2800,7 @@
    "what": "Bar load cell HT Sensor TAL220, 10 kg, 80 x 12.7 x 12.7",
    "qty": "1",
    "defined": "HT Sensor TAL220 10 kg (sold as SparkFun SEN-13329)",
-   "from": "SparkFun / Digi-Key",
+   "from": "Digi-Key 1568-13329-ND / Amazon search",
    "note": ""
   },
   {
@@ -2907,7 +2808,7 @@
    "what": "Medium threadlocker, Loctite 243, 10 ml",
    "qty": "",
    "defined": "Henkel Loctite 243, item 1329837",
-   "from": "Digi-Key / Newark / Amazon",
+   "from": "McMaster-Carr 91458A115 / Digi-Key 2275-1329837-ND",
    "note": "Steel on steel only: it cracks PETG."
   },
   {
@@ -2915,7 +2816,7 @@
    "what": "MaD Edge v0.3 board",
    "qty": "1",
    "defined": "project board: KiCad files on origin/main (models/mad_edge_v03)",
-   "from": "a PCB house (single source)",
+   "from": "a PCB house / another PCB house (bought elsewhere)",
    "note": ""
   },
   {
@@ -2923,7 +2824,7 @@
    "what": "DS2 Addon board",
    "qty": "1",
    "defined": "project board: Hardware/DS2Addon",
-   "from": "a PCB house (single source)",
+   "from": "a PCB house / another PCB house (bought elsewhere)",
    "note": ""
   },
   {
@@ -2931,7 +2832,7 @@
    "what": "Parallax P2 Edge module P2-EC (plain; NOT the P2-EC32MB)",
    "qty": "1",
    "defined": "Parallax P2-EC",
-   "from": "Digi-Key / Parallax shop / Mouser",
+   "from": "Digi-Key 149-P2-EC-ND / Amazon search",
    "note": "One maker: if Parallax stops, the P2 has no second maker and the firmware cannot move."
   },
   {
@@ -2939,23 +2840,15 @@
    "what": "TB6600 stepper driver module, DFRobot DRI0043",
    "qty": "1",
    "defined": "DFRobot DRI0043 (TB67S109AFTG; 96 x 71 x 37 over terminals)",
-   "from": "Digi-Key / DFRobot shop / Amazon",
+   "from": "Digi-Key DRI0043-ND / Amazon search",
    "note": "Never set above the 1.0 A row."
-  },
-  {
-   "group": "Electronics",
-   "what": "DuPPa I2C NavKey, hardware v1.2, with the 30 cm free-wire lead",
-   "qty": "1",
-   "defined": "DuPPa I2C NavKey v1.2 (datasheet v1.4)",
-   "from": "DuPPa shop (single source)",
-   "note": ""
   },
   {
    "group": "Power",
    "what": "Mean Well GST60A24-P1J, 24 V 60 W brick, LPS, 5.5 x 2.1 barrel plug",
    "qty": "",
    "defined": "Mean Well GST60A24-P1J",
-   "from": "Master Electronics / Bravo Electro",
+   "from": "Digi-Key 1866-2152-ND / McMaster-Carr 3824N129",
    "note": ""
   },
   {
@@ -2963,7 +2856,7 @@
    "what": "IEC C13 to NEMA 5-15P mains cord, 18 AWG, UL",
    "qty": "",
    "defined": "IEC 60320 C13 / NEMA 5-15P cord set, 18 AWG",
-   "from": "Digi-Key / Bravo Electro",
+   "from": "Digi-Key Q102-ND / McMaster-Carr 71535K54",
    "note": "The brick has a C14 inlet and comes without a cord."
   },
   {
@@ -2971,7 +2864,7 @@
    "what": "Panel DC jack Same Sky PJ-005A, 2.0 mm pin, 5/16-32 bushing, with nut and washer",
    "qty": "1",
    "defined": "Same Sky PJ-005A (rev 1.09 drawing)",
-   "from": "Digi-Key / Master Electronics",
+   "from": "Digi-Key CP-5-ND / Amazon search",
    "note": "Hold the lugs while tightening the nut."
   },
   {
@@ -2979,7 +2872,7 @@
    "what": "Schneider XB5AS8445 E-stop, 40 mm red, turn to release, 1 NO + 1 NC",
    "qty": "1",
    "defined": "Schneider Electric XB5AS8445",
-   "from": "Digi-Key / Newark / Mouser",
+   "from": "Digi-Key 4008-XB5AS8445-ND / Amazon search",
    "note": ""
   },
   {
@@ -2987,15 +2880,15 @@
    "what": "Schneider ZBY9101 yellow 60 mm legend",
    "qty": "1",
    "defined": "Schneider Electric ZBY9101",
-   "from": "Digi-Key / Galco / Amazon",
-   "note": "Fallback: print the disc in yellow."
+   "from": "Digi-Key 4008-ZBY9101-ND / Amazon search",
+   "note": "Without one: print the disc in yellow."
   },
   {
    "group": "Power",
    "what": "Schneider XB5AA61 blue push button, 1 NO (RESET)",
    "qty": "1",
    "defined": "Schneider Electric XB5AA61",
-   "from": "Digi-Key / Mouser / Amazon",
+   "from": "Digi-Key 4008-XB5AA61-ND / Amazon search",
    "note": ""
   },
   {
@@ -3003,7 +2896,7 @@
    "what": "E-Switch RA1113112R rocker switch (power)",
    "qty": "1",
    "defined": "E-Switch RA1113112R",
-   "from": "Digi-Key / Mouser / Newark",
+   "from": "Digi-Key EG5619-ND / Amazon search",
    "note": "4.8 mm tabs."
   },
   {
@@ -3011,15 +2904,15 @@
    "what": "Finder 38.52.7.024.0050 relay (K1)",
    "qty": "1",
    "defined": "Finder 38.52.7.024.0050",
-   "from": "Digi-Key / Newark",
+   "from": "Digi-Key 2066-38.52.7.024.0050-ND / Amazon search",
    "note": ""
   },
   {
    "group": "Power",
    "what": "TS35 x 7.5 slotted DIN rail, 45 mm",
-   "qty": "1; cut 45 mm from a 1 m length",
+   "qty": "1; cut 45 mm from a 250 mm length",
    "defined": "IEC / EN 60715 TH 35-7.5, slotted, 1 mm steel",
-   "from": "AutomationDirect / Amazon",
+   "from": "Digi-Key 277-1207639-ND / McMaster-Carr 8961K84",
    "note": ""
   },
   {
@@ -3027,7 +2920,7 @@
    "what": "Fuse terminal 5 x 20 for DIN rail, Phoenix UT 4-HESI (5X20), not LED",
    "qty": "2",
    "defined": "Phoenix Contact 3046032",
-   "from": "Master Electronics / Digi-Key",
+   "from": "Digi-Key 277-2034-ND / Amazon search",
    "note": ""
   },
   {
@@ -3035,7 +2928,7 @@
    "what": "Fuse 5 x 20 mm T3.15A 250 V (F1)",
    "qty": "1",
    "defined": "IEC 60127-2/3 time-lag T3.15A",
-   "from": "Digi-Key / Amazon",
+   "from": "Digi-Key F1754-ND / McMaster-Carr 6978K757",
    "note": ""
   },
   {
@@ -3043,7 +2936,7 @@
    "what": "Fuse 5 x 20 mm T2A 250 V (F2)",
    "qty": "1",
    "defined": "IEC 60127-2/3 time-lag T2A",
-   "from": "Digi-Key / Amazon",
+   "from": "Digi-Key F1746-ND / McMaster-Carr 6978K749",
    "note": ""
   },
   {
@@ -3051,7 +2944,7 @@
    "what": "Resistor 2.2 ohm 3 W wirewound, non-flammable (inrush)",
    "qty": "1",
    "defined": "Vishay AC03000002208JAC00",
-   "from": "Digi-Key / Newark",
+   "from": "Digi-Key 749-AC03000002208JAC00CT-ND / Amazon search",
    "note": ""
   },
   {
@@ -3059,7 +2952,7 @@
    "what": "Resistor 2.2 kohm 0.6 W metal film",
    "qty": "",
    "defined": "Vishay MRS25000C2201FCT00",
-   "from": "Digi-Key / Mouser / Amazon",
+   "from": "Digi-Key BC4060CT-ND / Amazon search",
    "note": ""
   },
   {
@@ -3067,7 +2960,7 @@
    "what": "DC-DC 24 to 5 V isolated regulated, 3 W SIP8",
    "qty": "1",
    "defined": "Mean Well SPBW03F-05",
-   "from": "Digi-Key / Bravo Electro",
+   "from": "Digi-Key 1866-4802-ND / Amazon search",
    "note": ""
   },
   {
@@ -3075,7 +2968,7 @@
    "what": "DC-DC 24 to 12 V isolated, 3 W SIP8",
    "qty": "1",
    "defined": "Mean Well SPBW03F-12",
-   "from": "Digi-Key / Bravo Electro",
+   "from": "Digi-Key 1866-4803-ND / Amazon search",
    "note": ""
   },
   {
@@ -3083,15 +2976,15 @@
    "what": "WAGO 221-413 lever connector",
    "qty": "8",
    "defined": "WAGO 221-413",
-   "from": "Digi-Key / Del City / Amazon",
-   "note": "Genuine WAGO."
+   "from": "Digi-Key 2946-221-413-ND / McMaster-Carr 8904T12",
+   "note": ""
   },
   {
    "group": "Host link",
    "what": "Adafruit 5335 CP2102N Friend, USB-C (CTRL)",
    "qty": "1",
    "defined": "Adafruit product 5335",
-   "from": "Adafruit / Digi-Key",
+   "from": "Digi-Key 1528-5335-ND / Amazon search",
    "note": ""
   },
   {
@@ -3099,7 +2992,7 @@
    "what": "Parallax Prop Plug 32201 Rev E (Micro-B) (PROG)",
    "qty": "1",
    "defined": "Parallax 32201",
-   "from": "Digi-Key / Parallax shop / Mouser",
+   "from": "Digi-Key 32201-ND / Amazon search",
    "note": ""
   },
   {
@@ -3107,7 +3000,7 @@
    "what": "Male/male jumper ribbon, 2.54 mm, 28 AWG, 300 mm (W12d: 4 ways)",
    "qty": "",
    "defined": "Adafruit 1955",
-   "from": "Adafruit / Digi-Key",
+   "from": "Digi-Key 1528-1965-ND / Amazon search",
    "note": "Any 2.54 mm M/M jumper ribbon 200 mm or longer will do."
   },
   {
@@ -3115,7 +3008,7 @@
    "what": "USB A to USB-C data cable (CTRL)",
    "qty": "",
    "defined": "USB 2.0 A to C data cable",
-   "from": "Adafruit / Amazon",
+   "from": "Digi-Key 1528-4474-ND / McMaster-Carr 4974T45",
    "note": ""
   },
   {
@@ -3123,39 +3016,39 @@
    "what": "USB A to Micro-B data cable, not charge-only (PROG)",
    "qty": "",
    "defined": "USB 2.0 A to Micro-B data cable",
-   "from": "Adafruit / Amazon",
+   "from": "McMaster-Carr 4974T171 / Digi-Key 1528-592-ND",
    "note": ""
   },
   {
    "group": "Wiring",
    "what": "Shielded cable 6 x 28 AWG foil + drain, 3.25 mm (the force cable)",
-   "qty": "1.5 m (1.1 m cut); by the foot (10 ft)",
+   "qty": "1.5 m (1.1 m cut); 10 ft, by the foot",
    "defined": "Alpha Wire 78106 (EcoCable Mini)",
-   "from": "Digi-Key / OnlineComponents",
+   "from": "Digi-Key 216-78106SL199-DS-ND / Amazon search",
    "note": ""
   },
   {
    "group": "Wiring",
-   "what": "Hook-up wire UL1007 26 AWG 7/34 stranded, six colours",
-   "qty": "30.5 m (24.3 m cut)",
+   "what": "Hook-up wire UL1007 26 AWG 7/34 stranded, six colours or more",
+   "qty": "27 m (21.5 m cut); 1 rack (8 x 25 ft, 7.6 m of a colour at the most)",
    "defined": "UL style 1007 26 AWG",
-   "from": "Remington Industries / Digi-Key",
+   "from": "McMaster-Carr 6616N41 / Digi-Key A3049B-100-ND",
    "note": ""
   },
   {
    "group": "Wiring",
    "what": "Hook-up wire UL1007 22 AWG stranded, red and black",
-   "qty": "4 m (2.8 m cut)",
+   "qty": "4 m (2.8 m cut); 1 rack (5 x 25 ft)",
    "defined": "UL style 1007 22 AWG",
-   "from": "Remington Industries / Digi-Key",
+   "from": "McMaster-Carr 9948T25 / Digi-Key A2016R-100-ND",
    "note": ""
   },
   {
    "group": "Wiring",
    "what": "Hook-up wire UL1007 18 AWG stranded, red, black, green",
-   "qty": "3.5 m (2.5 m cut)",
+   "qty": "3.5 m (2.5 m cut); 1 rack (5 x 25 ft)",
    "defined": "UL style 1007 18 AWG",
-   "from": "Remington Industries / Digi-Key / Amazon",
+   "from": "McMaster-Carr 9948T27 / Digi-Key A2064B-100-ND",
    "note": "Green-yellow is not required."
   },
   {
@@ -3163,7 +3056,7 @@
    "what": "Molex Micro-Fit 3.0 receptacle housing, 2 x 2, 43025-0400",
    "qty": "",
    "defined": "Molex 43025-0400",
-   "from": "Digi-Key / Mouser",
+   "from": "Digi-Key WM1784-ND / Amazon search",
    "note": "Edge field connectors."
   },
   {
@@ -3171,7 +3064,7 @@
    "what": "Molex Micro-Fit 3.0 receptacle housing, 2 x 3, 43025-0600",
    "qty": "",
    "defined": "Molex 43025-0600",
-   "from": "Digi-Key / Mouser",
+   "from": "Digi-Key WM1785-ND / Amazon search",
    "note": "Edge field connectors, the J4 lead among them."
   },
   {
@@ -3179,7 +3072,7 @@
    "what": "Molex Micro-Fit 3.0 receptacle housing, 2 x 5, 43025-1000",
    "qty": "",
    "defined": "Molex 43025-1000",
-   "from": "Digi-Key / Mouser",
+   "from": "Digi-Key WM1787-ND / Amazon search",
    "note": ""
   },
   {
@@ -3187,23 +3080,15 @@
    "what": "Molex Micro-Fit 3.0 receptacle housing, 1 x 3, 43645-0300",
    "qty": "",
    "defined": "Molex 43645-0300",
-   "from": "Digi-Key / Mouser",
-   "note": ""
-  },
-  {
-   "group": "Wiring",
-   "what": "Molex Micro-Fit 3.0 receptacle housing, 1 x 5, 43645-0500",
-   "qty": "",
-   "defined": "Molex 43645-0500",
-   "from": "Digi-Key / Mouser",
+   "from": "Digi-Key WM1846-ND / Amazon search",
    "note": ""
   },
   {
    "group": "Wiring",
    "what": "Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG",
-   "qty": "buy 100",
+   "qty": "100",
    "defined": "Molex 43030-0010",
-   "from": "Digi-Key / Mouser",
+   "from": "Digi-Key WM1838-ND / Amazon search",
    "note": ""
   },
   {
@@ -3211,31 +3096,15 @@
    "what": "Molex SL housing 50-57-9402 (DS2 Addon J2)",
    "qty": "",
    "defined": "Molex 50-57-9402",
-   "from": "Digi-Key / Mouser / Newark",
+   "from": "Digi-Key WM2900-ND / Amazon search",
    "note": ""
   },
   {
    "group": "Wiring",
    "what": "Molex SL crimp contact 16-02-0103 (DS2 Addon J2)",
-   "qty": "buy 10",
+   "qty": "10",
    "defined": "Molex 16-02-0103",
-   "from": "Digi-Key / Mouser / Newark",
-   "note": ""
-  },
-  {
-   "group": "Wiring",
-   "what": "JST PH 5-way housing PHR-5 (NavKey end of W9)",
-   "qty": "",
-   "defined": "JST PHR-5",
-   "from": "Digi-Key / Newark / Mouser",
-   "note": ""
-  },
-  {
-   "group": "Wiring",
-   "what": "JST PH crimp contact SPH-002T-P0.5S",
-   "qty": "buy 10",
-   "defined": "JST SPH-002T-P0.5S",
-   "from": "Digi-Key / Newark / Mouser",
+   "from": "Digi-Key WM2512-ND / Amazon search",
    "note": ""
   },
   {
@@ -3243,7 +3112,7 @@
    "what": "2.54 mm crimp housing 1 x 3",
    "qty": "",
    "defined": "Harwin M20-1060300",
-   "from": "Digi-Key / Mouser",
+   "from": "Digi-Key 952-2228-ND / Amazon search",
    "note": "Do not mix a kit's contacts with Harwin housings."
   },
   {
@@ -3251,7 +3120,7 @@
    "what": "2.54 mm crimp housing 1 x 4",
    "qty": "",
    "defined": "Harwin M20-1060400",
-   "from": "Digi-Key / Mouser",
+   "from": "Digi-Key 952-2229-ND / Amazon search",
    "note": "Do not mix a kit's contacts with Harwin housings."
   },
   {
@@ -3259,15 +3128,15 @@
    "what": "2.54 mm crimp housing 1 x 5",
    "qty": "",
    "defined": "Harwin M20-1060500",
-   "from": "Digi-Key / Mouser",
-   "note": "Do not mix a kit's contacts with Harwin housings."
+   "from": "Digi-Key 952-2230-ND / Amazon search",
+   "note": "Do not mix a kit's contacts with Harwin housings. Order it first: back-ordered."
   },
   {
    "group": "Wiring",
    "what": "2.54 mm crimp contact, female",
-   "qty": "buy 25",
+   "qty": "25",
    "defined": "Harwin M20-1160042",
-   "from": "Digi-Key / Mouser",
+   "from": "Digi-Key 952-M20-1160042CT-ND / Amazon search",
    "note": "Sleeve 28 AWG cores."
   },
   {
@@ -3275,7 +3144,7 @@
    "what": "Quick-connect receptacle 0.187 x 0.032 in, fully insulated, 22-18 AWG, red",
    "qty": "",
    "defined": "TE 2-520193-2",
-   "from": "Digi-Key / Newark / Amazon",
+   "from": "Digi-Key A27806CT-ND / Amazon search",
    "note": ""
   },
   {
@@ -3283,39 +3152,39 @@
    "what": "Butt splice 22-16 AWG, red",
    "qty": "",
    "defined": "TE 320559",
-   "from": "Digi-Key / Mouser / Amazon",
+   "from": "Digi-Key A1069-ND / McMaster-Carr 7227K22",
    "note": ""
   },
   {
    "group": "Wiring",
-   "what": "Ferrule DIN 46228-4, 0.14 mm2",
+   "what": "Ferrule DIN 46228-4, 0.14 mm2, grey",
    "qty": "",
-   "defined": "Phoenix 3203011",
-   "from": "Digi-Key / Mouser",
+   "defined": "DIN 46228-4 insulated, 0.14 mm2",
+   "from": "Digi-Key 277-7433-ND / McMaster-Carr 7950K151",
    "note": "Pull-test every 0.14."
   },
   {
    "group": "Wiring",
    "what": "Ferrule DIN 46228-4, 0.34 mm2",
    "qty": "",
-   "defined": "Phoenix 3203066",
-   "from": "Digi-Key / Mouser",
+   "defined": "DIN 46228-4 insulated, 0.34 mm2",
+   "from": "Digi-Key 277-2160-ND / McMaster-Carr 7950K15",
    "note": ""
   },
   {
    "group": "Wiring",
-   "what": "Ferrule DIN 46228-4, 0.75 mm2",
+   "what": "Ferrule DIN 46228-4, 0.75 mm2 (18 AWG)",
    "qty": "",
-   "defined": "Phoenix 3200519",
-   "from": "Digi-Key / Mouser",
+   "defined": "DIN 46228-4 insulated, 0.75 mm2",
+   "from": "Digi-Key 277-2186-ND / McMaster-Carr 7950K72",
    "note": ""
   },
   {
    "group": "Wiring",
    "what": "Ferrule DIN 46228-4, 1.0 mm2 (18 AWG if needed)",
    "qty": "",
-   "defined": "Phoenix 3200030",
-   "from": "Digi-Key / Mouser",
+   "defined": "DIN 46228-4 insulated, 1.0 mm2",
+   "from": "Digi-Key 277-2188-ND / McMaster-Carr 7950K72",
    "note": ""
   },
   {
@@ -3323,15 +3192,15 @@
    "what": "Heat-shrink 2:1 polyolefin assortment 1.5-6.5 mm",
    "qty": "",
    "defined": "UL 224 polyolefin 2:1",
-   "from": "SparkFun / Amazon",
+   "from": "McMaster-Carr 7496K21 / Digi-Key Q2F15-KIT-ND",
    "note": ""
   },
   {
    "group": "Wiring",
    "what": "Heat-shrink 2:1 polyolefin, white, 3/16 in (labels)",
-   "qty": "1 ft",
+   "qty": "1 x 4 ft",
    "defined": "SAE AMS-DTL-23053/5 class 1 polyolefin 2:1, 3/16 in, white",
-   "from": "Digi-Key / Master Electronics",
+   "from": "McMaster-Carr 7856K142 / Digi-Key F2213/16WH103-ND",
    "note": ""
   },
   {
@@ -3339,15 +3208,15 @@
    "what": "Ring terminal #10 / M5, 22-18 AWG, red",
    "qty": "",
    "defined": "Panduit PV18-10R",
-   "from": "Digi-Key / Mouser / Amazon",
+   "from": "Digi-Key 298-10080-ND / McMaster-Carr 7113K98",
    "note": ""
   },
   {
    "group": "Wiring",
    "what": "Cable tie nylon 6.6, 100 x 2.5 mm",
-   "qty": "90 (58 tie points)",
+   "qty": "90 (59 tie points)",
    "defined": "Panduit PLT1M-C0",
-   "from": "Digi-Key / Mouser / Amazon",
+   "from": "Digi-Key 298-1040-ND / McMaster-Carr 7130K52",
    "note": ""
   },
   {
@@ -3355,231 +3224,207 @@
    "what": "Cable tie nylon 6.6, 290 x 3.6 mm",
    "qty": "",
    "defined": "Panduit PLT3I-C0",
-   "from": "Digi-Key / Mouser / Amazon",
+   "from": "Digi-Key 298-1052-ND / McMaster-Carr 7130K727",
    "note": ""
-  },
-  {
-   "group": "Wiring",
-   "what": "Acrylic conformal coating, brush, 55 ml",
-   "qty": "",
-   "defined": "MG Chemicals 419D-55ML",
-   "from": "Digi-Key / Mouser / Amazon",
-   "note": ""
-  },
-  {
-   "group": "Fasteners",
-   "what": "M2 x 6 socket head, 12.9 black",
-   "qty": "4",
-   "defined": "ISO 4762 M2 x 6",
-   "from": "McMaster-Carr / Zoro",
-   "note": "4 NavKey"
   },
   {
    "group": "Fasteners",
    "what": "M2 x 16 socket head, 12.9 black",
-   "qty": "8",
+   "qty": "8; 1 x pack of 100",
    "defined": "ISO 4762 M2 x 16",
-   "from": "McMaster-Carr / Zoro",
+   "from": "McMaster-Carr 91290A047 / Amazon search",
    "note": "8 limit-switch brackets"
   },
   {
    "group": "Fasteners",
    "what": "M3 x 6 socket head, 12.9 black",
-   "qty": "4",
+   "qty": "4; 1 x pack of 100",
    "defined": "ISO 4762 M3 x 6",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 91290A111 / Amazon search",
    "note": "4 trays"
   },
   {
    "group": "Fasteners",
    "what": "M3 x 8 socket head, 12.9 black",
-   "qty": "16",
+   "qty": "16; 1 x pack of 100",
    "defined": "ISO 4762 M3 x 8",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 91290A400 / Amazon search",
    "note": "8 trays, 4 carriage plate + lower grip, 2 DS2 Addon carrier, 2 host-port socket plate"
   },
   {
    "group": "Fasteners",
    "what": "M3 x 10 socket head, 12.9 black",
-   "qty": "19",
+   "qty": "19; 1 x pack of 100",
    "defined": "ISO 4762 M3 x 10",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 91290A115 / Amazon search",
    "note": "6 lids, 4 motor plate, 4 trays, 3 encoder clamp ring, 1 motor turret, 1 encoder pod"
   },
   {
    "group": "Fasteners",
    "what": "M3 x 12 socket head, 12.9 black",
-   "qty": "29",
+   "qty": "29; 1 x pack of 100",
    "defined": "ISO 4762 M3 x 12",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 91290A500 / Amazon search",
    "note": "24 MGN12 rail, 4 encoder plate, 1 cell lead clamp"
   },
   {
    "group": "Fasteners",
    "what": "M3 x 16 socket head, 12.9 black",
-   "qty": "4",
+   "qty": "4; 1 x pack of 100",
    "defined": "ISO 4762 M3 x 16",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 91290A120 / Amazon search",
    "note": "4 carriage plate + lower grip"
   },
   {
    "group": "Fasteners",
    "what": "M3 x 25 socket head, 12.9 black",
-   "qty": "1",
+   "qty": "1; 1 x pack of 100",
    "defined": "ISO 4762 M3 x 25",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 91290A125 / Amazon search",
    "note": "1 motor plate"
   },
   {
    "group": "Fasteners",
    "what": "M3 x 45 socket head, 12.9 black",
-   "qty": "4",
+   "qty": "4; 1 x pack of 25",
    "defined": "ISO 4762 M3 x 45",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 91290A079 / Amazon search",
    "note": "2 upper grip, 2 carriage plate + lower grip"
   },
   {
    "group": "Fasteners",
    "what": "Dowel pin 3 m6 x 32, hardened, black",
-   "qty": "4; a pack of 25 from McMaster",
+   "qty": "4; 1 x pack of 25",
    "defined": "DIN 6325 / ISO 8734 3 m6 x 32, black oxide",
-   "from": "McMaster-Carr / JW Winco",
-   "note": "No black-oxide 3 x 32 hardened dowel was found at a US seller (2026-11-20): buy the bright ones and blacken them."
+   "from": "McMaster-Carr 91595A138 / Amazon search",
+   "note": "McMaster lists no black-oxide 3 x 32 (2026-11-29): buy the bright ones and blacken them."
   },
   {
    "group": "Fasteners",
    "what": "M4 x 16 socket head, 12.9 black",
-   "qty": "6",
+   "qty": "6; 1 x pack of 100",
    "defined": "ISO 4762 M4 x 16",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 91290A154 / Amazon search",
    "note": "4 motor plate, 2 upper grip"
   },
   {
    "group": "Fasteners",
    "what": "M5 x 16 flanged button head, black",
-   "qty": "10",
+   "qty": "10; 1 x pack of 25",
    "defined": "ISO 7380-2 M5 x 16",
-   "from": "BelMetric / McMaster-Carr",
+   "from": "McMaster-Carr 92137A420 / Amazon search",
    "note": "8 corner brackets, 2 arm bracket"
   },
   {
    "group": "Fasteners",
    "what": "M5 x 16 socket head, 12.9 black",
-   "qty": "29",
+   "qty": "29; 1 x pack of 100",
    "defined": "ISO 4762 M5 x 16",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 91290A232 / Amazon search",
    "note": "13 trays, 4 motor bracket, 4 limit-switch brackets, 2 idler bracket, 2 load-cell saddle, 2 head cap, 2 DS2 Addon carrier"
   },
   {
    "group": "Fasteners",
    "what": "M5 x 16 countersunk, 10.9 black",
-   "qty": "10",
+   "qty": "10; 1 x pack of 100",
    "defined": "ISO 10642 M5 x 16",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 91294A212 / Amazon search",
    "note": "5 top plate, 3 cable cover, 2 load-cell saddle"
   },
   {
    "group": "Fasteners",
    "what": "M5 x 25 countersunk, 10.9 black",
-   "qty": "8",
+   "qty": "8; 1 x pack of 100",
    "defined": "ISO 10642 M5 x 25",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 91294A216 / Amazon search",
    "note": "4 ballast, 4 feet"
   },
   {
    "group": "Fasteners",
    "what": "M6 x 30 hex head, fully threaded, 8.8",
-   "qty": "2",
+   "qty": "2; 1 x pack of 50",
    "defined": "ISO 4017 M6 x 30",
-   "from": "Amazon / BelMetric / McMaster-Carr",
+   "from": "McMaster-Carr 91280A338 / Amazon search",
    "note": "1 upper grip, 1 carriage plate + lower grip"
   },
   {
    "group": "Nuts and washers",
-   "what": "M2 hex nut",
-   "qty": "12",
-   "defined": "ISO 4032 M2",
-   "from": "BelMetric / Amazon",
-   "note": "8 limit-switch brackets, 4 NavKey"
+   "what": "M2 hex nut, black",
+   "qty": "8; 1 x pack of 50",
+   "defined": "ISO 4032 / DIN 934 M2",
+   "from": "McMaster-Carr 90593A024 / Digi-Key H761-ND",
+   "note": "8 limit-switch brackets"
   },
   {
    "group": "Nuts and washers",
    "what": "M3 hex nut",
-   "qty": "42",
+   "qty": "42; 1 x pack of 100",
    "defined": "ISO 4032 M3",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 90591A250 / Digi-Key 36-4708-ND",
    "note": "16 trays, 6 lids, 6 carriage plate + lower grip, 4 encoder plate, 2 DS2 Addon carrier, 2 upper grip, 2 host-port socket plate, 1 motor plate, 1 motor turret, 1 encoder pod, 1 cell lead clamp"
   },
   {
    "group": "Nuts and washers",
    "what": "M4 hex nut",
-   "qty": "4",
+   "qty": "4; 1 x pack of 100",
    "defined": "ISO 4032 M4",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 90591A255 / Digi-Key H763-ND",
    "note": "4 motor plate"
   },
   {
    "group": "Nuts and washers",
    "what": "M5 hex nut (the foot screws)",
-   "qty": "4",
+   "qty": "4; 1 x pack of 100",
    "defined": "ISO 4032 / DIN 934 M5",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 90591A260 / Digi-Key H764-ND",
    "note": "4 feet"
   },
   {
    "group": "Nuts and washers",
    "what": "M6 hex nut",
-   "qty": "2",
-   "defined": "ISO 4032 M6",
-   "from": "BelMetric / Amazon",
+   "qty": "2; 1 x pack of 100",
+   "defined": "ISO 4032 / DIN 934 M6",
+   "from": "McMaster-Carr 90591A151 / Digi-Key H765-ND",
    "note": "1 upper grip, 1 carriage plate + lower grip"
   },
   {
    "group": "Nuts and washers",
    "what": "M6 thin square nut 10 x 3.2",
-   "qty": "2",
+   "qty": "2; 1 x pack of 100",
    "defined": "DIN 562 M6",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 97259A104 / Amazon search",
    "note": "1 upper grip, 1 carriage plate + lower grip"
   },
   {
    "group": "Nuts and washers",
    "what": "M5 washer 5.3 x 10 x 1.0",
-   "qty": "12",
+   "qty": "12; 1 x pack of 100",
    "defined": "ISO 7089 M5",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 91166A240 / Digi-Key H769-ND",
    "note": "12 trays"
   },
   {
    "group": "Nuts and washers",
    "what": "M3 washer 3.2 x 7 x 0.5",
-   "qty": "10",
+   "qty": "10; 1 x pack of 100",
    "defined": "ISO 7089 M3",
-   "from": "Amazon / BelMetric",
+   "from": "McMaster-Carr 91166A210 / Digi-Key H767-ND",
    "note": ""
   },
   {
    "group": "Nuts and washers",
    "what": "M3 washer 9 x 0.8 (DIN rail screws)",
-   "qty": "2",
+   "qty": "2; 1 x pack of 100",
    "defined": "ISO 7093-1 M3",
-   "from": "McMaster-Carr / Zoro",
-   "note": ""
-  },
-  {
-   "group": "Nuts and washers",
-   "what": "M2 washer 2.2 x 5 x 0.3",
-   "qty": "4",
-   "defined": "ISO 7089 M2",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 91116A120 / Amazon search",
    "note": ""
   },
   {
    "group": "Nuts and washers",
    "what": "M5 serrated washer",
-   "qty": "1",
+   "qty": "1; 1 x pack of 100",
    "defined": "DIN 6797 J M5",
-   "from": "BelMetric / Amazon",
+   "from": "McMaster-Carr 93925A420 / Amazon search",
    "note": "1 frame bond"
   },
   {
@@ -3587,7 +3432,7 @@
    "what": "PETG 1.75 mm, charcoal, one maker and colour",
    "qty": "3 x 1 kg in one order",
    "defined": "PETG 1.75 mm filament",
-   "from": "Prusa Research shop / Amazon",
+   "from": "Prusa Research shop / Amazon search (bought elsewhere)",
    "note": "One order: shades differ between batches."
   },
   {
@@ -3595,23 +3440,23 @@
    "what": "PETG 1.75 mm, light grey",
    "qty": "1 x 1 kg",
    "defined": "PETG 1.75 mm filament",
-   "from": "Prusa Research shop / Amazon",
+   "from": "Prusa Research shop / Amazon search (bought elsewhere)",
    "note": ""
   },
   {
    "group": "Consumables",
    "what": "Matte black spray enamel",
    "qty": "",
-   "defined": "matte black enamel spray",
-   "from": "any hardware store (single source)",
-   "note": ""
+   "defined": "matte black alkyd enamel, aerosol",
+   "from": "McMaster-Carr 7719T11 / Amazon search",
+   "note": "Cold blue (Birchwood Casey Perma Blue) in its place works only on bare steel."
   },
   {
    "group": "Tools",
    "what": "3.1 mm HSS jobber drill",
    "qty": "",
    "defined": "DIN 338 HSS 3.1 mm",
-   "from": "Amazon / McMaster-Carr",
+   "from": "McMaster-Carr 2958A62 / Amazon search",
    "note": "Turn by hand in PETG."
   },
   {
@@ -3619,11 +3464,11 @@
    "what": "3.0 mm HSS jobber drill",
    "qty": "",
    "defined": "DIN 338 HSS 3.0 mm",
-   "from": "McMaster-Carr / Amazon",
+   "from": "McMaster-Carr 2951A129 / Amazon search",
    "note": "Turn by hand in PETG."
   }
  ],
- "finish": "Black oxide: every socket head screw (they are drawn so; the tie screws, the belt clamp's and the guide block's show), the four tie-screw nuts and their eight washers, and the eight M2 nuts of the switch brackets (they show from behind). The two square knob nuts are sold zinc-plated: blacken them (cold blue or matte black paint). Zinc for the rest.",
+ "finish": "Black oxide: every socket head screw (they are drawn so; the tie screws, the belt clamp's and the guide block's show), the four tie-screw nuts and their eight washers, the four M3 nuts in the idler bracket's arms (they show through the slot along the encoder pod's floor), and the eight M2 nuts of the switch brackets (they show from behind). The two square knob nuts are sold zinc-plated: blacken them (cold blue or matte black paint). Zinc for the rest.",
  "wiring_hides": [
   "motor_cover",
   "encoder_cover",

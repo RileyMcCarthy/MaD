@@ -430,8 +430,9 @@ CLOCK_NOTCH = 1.5                              # the V in the plate's top edge t
 # gland's tip radially and turns toward the column at ENC_LEAD_BEND, so it stands a bend radius further from the
 # encoder's axis than the tip before it can run along the pod: well past the pod's own section. The corner is that
 # much and no more, for the largest cord with GLAND_AIR, from every gland the sources ship (vitamins.GLAND_ENDS) at every
-# clock within ENC_CLOCK_TOL (test_drive builds each and measures the air).
-POD_CORNER = (11.5, 13.5)
+# clock within ENC_CLOCK_TOL, with the roof at the lowest the layout may put it (pod_tops; test_drive builds each and
+# measures the air).
+POD_CORNER = (11.5, 13.75)
 GLAND_AIR = 1.0                                # the gland and the cord off the printed parts, whichever gland it is
 LANE_RUN = 46.0                                # the lane every gland's turn is aimed at lies this far toward the column from the
                                                # gland drawn: nearer, the cord has no length for its two bends; further, a gland
@@ -449,6 +450,8 @@ FINGER_H = P.TIE_BRIDGE[2] + 2 * FINGER_RAIL[0]   # the finger's height (Z): the
 FINGER_UP = 7.0                                # the tie's middle above the tip of the gland drawn
 FINGER_RUNGS = (-1, 0, 1)                      # the rungs, in pitches from the one the cord drawn passes
 FINGER_PITCH = P.TIE_BRIDGE[0] + TIE_WEB       # a tie window and a rung
+TOP_BAND = 0.25                                # assembly.layout()'s search step: the head cap's foot stands this much
+                                               # under cap_foot_at_most() at the most
 POD_APRON_GAP = 0.5                            # the idler bracket's apron stops this far under the pod's roof: the layout's
                                                # search step and a fit
 CORD_AIR = 0.3                                 # the cord's surface off a face it passes
@@ -485,8 +488,11 @@ def cord_lane() -> tuple[float, float, float]:
     whatever clock it is left at: in the pod's rear-top corner (POD_CORNER), the largest cord
     GLAND_AIR inside the corner's two faces, LANE_RUN toward the column from the gland drawn.
     Aiming every turn at one point is what keeps the corner small: a gland left high leans its
-    turn back and down, one left low or a short one leans it forward and up."""
-    _, _, _, y1, _, z1 = encoder_cover_box()
+    turn back and down, one left low or a short one leans it forward and up. The corner's top
+    face is taken where the pod's roof is lowest (pod_tops), so the cord keeps its air whichever
+    height the layout gives the pod."""
+    _, _, _, y1, _, _ = encoder_cover_box()
+    z1 = pod_tops()[0]
     r = P.ENC_LEAD_D_MAX / 2 + GLAND_AIR
     return (gland_tip()[0] - LANE_RUN, y1 + POD_CORNER[0] - COVER_WALL - r, z1 + POD_CORNER[1] - COVER_WALL - r)
 
@@ -496,12 +502,12 @@ def cord_corners(clock: float = P.ENC_OUTLET_CLOCK, gland: tuple[float, float] =
     each to be rounded at ENC_LEAD_BEND: out along the gland's axis just as far as the bend there
     takes (so the bend starts at the tip: the gland is rigid, the cord beyond it is not straight
     for any length), through the lane in the pod's corner (cord_lane), down under the pod's roof
-    proper (its largest size GLAND_AIR under it) to over the hand-over, and down along the
-    hand-over's tangent."""
+    proper (its largest size GLAND_AIR under it, where it is lowest) to over the hand-over, and
+    down along the hand-over's tangent."""
     tip = gland_tip(clock, gland)
     a = math.radians(clock)
     u = (0.0, math.cos(a), math.sin(a))
-    level = encoder_cover_box()[5] - COVER_WALL - P.ENC_LEAD_D_MAX / 2 - GLAND_AIR
+    level = pod_tops()[0] - COVER_WALL - P.ENC_LEAD_D_MAX / 2 - GLAND_AIR
     (hx, hy, hz), t = encoder_hand_over()
     s = (level - hz) / -t[2]
     over = (hx - t[0] * s, hy - t[1] * s, level)
@@ -790,6 +796,13 @@ def encoder_plate() -> Part:
     return _with(part, fs)
 
 
+def is_plate_screw(f: F) -> bool:
+    """One of the encoder plate's four M3 x 12 into the idler bracket's arms. Their nuts lie in
+    the arms' side slots, which face the coupler bay, and the slot along the pod's floor opens
+    that bay downward: a seated eye sees them, so they are bought black (the buy list says so)."""
+    return f.size == "M3" and f.dir == NX and f.side_nut and any(abs(f.head[1] - y) < 1e-6 for y in ENC_SCREW_Y)
+
+
 def encoder_ring() -> Part:
     """The clamp ring behind the encoder plate: a flange on the plate's face toward the coupler,
     lapping the rim of the plate's bore, with three lugs that pilot it in the bore and a bore of
@@ -860,16 +873,17 @@ POD_LUG = (5.0, 6.0)                           # the lug round that screw: half-
 POD_VENT_H, POD_VENTS = 10.0, 3                # their height, how many
 RIM_FOOT_FLAT = 1.4                            # the front wall's foot beside the apron ends in a flat this wide: narrower, and the
                                                # rim's chamfer leaves it a corner a third of a millimetre long
-ENC_RELIEF = 1.6                               # the pod's floor is hollowed to ENC_D + this under the encoder's lowest line:
-                                               # the largest body sold (params.ENC_BODY_D_MAX) with 0.3 round it
+BODY_AIR = 1.0                                 # the largest body sold (params.ENC_BODY_D_MAX) off the pod. Its lowest line is
+                                               # 1.5 above the pod's underside, so the floor is open under it (floor_slot)
 # A lip on the pod's rear face along the rear notch's outer edge. The cord crosses the reveal between the pod and the
 # head's cable cover behind the notch; from the side the lip stands in front of that crossing.
-POD_LIP = (1.6, 1.5, 6.0, 2.0)                 # its thickness (X), how far it stands off the rear face (the reveal and
-                                               # half as much again), how far it runs on below the notch and (short of the
+NOTCH_BACK = 1.6                               # the rear notch is cut this far behind the rear face, up through the corner's
+                                               # lower flank: the largest cord on its way down stands 0.55 out through the
+                                               # face, and the flank's cut end keeps GLAND_AIR off it
+POD_LIP = (1.6, NOTCH_BACK, 6.0, 2.0)          # its thickness (X), how far it stands off the rear face (as far as the notch
+                                               # is cut, so the cord stays behind it: over half a reveal past the cable
+                                               # cover's front face), how far it runs on below the notch and (short of the
                                                # corner duct's foot) above it
-NOTCH_BACK = POD_LIP[1]                        # the rear notch is cut as far behind the rear face as the lip stands, up through
-                                               # the corner's lower flank: the largest cord on its way down stands a little
-                                               # over a millimetre out through the wall, and stays behind the lip
 
 
 def rear_notch(top: float | None = None) -> tuple[float, float, float]:
@@ -994,6 +1008,13 @@ def cap_foot_at_most() -> float:
     return stop + P.SEAT_TOP + 2 * P.JAW_H + P.JAW_CLEAR + P.BASE_T + P.CELL_PAD + P.CELL_W + P.CELL_PLATE_T
 
 
+def pod_tops() -> tuple[float, float]:
+    """(lowest, highest) the pod's roof can stand: a reveal under the head cap's foot, which
+    assembly.layout() puts within its search step, TOP_BAND, under cap_foot_at_most()."""
+    hi = cap_foot_at_most() - REVEAL
+    return hi - TOP_BAND, hi
+
+
 def encoder_cover_box(top: float | None = None) -> tuple[float, float, float, float, float, float]:
     """(x0, x1, y0, y1, z0, z1) of the pod: the turret's reveal off the column, the turret's
     front and rear planes, the bracket's underside, and `top` (a reveal under the head cap's
@@ -1010,9 +1031,11 @@ def _corner_flanks() -> tuple[float, float]:
     face the front one leaves the roof's underside. Each is as close to the corner as the largest
     cord, GLAND_AIR round it, allows from any gland the sources ship (vitamins.GLAND_ENDS, and the
     one drawn) at any clock within ENC_CLOCK_TOL, from the gland's tip to where the cord comes
-    down into the rear notch."""
-    _, _, _, y1, _, zt = encoder_cover_box()
-    yin, zin = y1 - COVER_WALL, zt - COVER_WALL
+    down into the rear notch, at either end of the height the layout may give the pod's roof
+    (pod_tops): the flanks move with the roof and the cord does not, so the lower flank is
+    nearest the cord with the roof at its highest, the front one with it at its lowest."""
+    _, _, _, y1, _, _ = encoder_cover_box()
+    yin = y1 - COVER_WALL
     r = (P.ENC_LEAD_D_MAX / 2 + GLAND_AIR) * math.sqrt(2)
     x_over = cord_corners()[3][0]
     drop = reach = 0.0
@@ -1021,11 +1044,28 @@ def _corner_flanks() -> tuple[float, float]:
             for px, py, pz in rounded(cord_corners(clock, gland), P.ENC_LEAD_BEND, 1.0):
                 if px < x_over:
                     continue
-                if py + r / math.sqrt(2) > yin:
-                    drop = max(drop, zin - (pz - (py - yin) - r))
-                if pz + r / math.sqrt(2) > zin:
-                    reach = max(reach, yin - (py - (pz - zin) - r))
+                for zt in pod_tops():
+                    zin = zt - COVER_WALL
+                    if py + r / math.sqrt(2) > yin:
+                        drop = max(drop, zin - (pz - (py - yin) - r))
+                    if pz + r / math.sqrt(2) > zin:
+                        reach = max(reach, yin - (py - (pz - zin) - r))
     return drop, reach
+
+
+def floor_slot() -> tuple[float, float, float, float]:
+    """(x0, x1, y0, y1) of the slot through the pod's floor along the encoder's lowest line. The
+    largest body's lowest line stands under the floor's top face, closer to its underside than a
+    wall can be thin, so the floor is cut through under it: as wide as puts the floor's two top
+    inner edges BODY_AIR off that body. The pod comes off by sliding toward +X, so every bit of
+    floor in that line would run into the body on the way: the slot runs the floor's whole length,
+    from the cut round the bracket's block to the end wall, and splits the tongue under the
+    coupler bay in two."""
+    x1 = encoder_cover_box()[1] - COVER_WALL
+    zb = _idler_z()[1]
+    r, below = P.ENC_BODY_D_MAX / 2 + BODY_AIR, P.IDLER_Z - (zb + COVER_WALL)
+    half = math.sqrt(r * r - below * below)
+    return V.OUTER_WALL_X1 + REVEAL, x1, P.PULLEY_Y - half, P.PULLEY_Y + half
 
 
 def _corner(x0: float, y1: float, zt: float) -> dict[str, float]:
@@ -1107,9 +1147,10 @@ def encoder_cover(top: float | None = None) -> Part:
 
     Five sides are closed; the bracket's apron fills the sixth, toward the column. The underside
     is cut out round the bracket's block, arms and apron, a reveal all round, so the bracket's
-    own bottom face fills it: the belt and the carriage come up to the same plane as before. What is left of the floor is a strip along each wall, a
-    tongue under the coupler bay and the whole floor under the encoder, hollowed under the
-    encoder's lowest line (it stands only 2 mm above the bracket's underside).
+    own bottom face fills it: the belt and the carriage come up to the same plane as before.
+    What is left of the floor is a strip along each wall and the tongue under the coupler bay,
+    open along the encoder's lowest line from the bracket to the end wall (floor_slot: the
+    largest body stands only 1.5 mm above the bracket's underside, and the pod slides off past it).
 
     A rib under the roof rests on the front arm's top and carries the pod; a lug on the rear
     wall lies on the rear arm and takes the one M3 x 10, head flush, into the nut boxed in the
@@ -1139,8 +1180,9 @@ def encoder_cover(top: float | None = None) -> Part:
     part -= box(x0 - 1.0, xo, a0 - REVEAL, b1 + REVEAL, *floor)
     part -= box(x0 - 1.0, xr, a0 - REVEAL, a1 + REVEAL, *floor)
     part -= box(x0 - 1.0, xr, b0 - REVEAL, b1 + REVEAL, *floor)
-    part -= cyl_x(xo - 1.0, x1 - w, P.PULLEY_Y, z, P.ENC_D + ENC_RELIEF)
-    xa = H + COVER_WALL                                                     # the bracket's apron fills the rim
+    sx0, sx1, sy0, sy1 = floor_slot()
+    part -= box(sx0 - 1.0, sx1, sy0, sy1, *floor)
+    xa = H + COVER_WALL                                                    # the bracket's apron fills the rim
     part -= box(x0 - 1.0, xa + REVEAL, y0 + w, a0, floor[0], floor[1] + R_S)
     # that cut meets the round of the pod's bottom front edge a third of a millimetre up, and would leave the front
     # wall's foot a knife edge along the round: the foot ends in a flat RIM_FOOT_FLAT wide instead

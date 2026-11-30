@@ -398,10 +398,17 @@ def _rib_flank(f: dict, out: dict) -> bool:
     return False
 
 
-@rule("CRUSH_RIB", ("small_face",),
-      "a face of a crush rib (CLOSURE_RIB): a ridge 0.8 wide and 0.2 high up a wall, which the fit squeezes so a peg or a "
-      "liner holds without glue. It is a bump on the wall's own line; filing it sets the fit")
+@rule("CRUSH_RIB", ("small_face", "thin_wall"),
+      "a crush rib (CLOSURE_RIB): a ridge 0.8 wide and 0.2 high up a wall, which the fit squeezes so a peg or a liner "
+      "holds without glue. It is a bump on the wall's own line; filing it sets the fit. Its faces, and its crest where "
+      "the raster reads it as a thin wall: one bounded by the rib's two flanks, which lean together to meet there")
 def crush_rib(name, f, out):
+    if f["kind"] == "thin_wall":
+        sides = {(i, nx, ny) for _, i, nx, ny, _ in f["sides"]}
+        if len({i for i, _, _ in sides}) != 2 or len(sides) != 2:
+            return False
+        (i, ax, ay), (j, bx, by) = sorted(sides)
+        return ax * bx + ay * by > -1.0 + 1e-3 and all(_rib_flank(out["faces"][k], out) for k in (i, j))
     if _rib_flank(f, out):
         return True
     rw, _, rh = P.CLOSURE_RIB
@@ -462,15 +469,6 @@ def acute_edge(name, f, out):
     deg = f["corner_deg"]
     return (deg is not None and deg >= SHARPEST - 0.5 and f["out_mm"] is not None
             and f["out_mm"] <= corner_tip(min(deg, 180.0)) + RASTER + 1e-6)    # a pixel's worth of room for the raster
-
-
-@rule("FLAT_PLATE", ("sheet",),
-      "a part that is itself a plate under four layers thick, lying whole on the bed (the NavKey mask, three layers): it "
-      "is no floor over air but the first layers themselves, and it carries nothing")
-def flat_plate(name, f, out):
-    b, size = f["bbox_bed"], out["bed_size"]
-    return (f["from_bed"] and f["out_mm"] is None and abs(f["thickness"] - size[2]) <= 1e-6
-            and abs(b[2] - b[0] - size[0]) <= 2 * RASTER and abs(b[3] - b[1] - size[1]) <= 2 * RASTER)
 
 
 def check_shape(shape, screws=()) -> dict:

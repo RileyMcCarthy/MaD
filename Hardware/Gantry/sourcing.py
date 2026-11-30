@@ -1,9 +1,14 @@
-"""Bought parts: one record per part, with its definition, two sources and the checks a buyer makes.
+"""Bought parts: one record per part, with its definition, where to buy it and the checks a buyer makes.
 
-Requirement 71: every bought part is defined by a published standard or a maker's part number,
-never by a marketplace listing, and can be bought from two independent sellers. The README's
-buy table and docs/where_to_buy.md are generated from these records; the quantities in them
-come from the model (vitamins, fastener table, harness cut list) by record id, never from here.
+Requirement 71: every bought part is defined by a published standard, a maker's part number, or a
+distributor's own catalogue number with its drawing, never by a marketplace listing. Its primary
+source is McMaster-Carr or Digi-Key, and it has one alternative: the other of the two where that
+one sells the part (or an equivalent the record accepts), else an Amazon search for the part as
+defined, never opened here. The named exceptions (EXCEPTIONS) are bought elsewhere, each from two
+current sellers, and say why. The README's buy table and docs/where_to_buy.md are generated from
+these records; the quantities in them come from the model (vitamins, fastener table, harness cut
+list) by record id, never from here. A source says what the seller sells in (`pack`, `unit`), so
+the number of the seller's units to order follows from the model's count (order()).
 
 Pure data and small functions: nothing here draws or reads the model. A check names the params.py
 value it guards (`param`, or '' when the property is not modelled), so a test can hold the
@@ -12,16 +17,24 @@ does with a part outside it; none is a measurement a printed part waits for: the
 take the whole band (the tests build both ends), so printing never waits for a delivery.
 """
 
+import math
 import re
 from dataclasses import dataclass
+from urllib.parse import quote_plus
 
-SELLER_KINDS = ("authorised_distributor", "maker_shop", "named_shop", "marketplace")
-DEFINED_BY_KINDS = ("standard", "maker_pn", "project")
-SOURCINGS = ("dual", "single_source")
-WHENS = ("before ordering", "on arrival", "on arrival, before wiring", "after assembly")
+SELLER_KINDS = ("authorised_distributor", "distributor_marketplace", "maker_shop", "named_shop", "marketplace")
+DEFINED_BY_KINDS = ("standard", "maker_pn", "catalogue", "project")
+WHENS = ("before ordering", "on arrival", "on arrival, before wiring", "on arrival, after the cut", "after assembly")
 VERIFIED = ("maker's page", "datasheet", "distributor page", "search result", "measured", "")
 GROUPS = ("Frame", "Motion", "Force", "Electronics", "Power", "Controls", "Host link", "Wiring", "Fasteners",
           "Nuts and washers", "Consumables", "Tools")
+
+PRIMARY = ("McMaster-Carr", "Digi-Key")       # the two places the buy plan uses
+ALTERNATIVE_SEARCH = "Amazon"                 # where a part neither of them sells twice is searched for
+# The parts bought elsewhere, each with its reason (Record.exception): two the project designs, two whose
+# replacement would move a design margin, and the filament.
+EXCEPTIONS = ("motor", "encoder", "edge_board", "ds2_addon", "petg_charcoal", "petg_light")
+READ = "2026-11-29"                           # the day the McMaster / Digi-Key findings were read
 
 
 @dataclass(frozen=True)
@@ -31,9 +44,13 @@ class Source:
     company: str                  # who owns the storefront: two storefronts of one company are one source
     seller_pn: str = ""
     url: str = ""
-    last_read: str = "not re-read"   # an ISO date, 'search result' or 'not re-read'
+    last_read: str = "not re-read"   # an ISO date, or what was seen in place of the page
     price_seen: str = ""
     stock_seen: str = "not confirmed"
+    pack: int = 1                 # parts in one of the seller's units
+    unit: str = "each"            # the seller's unit, as it sells it
+    search: str = ""              # an Amazon search: the phrase, for a listing that matches the record's definition
+    part: str = ""                # what the listing sells when it is an equivalent the record accepts, not the part itself
     notes: str = ""
 
 
@@ -62,98 +79,79 @@ class Record:
     defined_by: str
     maker: str = ""
     maker_pn: str = ""
+    drawing: str = ""             # the maker's (or catalogue's) page or drawing the modelled figures are read from
+    drawing_read: str = ""
     equivalents: tuple[Equivalent, ...] = ()
-    qty_buy: str = ""             # what to order when it differs from the model's count
+    qty_buy: str = ""             # what to order when the model's count is not the seller's unit
     used_by: tuple[str, ...] = ()
-    sources: tuple[Source, ...] = ()
-    sourcing: str = "dual"
-    single_source_reason: str = ""
-    single_source_replacement: str = ""
+    primary: Source | None = None
+    alternative: Source | None = None
+    not_sold_by: str = ""         # what the other of McMaster / Digi-Key showed, when the alternative is not it
+    exception: str = ""           # why a named exception is not bought from McMaster or Digi-Key
     checks: tuple[Check, ...] = ()
     not_this: tuple[str, ...] = ()
     verified: str = ""
     note: str = ""
 
+    @property
+    def sources(self) -> tuple[Source, ...]:
+        return tuple(s for s in (self.primary, self.alternative) if s is not None)
+
 
 # --- sellers ---------------------------------------------------------------------------
-# One constructor per seller that recurs, so its kind and owning company are written once.
-def digikey(pn: str, url: str = "", query: str = "", **kw) -> Source:
-    return Source("Digi-Key", "authorised_distributor", "Digi-Key", pn,
-                  url or f"https://www.digikey.com/en/products/result?keywords={query or pn}", **kw)
+def mcmaster(pn: str, price: str = "", pack: int = 1, unit: str = "each", stock: str = "not confirmed",
+             read: str = READ, part: str = "", notes: str = "") -> Source:
+    return Source("McMaster-Carr", "named_shop", "McMaster-Carr", pn, f"https://www.mcmaster.com/{pn}", read, price,
+                  stock, pack, unit, part=part, notes=notes)
 
 
-def mouser(pn: str, query: str = "", **kw) -> Source:
-    return Source("Mouser", "authorised_distributor", "Mouser", pn, f"https://www.mouser.com/c/?q={query or pn}", **kw)
+def digikey(pn: str, url: str = "", price: str = "", stock: str = "not confirmed", pack: int = 1, unit: str = "each",
+            read: str = READ, marketplace: str = "", part: str = "", notes: str = "") -> Source:
+    """A Digi-Key listing; `marketplace` names the third party that ships a Digi-Key Marketplace item."""
+    kind = "distributor_marketplace" if marketplace else "authorised_distributor"
+    note = "; ".join(x for x in (f"Digi-Key Marketplace, ships from {marketplace}" if marketplace else "", notes) if x)
+    return Source("Digi-Key", kind, "Digi-Key", pn, url or f"https://www.digikey.com/en/products/result?keywords={quote_plus(pn)}",
+                  read, price, stock, pack, unit, part=part, notes=note)
 
 
-def newark(pn: str, url: str = "", **kw) -> Source:
-    return Source("Newark", "authorised_distributor", "Avnet", pn, url, **kw)
+def amazon_search(phrase: str, notes: str = "") -> Source:
+    """The alternative where only one of McMaster / Digi-Key sells the part: a search for a listing
+    that matches the record's definition. Not opened here; the buyer reads the listing against it."""
+    return Source(ALTERNATIVE_SEARCH, "marketplace", "Amazon", "", f"https://www.amazon.com/s?k={quote_plus(phrase)}",
+                  "a search, not opened", search=phrase, notes=notes)
 
 
-def master(pn: str, url: str = "", **kw) -> Source:
-    return Source("Master Electronics", "authorised_distributor", "Master Electronics", pn, url, **kw)
+def order(source: Source, count: int) -> str:
+    """What to order from `source` for `count` parts counted by the piece: how many of its units."""
+    if count <= 0:
+        return ""
+    n = math.ceil(count / source.pack)
+    return f"{n} x {source.unit}"
 
 
-def amazon(asin: str, notes: str = "", **kw) -> Source:
-    return Source("Amazon", "marketplace", "Amazon", asin, f"https://www.amazon.com/dp/{asin}" if asin else "", notes=notes, **kw)
+# --- the common makes ------------------------------------------------------------------
+NO_STEEL_SCREWS_AT_DK = "Digi-Key: its socket head screws are Essentra PEEK, no steel to this standard (2026-11-29)"
+NO_FASTENER_AT_DK = "Digi-Key: none found (2026-11-29)"
+NOT_AT_MCMASTER = "McMaster-Carr: not sold (2026-11-29)"
 
 
-def belmetric(pn: str, url: str = "", **kw) -> Source:
-    return Source("BelMetric", "named_shop", "BelMetric", pn, url or "https://belmetric.com/", **kw)
-
-
-def mcmaster(pn: str = "", notes: str = "", **kw) -> Source:
-    return Source("McMaster-Carr", "named_shop", "McMaster-Carr", pn,
-                  f"https://www.mcmaster.com/{pn}" if pn else "https://www.mcmaster.com/", notes=notes, **kw)
-
-
-def adafruit(pn: str, **kw) -> Source:
-    return Source("Adafruit", "maker_shop", "Adafruit", pn, f"https://www.adafruit.com/product/{pn}", **kw)
-
-
-def shop_8020(pn: str, url: str = "", **kw) -> Source:
-    return Source("80/20 shop", "maker_shop", "80/20", pn, url or f"https://8020.net/{pn}.html", **kw)
-
-
-def zoro(pn: str, **kw) -> Source:
-    return Source("Zoro", "named_shop", "Grainger", pn, f"https://www.zoro.com/search?q={pn}", **kw)
-
-
-def steiner(pn: str, **kw) -> Source:
-    return Source("Steiner Electric", "named_shop", "Steiner Electric", pn, "https://www.stei.com/", **kw)
-
-
-def kb3d(pn: str, url: str, **kw) -> Source:
-    return Source("KB-3D", "named_shop", "KB-3D", pn, url, **kw)
-
-
-def bravo(pn: str, url: str = "", **kw) -> Source:
-    return Source("Bravo Electro", "authorised_distributor", "Bravo Electro", pn, url, **kw)
-
-
-def findchips(seller: str, kind: str, company: str, pn: str, url: str, stock: str, notes: str = "") -> Source:
-    """A distributor's listing seen through Findchips (the distributor's own page refused a script):
-    its part number and stock as Findchips showed them, the page itself not opened."""
-    return Source(seller, kind, company, pn, url, "search result", stock_seen=stock,
-                  notes=("Findchips 2026-11-20" + (f"; {notes}" if notes else "")))
-
-
-def m3_kit() -> Source:
-    return amazon("B0C8M4WK8D", notes="DAKUO M3 12.9 black assortment")
-
-
-def _iso_screw(rid: str, size: str, length: int, belmetric_pn: str, second: Source, note: str = "",
-               checks: tuple[Check, ...] = (), used_by: tuple[str, ...] = ()) -> Record:
-    """An ISO 4762 socket head cap screw, 12.9 black, from BelMetric and a second seller."""
-    url = {"M3": "https://belmetric.com/m3x0-5-socket-head-cap-screw-din-912-class-12-9/",
-           "M4": "https://belmetric.com/m4x0-7-socket-head-cap-screw-din-912-class-12-9/",
-           "M5": "https://belmetric.com/m5x0-8-socket-head-cap-screw-din-912-class-12-9/"}.get(size, "")
-    read = "2026-11-20" if size == "M3" else "not re-read"        # the M3 page lists BSH3X6 .. BSH3X50
-    first = belmetric(belmetric_pn, url, last_read=read) if belmetric_pn else mcmaster(notes=f"ISO 4762 {size} x {length} by the catalogue filter; no number read",
-                                                                       last_read="search result")
+def _iso_screw(rid: str, size: str, length: int, pn: str, price: str, pack: int = 100, notes: str = "",
+               checks: tuple[Check, ...] = (), note: str = "") -> Record:
+    """An ISO 4762 socket head cap screw, 12.9 black oxide, from McMaster-Carr."""
     return Record(rid, "Fasteners", f"{size} x {length} socket head, 12.9 black", "standard", f"ISO 4762 {size} x {length}",
-                  used_by=("HEAD_D", "HEAD_H", "CLR") + used_by, sources=(first, second), checks=checks, note=note,
-                  verified="datasheet")
+                  used_by=("HEAD_D", "HEAD_H", "CLR"),
+                  primary=mcmaster(pn, price, pack, f"pack of {pack}", notes=notes),
+                  alternative=amazon_search(f"{size} x {length}mm socket head cap screw 12.9 black oxide ISO 4762"),
+                  not_sold_by=NO_STEEL_SCREWS_AT_DK, checks=checks, note=note, verified="distributor page")
+
+
+def _nut(rid: str, size: str, name: str, defined_by: str, pn: str, price: str, dk_pn: str, dk_notes: str,
+         pack: int = 100, checks: tuple[Check, ...] = (), note: str = "") -> Record:
+    """A hex nut: McMaster-Carr's DIN 934 class 8, Digi-Key's B&F (BFirst) or Keystone nut beside it."""
+    return Record(rid, "Nuts and washers", name, "standard", defined_by, used_by=("NUT_AF", "NUT_H"),
+                  primary=mcmaster(pn, price, pack, f"pack of {pack}"),
+                  alternative=digikey(dk_pn, notes=dk_notes),
+                  checks=checks, note=note, verified="distributor page")
 
 
 # --- the records -------------------------------------------------------------------------
@@ -161,54 +159,56 @@ RECORDS: tuple[Record, ...] = (
     # --- Frame ---------------------------------------------------------------------------
     Record(
         "extrusion_4040", "Frame",
-        "40 x 40 slot-8 light profile with the item Line 8 groove, one centred slot per face",
-        "maker_pn", "item Profile 8 40x40 E natural 7.0.000.09 (5.07 cm2, 1.37 kg/m)",
-        maker="item", maker_pn="7.0.000.09",
-        equivalents=(Equivalent("80/20 40-4040-LITE", "80/20's light 40 series; must pass the same six checks"),
-                     Equivalent("EU 4040 light slot-8 section", "any maker's, if it passes the six checks")),
-        qty_buy="cut to the model's lengths (800 + 340 + 150 + 150 + 140 mm)",
+        "40 x 40 slot-8 light profile, one centred slot per face, 80/20 40-4040-LITE",
+        "maker_pn", "80/20 40-4040-LITE (40 series light, 8 mm slot; 1.78 kg/m)", maker="80/20", maker_pn="40-4040-LITE",
+        drawing="https://8020.net/40-4040-lite.html", drawing_read=READ,
+        equivalents=(Equivalent("the measured light 4040 (docs/extrusion.md)",
+                                "the section the printed parts are drawn to, Riley's; it passes every check"),),
+        qty_buy="2 x 1 m bars: cut 800 from one; 340 + 150 + 150 + 140 from the other (four kerfs, under 1000)",
         used_by=("EXT", "EXT_R", "SLOT_OPEN", "SLOT_LIP", "SLOT_HOOK_W", "SLOT_SKIN", "SLOT_CAVITY_W", "SLOT_DEPTH",
                  "CORNER_CAVITY", "EXT_WALL", "EXT_KG_PER_M", "vitamins.extrusion_section"),
-        sources=(Source("item America web shop", "maker_shop", "item", "7.0.000.09",
-                        "https://www.item24.com/en-us/profile-8-40x40-e-natural-7000009", "2026-11-18",
-                        notes="cut to length; private checkout not confirmed"),
-                 amazon("B0GQ8KWBPR", "generic 4040 slot-8 European profile by the piece"),
-                 shop_8020("40-4040-LITE", "https://8020.net/", last_read="not re-read", notes="named fallback")),
+        primary=digikey("4876-40-4040-LITE-1M-ND", "https://www.digikey.com/en/products/detail/80-20-llc/40-4040-LITE-1M/28310830",
+                        "$43.50 each", "not stocked; maker lead time 4 weeks", unit="1 m bar"),
+        alternative=amazon_search("80/20 40-4040-LITE 1000 mm"),
+        not_sold_by="McMaster-Carr: 6575N406 is another section: its corner chambers (about 5.7) are smaller than the "
+                    "end closures' pegs take (2026-11-29)",
         checks=(Check("slot mouth between the hook tips", "SLOT_OPEN", (8.0, 8.3), "on arrival",
                       "calipers on the cut end, all four faces",
                       "narrower: the M3 rail nuts (8.0 neck) do not drop in, file their necks; wider than 8.3: the"
                       " printed keys (7.6) sit loose, shim them with tape"),
-                Check("face to the underside of the hooks", "SLOT_LIP", (4.4, 4.8), "on arrival",
-                      "depth gauge on the cut end",
-                      "set SLOT_LIP and print the parts that screw into a slot again: the screw lengths are worked out from it"),
+                Check("face to the underside of the hooks (80/20 draws 4.06; the measured section is 4.6)", "SLOT_LIP",
+                      (3.9, 4.8), "on arrival", "depth gauge on the cut end",
+                      "deeper than 4.8: the shortest screws into a slot lose thread; use the next stock length on each "
+                      "screw that runs into this profile; shallower than 3.9: the printed keys reach the T-nuts, pare "
+                      "each key's tip by the difference"),
                 Check("cavity behind the hooks, and a test T-nut of each kind turns in it", "SLOT_CAVITY_W", (19.5, None),
                       "on arrival", "calipers on the cut end; turn one of each T-nut",
                       "narrower: use roll-in nuts in place of the hammer nuts that will not turn"),
                 Check("an M5 goes this far into the slot (no screw's tip goes deeper)", "SLOT_DEPTH", (10.5, None), "on arrival",
                       "run a screw in with a T-nut and measure",
                       "shallower: put an M5 washer under each head that bottoms"),
-                Check("corner chamber outer wall", "EXT_WALL", (1.2, 1.8), "on arrival", "calipers on the cut end",
-                      "the closures' pegs seat on these walls: set EXT_WALL and CORNER_CAVITY and print the four end closures again"),
-                Check("corner chamber across", "CORNER_CAVITY", (6.3, None), "on arrival",
+                Check("corner chamber outer wall", "EXT_WALL", (1.5, 1.8), "on arrival", "calipers on the cut end",
+                      "thicker: the closures' crush ribs do not enter, pare them; thinner: the closures sit loose, a "
+                      "drop of glue on each peg"),
+                Check("corner chamber across", "CORNER_CAVITY", (6.2, None), "on arrival",
                       "calipers on the cut end",
-                      "smaller: pare the closures' pegs until they enter"),
+                      "smaller: pare the closures' pegs on their two inward faces until they enter"),
                 Check("mass per metre (the tipping force needs it)", "EXT_KG_PER_M", (1.35, None), "on arrival",
                       "weigh a measured piece",
                       "lighter: the tipping margin is smaller than the README's; weigh the built machine and rework the"
                       " Tipping section's figure")),
-        verified="measured",
-        note="The printed parts are drawn for the section measured (docs/extrusion.md); another maker's section is held "
-             "to these bands on its cut end."),
+        verified="maker's page",
+        note="The printed parts are drawn for the section measured (docs/extrusion.md); 80/20's light 40 passes its bands. "
+             "Saw the bars square and deburr the ends."),
     Record(
         "tnut_m5_hammer", "Frame", "T-nut, slot 8, 40 series, M5, hammer-head, 3 mm boss", "maker_pn",
         "80/20 13116 (16.0 x 7.9 head, 4.7 under the lip, 3.0 boss, 7.7 overall)", maker="80/20", maker_pn="13116",
-        equivalents=(Equivalent("generic EU40-M5 hammer nut", "head about 19.5 x 8: can touch the webs, fit one first"),),
-        qty_buy="buy 40", used_by=("TNUT", "TNUT_ENGAGE", "hardware.tnut_size"),
-        sources=(zoro("G0814611", last_read="search result", notes="80/20 13116"),
-                 steiner("13116", last_read="search result"),
-                 amazon("B09HS9V9Z8", "Tyenaza EU40-M5"),
-                 shop_8020("13116", last_read="2026-11-21", notes="specs table A 16.00, B 7.90, C 7.90, E 3.00 boss, "
-                           "F 4.70 under the lip, G 7.70 overall; steel, zinc")),
+        drawing="https://8020.net/13116.html", drawing_read="2026-11-21",
+        equivalents=(Equivalent("McMaster-Carr 6000N212", "serrated, 16 x 7.7 head, 4.5 under it, 3 mm boss: fit one first"),),
+        qty_buy="40", used_by=("TNUT", "TNUT_ENGAGE", "hardware.tnut_size"),
+        primary=digikey("4876-13116-ND", "https://www.digikey.com/en/products/detail/80-20-llc/13116/27389642", "$1.28 each",
+                        "not stocked; maker lead time 4 weeks"),
+        alternative=mcmaster("6000N212", "$3.43 per pack of 4", 4, "pack of 4", part="McMaster-Carr 6000N212"),
         checks=(Check("boss height 3 mm (not the 30-series 13115, 1.5 mm)", "", frozenset({3.0}), "before ordering",
                       "read the listing's drawing",
                       "buy the part by another listing"),
@@ -216,16 +216,16 @@ RECORDS: tuple[Record, ...] = (
                       "fit one in the slot: the head must turn without touching the webs",
                       "file the head's two long corners until it turns")),
         not_this=("80/20 13115 (30 series, 1.5 mm boss)",), verified="maker's page",
-        note="Fit one in the slot before buying fifty."),
+        note="Fit one in the slot before buying the rest."),
     Record(
         "tnut_m5_roll_in", "Frame", "T-nut, slot 8, M5, short roll-in with spring leaf", "maker_pn",
-        "80/20 13091 (16.0 x 11.8, body 4.8, 9.3 with the leaf)", maker="80/20", maker_pn="13091", qty_buy="buy 20",
+        "80/20 13091 (16.0 x 11.8, body 4.8, 9.3 with the leaf)", maker="80/20", maker_pn="13091",
+        drawing="https://8020.net/13091.html", drawing_read="2026-11-21", qty_buy="20",
         used_by=("ROLL_IN_TNUT", "hardware.Fastener.tnut"),
-        sources=(shop_8020("13091", last_read="2026-11-21", notes="specs table A 16.00, B 11.80, D 9.30 with the leaf, "
-                           "E 4.80 body, F 1.00, G 8.00 the boss across; steel, zinc"),
-                 zoro("G0814569", last_read="search result"),
-                 Source("Neff Power", "named_shop", "Neff Power", "13091", "https://www.neffpower.com/itemdetail/13091"),
-                 amazon("B0B3PRZYDQ", "80/20 10-pack")),
+        primary=digikey("4876-13091-ND", "https://www.digikey.com/en/products/detail/80-20-llc/13091/27388968", "$2.79 each",
+                        "not stocked; maker lead time 4 weeks"),
+        alternative=amazon_search("80/20 13091 roll-in T-nut M5 spring leaf"),
+        not_sold_by="McMaster-Carr: its nearest, 5508N14, is 12.7 wide and 5.1-6.0 thick, outside the checks (2026-11-29)",
         checks=(Check("length along the slot", "ROLL_IN_TNUT[0]", (None, 16.0), "on arrival", "calipers",
                       "use the 80/20 13091"),
                 Check("width across the slot", "ROLL_IN_TNUT[1]", (None, 12.0), "on arrival", "calipers",
@@ -237,41 +237,42 @@ RECORDS: tuple[Record, ...] = (
     Record(
         "tnut_m3", "Frame", "Drop-in T-nut, slot 8, 15 and 40 series, M3, die-cast zinc", "maker_pn",
         "80/20 13179 (20.0 long, 8.0 neck, 5.7 under the shoulder, 8.7 overall; lies along the slot, its neck in the mouth)",
-        maker="80/20", maker_pn="13179",
-        equivalents=(Equivalent("generic M3 hammer nut for 40-series slot 8", "about 19.5 x 7.9 x 5.6: turns square, fit one first"),),
-        qty_buy="buy 30", used_by=("TNUT_M3", "TNUT_M3_NECK", "TNUT_M3_END", "TNUT_ENGAGE", "hardware.tnut_size"),
-        sources=(Source("Global Industrial", "named_shop", "Global Industrial", "13179",
-                        "https://www.globalindustrial.com/p/8020-15--40-series-rhombus-nut-m3-slot-8-die-cast-zinc-bright",
-                        "search result", notes="price and stock not confirmed"),
-                 zoro("G0815162", last_read="search result", notes="80/20 13179 economy drop-in T-nut; M3 x 0.5"),
-                 shop_8020("13179", last_read="2026-11-21", notes="specs table A 8.70, B 8.00, C 5.70, D 20.00, E 10.00, "
-                           "M3 x 0.5; J and the 45 degree ends scaled from 13179_dimensional.png"),
-                 amazon("B07TKJH82K", "Flomore M3 T-nut for 4040 EU, 50 pcs")),
+        maker="80/20", maker_pn="13179", drawing="https://8020.net/13179.html", drawing_read="2026-11-21",
+        qty_buy="30", used_by=("TNUT_M3", "TNUT_M3_NECK", "TNUT_M3_END", "TNUT_ENGAGE", "hardware.tnut_size"),
+        primary=digikey("4876-13179-ND", "https://www.digikey.com/en/products/detail/80-20-llc/13179/27386817", "$1.82 each",
+                        "not stocked; maker lead time 4 weeks"),
+        alternative=amazon_search("80/20 13179 M3 rhombus drop-in T-nut 40 series slot 8"),
+        not_sold_by="McMaster-Carr: its one M3 nut for 40 mm rail, 5278N42, is the spring-ball kind sized for 20 mm rail "
+                    "(2026-11-29)",
         checks=(Check("the neck drops into each face's mouth (it is 8.0 against mouths of 8.0 to 8.3)", "TNUT_M3_NECK[0]",
                       (None, 8.0), "on arrival", "drop one into each face of the column",
                       "file the neck's sides until it drops in"),),
-        not_this=("20-series M3 T-nut (10 x 6)",), verified="maker's page"),
+        not_this=("20-series M3 T-nut (10 x 6)", "spring-ball T-nut"), verified="maker's page"),
     Record(
         "corner_bracket", "Frame", "Inside corner bracket, 40 series, 2 hole, black", "maker_pn",
         "80/20 40-4302-BLACK (40 x 40 legs, 36 wide, 6.0 thick, 8.3 holes at 20 from the heel)", maker="80/20",
         maker_pn="40-4302-BLACK",
+        equivalents=(Equivalent("McMaster-Carr 5537T233", "black powder coat, 40 legs, 36 wide, hole 20 from the heel; its "
+                                "M8 hole is larger (about 8.5-9), which the flanged M5 head still spans; leg about 6.1"),),
         used_by=("BRACKET_LEG", "BRACKET_W", "BRACKET_T", "BRACKET_HOLE", "REAR_BRACKET", "vitamins_plinth.corner_bracket",
                  "parts.top.arm_bracket"),
-        sources=(shop_8020("40-4302", "https://8020.net/40-4302.html"), zoro("G0831387", last_read="search result"),
-                 steiner("40-4302", last_read="search result", notes="clear anodised: paint it")),
+        primary=digikey("4876-40-4302-BLACK-ND", "https://www.digikey.com/en/products/result?keywords=40-4302-BLACK",
+                        "$8.69 each", "not stocked; maker lead time 4 weeks"),
+        alternative=mcmaster("5537T233", "$9.36 each", part="McMaster-Carr 5537T233", notes="comes with two M8 screw sets: use the model's M5"),
         checks=(Check("leg thickness (a 4-5 mm cast bracket needs a washer and another screw length)", "BRACKET_T", (6.0, 6.0),
                       "on arrival", "calipers",
-                      "a thinner leg: an M5 washer under each head, and check the screw still takes 5 mm of thread in its T-nut"),),
-        verified="search result",
+                      "a thinner leg: an M5 washer under each head, and check the screw still takes 5 mm of thread in its "
+                      "T-nut"),),
+        verified="distributor page",
         note="Four at the column's foot, one under the arm. Cut one leg of the foot's rear one to 26 mm from the heel "
              "(hacksaw, then file the cut square and break its edges): the force and encoder cables pass over it."),
     Record(
-        "ballast_bar", "Frame", "1018 cold-finished steel flat 5/8 x 1-1/2 in, 18 in or longer (EN 40 x 16 also fits)",
-        "standard", "ASTM A108 1018 CF flat 15.875 x 38.1 mm", qty_buy="1 bar, cut 330 + 100",
+        "ballast_bar", "Frame", "1018 cold-finished steel flat 5/8 x 1-1/2 in, 2 ft", "standard",
+        "ASTM A108 1018 CF flat 15.875 x 38.1 mm", qty_buy="1 bar of 2 ft, cut 330 + 100",
         used_by=("BALLAST",),
-        sources=(Source("Speedy Metals", "named_shop", "Speedy Metals", "5/8 x 1-1/2 1018 CF",
-                        "https://speedymetals.com/p-495-58-x-1-12-cold-finished-1018.aspx", "2026-11-18", "$17.98 (18 in)"),
-                 zoro("G2897553", last_read="search result", notes="3 ft")),
+        primary=mcmaster("8910K728", notes="choose the 2 ft length (1 ft is too short); its price shows once chosen"),
+        alternative=amazon_search("1018 cold finished steel flat bar 5/8 x 1-1/2 x 24"),
+        not_sold_by="Digi-Key: not sold (2026-11-29)",
         checks=(Check("width", "BALLAST[1]", (None, 40.0), "before ordering", "the listing's size",
                       "buy the part by another listing"),
                 Check("thickness", "BALLAST[2]", (None, 16.0), "before ordering", "the listing's size",
@@ -283,9 +284,10 @@ RECORDS: tuple[Record, ...] = (
         "3M Bumpon SJ5744 Black (polyurethane, 72 Shore M)", maker="3M", maker_pn="SJ5744",
         equivalents=(Equivalent("Essentra RBS-44BK", "same shape, softer"),), qty_buy="one sheet of 40",
         used_by=("FOOT_PAD", "FOOT_PAD_RANGE_H", "FOOT_H"),
-        sources=(digikey("SJ5744-0-ND", "https://www.digikey.com/en/products/detail/3m/SJ-5744-BLACK/3866092",
-                         last_read="2026-11-18", price_seen="$14.03 a sheet of 40", stock_seen="177,720"),
-                 mouser("517-SJ-5744BK", last_read="search result", notes="price and minimum not confirmed")),
+        primary=digikey("SJ5744-0-ND", "https://www.digikey.com/en/products/detail/3m/SJ-5744-BLACK/3866092",
+                        "$14.03 a sheet of 40", "174,200", 40, "sheet of 40"),
+        alternative=amazon_search("3M Bumpon SJ5744 black"),
+        not_sold_by="McMaster-Carr: no 3/4 in polyurethane bumper about 0.16 in high (2026-11-29)",
         checks=(Check("pad height", "FOOT_PAD[1]", (3.6, 4.6), "on arrival", "calipers",
                       "a lower pad leaves the trays nearer the bench, a higher one further: either works on a flat "
                       "bench; use four of one height"),
@@ -296,34 +298,52 @@ RECORDS: tuple[Record, ...] = (
                       "more sway: press the pads home, tighten the four foot brackets, and check the bench")),
         verified="distributor page"),
     Record(
-        "slot_cover", "Frame", "T-slot cover strip, black, soft 8 mm", "maker_pn", "80/20 40-2823 economy T-slot cover, black",
-        maker="80/20", maker_pn="40-2823", qty_buy="2 stock lengths, cut into the model's pieces",
+        "slot_cover", "Frame", "T-slot cover strip, black, push-in, for the 40 mm 8 mm slot", "catalogue",
+        "McMaster-Carr 5537T25 dust cover for 30/40 mm single rail, 8 mm slot, black, 6 ft (its drawing: cap 8.8 wide, "
+        "3.8 overall)", drawing="https://www.mcmaster.com/5537T25", drawing_read=READ,
+        qty_buy="2 x 6 ft, cut into the model's pieces",
         used_by=("SLOT_COVER", "SLOT_COVER_IN_MAX", "SLOT_COVER_GAP", "SLOT_COVER_MIN"),
-        sources=(steiner("40-2823", last_read="search result"), shop_8020("40-2823"),
-                 Source("Neff Power", "named_shop", "Neff Power", "40-2823", "https://www.neffpower.com/", "search result"),
-                 amazon("B0DBHWL86B", "generic soft 8 mm slot cover, 10 m")),
+        primary=mcmaster("5537T25", "$3.80 each", unit="6 ft strip",
+                         notes="the colour listing 5537T319 reads 'same as 5537T25' with black chosen"),
+        alternative=amazon_search("8 mm slot cover strip 40 series black"),
+        not_sold_by="Digi-Key: 80/20 40-2823 is not listed; its one 40-series cover, 80/20 40-2877, is a $168.58 box "
+                    "of unstated length, not stocked (2026-11-29)",
         checks=(Check("how deep the strip reaches into the slot mouth (behind it the encoder's cord, 7 mm at the most, "
-                      "keeps its air)", "SLOT_COVER_IN_MAX", (None, 2.9), "on arrival", "calipers on a fitted piece",
-                      "deeper: leave the strip off the back slot, or slit its legs back to 2.9 where the cord runs"),),
-        verified="search result"),
+                      "keeps its air): 5537T25's drawing scales to about 3.3", "SLOT_COVER_IN_MAX", (None, 2.9),
+                      "on arrival", "calipers on a fitted piece",
+                      "deeper: on the back slot's pieces, where the cord runs, trim both legs back to 2.9 with a knife "
+                      "along a straightedge"),),
+        verified="distributor page",
+        note="Rigid, and stands about 0.5 proud of the face."),
 
     # --- Motion --------------------------------------------------------------------------
     Record(
-        "rail_mgn12", "Motion", "MGN12 rail with one MGN12H long block, 24 holes, 595 or 600 mm, preload Z1 or Z0",
-        "maker_pn", "HIWIN MG series MGNR12 rail + MGN12H block (27 x 13 x 45.4, 4 x M3 on 20 x 20; counterbore 6 x 4.5)",
-        maker="HIWIN", maker_pn="MGN12H + MGNR12",
-        equivalents=(Equivalent("generic MGN12H, 600 mm, Z1", "another maker: check the counterbore depth"),),
-        used_by=("RAIL_W", "RAIL_H", "RAIL_LEN", "RAIL_LENGTHS", "RAIL_PITCH", "RAIL_CBORE", "RAIL_CBORE_MIN", "CAR_W", "CAR_L", "CAR_H",
-                 "vitamins.rail", "vitamins.mgn_carriage"),
-        sources=(kb3d("KB3D MGN12H linear rail",
-                      "https://kb-3d.com/store/motion/377-kb3d-mgn12h-linear-rail-guide-with-carriage-multiple-lengths-1646161437836.html",
-                      last_read="2026-11-18", notes="600 mm, Z1; 600 mm stock and price not shown"),
-                 Source("Motion Constrained", "named_shop", "Motion Constrained", "Hiwin MGN12HZ0C",
-                        "https://motionconstrained.com/store/hiwin-linear-guides/hiwin-mg-series-linear-guides/hiwin-"
-                        "mgn12hz0c-long-block-linear-guides/",
-                        "2026-11-18", notes="595 mm, Z0, class C; not an authorised HIWIN distributor")),
-        checks=(Check("rail length", "RAIL_LEN", frozenset({595.0, 600.0}), "before ordering", "the listing",
-                      "buy the part by another listing"),
+        "rail_mgn12", "Motion", "MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600",
+        "maker_pn", "HIWIN MGN12H block (27 x 13 x 45.4, 4 x M3 on 20 x 20) + MGNR12 rail (M3 on a 25 pitch, "
+        "counterbore 6 x 4.5)", maker="HIWIN", maker_pn="MGN-12-H-Z1-HM + MGN-R12-R635-HM",
+        qty_buy="1 block, 1 rail of 635 mm",
+        used_by=("RAIL_W", "RAIL_H", "RAIL_LEN", "RAIL_LENGTHS", "RAIL_PITCH", "RAIL_CBORE", "RAIL_CBORE_MIN", "CAR_W", "CAR_L",
+                 "CAR_H", "vitamins.rail", "vitamins.mgn_carriage"),
+        primary=digikey("4433-MGN-12-H-Z1-HM-ND + 4433-MGN-R12-R635-HM-ND",
+                        "https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-12-H-Z1-HM/16622980",
+                        "$59.00 block + $265 rail", "block 96; about 20 days", unit="block and 635 mm rail",
+                        marketplace="Midwest Machine Tool Supply",
+                        notes="the proposer's read; the verifier's re-read was refused (403). Rail: "
+                              "https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-R12-R635-HM/16623239"),
+        alternative=amazon_search("HIWIN MGN12H block MGNR12 rail"),
+        not_sold_by="McMaster-Carr: 6725K603 + 6725K94 is a 44 mm clean-room block that runs only on its own rail "
+                    "(CAR_L is 45.4), $674.60 (2026-11-29)",
+        checks=(Check("hole pitch (HIWIN's MGNR12: 25)", "RAIL_PITCH", frozenset({25.0}), "on arrival",
+                      "tape along ten holes",
+                      "another pitch does not meet the rail jig's holes: return it"),
+                Check("rail length as cut, its end holes the same distance from each end", "RAIL_LEN",
+                      frozenset({595.0, 600.0}), "on arrival, after the cut",
+                      "measure the 635 rail's end holes first (HIWIN's MG catalogue, table 2-4-15: MGNR12 pitch 25, "
+                      "standard end 10; 635 is not a standard length); keep 24 holes and mark each cut 12.5 past the "
+                      "last hole kept at that end (17.5 ends: 5 off one end, 30 off the other; 5 ends: 17.5 off "
+                      "each); cut with an abrasive disc, the block off and the rail cooled, and stone the cut ends",
+                      "a factory 10 end (the rail cut from longer stock): keep that end and cut the other 10 past its "
+                      "24th hole, to 595 with 10 at each end"),
                 Check("rail counterbore depth, at least RAIL_CBORE_MIN (else M3 x 14 on the rail)", "RAIL_CBORE[1]", (4.0, None),
                       "on arrival", "depth gauge",
                       "shallower: use M3 x 14 on the rail (the M3 x 12 row's check says the same)"),
@@ -342,14 +362,15 @@ RECORDS: tuple[Record, ...] = (
         equivalents=(Equivalent("17HS4401", "1.7 A, 0.40 N.m: fits, stalls the belt at 26 N"),),
         used_by=("NEMA_W", "NEMA_L", "NEMA_SHAFT_D", "NEMA_SHAFT_L", "NEMA_RATED_A", "NEMA_HOLD_NM", "NEMA_R_PHASE",
                  "NEMA_ROTOR_KG_M2", "MOTOR_LEAD_D", "NEMA_KT_RANGE", "NEMA_R_MAX", "NEMA_RATED_MIN", "NEMA_SOCKET"),
-        sources=(kb3d("LDO-42STH40-1684AC",
-                      "https://kb-3d.com/store/stepper-motors-servos/1046-ldo-stepper-motor-nema-17-42sth40-1684ac-1639621659575.html",
-                      last_read="2026-11-18", price_seen="$16.99", stock_seen="10"),
-                 Source("Filastruder", "named_shop", "Filastruder", "LDO stepper motors (NEMA17), model 42STH40-1684AC",
-                        "https://www.filastruder.com/products/ldo-stepper-motors-nema-17", "2026-11-20", "$16.99", "in stock"),
-                 Source("West3D", "named_shop", "West3D", "LDO1339",
-                        "https://west3d.com/products/ldo-motors-ldo-42sth40-1684ac-nema17-motor", "2026-11-20", "$15.99",
-                        "add to cart shown")),
+        primary=Source("Filastruder", "named_shop", "Filastruder", "LDO stepper motors (NEMA17), model 42STH40-1684AC",
+                       "https://www.filastruder.com/products/ldo-stepper-motors-nema-17", "2026-11-20", "$16.99", "in stock"),
+        alternative=Source("West3D", "named_shop", "West3D", "LDO1339",
+                           "https://west3d.com/products/ldo-motors-ldo-42sth40-1684ac-nema17-motor", "2026-11-20", "$15.99",
+                           "add to cart shown"),
+        exception="Neither sells a NEMA 17 inside the drive's torque-per-amp band (NEMA_KT_RANGE 0.235-0.27 N.m/A): "
+                  "McMaster's 6627T67 has a 4.5 mm D shaft and 0.50 N.m; Digi-Key's Pololu 2267 (2183-2267-ND) gives "
+                  "0.216 N.m/A, 300 mm leads and no published detent torque, so the carriage-holding margin could not be "
+                  "checked (2026-11-29). The drive is built round this motor.",
         checks=(Check("body length", "NEMA_L", (38.0, 40.0), "before ordering", "the maker's drawing",
                       "buy the part by another listing"),
                 Check("single 5 mm shaft length", "NEMA_SHAFT_L", (20.0, 24.0), "before ordering", "the maker's drawing",
@@ -365,29 +386,37 @@ RECORDS: tuple[Record, ...] = (
                       "buy the part by another listing"),
                 Check("each lead's diameter over its insulation", "MOTOR_LEAD_D", (None, 1.6), "on arrival", "calipers",
                       "a fatter lead: open the grommet's slit with a knife"),
-                Check("the leads' length as they come", "", (360.0, None), "on arrival", "tape measure",
+                Check("the leads' length as they come", "", (380.0, None), "on arrival", "tape measure",
                       "shorter: butt-splice 22 AWG hook-up wire to each lead inside the rear-right bay (the splices are on the buy list)")),
         not_this=("LDO-42STH40-1684AC (RSS9T) pinion version",), verified="datasheet",
         note="Fit socket down; leads leave one side at the rear."),
     Record(
-        "belt_gt2", "Motion", "GT2 (2GT) open belt, 2 mm pitch, 6 mm wide, fibreglass cord", "maker_pn",
-        "Gates PowerGrip 2GT LL-2GT-6 RF", maker="Gates", maker_pn="LL-2GT-6", qty_buy="2 m",
+        "belt_gt2", "Motion", "GT2 (2GT) open belt, 2 mm pitch, 6 mm wide, fibreglass cord, 2,000 mm", "catalogue",
+        "McMaster-Carr 3682N1 cut-to-length GT belt, trade number LL2MR06 (2MGT, 6 mm, neoprene, fibreglass cord, "
+        "nylon-faced teeth)", drawing="https://www.mcmaster.com/3682N1", drawing_read=READ,
+        equivalents=(Equivalent("Gates PowerGrip 2GT LL-2GT-6", "the belt the clamp's teeth are drawn to"),),
         used_by=("BELT_W", "BELT_T", "GT2_PITCH", "BELT_KG_PER_M", "BELT_KG_PER_M_MAX"),
-        sources=(kb3d("M-BELT-LL-GT2-6", "https://kb-3d.com/store/motion/215-gates-powergrip-2gt-belt-open-6mm-width.html",
-                      last_read="2026-11-18", stock_seen="27,565 units", notes="genuine Gates, cut per 100 mm"),
-                 amazon("B0CZDYZXQG", "generic GT2 6 mm, 5 m"),
-                 Source("West3D", "named_shop", "West3D", "LL-2GT-6",
-                        "https://west3d.com/products/gates-gt2-open-belt-ll-2gt-6-6mm-wide-voron-v0-v1-v2-switchwire", "search result")),
+        primary=mcmaster("3682N1", "$15.08 for 2,000 mm", unit="2,000 mm length", notes="choose the 2,000 mm length"),
+        alternative=amazon_search("Gates LL-2GT-6 2GT belt 6mm fiberglass open length"),
+        not_sold_by="Digi-Key: only Olimex 1 m pieces; the belt is one open length of about 1.4 m (2026-11-29)",
+        checks=(Check("pitch", "GT2_PITCH", frozenset({2.0}), "before ordering", "the listing",
+                      "buy the part by another listing"),
+                Check("width", "BELT_W", frozenset({6.0}), "before ordering", "the listing",
+                      "buy the part by another listing"),
+                Check("a piece meshes in the carriage clamp's teeth and the clamp closes on it (McMaster gives no "
+                      "thickness; the clamp is drawn to Gates' 1.38)", "", frozenset({"closes"}), "on arrival",
+                      "lay a 60 mm piece in the clamp and draw its screws down",
+                      "it rides on the teeth or the clamp will not close: use the Gates LL-2GT-6")),
         not_this=("steel-cored PU belt", "MXL, T2 or HTD belt"), verified="distributor page"),
     Record(
         "pulley_gt2_20t", "Motion", "GT2 (2GT) pulley, 20 teeth, 5 mm bore, 6 mm belt, two flanges, hub with set screws",
-        "standard", "GT2 20T 5 mm bore 6 mm belt", maker="Gates", maker_pn="PowerGrip 2GT 20T-5-6",
+        "standard", "GT2 20T 5 mm bore 6 mm belt, two flanges", maker="Olimex", maker_pn="GT2-5T20-6MM",
         used_by=("PULLEY_TEETH", "PULLEY_PD", "PULLEY_HUB_D", "PULLEY_HUB_L", "PULLEY_HUB_L_MAX", "PULLEY_FLANGE_D",
                  "PULLEY_FLANGE_D_MAX"),
-        sources=(kb3d("G2GT-20-5-6", "https://kb-3d.com/store/motion/213-gates-powergrip-2gt-pulley-20-tooth-5mm-6mm-1634481851944.html",
-                      last_read="2026-11-18", price_seen="$3.99", stock_seen="3,630", notes="no dimensions shown"),
-                 amazon("B014ID115W", "BEMONOC 5-pack"),
-                 mcmaster(notes="Gates 2GT 20T 5 mm family; no number read")),
+        primary=digikey("1188-GT2-5T20-6MM-ND", "https://www.digikey.com/en/products/detail/olimex-ltd/GT2-5T20-6MM/21662519",
+                        "$0.93 each", "10", notes="the proposer's read; the verifier's re-read was refused (403)"),
+        alternative=amazon_search("GT2 20 tooth 5mm bore 6mm belt pulley two flanges"),
+        not_sold_by="McMaster-Carr: 3684N12 has one flange and a 7.8 hub (2026-11-29)",
         checks=(Check("hub length (16 mm overall)", "PULLEY_HUB_L_MAX", (None, 7.0), "on arrival", "calipers",
                       "a longer hub: turn the pulley hub outward, or shorten the hub with a file"),
                 Check("flange diameter", "PULLEY_FLANGE_D_MAX", (None, 18.0), "on arrival", "calipers",
@@ -395,38 +424,37 @@ RECORDS: tuple[Record, ...] = (
                 Check("grub screws M3 (an M4 grub needs a 2 mm key not in the tool list)", "", frozenset({"M3"}),
                       "on arrival", "try the 1.5 mm key",
                       "M4 grubs: add a 2 mm hex key")),
-        verified="search result"),
+        verified="distributor page"),
     Record(
         "bearing_625zz", "Motion", "625ZZ bearing (5 x 16 x 5, two metal shields)", "standard", "ISO 15 625-2Z",
         used_by=("BRG_OD", "BRG_W", "SHAFT_D"),
-        sources=(Source("VXB", "named_shop", "VXB", "625ZZ", "https://vxb.com/products/625zz-bearing-5x16x5-shielded-miniature",
-                        "2026-11-18", notes="price shown inconsistently"),
-                 amazon("B0D12K2FSN", "XiKe 625ZZ 5-pack"),
-                 Source("MISUMI USA", "authorised_distributor", "MISUMI", "625ZZ", "https://us.misumi-ec.com/", "search result")),
+        primary=digikey("1188-BEARING-625ZZ-ND", "https://www.digikey.com/en/products/detail/olimex-ltd/BEARING-625ZZ/21662104",
+                        "$0.81 each", "219", notes="Olimex; the proposer's read; the verifier's re-read was refused (403)"),
+        alternative=mcmaster("4481N33", "$32.43 each", notes="trade number 625-2Z, ABEC 3"),
         not_this=("F625ZZ (flanged)", "625-2RS (sealed)"), verified="datasheet"),
     Record(
-        "idler_shaft", "Motion", "5 mm ground shaft, slip fit in a 625 bearing, cut to 43 mm", "standard",
-        "5 mm round shaft g6..h8", maker="goBILDA", maker_pn="2100-0005-0050",
+        "idler_shaft", "Motion", "5 mm ground shaft, slip fit in a 625 bearing, 50 mm, cut to 43 mm", "standard",
+        "5 mm round shaft g6..h8",
         used_by=("SHAFT_D",),
-        sources=(Source("ServoCity", "maker_shop", "goBILDA / ServoCity", "2100-0005-0050",
-                        "https://www.servocity.com/5mm-shaft-stainless-steel-50mm-length/", "2026-11-18", "$2.39", "in stock"),
-                 amazon("B0FXF4RFMP", "Mssoomm 5 x 100 mm h8 rod")),
+        primary=mcmaster("1327K509", "$4.72 each", notes="12L14 steel, 5 mm -0.005/0, 50 long"),
+        alternative=amazon_search("5mm x 100mm h8 hardened linear shaft rod"),
+        not_sold_by=NO_FASTENER_AT_DK,
         checks=(Check("cut length", "", (43.0, 45.0), "on arrival", "cut and deburr",
                       "cut it again: shorter leaves the coupler too little shaft, longer touches the encoder's spigot"),
                 Check("slides into the bearings by hand", "", frozenset({"slides"}), "on arrival", "try it",
                       "polish the shaft with fine paper in a drill until it slides")),
-        verified="distributor page"),
+        verified="distributor page", note="Oil it: plain carbon steel."),
     Record(
-        "coupler", "Motion", "Aluminium helical (beam) coupling 5 x 6 mm, 16-26 mm diameter, 20-28 mm long", "maker_pn",
-        "goBILDA 4002-0005-0006", maker="goBILDA", maker_pn="4002-0005-0006",
-        equivalents=(Equivalent("D19 x L25 set-screw beam coupling, 5 x 6", "generic"),),
+        "coupler", "Motion", "Aluminium beam coupling 5 x 6 mm, set screws, 16-26 mm diameter, 20-28 mm long", "catalogue",
+        "McMaster-Carr 4147N156 spiral-cut beam coupling, 6 x 5 mm, 19.1 x 25.4", drawing="https://www.mcmaster.com/4147N156",
+        drawing_read=READ,
+        equivalents=(Equivalent("Ruland PSMR19-6-5-A", "four-beam, 19.1 x 22.9: grips 6.4 of the shortest encoder shaft"),
+                     Equivalent("McMaster-Carr 2463K4", "clamp-on, 20 x 28")),
         used_by=("COUPLER_D", "COUPLER_L"),
-        sources=(Source("ServoCity", "maker_shop", "goBILDA / ServoCity", "4002-0005-0006",
-                        "https://www.servocity.com/5mm-to-6mm-flexible-clamping-shaft-coupler/", "2026-11-18", "$6.99", "in stock"),
-                 Source("RobotShop", "named_shop", "RobotShop", "RB-Sct-1161",
-                        "https://www.robotshop.com/products/servocity-flexible-clamping-shaft-coupler-5mm-6mm", "2026-11-18",
-                        "$6.99", "in stock"),
-                 amazon("B085ZHJRXD", "Xnrtop D19 x L25")),
+        primary=mcmaster("4147N156", "$61.47 each"),
+        alternative=digikey("3188-PSMR19-6-5-A-ND", "", "$55.53 each", marketplace="a third party, not named",
+                            part="Ruland PSMR19-6-5-A",
+                            notes="Ruland PSMR19-6-5-A; the proposer's read; the verifier's re-read was refused (403)"),
         checks=(Check("diameter", "COUPLER_D", (None, 26.0), "on arrival", "calipers",
                       "a fatter coupling touches the pod: use the listed one"),
                 Check("length", "COUPLER_L", (20.0, 28.0), "on arrival", "calipers",
@@ -438,18 +466,18 @@ RECORDS: tuple[Record, ...] = (
         "encoder", "Motion", "38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V", "maker_pn",
         "trade model E38S6G5-600B-G24N; catalogue part RobotShop RB-Smh-06 (ShangHai Mujie)", maker="ShangHai Mujie",
         maker_pn="E38S6G5-600B-G24N",
-        equivalents=(Equivalent("DFRobot SEN0230", "400 P/R, 39 mm body: set 40 counts/mm, confirm a 12 V supply"),),
         used_by=("ENC_D", "ENC_L", "ENC_SHAFT_D", "ENC_SHAFT_L", "ENC_LEAD_D", "ENC_FACE_PCD_RANGE", "ENC_FACE_HOLE_ANGLES",
                  "ENC_BODY_D_MIN", "ENC_BODY_D_MAX", "ENC_BODY_L_MAX", "ENC_SHAFT_L_RANGE", "ENC_PPR", "ENC_LEAD_D_MAX",
                  "ENC_OUTLET_CLOCK", "ENC_OUTLET_H_RANGE", "ENC_OUTLET_IN_RANGE", "ENC_GLAND_AF_MAX", "ENC_FACE_THREAD",
                  "parts.drive.encoder_ring"),
-        sources=(Source("RobotShop", "named_shop", "RobotShop", "RB-Smh-06",
-                        "https://www.robotshop.com/products/rotary-encoder-600p-r-2-channel-6mm-npn", "2026-11-18", "$20.64",
-                        "in stock"),
-                 amazon("B0FP59FRDJ", "WWZMDiB E38S6G5-600B-G24N"),
-                 digikey("1738-1310-ND", notes="fallback DFRobot SEN0230 (400 P/R)"),
-                 Source("DFRobot shop", "maker_shop", "DFRobot", "SEN0230", "https://www.dfrobot.com/product-1547.html",
-                        notes="fallback")),
+        primary=Source("RobotShop", "named_shop", "RobotShop", "RB-Smh-06",
+                       "https://www.robotshop.com/products/rotary-encoder-600p-r-2-channel-6mm-npn", "2026-11-18", "$20.64",
+                       "in stock"),
+        alternative=Source("Amazon", "marketplace", "Amazon", "B0FP59FRDJ", "https://www.amazon.com/dp/B0FP59FRDJ",
+                           notes="WWZMDiB E38S6G5-600B-G24N; not opened here"),
+        exception="McMaster sells none; Digi-Key's nearest, DFRobot SEN0230 (1738-1310-ND, 400 P/R, maker's page "
+                  "https://www.dfrobot.com/product-1601.html), is 5 V only and does not publish its shaft datum, gland or "
+                  "cord, and the pod and the plate are built round those (2026-11-29).",
         checks=(Check("open collector (not voltage or push-pull)", "", frozenset({"NPN open collector"}), "on arrival, before wiring",
                       "measure A and B with the pull-ups off before plugging in",
                       "a push-pull or voltage output: do not plug it in; return it"),
@@ -489,10 +517,10 @@ RECORDS: tuple[Record, ...] = (
         "Omron (Aratas) SS-01GL2", maker="Omron / Aratas", maker_pn="SS-01GL2",
         equivalents=(Equivalent("SS-5GL2", "same body, 5 A contact"),),
         used_by=("SW_L", "SW_H", "SW_T", "SW_OP", "SW_FP", "SW_HOLE_SPACING", "SW_HOLE_D"),
-        sources=(digikey("39-SS-01GL2-ND", "https://www.digikey.com/en/products/detail/omron-electronics-inc-emc-div/SS-01GL2/369849",
-                         last_read="2026-11-18", price_seen="$4.72", stock_seen="2,135"),
-                 newark("1829515", last_read="search result"),
-                 Source("RS", "authorised_distributor", "RS Group", "686-6831", "", "search result")),
+        primary=digikey("39-SS-01GL2-ND", "https://www.digikey.com/en/products/detail/omron-electronics-inc-emc-div/SS-01GL2/369849",
+                        "$4.72 each", "2,053", notes="the proposer's read"),
+        alternative=amazon_search("Omron SS-01GL2 roller lever micro switch"),
+        not_sold_by="McMaster-Carr: its nearest, 7658K223 (Omron D2S-01L2D), is a smaller body with PCB pins (2026-11-29)",
         checks=(Check("operating position, hole centre line to roller crown", "SW_OP", (13.7, 15.3), "on arrival",
                       "press slowly to the click and measure",
                       "a switch that trips outside the window does not stop the axis where the model says: use the Omron"),
@@ -507,9 +535,9 @@ RECORDS: tuple[Record, ...] = (
         "HT Sensor TAL220 10 kg (sold as SparkFun SEN-13329)", maker="HT Sensor", maker_pn="TAL220 10 kg",
         used_by=("CELL_L", "CELL_W", "CELL_HOLE_END", "CELL_HOLE_PITCH", "CELL_BOLT_D_FIXED", "CELL_BOLT_D_FREE", "CELL_LEAD",
                  "CELL_LEAD_D_MAX"),
-        sources=(Source("SparkFun", "named_shop", "SparkFun", "SEN-13329", "https://www.sparkfun.com/load-cell-10kg-straight-bar-tal220.html",
-                        "2026-11-18", "$12.95", "line ambiguous"),
-                 digikey("1568-13329-ND", last_read="2026-11-18", price_seen="$15.10", stock_seen="391")),
+        primary=digikey("1568-13329-ND", "", "$15.10 each", "about 390", notes="SparkFun 13329; the proposer's read"),
+        alternative=amazon_search("SparkFun SEN-13329 TAL220 10kg straight bar load cell"),
+        not_sold_by="McMaster-Carr: none (2026-11-29)",
         checks=(Check("bar length", "CELL_L", (80.0, 80.0), "on arrival", "calipers",
                       "a 75 mm bar's holes miss the plate: return it"),
                 Check("an M4 pair and an M5 pair, both threaded, 5 and 20 mm from the ends", "", frozenset({"M4 + M5 threaded"}),
@@ -521,9 +549,9 @@ RECORDS: tuple[Record, ...] = (
     Record(
         "threadlocker", "Force", "Medium threadlocker, Loctite 243, 10 ml", "maker_pn", "Henkel Loctite 243, item 1329837",
         maker="Henkel", maker_pn="1329837",
-        sources=(digikey("2275-1329837-ND", notes="read by the deciding agent"),
-                 findchips("Newark", "authorised_distributor", "Avnet", "80R9545", "https://www.newark.com/", "26"),
-                 amazon("B004VODM24", "Loctite 1329837")),
+        primary=mcmaster("91458A115", "$18.42 each", unit="10 ml bottle"),
+        alternative=digikey("2275-1329837-ND", "", "$25.85 each, minimum 5", marketplace="Ellsworth",
+                            notes="the proposer's read"),
         verified="distributor page", note="Steel on steel only: it cracks PETG."),
 
     # --- Electronics ---------------------------------------------------------------------
@@ -533,38 +561,35 @@ RECORDS: tuple[Record, ...] = (
         checks=(Check("board thickness (it is carried by its underside on four bosses)", "EDGE_PCB_T", (1.6, 4.6),
                       "on arrival", "calipers",
                       "thicker than the file's 4.6: longer M3 screws in its four bosses"),),
-        sources=(Source("a PCB house", "named_shop", "any PCB house", "", "", notes="this repository's files, fabricated and assembled"),),
-        sourcing="single_source",
-        single_source_reason="The project's own board: the machine is built round it.",
-        single_source_replacement="Any other PCB house fabricates the same files; no model change. Their minimum panel "
-                                  "(usually 5 boards) is a minimum order requirement 71 does not allow (not solved)."),
+        primary=Source("a PCB house", "named_shop", "the builder's PCB house", "",
+                       notes="this repository's files, fabricated and assembled; its minimum panel (usually 5) is the order"),
+        alternative=Source("another PCB house", "named_shop", "another PCB house", "", notes="the same files"),
+        exception="The project's own board: no distributor sells it; any PCB house builds it from the files."),
     Record(
         "ds2_addon", "Electronics", "DS2 Addon board", "project", "project board: Hardware/DS2Addon",
-        sources=(Source("a PCB house", "named_shop", "any PCB house", "", "", notes="this repository's files, fabricated and assembled"),),
-        sourcing="single_source",
-        single_source_reason="The project's own board: the force gauge is built round it.",
-        single_source_replacement="Any other PCB house fabricates the same files; no model change. Their minimum panel "
-                                  "is a minimum order requirement 71 does not allow (not solved)."),
+        primary=Source("a PCB house", "named_shop", "the builder's PCB house", "",
+                       notes="this repository's files, fabricated and assembled; its minimum panel (usually 5) is the order"),
+        alternative=Source("another PCB house", "named_shop", "another PCB house", "", notes="the same files"),
+        exception="The project's own board: no distributor sells it; any PCB house builds it from the files."),
     Record(
         "p2_edge", "Electronics", "Parallax P2 Edge module P2-EC (plain; NOT the P2-EC32MB)", "maker_pn", "Parallax P2-EC",
         maker="Parallax", maker_pn="P2-EC", used_by=("P2_CARD", "P2_TOP_ABOVE_PCB"),
-        sources=(digikey("149-P2-EC-ND", "https://www.digikey.com/en/products/detail/parallax-inc/P2-EC/13557324",
-                         last_read="2026-11-18", price_seen="$79.16", stock_seen="1, 3-week lead"),
-                 Source("Parallax shop", "maker_shop", "Parallax", "P2-EC", "https://www.parallax.com/products/p2-edge-module",
-                        price_seen="$79.00", notes="first search; not confirmed today"),
-                 mouser("619-P2-EC", notes="snapshot")),
+        primary=digikey("149-P2-EC-ND", "https://www.digikey.com/en/products/detail/parallax-inc/P2-EC/13557324",
+                        "$79.16 each", "1"),
+        alternative=amazon_search("Parallax P2-EC P2 Edge module"),
+        not_sold_by=NOT_AT_MCMASTER,
         not_this=("P2-EC32MB (its PSRAM takes P40-P57 and cannot carry the P53/P55 control port)",),
         verified="distributor page",
         note="One maker: if Parallax stops, the P2 has no second maker and the firmware cannot move."),
     Record(
         "driver_tb6600", "Electronics", "TB6600 stepper driver module, DFRobot DRI0043", "maker_pn",
         "DFRobot DRI0043 (TB67S109AFTG; 96 x 71 x 37 over terminals)", maker="DFRobot", maker_pn="DRI0043",
-        used_by=("DRIVER_L", "DRIVER_W", "DRIVER_H", "DRIVER_RUN_A", "DRIVER_PEAK_A", "TB6600_BOX", "TB6600_TERMINAL_X"),
-        sources=(digikey("DRI0043-ND", "https://www.digikey.com/en/products/result?keywords=DRI0043", last_read="2026-11-18",
-                         price_seen="$20.00", stock_seen="66"),
-                 Source("DFRobot shop", "maker_shop", "DFRobot", "DRI0043", "https://www.dfrobot.com/product-1601.html",
-                        "2026-11-18", "$20.00"),
-                 amazon("B0BVVM2QHG", "generic TB6600")),
+        drawing="https://www.dfrobot.com/product-1547.html",
+        used_by=("DRIVER_L", "DRIVER_W", "DRIVER_H", "DRIVER_RUN_A", "DRIVER_PEAK_A", "TB6600_BOX", "TB6600_TERMINAL_X",
+                 "TB6600_ORDERS"),
+        primary=digikey("DRI0043-ND", "https://www.digikey.com/en/products/result?keywords=DRI0043", "$20.00 each", "6"),
+        alternative=amazon_search("DFRobot DRI0043 TB6600 stepper driver"),
+        not_sold_by="McMaster-Carr: its 6627T911 is 66 x 94 x 20 with another terminal layout (2026-11-29)",
         checks=(Check("length, fins the long way (the bay's end posts stand 0.5 off each end)", "DRIVER_L", (None, 97.0),
                       "on arrival", "calipers",
                       "longer: pare the two end posts of the bay until it drops in"),
@@ -573,43 +598,25 @@ RECORDS: tuple[Record, ...] = (
                 Check("all terminals on one long face; a 0.5 A row on the case table", "", frozenset({"one face"}),
                       "on arrival", "look",
                       "terminals on two faces: the bay has one terminal lane; use the DFRobot"),
-                Check("terminals facing you, fins down: the six signal terminals (ENA, DIR, PUL) are the left block, the "
-                      "motor's four and the supply's two to their right", "", frozenset({"signal on the left"}),
-                      "on arrival, before wiring", "read the case's legend",
-                      "signal block on the right: the bay's saddles and cut lengths are laid for the other order (an "
-                      "open item in the README); cross the signal and supply runs in front of the driver, keep the "
-                      "motor's four in the middle, and say so on the wiring table")),
+                Check("terminals facing you, fins down: which end of the row the six signal terminals (ENA, DIR, PUL) "
+                      "are at, the motor's four and the supply's two beside them", "",
+                      frozenset({"signal west", "signal east"}), "on arrival, before wiring",
+                      "read the case's legend: signal on the left is the model's 'signal west', on the right 'signal "
+                      "east'; tie each run to the driver on that order's saddles (README, 'Laying it')",
+                      "the signal block between the other two: the bay's saddles are laid for neither order; use the "
+                      "DFRobot")),
         verified="distributor page", note="Never set above the 1.0 A row."),
-    Record(
-        "navkey", "Electronics", "DuPPa I2C NavKey, hardware v1.2, with the 30 cm free-wire lead", "maker_pn",
-        "DuPPa I2C NavKey v1.2 (datasheet v1.4)", maker="DuPPa", maker_pn="I2C NavKey v1.2",
-        used_by=("NAVKEY_PCB", "NAV_HOLES", "NAV_BOARD", "NAVKEY_DIAL", "NAVKEY_CUT_D"),
-        sources=(Source("DuPPa shop", "maker_shop", "DuPPa", "I2C NavKey", "https://www.duppa.net/shop/i2c-navkey/", "2026-11-18",
-                        "14.00 EUR"),),
-        sourcing="single_source",
-        single_source_reason="One small maker (its Tindie page is the same seller); the firmware reads its registers and the "
-                             "front-right tray is built round its 34 mm wheel and 34 x 34 holes.",
-        single_source_replacement="Adafruit 6310 (ANO wheel on a seesaw board, Adafruit and Digi-Key / Mouser): NAV_BOARD = "
-                                  "'ano6310' selects its hole pattern (30.48 x 35.56, to be read off Adafruit's fab "
-                                  "print), a STEMMA QT 4-way lead "
-                                  "replaces the PH 5-way, and a seesaw driver must be written in firmware.",
-        checks=(Check("hardware v1.2 has a JST PH 5-way (v1.1 JST XH, other pin order)", "", frozenset({"v1.2"}),
-                      "before ordering", "the listing",
-                      "buy the part by another listing"),
-                Check("board thickness (its four M2 x 6 reach their nuts through it)", "NAVKEY_PCB[2]", (1.44, 1.76),
-                      "on arrival", "calipers",
-                      "thicker: M2 x 8 in place of the four M2 x 6")),
-        verified="datasheet"),
 
     # --- Power ---------------------------------------------------------------------------
     Record(
         "brick_24v", "Power", "Mean Well GST60A24-P1J, 24 V 60 W brick, LPS, 5.5 x 2.1 barrel plug", "maker_pn",
         "Mean Well GST60A24-P1J", maker="Mean Well", maker_pn="GST60A24-P1J",
+        equivalents=(Equivalent("McMaster-Carr 3824N129", "24 V 2.71 A, IEC C14, 5.5 x 2.1 centre positive, LPS; its lead "
+                                "and plug body are not published: hold them to the checks"),),
         used_by=("BRICK_LEAD", "PLUG_24V_L", "PLUG_24V_D", "PLUG_24V_MOST"),
-        sources=(master("GST60A24-P1J", "https://www.masterelectronics.com/en/mean-well/gst60a24p1j-48236335.html",
-                        last_read="2026-11-18", price_seen="$19.40", stock_seen="1,009"),
-                 bravo("GST60A24-P1J", "https://www.bravoelectro.com/gst60a24-p1j.html", last_read="2026-11-18",
-                       price_seen="$19.40", notes="cart shown, no stock figure")),
+        primary=digikey("1866-2152-ND", "https://www.digikey.com/en/products/detail/mean-well-usa-inc/GST60A24-P1J/7703715",
+                        "$19.40 each", "0; 40 due 18-Dec-2026, 20 through the Marketplace"),
+        alternative=mcmaster("3824N129", "$32.46 each", part="McMaster-Carr 3824N129"),
         checks=(Check("lead diameter (its mouth saddle's tie grips 4.5 to 6.0)", "BRICK_LEAD[0]", (4.5, 6.0),
                       "on arrival", "calipers",
                       "thinner: a turn of tape under the tie; fatter: use a 3.6 mm tie"),
@@ -620,22 +627,23 @@ RECORDS: tuple[Record, ...] = (
                       "fatter: it does not enter the jack's pocket; use the listed brick"),
                 Check("24 V, centre positive, LPS / Class 2", "", frozenset({"24 V centre positive"}), "before ordering", "the label",
                       "buy the part by another listing")),
-        verified="datasheet"),
+        not_this=("GST60A24-P1JR (right-angled plug)",), verified="datasheet"),
     Record(
         "mains_cord", "Power", "IEC C13 to NEMA 5-15P mains cord, 18 AWG, UL", "standard",
         "IEC 60320 C13 / NEMA 5-15P cord set, 18 AWG", maker="Qualtek", maker_pn="312007-01",
-        sources=(digikey("", query="Qualtek 312007-01", last_read="search result", notes="Qualtek 2 m SJT; stock not read"),
-                 bravo("C13 cord", notes="offered with the brick; part number not read")),
-        verified="search result", note="The brick has a C14 inlet and comes without a cord."),
+        primary=digikey("Q102-ND", "", "$7.14 each", "4,532", notes="Qualtek 312007-01, 2 m"),
+        alternative=mcmaster("71535K54", "$11.26 each", notes="18 AWG SJT, about 6 ft"),
+        verified="distributor page", note="The brick has a C14 inlet and comes without a cord."),
     Record(
         "dc_jack", "Power", "Panel DC jack Same Sky PJ-005A, 2.0 mm pin, 5/16-32 bushing, with nut and washer", "maker_pn",
         "Same Sky PJ-005A (rev 1.09 drawing)", maker="Same Sky", maker_pn="PJ-005A",
-        equivalents=(Equivalent("Switchcraft 722A", "second maker; Digi-Key SC1049-ND, 0 in stock, due 08-Dec-2026"),),
+        equivalents=(Equivalent("Switchcraft 722A", "second maker; Digi-Key SC1049-ND"),),
         used_by=("DC_JACK_BUSH", "DC_JACK_FLANGE", "DC_JACK_BEHIND", "DC_JACK_NUT", "DC_JACK_WASHER", "DC_JACK_BODY_D",
                  "DC_JACK_Z"),
-        sources=(digikey("CP-5-ND", "https://www.digikey.com/en/products/detail/same-sky-formerly-cui-devices/PJ-005A/165838",
-                         last_read="2026-11-18", price_seen="$3.13", stock_seen="16,642"),
-                 master("PJ-005A", "https://www.masterelectronics.com/en/same-sky%C2%AE/pj005a-52141852.html", notes="sold in 10s")),
+        primary=digikey("CP-5-ND", "https://www.digikey.com/en/products/detail/same-sky-formerly-cui-devices/PJ-005A/165838",
+                        "$3.13 each", "16,048", notes="the proposer's read"),
+        alternative=amazon_search("Same Sky CUI PJ-005A panel mount DC jack"),
+        not_sold_by=NOT_AT_MCMASTER,
         checks=(Check("behind the flange to the lug tips (the rear-right bay's clearance)", "DC_JACK_BEHIND[2]", (15.0, 16.0),
                       "on arrival", "calipers",
                       "longer lugs: bend each tip down 2 mm before soldering"),),
@@ -645,9 +653,11 @@ RECORDS: tuple[Record, ...] = (
         "Schneider Electric XB5AS8445", maker="Schneider Electric", maker_pn="XB5AS8445",
         used_by=("ESTOP_BEHIND", "ESTOP_HEAD", "ESTOP_CUT_D", "ESTOP_KEY_W", "ESTOP_KEY_FLAT", "XB5_BEHIND",
                  "XB5_BEHIND_MAX", "XB5_BODY", "XB5_PANEL"),
-        sources=(digikey("4008-XB5AS8445-ND", "https://www.digikey.com/en/products/detail/schneider-electric/XB5AS8445/16614258",
-                         price_seen="$121.28", stock_seen="27", notes="earlier read"),
-                 newark("66AH7634", last_read="search result"), mouser("996-XB5AS8445", last_read="search result")),
+        primary=digikey("4008-XB5AS8445-ND", "https://www.digikey.com/en/products/detail/schneider-electric/XB5AS8445/16614258",
+                        "$121.28 each", "25", notes="the proposer's read"),
+        alternative=amazon_search("Schneider XB5AS8445"),
+        not_sold_by="McMaster-Carr: no Schneider; its IDEC HW1B-V4F11-R (7480T122) does not publish the body behind the "
+                    "panel or the anti-rotation key the console is cut for (2026-11-29)",
         checks=(Check("depth behind the panel's rear face, contact blocks on", "XB5_BEHIND", (None, 55.0), "on arrival",
                       "calipers",
                       "deeper (a second contact row is 66.6): it does not fit the bay; use one row of blocks"),),
@@ -656,37 +666,40 @@ RECORDS: tuple[Record, ...] = (
         "estop_legend", "Power", "Schneider ZBY9101 yellow 60 mm legend", "maker_pn", "Schneider Electric ZBY9101",
         maker="Schneider Electric", maker_pn="ZBY9101",
         used_by=("ESTOP_LEGEND_D", "ESTOP_LEGEND_T", "ESTOP_LEGEND_T_RANGE", "ESTOP_LEGEND_BORE", "ESTOP_LEGEND_BORE_RANGE"),
-        sources=(digikey("4008-ZBY9101-ND", stock_seen="2", notes="earlier read"),
-                 Source("Galco", "authorised_distributor", "Galco", "ZBY9101", "", "search result"),
-                 amazon("B0018L8IYU")),
+        primary=digikey("4008-ZBY9101-ND", "", "$3.00 each", "2", notes="listed as a blank yellow legend"),
+        alternative=amazon_search("Schneider ZBY9101 yellow 60mm emergency stop legend"),
+        not_sold_by="McMaster-Carr: no Schneider; its 7480T211 has a keyway tab the console has no notch for (2026-11-29)",
         checks=(Check("thickness (the E-stop clamps it with the 3 mm wall, 6 in all at the most)", "ESTOP_LEGEND_T", (0.5, 3.0),
                       "on arrival", "calipers",
                       "thicker: the E-stop's nut has no thread left; leave the legend off and print the disc in yellow at 1 mm"),
                 Check("bore (it hangs on the E-stop's thread under the collar)", "ESTOP_LEGEND_BORE", (22.0, 26.0), "on arrival",
                       "calipers",
                       "smaller: ream it to 22.5; larger: it still hangs under the collar, centre it by eye")),
-        verified="distributor page", note="Fallback: print the disc in yellow."),
+        verified="distributor page", note="Without one: print the disc in yellow."),
     Record(
         "reset_button", "Power", "Schneider XB5AA61 blue push button, 1 NO (RESET)", "maker_pn", "Schneider Electric XB5AA61",
-        maker="Schneider Electric", maker_pn="XB5AA61", used_by=("RESET_BEHIND", "RESET_CUT_D", "RESET_HEAD_H", "XB5_BEZEL_D", "XB5_BEHIND", "XB5_BEHIND_MAX"),
-        sources=(digikey("4008-XB5AA61-ND", "https://www.digikey.com/en/products/detail/schneider-electric/XB5AA61/16612475",
-                         stock_seen="10", notes="earlier read"),
-                 mouser("996-XB5AA61", last_read="search result", stock_seen="9"), amazon("B0028YBMYE")),
+        maker="Schneider Electric", maker_pn="XB5AA61",
+        used_by=("RESET_BEHIND", "RESET_CUT_D", "RESET_HEAD_H", "XB5_BEZEL_D", "XB5_BEHIND", "XB5_BEHIND_MAX"),
+        primary=digikey("4008-XB5AA61-ND", "https://www.digikey.com/en/products/detail/schneider-electric/XB5AA61/16612475",
+                        "$28.30 each", "4"),
+        alternative=amazon_search("Schneider XB5AA61"),
+        not_sold_by="McMaster-Carr: its 22 mm push buttons were not searched for an XB5AA61 (2026-11-29)",
         checks=(Check("depth behind the panel's rear face, contact block on", "XB5_BEHIND", (None, 55.0), "on arrival",
                       "calipers",
                       "deeper: it does not fit the bay; use one contact block"),
                 Check("bezel diameter on the panel (Schneider's sheet: 28.5)", "XB5_BEZEL_D", (27.5, None), "on arrival",
                       "calipers",
-                      "smaller: the hole's flat roof corners show; print a trim ring like the NavKey's")),
+                      "smaller: the hole's flat roof corners show; print a trim ring")),
         verified="datasheet"),
     Record(
         "rocker", "Power", "E-Switch RA1113112R rocker switch (power)", "maker_pn", "E-Switch RA1113112R",
         maker="E-Switch", maker_pn="RA1113112R",
         equivalents=(Equivalent("Wurth 471001264143", "same cut-out"),), used_by=("ROCKER_CUT", "ROCKER_BODY", "ROCKER_BEZEL"),
-        sources=(digikey("EG5619-ND", "https://www.digikey.com/en/products/detail/e-switch/RA1113112R/3778055",
-                         stock_seen="8,252", notes="proposer's read"),
-                 mouser("", "RA1113112R", last_read="search result"),
-                 newark("", last_read="search result")),
+        primary=digikey("EG5619-ND", "https://www.digikey.com/en/products/detail/e-switch/RA1113112R/3778055",
+                        "$0.64 each", "8,136", notes="the proposer's read"),
+        alternative=amazon_search("E-Switch RA1113112R rocker switch"),
+        not_sold_by="McMaster-Carr: its 7395K28 takes a 19.05 x 12.7 cut-out and is loose in the console's 19.4 x 13.1 "
+                    "(2026-11-29)",
         checks=(Check("snap-in cut-out width", "ROCKER_CUT[0]", (19.2, 19.6), "before ordering", "the maker's drawing",
                       "buy the part by another listing"),
                 Check("snap-in cut-out height, the maker's 13.0 or more", "ROCKER_CUT[1]", (13.0, None), "before ordering",
@@ -696,16 +709,19 @@ RECORDS: tuple[Record, ...] = (
     Record(
         "relay_k1", "Power", "Finder 38.52.7.024.0050 relay (K1)", "maker_pn", "Finder 38.52.7.024.0050", maker="Finder",
         maker_pn="38.52.7.024.0050", used_by=("K1_SIZE",),
-        sources=(digikey("2066-38.52.7.024.0050-ND", "https://www.digikey.com/en/products/detail/finder-relays-inc/38-52-7-024-0050/10055815",
-                         stock_seen="802", notes="earlier read"),
-                 newark("08X7079", notes="page not read; Farnell stock in snippets")),
+        primary=digikey("2066-38.52.7.024.0050-ND",
+                        "https://www.digikey.com/en/products/detail/finder-relays-inc/38-52-7-024-0050/10055815",
+                        "$24.69 each", "789", notes="the proposer's read"),
+        alternative=amazon_search("Finder 38.52.7.024.0050 relay"),
+        not_sold_by="McMaster-Carr: not checked for the Finder (2026-11-29)",
         verified="distributor page"),
     Record(
         "din_rail", "Power", "TS35 x 7.5 slotted DIN rail, 45 mm", "standard", "IEC / EN 60715 TH 35-7.5, slotted, 1 mm steel",
-        qty_buy="cut 45 mm from a 1 m length", used_by=("DIN_RAIL", "DIN_RAIL_SCREW_X", "DIN_RAIL_SLOT"),
-        sources=(Source("AutomationDirect", "named_shop", "AutomationDirect", "DN-R35S-150-4",
-                        "https://www.automationdirect.com/pn/DN-R35S-150-4", price_seen="$8.00 for 4 x 1 m", notes="proposer's read"),
-                 amazon("B019Q7153S", "not opened")),
+        qty_buy="cut 45 mm from a 250 mm length", used_by=("DIN_RAIL", "DIN_RAIL_SCREW_X", "DIN_RAIL_SLOT"),
+        primary=digikey("277-1207639-ND", "", "$4.79 each", "2,190", unit="250 mm length",
+                        notes="Phoenix Contact 1207639 NS 35/7,5 PERF"),
+        alternative=mcmaster("8961K84", "$4.47 each", unit="2 in length",
+                             notes="round 6.3 holes on 25 centres; trim the 50.8 piece to 45 about its holes"),
         checks=(Check("slots 6.3 x 18 on a 25 mm pitch, else drill two holes 25 apart", "DIN_RAIL_SLOT[2]", frozenset({25.0}),
                       "on arrival", "calipers",
                       "another pitch: drill two 3.4 mm holes 25 apart in the rail's web"),),
@@ -713,22 +729,24 @@ RECORDS: tuple[Record, ...] = (
     Record(
         "fuse_terminal", "Power", "Fuse terminal 5 x 20 for DIN rail, Phoenix UT 4-HESI (5X20), not LED", "maker_pn",
         "Phoenix Contact 3046032", maker="Phoenix Contact", maker_pn="3046032", used_by=("F1_SIZE",),
-        sources=(master("3046032", "https://www.masterelectronics.com/en/phoenix-contact/3046032-12158201.html",
-                        last_read="2026-11-18", price_seen="$6.14", stock_seen="25"),
-                 digikey("277-2034-ND", "https://www.digikey.com/en/products/detail/phoenix-contact/3046032/2051197",
-                         last_read="2026-11-18", stock_seen="0, 50 due 19-Nov-2026")),
+        primary=digikey("277-2034-ND", "https://www.digikey.com/en/products/detail/phoenix-contact/3046032/2051197",
+                        "$5.83 at 1", "12,773", notes="packaging 'Box', box quantity not stated"),
+        alternative=amazon_search("Phoenix Contact 3046032 UT 4-HESI 5x20 fuse terminal"),
+        not_sold_by="McMaster-Carr: its 7641K55 is 8 mm wide against the 6.2 the DIN rail's layout has room for (2026-11-29)",
         not_this=("UT 4-HESI LED variants",), verified="distributor page"),
     Record(
         "fuse_f1", "Power", "Fuse 5 x 20 mm T3.15A 250 V (F1)", "standard", "IEC 60127-2/3 time-lag T3.15A",
         maker="Littelfuse", maker_pn="02183.15MXP",
-        sources=(digikey("F1754-ND", notes="earlier read"), amazon("B07X2K4NTQ", "BOJACK")),
+        primary=digikey("F1754-ND", "", "$1.56 each", "12,793", notes="the proposer's read"),
+        alternative=mcmaster("6978K757", "$11.60 per pack of 5", 5, "pack of 5"),
         checks=(Check("end cap reads T, not F", "", frozenset({"T"}), "on arrival, before wiring", "read the cap",
                       "a fast (F) fuse blows on the driver's inrush: get the T"),),
         verified="distributor page"),
     Record(
         "fuse_f2", "Power", "Fuse 5 x 20 mm T2A 250 V (F2)", "standard", "IEC 60127-2/3 time-lag T2A",
         maker="Littelfuse", maker_pn="0218002.MXP",
-        sources=(digikey("F1746-ND", notes="earlier read"), amazon("B07X3GFV8K", "BOJACK")),
+        primary=digikey("F1746-ND", "", "$1.56 each", "13,782", notes="the proposer's read"),
+        alternative=mcmaster("6978K749", "$11.60 per pack of 5", 5, "pack of 5"),
         checks=(Check("end cap reads T, not F", "", frozenset({"T"}), "on arrival, before wiring", "read the cap",
                       "a fast (F) fuse blows on the DC-DCs' inrush: get the T"),),
         verified="distributor page"),
@@ -736,8 +754,10 @@ RECORDS: tuple[Record, ...] = (
         "r_inrush", "Power", "Resistor 2.2 ohm 3 W wirewound, non-flammable (inrush)", "maker_pn", "Vishay AC03000002208JAC00",
         maker="Vishay", maker_pn="AC03000002208JAC00",
         equivalents=(Equivalent("Vishay Dale RS02B2R200FE12", "another wirewound body"),), used_by=("R_INRUSH",),
-        sources=(digikey("749-AC03000002208JAC00CT-ND", stock_seen="1,794", notes="proposer's read"),
-                 newark("24R5503", notes="listed; stock not read")),
+        primary=digikey("749-AC03000002208JAC00CT-ND", "", "$1.02 each", "1,792",
+                        notes="the proposer's read; body 13.0 x 4.8; 23-week maker lead time past the stock"),
+        alternative=amazon_search("Vishay AC03 2.2 ohm 3W wirewound resistor"),
+        not_sold_by=NOT_AT_MCMASTER,
         checks=(Check("body length", "R_INRUSH[0]", (None, 16.0), "on arrival, before wiring", "calipers",
                       "longer: it does not lie between its two saddles; use the listed part"),
                 Check("body diameter", "R_INRUSH[1]", (None, 6.0), "on arrival, before wiring", "calipers",
@@ -746,10 +766,9 @@ RECORDS: tuple[Record, ...] = (
     Record(
         "r_2k2", "Power", "Resistor 2.2 kohm 0.6 W metal film", "maker_pn", "Vishay MRS25000C2201FCT00", maker="Vishay",
         maker_pn="MRS25000C2201FCT00", equivalents=(Equivalent("TE LR1F2K2", "another maker"),),
-        sources=(digikey("BC4060CT-ND", notes="proposer's read"),
-                 mouser("594-MRS25000C2201FCT", "MRS25000C2201FCT00", last_read="2026-11-20", price_seen="$0.25",
-                        stock_seen="24,917", notes="minimum 1"),
-                 amazon("B0CZJS93CG")),
+        primary=digikey("BC4060CT-ND", "", "$0.25 each", "4,085", notes="the proposer's read"),
+        alternative=amazon_search("Vishay MRS25 2.2k 0.6W metal film resistor"),
+        not_sold_by=NOT_AT_MCMASTER,
         verified="distributor page"),
     Record(
         "dcdc_5v", "Power", "DC-DC 24 to 5 V isolated regulated, 3 W SIP8", "maker_pn", "Mean Well SPBW03F-05",
@@ -757,9 +776,10 @@ RECORDS: tuple[Record, ...] = (
         equivalents=(Equivalent("Traco TMR 3-2411", "same SIP8 pin-out"),
                      Equivalent("RECOM RS3-2405S", "only after the bench check")),
         used_by=("DCDC_5V", "DCDC_PIN_ROW", "DCDC_PIN_L", "DCDC_PINS"),
-        sources=(digikey("1866-4802-ND", "https://www.digikey.com/en/products/result?keywords=SPBW03F-05",
-                         last_read="2026-11-18", price_seen="$8.25", stock_seen="2,703"),
-                 bravo("SPBW03F-05", "https://www.bravoelectro.com/spbw03f-05.html", price_seen="$9.73", notes="proposer's read")),
+        primary=digikey("1866-4802-ND", "https://www.digikey.com/en/products/result?keywords=SPBW03F-05",
+                        "$8.25 each", "6,772", notes="the proposer's read"),
+        alternative=amazon_search("Mean Well SPBW03F-05"),
+        not_sold_by=NOT_AT_MCMASTER,
         checks=(Check("body length", "DCDC_5V[0]", (21.3, 22.3), "on arrival", "calipers",
                       "use one of the three listed makers' parts: the carrier's fences are cut for this body"),
                 Check("body thickness", "DCDC_5V[1]", (None, 9.7), "on arrival", "calipers",
@@ -776,8 +796,9 @@ RECORDS: tuple[Record, ...] = (
         maker_pn="SPBW03F-12",
         equivalents=(Equivalent("Traco TMR 3-2412", "same SIP8 pin-out"), Equivalent("RECOM RS3-2412S", "same SIP8 pin-out")),
         used_by=("DCDC_12V", "DCDC_PIN_ROW", "DCDC_PIN_L", "DCDC_PINS"),
-        sources=(digikey("1866-4803-ND", stock_seen="3,959", price_seen="$8.25", notes="proposer's read"),
-                 bravo("SPBW03F-12", "https://www.bravoelectro.com/spbw03f-12.html", price_seen="$9.73")),
+        primary=digikey("1866-4803-ND", "", "$8.25 each", "3,977", notes="the proposer's read"),
+        alternative=amazon_search("Mean Well SPBW03F-12"),
+        not_sold_by=NOT_AT_MCMASTER,
         checks=(Check("body length", "DCDC_12V[0]", (21.3, 22.3), "on arrival", "calipers",
                       "use one of the three listed makers' parts: the carrier's fences are cut for this body"),
                 Check("body thickness", "DCDC_12V[1]", (None, 9.7), "on arrival", "calipers",
@@ -789,23 +810,26 @@ RECORDS: tuple[Record, ...] = (
         verified="datasheet"),
     Record(
         "wago_221_413", "Power", "WAGO 221-413 lever connector", "maker_pn", "WAGO 221-413", maker="WAGO", maker_pn="221-413",
+        equivalents=(Equivalent("McMaster-Carr 8904T12", "three 24-12 AWG, orange lever, made in Germany, maker not named; "
+                                "18.8 x 8.4 x 18.6 on its drawing (the proposer's read): hold it to the checks"),),
         used_by=("WAGO_221", "WAGO_221_MOST", "WAGO_LEVER", "WAGO_LEVER_MOST"),
         checks=(Check("width across the three entries (WAGO's sheets give 18.7 and 18.8)", "WAGO_221[0]", (18.7, 18.8),
                       "on arrival", "calipers",
                       "a copy of another size does not stand in the holder: use genuine WAGO 221-413"),
                 Check("an open lever stands this far out of its face", "WAGO_LEVER", (None, 13.5), "on arrival", "calipers",
                       "further: lift the holder out on its two screws to open that lever")),
-        sources=(digikey("2946-221-413-ND", stock_seen="430,038", notes="proposer's read"),
-                 Source("Del City", "named_shop", "Del City", "907061", "", "search result"), amazon("B0719LG1TF")),
-        not_this=("221-413 copies (sizes differ)",), verified="datasheet", note="Genuine WAGO."),
+        primary=digikey("2946-221-413-ND", "", "$0.76 each", "414,898", notes="the proposer's read"),
+        alternative=mcmaster("8904T12", "$7.26 per pack of 10", 10, "pack of 10", part="McMaster-Carr 8904T12"),
+        not_this=("221-413 copies of another size",), verified="datasheet"),
 
     # --- Host link -----------------------------------------------------------------------
     Record(
         "ctrl_adapter", "Host link", "Adafruit 5335 CP2102N Friend, USB-C (CTRL)", "maker_pn", "Adafruit product 5335",
         maker="Adafruit", maker_pn="5335",
         used_by=("CTRL_ADAPTER", "CTRL_HOLES", "USB_C_AXIS_ABOVE_PCB", "USB_C_SOCKET", "USB_C_MOUTH", "USB_C_OPEN", "HOST_AXIS_BAND"),
-        sources=(adafruit("5335", price_seen="$5.95", notes="deciding agent's read"),
-                 digikey("1528-5335-ND", stock_seen="1,466", notes="deciding agent's read")),
+        primary=digikey("1528-5335-ND", "", "$5.95 each", "1,436", notes="the proposer's read"),
+        alternative=amazon_search("Adafruit 5335 CP2102N Friend USB-C"),
+        not_sold_by=NOT_AT_MCMASTER,
         checks=(Check("board thickness (the board lies component face down on two rails, so this only moves its bare "
                       "face)", "CTRL_ADAPTER[2]", (1.44, 1.76), "on arrival", "calipers",
                       "it will not slide into its grooves: pare the grooves' upper lips"),
@@ -824,11 +848,10 @@ RECORDS: tuple[Record, ...] = (
         maker="Parallax", maker_pn="32201",
         used_by=("PROP_PLUG", "PROP_PLUG_PCB_T", "PROP_PLUG_OVER_ALL", "MICROB_AXIS_ABOVE_PCB", "MICROB_SOCKET", "MICROB_MOUTH",
                  "PROP_HEADER", "USB_MICROB_OPEN", "HOST_AXIS_BAND"),
-        sources=(digikey("32201-ND", "https://www.digikey.com/en/products/detail/parallax-inc/32201/1774508",
-                         last_read="2026-11-18", price_seen="$21.58", stock_seen="41"),
-                 Source("Parallax shop", "maker_shop", "Parallax", "32201", "https://www.parallax.com/", price_seen="$18.95",
-                        notes="first search"),
-                 mouser("619-32201")),
+        primary=digikey("32201-ND", "https://www.digikey.com/en/products/detail/parallax-inc/32201/1774508",
+                        "$21.58 each", "41", notes="the proposer's read; the page does not state Rev E or Micro-B"),
+        alternative=amazon_search("Parallax Prop Plug 32201"),
+        not_sold_by=NOT_AT_MCMASTER,
         checks=(Check("board thickness", "PROP_PLUG_PCB_T[0]", (0.8, 1.6), "on arrival", "calipers",
                       "thicker: pare the grooves' upper lips until the board slides in"),
                 Check("height over all, board and connectors", "PROP_PLUG_OVER_ALL[0]", (3.5, 5.0), "on arrival", "calipers",
@@ -848,386 +871,369 @@ RECORDS: tuple[Record, ...] = (
     Record(
         "jumper_ribbon", "Host link", "Male/male jumper ribbon, 2.54 mm, 28 AWG, 300 mm (W12d: 4 ways)", "maker_pn", "Adafruit 1955",
         maker="Adafruit", maker_pn="1955",
-        sources=(adafruit("1955", price_seen="$3.95", notes="deciding agent's read"),
-                 digikey("", query="Adafruit 1955", notes="named by Adafruit; order number not confirmed")),
+        primary=digikey("1528-1965-ND", "", "$3.95 each", "1,369", notes="the proposer's read"),
+        alternative=amazon_search("Adafruit 1955 male male jumper wires 300mm"),
+        not_sold_by="McMaster-Carr: not checked (2026-11-29)",
         verified="distributor page", note="Any 2.54 mm M/M jumper ribbon 200 mm or longer will do."),
     Record(
         "usb_c_cable", "Host link", "USB A to USB-C data cable (CTRL)", "standard", "USB 2.0 A to C data cable",
         maker="Adafruit", maker_pn="4474",
-        sources=(adafruit("4474", last_read="search result", price_seen="$4.95"), amazon("", "generic USB-C data cable")),
+        primary=digikey("1528-4474-ND", "", "$4.95 each", "846", notes="Adafruit 4474, 3 ft; the proposer's read"),
+        alternative=mcmaster("4974T45", "$12.22 each", notes="Eaton U038-003, 3 ft, double shielded"),
         checks=(Check("plug body width", "USB_C_OPEN[0]", (None, 15.0), "before ordering", "the listing or calipers",
                       "buy the part by another listing"),
                 Check("plug body thickness", "USB_C_OPEN[1]", (None, 9.0), "before ordering", "the listing or calipers",
                       "buy the part by another listing")),
-        verified="search result"),
+        verified="distributor page"),
     Record(
         "usb_microb_cable", "Host link", "USB A to Micro-B data cable, not charge-only (PROG)", "standard",
-        "USB 2.0 A to Micro-B data cable", maker="Adafruit", maker_pn="592",
-        sources=(adafruit("592", last_read="search result", price_seen="$2.95", stock_seen="shown both ways"),
-                 amazon("", "generic Micro-B data cable")),
+        "USB 2.0 A to Micro-B data cable", maker="Lynn", maker_pn="USB-AMB-MM-03",
+        primary=mcmaster("4974T171", "$2.54 each", stock="in stock", notes="Lynn USB-AMB-MM-03, 3 ft, data"),
+        alternative=digikey("1528-592-ND", "", "$2.95 each", "not stocked; maker lead time 4 weeks", notes="Adafruit 592"),
         checks=(Check("plug body width", "USB_MICROB_PLUG[0]", (None, 10.6), "before ordering", "the listing or calipers",
                       "buy the part by another listing"),
                 Check("plug body thickness", "USB_MICROB_PLUG[1]", (None, 8.5), "before ordering", "the listing or calipers",
                       "buy the part by another listing")),
-        not_this=("charge-only Micro-B cable",), verified="search result"),
+        not_this=("charge-only Micro-B cable",), verified="distributor page"),
 
     # --- Wiring --------------------------------------------------------------------------
     Record(
         "shielded_6x28", "Wiring", "Shielded cable 6 x 28 AWG foil + drain, 3.25 mm (the force cable)", "maker_pn",
-        "Alpha Wire 78106 (EcoCable Mini)", maker="Alpha Wire", maker_pn="78106 SL199", qty_buy="by the foot (10 ft)",
+        "Alpha Wire 78106 (EcoCable Mini)", maker="Alpha Wire", maker_pn="78106 SL199", qty_buy="10 ft, by the foot",
         used_by=("SIGNAL_CABLE_D", "SIGNAL_CABLE_BEND"),
-        sources=(digikey("78106 SL199", "https://www.digikey.com/en/products/detail/alpha-wire/78106-SL199/4989270",
-                         last_read="2026-11-18", stock_seen="4,842 ft"),
-                 Source("OnlineComponents", "authorised_distributor", "Master Electronics", "78106-SL199",
-                        "https://www.onlinecomponents.com/en/productdetail/alpha-wire/78106sl199-48253956.html", "2026-11-18",
-                        stock_seen="190 ft", notes="minimum 5 ft; marked discontinued there")),
+        primary=digikey("216-78106SL199-DS-ND", "https://www.digikey.com/en/products/detail/alpha-wire/78106-SL199/4989270",
+                        "$7.56/ft at 1, $6.431/ft at 10", "4,842 ft", unit="foot"),
+        alternative=amazon_search("Alpha Wire 78106 SL199 shielded cable"),
+        not_sold_by="McMaster-Carr: its 3890N25 (5 x 28 AWG) has a braid and no drain wire (2026-11-29)",
         checks=(Check("outside diameter", "SIGNAL_CABLE_D", (None, 3.5), "before ordering",
                       "a substitute: 5 or more cores 28-26 AWG, overall shield with drain",
                       "buy the part by another listing"),),
         verified="datasheet"),
     Record(
-        "wire_26awg", "Wiring", "Hook-up wire UL1007 26 AWG 7/34 stranded, six colours", "standard", "UL style 1007 26 AWG",
-        maker="Remington Industries", maker_pn="26UL1007STRKIT", used_by=("HOOKUP_D",),
-        sources=(Source("Remington Industries", "maker_shop", "Remington Industries", "26UL1007STRKIT",
-                        "https://www.remingtonindustries.com/hook-up-wire/electronics/ul1007-300-volt/", "search result",
-                        notes="the wire maker's own shop (its UL1007 range seen 2026-11-20; the kit's page not opened)"),
-                 digikey("A3049B-100-ND", notes="Alpha Wire 3049 spools")),
+        "wire_26awg", "Wiring", "Hook-up wire UL1007 26 AWG 7/34 stranded, six colours or more", "standard",
+        "UL style 1007 26 AWG", used_by=("HOOKUP_D",), qty_buy="1 rack (8 x 25 ft, 7.6 m of a colour at the most)",
+        primary=mcmaster("6616N41", "$36.53 each", unit="rack of eight 25 ft spools",
+                         notes="Consolidated 815, UL AWM 1007/1569, 1.27 OD"),
+        alternative=digikey("A3049B-100-ND", "", "$73.19 per 100 ft", "324", unit="100 ft spool",
+                            notes="Alpha Wire 3049 BK005; one spool per colour"),
         checks=(Check("insulation diameter", "HOOKUP_D[0.14]", (None, 1.30), "before ordering", "the datasheet",
                       "buy the part by another listing"),),
-        not_this=("silicone wire",), verified="datasheet"),
+        not_this=("silicone wire",), verified="distributor page"),
     Record(
         "wire_22awg", "Wiring", "Hook-up wire UL1007 22 AWG stranded, red and black", "standard", "UL style 1007 22 AWG",
-        maker="Remington Industries", maker_pn="22UL1007STRKIT", used_by=("HOOKUP_D",),
-        sources=(Source("Remington Industries", "maker_shop", "Remington Industries", "22UL1007STRKIT",
-                        "https://www.remingtonindustries.com/hook-up-wire/electronics/ul1007-300-volt/", "search result",
-                        notes="the wire maker's own shop (its UL1007 range seen 2026-11-20; the kit's page not opened)"),
-                 digikey("", query="Alpha Wire 3051", notes="Alpha Wire 3051 spools")),
-        verified="datasheet"),
+        used_by=("HOOKUP_D",), qty_buy="1 rack (5 x 25 ft)",
+        primary=mcmaster("9948T25", "$35.10 each", unit="rack of five 25 ft spools", notes="Consolidated 818, 1.52 OD"),
+        alternative=digikey("A2016R-100-ND", "https://www.digikey.com/en/products/detail/alpha-wire/3051-RD005/204372",
+                            "$89.20 per 100 ft", "1,640", unit="100 ft spool", notes="Alpha Wire 3051 RD005; black is 3051 BK005"),
+        verified="distributor page"),
     Record(
         "wire_18awg", "Wiring", "Hook-up wire UL1007 18 AWG stranded, red, black, green", "standard", "UL style 1007 18 AWG",
-        maker="Remington Industries", maker_pn="18UL1007STRKIT", used_by=("HOOKUP_D",),
-        sources=(Source("Remington Industries", "maker_shop", "Remington Industries", "18UL1007STRKIT",
-                        "https://www.remingtonindustries.com/hook-up-wire/electronics/ul1007-300-volt/", "search result",
-                        notes="the wire maker's own shop (its UL1007 range seen 2026-11-20; the kit's page not opened)"),
-                 digikey("", query="Alpha Wire 3055", notes="Alpha Wire 3055 spools"), amazon("", "SCHDRA 18 AWG kit")),
-        verified="datasheet", note="Green-yellow is not required."),
+        used_by=("HOOKUP_D",), qty_buy="1 rack (5 x 25 ft)",
+        primary=mcmaster("9948T27", "$45.39 each", unit="rack of five 25 ft spools", notes="Consolidated 822, 2.03 OD"),
+        alternative=digikey("A2064B-100-ND", "https://www.digikey.com/en/products/detail/alpha-wire/3055-BK005/204410",
+                            "$116.74 per 100 ft", "275", unit="100 ft spool", notes="Alpha Wire 3055 BK005"),
+        verified="distributor page", note="Green-yellow is not required."),
     Record(
         "microfit_4", "Wiring", "Molex Micro-Fit 3.0 receptacle housing, 2 x 2, 43025-0400", "maker_pn", "Molex 43025-0400",
         maker="Molex", maker_pn="43025-0400",
-        sources=(digikey("WM1784-ND", notes="earlier read"), mouser("", "43025-0400", notes="snapshot stock")),
-        verified="distributor page", note="Edge field connectors."),
+        primary=digikey("WM1784-ND", "", "$0.42 each", "206,168"),
+        alternative=amazon_search("Molex Micro-Fit 3.0 43025-0400 receptacle housing"),
+        not_sold_by=NOT_AT_MCMASTER, verified="distributor page", note="Edge field connectors."),
     Record(
         "microfit_6", "Wiring", "Molex Micro-Fit 3.0 receptacle housing, 2 x 3, 43025-0600", "maker_pn", "Molex 43025-0600",
         maker="Molex", maker_pn="43025-0600",
-        sources=(digikey("WM1785-ND", notes="earlier read"), mouser("", "43025-0600", notes="snapshot stock")),
-        verified="distributor page", note="Edge field connectors, the J4 lead among them."),
+        primary=digikey("WM1785-ND", "", "$0.51 each", "146,671"),
+        alternative=amazon_search("Molex 43025-0600 Micro-Fit 3.0 housing"),
+        not_sold_by=NOT_AT_MCMASTER, verified="distributor page", note="Edge field connectors, the J4 lead among them."),
     Record(
         "microfit_10", "Wiring", "Molex Micro-Fit 3.0 receptacle housing, 2 x 5, 43025-1000", "maker_pn", "Molex 43025-1000",
         maker="Molex", maker_pn="43025-1000",
-        sources=(digikey("WM1787-ND", notes="earlier read"), mouser("", "43025-1000", notes="snapshot stock")),
-        verified="distributor page"),
+        primary=digikey("WM1787-ND", "", "$0.75 each", "61,547"),
+        alternative=amazon_search("Molex 43025-1000 Micro-Fit 3.0 housing"),
+        not_sold_by=NOT_AT_MCMASTER, verified="distributor page"),
     Record(
         "microfit_1x3", "Wiring", "Molex Micro-Fit 3.0 receptacle housing, 1 x 3, 43645-0300", "maker_pn", "Molex 43645-0300",
         maker="Molex", maker_pn="43645-0300",
-        sources=(digikey("WM1846-ND", notes="earlier read"), mouser("", "43645-0300", notes="snapshot stock")),
-        verified="distributor page"),
-    Record(
-        "microfit_1x5", "Wiring", "Molex Micro-Fit 3.0 receptacle housing, 1 x 5, 43645-0500", "maker_pn", "Molex 43645-0500",
-        maker="Molex", maker_pn="43645-0500",
-        sources=(digikey("WM1848-ND", notes="earlier read"), mouser("", "43645-0500", notes="snapshot stock")),
-        verified="distributor page"),
+        primary=digikey("WM1846-ND", "", "$0.42 each", "154,532"),
+        alternative=amazon_search("Molex 43645-0300 Micro-Fit 1x3 housing"),
+        not_sold_by=NOT_AT_MCMASTER, verified="distributor page"),
     Record(
         "microfit_female", "Wiring", "Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG", "maker_pn", "Molex 43030-0010",
-        maker="Molex", maker_pn="43030-0010", qty_buy="buy 100",
-        sources=(digikey("WM1838-ND", notes="earlier read"), mouser("538-43030-0010", notes="snapshot")),
+        maker="Molex", maker_pn="43030-0010", qty_buy="100",
+        primary=digikey("WM1838-ND", "", "$0.20 at 1, $0.1456 at 100", "174,282"),
+        alternative=amazon_search("Molex 43030-0010 Micro-Fit crimp terminal 26-30 AWG"),
+        not_sold_by=NOT_AT_MCMASTER,
         not_this=("43030-0001 / 43030-0007 (20-24 AWG)",), verified="distributor page"),
     Record(
         "sl_housing", "Wiring", "Molex SL housing 50-57-9402 (DS2 Addon J2)", "maker_pn", "Molex 50-57-9402", maker="Molex",
         maker_pn="50-57-9402",
-        sources=(digikey("WM2900-ND", notes="earlier read"),
-                 findchips("Mouser", "authorised_distributor", "Mouser", "538-50-57-9402", "https://www.mouser.com/c/?q=50-57-9402",
-                           "156,666"),
-                 findchips("Newark", "authorised_distributor", "Avnet", "59M5717", "https://www.newark.com/", "59,305")),
-        verified="distributor page"),
+        primary=digikey("WM2900-ND", "", "$0.32 each", "84,448"),
+        alternative=amazon_search("Molex 50-57-9402 SL 2 position housing"),
+        not_sold_by=NOT_AT_MCMASTER, verified="distributor page"),
     Record(
         "sl_contact", "Wiring", "Molex SL crimp contact 16-02-0103 (DS2 Addon J2)", "maker_pn", "Molex 16-02-0103", maker="Molex",
-        maker_pn="16-02-0103", qty_buy="buy 10",
-        sources=(digikey("WM2512-ND", notes="earlier read"),
-                 findchips("Mouser", "authorised_distributor", "Mouser", "538-16-02-0103", "https://www.mouser.com/c/?q=16-02-0103",
-                           "166,607"),
-                 findchips("Newark", "authorised_distributor", "Avnet", "01AM6649", "https://www.newark.com/", "38,968")),
-        verified="distributor page"),
-    Record(
-        "jst_phr5", "Wiring", "JST PH 5-way housing PHR-5 (NavKey end of W9)", "maker_pn", "JST PHR-5", maker="JST",
-        maker_pn="PHR-5",
-        sources=(digikey("455-1163-ND", "https://www.digikey.com/en/products/detail/jst-sales-america-inc/PHR-5/608605",
-                         notes="deciding agent's read"),
-                 findchips("Newark", "authorised_distributor", "Avnet", "92K8051", "https://www.newark.com/", "389,169"),
-                 findchips("Mouser", "authorised_distributor", "Mouser", "306-PHR-5PP", "https://www.mouser.com/c/?q=PHR-5", "90,161")),
-        verified="distributor page"),
-    Record(
-        "jst_sph", "Wiring", "JST PH crimp contact SPH-002T-P0.5S", "maker_pn", "JST SPH-002T-P0.5S", maker="JST",
-        maker_pn="SPH-002T-P0.5S", qty_buy="buy 10",
-        sources=(digikey("", query="SPH-002T-P0.5S", last_read="search result"),
-                 findchips("Newark", "authorised_distributor", "Avnet", "06R6484", "https://www.newark.com/", "7,217,785"),
-                 findchips("Mouser", "authorised_distributor", "Mouser", "306-SPH-002T-P0.5S", "https://www.mouser.com/c/?q=SPH-002T-P0.5S",
-                           "1,400,261")),
-        verified="search result"),
+        maker_pn="16-02-0103", qty_buy="10",
+        primary=digikey("WM2512-ND", "", "$0.25 at 1, $0.212 at 10", "222,262"),
+        alternative=amazon_search("Molex 16-02-0103 SL crimp contact"),
+        not_sold_by=NOT_AT_MCMASTER, verified="distributor page"),
     Record(
         "dupont_1x3", "Wiring", "2.54 mm crimp housing 1 x 3", "maker_pn", "Harwin M20-1060300", maker="Harwin",
-        maker_pn="M20-1060300", sources=(digikey("952-2228-ND"), mouser("855-M20-1060300", "M20-1060300", last_read="2026-11-20", price_seen="$0.15",
-                                                            stock_seen="24,453", notes="minimum 1")),
+        maker_pn="M20-1060300",
+        primary=digikey("952-2228-ND", "", "$0.15 each", "19,197"),
+        alternative=amazon_search("Harwin M20-1060300 crimp housing"),
+        not_sold_by=NOT_AT_MCMASTER,
         verified="distributor page", note="Do not mix a kit's contacts with Harwin housings."),
     Record(
         "dupont_1x4", "Wiring", "2.54 mm crimp housing 1 x 4", "maker_pn", "Harwin M20-1060400", maker="Harwin",
-        maker_pn="M20-1060400", sources=(digikey("952-2229-ND"), mouser("855-M20-1060400", "M20-1060400", last_read="2026-11-20", price_seen="$0.22",
-                                                            stock_seen="12,619", notes="minimum 1")),
+        maker_pn="M20-1060400",
+        primary=digikey("952-2229-ND", "", "$0.22 each", "35,795"),
+        alternative=amazon_search("Harwin M20-1060400 crimp housing"),
+        not_sold_by=NOT_AT_MCMASTER,
         verified="distributor page", note="Do not mix a kit's contacts with Harwin housings."),
     Record(
         "dupont_1x5", "Wiring", "2.54 mm crimp housing 1 x 5", "maker_pn", "Harwin M20-1060500", maker="Harwin",
-        maker_pn="M20-1060500", equivalents=(Equivalent("Amphenol 65039-032LF", "5-way"),),
-        sources=(digikey("952-2230-ND"), mouser("855-M20-1060500", "M20-1060500", last_read="2026-11-20", price_seen="$0.24",
-                                                            stock_seen="3,955", notes="minimum 1")),
-        verified="distributor page", note="Do not mix a kit's contacts with Harwin housings."),
+        maker_pn="M20-1060500",
+        primary=digikey("952-2230-ND", "", "$0.24 each", "0; 1,000 due 02-Feb-2027"),
+        alternative=amazon_search("Harwin M20-1060500 crimp housing"),
+        not_sold_by=NOT_AT_MCMASTER,
+        verified="distributor page", note="Do not mix a kit's contacts with Harwin housings. Order it first: back-ordered."),
     Record(
         "dupont_contact", "Wiring", "2.54 mm crimp contact, female", "maker_pn", "Harwin M20-1160042", maker="Harwin",
-        maker_pn="M20-1160042", qty_buy="buy 25",
-        sources=(digikey("952-M20-1160042CT-ND"),
-                 mouser("855-M20-1160042", "M20-1160042", last_read="2026-11-20", price_seen="$0.10", stock_seen="358,326",
-                        notes="minimum 1")),
+        maker_pn="M20-1160042", qty_buy="25",
+        primary=digikey("952-M20-1160042CT-ND", "", "$0.10 at 1, $0.08 at 25", "231,824"),
+        alternative=amazon_search("Harwin M20-1160042 crimp contact"),
+        not_sold_by=NOT_AT_MCMASTER,
         verified="distributor page", note="Sleeve 28 AWG cores."),
     Record(
         "quick_connect", "Wiring", "Quick-connect receptacle 0.187 x 0.032 in, fully insulated, 22-18 AWG, red", "maker_pn",
         "TE 2-520193-2", maker="TE Connectivity", maker_pn="2-520193-2",
-        sources=(digikey("A27806CT-ND", notes="earlier read"),
-                 findchips("Newark", "authorised_distributor", "Avnet", "27X7155", "https://www.newark.com/", "13,500",
-                           "minimum not seen; Mouser's 571-25201932-CT cut strip is 100 minimum"),
-                 amazon("", "NSI IF22-187-3N")),
-        not_this=("0.020 in tab quick-connect",), verified="distributor page"),
+        primary=digikey("A27806CT-ND", "", "$0.31 at 1", "156,343"),
+        alternative=amazon_search("TE 2-520193-2 fully insulated 0.187 x 0.032 female quick disconnect"),
+        not_sold_by="McMaster-Carr: its 0.187 x 0.032 female, 7060K302, is insulated on the barrel only (2026-11-29)",
+        not_this=("0.020 in tab quick-connect", "barrel-insulated quick-connect"), verified="distributor page"),
     Record(
         "butt_splice", "Wiring", "Butt splice 22-16 AWG, red", "maker_pn", "TE 320559", maker="TE Connectivity", maker_pn="320559",
-        sources=(digikey("A1069-ND", notes="deciding agent's read"),
-                 mouser("571-320559", "320559", last_read="2026-11-20", price_seen="$1.31", stock_seen="76,411", notes="minimum 1"),
-                 amazon("B07YGD9C9R", "3M vinyl butt connector 22-18 AWG")),
+        equivalents=(Equivalent("McMaster-Carr 7227K22", "nylon, fully insulated, 22-18 AWG, red"),),
+        primary=digikey("A1069-ND", "https://www.digikey.com/en/products/detail/te-connectivity-amp-connectors/320559/20588",
+                        "$1.31 at 1, $1.115 at 10", "24,209"),
+        alternative=mcmaster("7227K22", "$17.09 per pack of 50", 50, "pack of 50", part="McMaster-Carr 7227K22"),
         verified="distributor page"),
     Record(
-        "ferrule_014", "Wiring", "Ferrule DIN 46228-4, 0.14 mm2", "maker_pn", "Phoenix 3203011", maker="Phoenix Contact",
-        maker_pn="3203011", sources=(digikey("", query="3203011", notes="earlier read"), mouser("", "3203011", notes="snapshot")),
+        "ferrule_014", "Wiring", "Ferrule DIN 46228-4, 0.14 mm2, grey", "standard", "DIN 46228-4 insulated, 0.14 mm2",
+        maker="Phoenix Contact", maker_pn="3203011",
+        primary=digikey("277-7433-ND", "https://www.digikey.com/en/products/detail/phoenix-contact/3203011/3596771",
+                        "$0.38 each", "26,459"),
+        alternative=mcmaster("7950K151", "$14.03 per pack of 100", 100, "pack of 100", notes="28-26 AWG, grey"),
         verified="distributor page", note="Pull-test every 0.14."),
     Record(
-        "ferrule_034", "Wiring", "Ferrule DIN 46228-4, 0.34 mm2", "maker_pn", "Phoenix 3203066", maker="Phoenix Contact",
-        maker_pn="3203066", sources=(digikey("", query="3203066", notes="earlier read"), mouser("", "3203066", notes="snapshot")),
+        "ferrule_034", "Wiring", "Ferrule DIN 46228-4, 0.34 mm2", "standard", "DIN 46228-4 insulated, 0.34 mm2",
+        maker="Phoenix Contact", maker_pn="3203066",
+        primary=digikey("277-2160-ND", "", "$0.32 each", "122,706"),
+        alternative=mcmaster("7950K15", "$7.08 per pack of 100", 100, "pack of 100", notes="22-20 AWG, grey"),
         verified="distributor page"),
     Record(
-        "ferrule_075", "Wiring", "Ferrule DIN 46228-4, 0.75 mm2", "maker_pn", "Phoenix 3200519", maker="Phoenix Contact",
-        maker_pn="3200519", sources=(digikey("", query="3200519", notes="earlier read"), mouser("", "3200519", notes="snapshot")),
+        "ferrule_075", "Wiring", "Ferrule DIN 46228-4, 0.75 mm2 (18 AWG)", "standard", "DIN 46228-4 insulated, 0.75 mm2",
+        maker="Phoenix Contact", maker_pn="3200519",
+        primary=digikey("277-2186-ND", "https://www.digikey.com/en/products/detail/phoenix-contact/3200519/349935",
+                        "$0.18 each", "74,657"),
+        alternative=mcmaster("7950K72", "$7.52 per pack of 100", 100, "pack of 100",
+                             notes="18 AWG, red; it suits the 18 AWG UL1007 (0.81 mm2)"),
         verified="distributor page"),
     Record(
-        "ferrule_100", "Wiring", "Ferrule DIN 46228-4, 1.0 mm2 (18 AWG if needed)", "maker_pn", "Phoenix 3200030",
+        "ferrule_100", "Wiring", "Ferrule DIN 46228-4, 1.0 mm2 (18 AWG if needed)", "standard", "DIN 46228-4 insulated, 1.0 mm2",
         maker="Phoenix Contact", maker_pn="3200030",
-        sources=(digikey("", query="3200030", notes="earlier read"), mouser("", "3200030", notes="snapshot")),
+        primary=digikey("277-2188-ND", "https://www.digikey.com/en/products/detail/phoenix-contact/3200030/349907",
+                        "$0.18 each", "328,850"),
+        alternative=mcmaster("7950K72", "$7.52 per pack of 100", 100, "pack of 100", notes="the same pack as the 0.75's"),
         verified="distributor page"),
     Record(
         "heat_shrink_kit", "Wiring", "Heat-shrink 2:1 polyolefin assortment 1.5-6.5 mm", "standard", "UL 224 polyolefin 2:1",
-        sources=(Source("SparkFun", "named_shop", "SparkFun", "PRT-09353", "https://www.sparkfun.com/"),
-                 amazon("", "polyolefin 2:1 assortment")),
+        primary=mcmaster("7496K21", "$43.36 each", unit="45-piece assortment", notes="black, 1.3-19 mm before shrinking"),
+        alternative=digikey("Q2F15-KIT-ND", "https://www.digikey.com/en/products/detail/qualtek/Q2-F-QK4-11-6IN-141/1210359",
+                            "$31.47 each", "386", unit="141-piece kit", notes="Qualtek Q2-F-QK4-11-6IN-141"),
         verified="distributor page"),
     Record(
         "heat_shrink_white", "Wiring", "Heat-shrink 2:1 polyolefin, white, 3/16 in (labels)", "standard",
-        "SAE AMS-DTL-23053/5 class 1 polyolefin 2:1, 3/16 in, white", maker="3M", maker_pn="FP-301-3/16-WHITE", qty_buy="1 ft",
-        equivalents=(Equivalent("Alpha Wire F2213/16 WH103", "another maker"), Equivalent("TE RNF-100-3/16-WH", "another maker")),
-        sources=(digikey("", query="3M FP-301 3/16 white", last_read="2026-11-18", stock_seen="1,047 ft", notes="3M FP-301 by the foot"),
-                 findchips("Master Electronics", "authorised_distributor", "Master Electronics", "F2213/16-WH103",
-                           "https://www.onlinecomponents.com/", "596", "Alpha Wire FIT 221 3/16 white, sold as onlinecomponents.com")),
+        "SAE AMS-DTL-23053/5 class 1 polyolefin 2:1, 3/16 in, white", qty_buy="1 x 4 ft",
+        primary=mcmaster("7856K142", "$4.19 each", unit="4 ft length", notes="order by 7856K142: 7856K264 is the colour family"),
+        alternative=digikey("F2213/16WH103-ND", "https://www.digikey.com/en/products/detail/alpha-wire/F2213-16-WH103/3718376",
+                            "$6.89 each", "444; 28-week lead time past it", unit="4 ft length",
+                            notes="Alpha Wire FIT-221 3/16 white"),
         verified="distributor page"),
     Record(
         "ring_terminal", "Wiring", "Ring terminal #10 / M5, 22-18 AWG, red", "maker_pn", "Panduit PV18-10R", maker="Panduit",
         maker_pn="PV18-10R",
-        sources=(digikey("298-10080-ND", notes="deciding agent's read"),
-                 mouser("644-PV18-10R-CY", "PV18-10R-CY", last_read="2026-11-20", price_seen="$0.79", stock_seen="8,699",
-                        notes="minimum 1; -CY is the packaging suffix"),
-                 amazon("B07YCQJ4MS", "3M ring terminal #10")),
+        equivalents=(Equivalent("McMaster-Carr 7113K98", "#10, 22-18 AWG, red vinyl"),),
+        primary=digikey("298-10080-ND", "", "$0.79 at 1", "15,518", notes="PV18-10R-CY: -CY is the packaging"),
+        alternative=mcmaster("7113K98", "$29.94 per pack of 100", 100, "pack of 100", part="McMaster-Carr 7113K98"),
         verified="distributor page"),
     Record(
         "tie_100", "Wiring", "Cable tie nylon 6.6, 100 x 2.5 mm", "maker_pn", "Panduit PLT1M-C0", maker="Panduit",
         maker_pn="PLT1M-C0", used_by=("TIE_TUNNEL", "TIE_BRIDGE"),
-        sources=(digikey("298-1040-ND", notes="deciding agent's read"),
-                 mouser("644-PLT1M-C0", "PLT1M-C0", last_read="2026-11-20", price_seen="$0.267 each", stock_seen="79,800",
-                        notes="sold by the bag of 100"),
-                 amazon("", "GTSE 4 in x 2.5 mm pack")),
+        equivalents=(Equivalent("McMaster-Carr 7130K52", "102 x 2.54 x 1.0, black, 18 lbf"),),
+        primary=digikey("298-1040-ND", "", "$0.31 at 1, $0.2677 at 100", "90,407"),
+        alternative=mcmaster("7130K52", "$3.59 per pack of 100", 100, "pack of 100", part="McMaster-Carr 7130K52"),
         verified="distributor page"),
     Record(
         "tie_290", "Wiring", "Cable tie nylon 6.6, 290 x 3.6 mm", "maker_pn", "Panduit PLT3I-C0", maker="Panduit",
         maker_pn="PLT3I-C0", used_by=("TIE_TUNNEL",),
-        sources=(digikey("298-1052-ND", notes="deciding agent's read"),
-                 mouser("644-PLT3I-C0", "PLT3I-C0", last_read="2026-11-20", stock_seen="24,200", notes="sold by the bag of 100"),
-                 amazon("", "GTSE 12 in x 3.6 mm pack")),
+        equivalents=(Equivalent("McMaster-Carr 7130K727", "356 x 3.56 x 1.27, black, 40 lbf"),),
+        primary=digikey("298-1052-ND", "", "$0.66 at 1, $0.568 at 100", "10,336"),
+        alternative=mcmaster("7130K727", "$14.00 per pack of 100", 100, "pack of 100", part="McMaster-Carr 7130K727"),
         checks=(Check("tie width 3.5-3.7 mm: the arches' tunnel takes the widest", "TIE_TUNNEL[0]", (3.7, None), "before ordering",
                       "the listing",
                       "buy the part by another listing"),),
         verified="distributor page"),
-    Record(
-        "conformal_coating", "Wiring", "Acrylic conformal coating, brush, 55 ml", "maker_pn", "MG Chemicals 419D-55ML",
-        maker="MG Chemicals", maker_pn="419D-55ML",
-        sources=(digikey("473-1388-ND", notes="earlier read"),
-                 findchips("Mouser", "authorised_distributor", "Mouser", "590-419D-55ML", "https://www.mouser.com/c/?q=419D-55ML", "127"),
-                 amazon("B0FJX5LPR7", "MG Chemicals 419D-55ML")),
-        verified="distributor page"),
 
     # --- Fasteners -----------------------------------------------------------------------
-    _iso_screw("m2x6", "M2", 6, "", Source("Zoro", "named_shop", "Grainger", "G2851274",
-                                           "https://www.zoro.com/zoro-select-m2-040-socket-head-cap-screw-black-oxide-"
-                                           "steel-6-mm-length-100-pk-m070000200006/i/G2851274",
-                                           "search result", notes="Zoro Select M07000.020.0006, DIN 912 black oxide, 100 pk")),
-    _iso_screw("m2x16", "M2", 16, "", Source("Zoro", "named_shop", "Grainger", "G9485113",
-                                             "https://www.zoro.com/zoro-select-m2-040-socket-head-cap-screw-socket-"
-                                             "black-oxide-steel-16-mm-length-100-pk-m070000200016/i/G9485113",
-                                             "search result", "$4.99 per 100",
-                                             notes="Zoro Select M07000.020.0016, DIN 912 class 12.9 black oxide")),
-    _iso_screw("m3x6", "M3", 6, "BSH3X6", m3_kit()),
-    _iso_screw("m3x8", "M3", 8, "BSH3X8", m3_kit()),
-    _iso_screw("m3x10", "M3", 10, "BSH3X10", m3_kit()),
-    _iso_screw("m3x12", "M3", 12, "BSH3X12", m3_kit(),
+    _iso_screw("m2x16", "M2", 16, "91290A047", "$14.20 per pack of 100"),
+    _iso_screw("m3x6", "M3", 6, "91290A111", "$11.59 per pack of 100"),
+    _iso_screw("m3x8", "M3", 8, "91290A400", "$6.48 per pack of 100"),
+    _iso_screw("m3x10", "M3", 10, "91290A115", "$13.23 per pack of 100"),
+    _iso_screw("m3x12", "M3", 12, "91290A500", "$5.87 per pack of 100",
                checks=(Check("rail counterbore under 4.0 deep: use M3 x 14 on the rail", "RAIL_CBORE[1]", (4.0, None),
                              "on arrival", "depth gauge on the rail",
-                             "shallower: use M3 x 14 on the rail"),)),
-    _iso_screw("m3x16", "M3", 16, "BSH3X16", m3_kit()),
-    _iso_screw("m3x25", "M3", 25, "BSH3X25", amazon("B074SX7B94", "HH Fasteners")),
-    _iso_screw("m3x45", "M3", 45, "BSH3X45", amazon("B015A3FLWI", "uxcell M3 x 45"), note="Any thread length."),
+                             "shallower: use M3 x 14 on the rail (McMaster-Carr 91290A600)"),)),
+    _iso_screw("m3x16", "M3", 16, "91290A120", "$12.22 per pack of 100"),
+    _iso_screw("m3x25", "M3", 25, "91290A125", "$17.78 per pack of 100",
+               notes="18 mm of thread: the lug and the floor put 9.35 between head and nut, so it reaches"),
+    _iso_screw("m3x45", "M3", 45, "91290A079", "$3.96 per pack of 25", pack=25,
+               notes="18 mm of thread: the tie nut sits in its last 3.4", note="Any thread length."),
     Record(
         "dowel_3x32", "Fasteners", "Dowel pin 3 m6 x 32, hardened, black", "standard",
-        "DIN 6325 / ISO 8734 3 m6 x 32, black oxide", maker="JW Winco", maker_pn="6325-3M6-32-ST", qty_buy="a pack of 25 from McMaster",
-        equivalents=(Equivalent("Holo-Krome standard dowel, black lustre (ASME B18.8.5M and DIN 6325)",
-                                "black as sold, but listed only at 3 x 16, 20 and 25 (02007, 02009, 02011): no 3 x 32 was found"),),
-        sources=(mcmaster("91595A138", last_read="search result", notes="pack of 25; bright"),
-                 Source("JW Winco", "maker_shop", "JW Winco", "6325-3M6-32-ST", "https://www.jwwinco.com/", "2026-11-18",
-                        notes="delivery 'call'; bright")),
+        "DIN 6325 / ISO 8734 3 m6 x 32, black oxide",
+        primary=mcmaster("91595A138", "$12.05 per pack of 25", 25, "pack of 25", notes="52100 steel, HRC 52, bright"),
+        alternative=amazon_search("3mm x 32mm dowel pin m6 hardened"),
+        not_sold_by=NO_FASTENER_AT_DK,
         checks=(Check("black: blacken a bright pin before it is pressed in (degrease, then cold blue: the black paint "
                       "record's named alternative for bare steel)", "",
                       frozenset({"black"}), "on arrival", "look: no bright steel at the jaw faces",
                       "bright: cold-blue it before pressing it in"),),
-        not_this=("DIN 7 soft dowel",), verified="search result",
-        note="No black-oxide 3 x 32 hardened dowel was found at a US seller (2026-11-20): buy the bright ones and blacken them."),
-    _iso_screw("m4x16", "M4", 16, "BSH4X16", amazon("B015A34ZMK", "uxcell")),
+        not_this=("DIN 7 soft dowel",), verified="distributor page",
+        note="McMaster lists no black-oxide 3 x 32 (2026-11-29): buy the bright ones and blacken them."),
+    _iso_screw("m4x16", "M4", 16, "91290A154", "$13.72 per pack of 100"),
     Record(
         "m5x16_button_flange", "Fasteners", "M5 x 16 flanged button head, black", "standard", "ISO 7380-2 M5 x 16",
         used_by=("FLANGE_HEAD", "hardware.Fastener.button_flange"),
-        sources=(belmetric("SBFA5X16BLKSS", "https://belmetric.com/m5x0-8-allen-button-flange-a2-stainless-black-iso-7380-2/",
-                           notes="16 mm stock not confirmed"),
-                 mcmaster(notes="ISO 7380-2 M5; number not read")),
+        primary=mcmaster("92137A420", "$10.24 per pack of 25", 25, "pack of 25", stock="delivers in 1-3 weeks",
+                         notes="class 10.9, flange 11.8, head 8.8 x 2.75"),
+        alternative=amazon_search("M5 x 16mm flanged button head socket screw ISO 7380-2 black"),
+        not_sold_by=NO_STEEL_SCREWS_AT_DK,
         checks=(Check("flange diameter over the bracket's 8.3 hole", "FLANGE_HEAD[M5][0]", (11.1, 11.8), "on arrival",
                       "calipers",
                       "a smaller flange sinks into the bracket's hole: add an M5 washer; a larger one: use the ISO 7380-2 screw"),),
-        verified="datasheet"),
-    _iso_screw("m5x16", "M5", 16, "BSH5X16", amazon("B0BLNLH7YY", "MewuDecor")),
+        verified="distributor page"),
+    _iso_screw("m5x16", "M5", 16, "91290A232", "$17.27 per pack of 100"),
     Record(
         "m5x16_csk", "Fasteners", "M5 x 16 countersunk, 10.9 black", "standard", "ISO 10642 M5 x 16", used_by=("CSK_D",),
-        sources=(belmetric("SF5X16", "https://belmetric.com/m5x0-8-flat-head-cap-screw-steel-10-9-din-7991/"),
-                 amazon("B07CPJP7NN", "Newport Fasteners")),
-        verified="datasheet"),
+        primary=mcmaster("91294A212", "$10.56 per pack of 100", 100, "pack of 100", notes="head 10 x 2.8"),
+        alternative=amazon_search("M5 x 16mm flat head socket cap screw 10.9 black ISO 10642"),
+        not_sold_by=NO_STEEL_SCREWS_AT_DK, verified="distributor page"),
     Record(
         "m5x25_csk", "Fasteners", "M5 x 25 countersunk, 10.9 black", "standard", "ISO 10642 M5 x 25", used_by=("CSK_D",),
-        sources=(belmetric("SF5X25", "https://belmetric.com/m5x0-8-flat-head-cap-screw-steel-10-9-din-7991/"),
-                 amazon("B0BYT2D2H3", "flat head kit")),
-        verified="datasheet"),
+        primary=mcmaster("91294A216", "$12.47 per pack of 100", 100, "pack of 100", notes="head 10 x 2.8"),
+        alternative=amazon_search("M5 x 25mm flat head socket cap screw 10.9 black ISO 10642"),
+        not_sold_by=NO_STEEL_SCREWS_AT_DK, verified="distributor page"),
     Record(
         "m6x30_hex", "Fasteners", "M6 x 30 hex head, fully threaded, 8.8", "standard", "ISO 4017 M6 x 30",
         used_by=("GRIP_SCREW", "KNOB_SCREW_L"),
-        sources=(amazon("B0FY3P9XMP", "MetricFasteners M6 x 30 full thread"),
-                 belmetric("DIN 933 M6", "https://belmetric.com/m6x1-0-hex-bolt-steel-8-8-din-931-933/",
-                           notes="30 mm full thread not confirmed"),
-                 mcmaster(notes="ISO 4017 M6 x 30")),
+        primary=mcmaster("91280A338", "$10.87 per pack of 50", 50, "pack of 50", notes="zinc-plated, 10 AF x 4"),
+        alternative=amazon_search("M6 x 30mm hex head bolt fully threaded 8.8 DIN 933"),
+        not_sold_by="Digi-Key: its one M6 x 30 hex is a Marketplace item sold by the 1,000 (2026-11-29)",
         checks=(Check("fully threaded", "", frozenset({"full thread"}), "before ordering", "the listing",
                       "buy the part by another listing"),),
-        verified="datasheet"),
+        verified="distributor page", note="Paint the zinc black."),
 
     # --- Nuts and washers ----------------------------------------------------------------
-    Record("nut_m2", "Nuts and washers", "M2 hex nut", "standard", "ISO 4032 M2", used_by=("NUT_AF", "NUT_H"),
-           sources=(belmetric("NR2CLZ", "https://belmetric.com/hex-nut-class-8-steel-din-934/"),
-                    amazon("B01F5NGH8K", "HH Fasteners black nut assortment")),
-           verified="datasheet", note="Paint the black ones if zinc."),
-    Record("nut_m3", "Nuts and washers", "M3 hex nut", "standard", "ISO 4032 M3", used_by=("NUT_AF", "NUT_H"),
-           sources=(belmetric("NR3CLZ", "https://belmetric.com/hex-nut-class-8-steel-din-934/"), m3_kit()),
-           checks=(Check("across flats (ISO 4032: 5.32 to 5.5)", "NUT_AF[M3]", (5.32, 5.5), "on arrival", "calipers on three",
-                         "larger than 5.5: it does not enter its pockets; use nuts from another batch"),),
-           verified="datasheet"),
-    Record("nut_m4", "Nuts and washers", "M4 hex nut", "standard", "ISO 4032 M4", used_by=("NUT_AF", "NUT_H"),
-           sources=(belmetric("NR4CLZ", "https://belmetric.com/hex-nut-class-8-steel-din-934/"), amazon("B01F5NGH8K", "nut kit")),
-           verified="datasheet"),
-    Record("nut_m5", "Nuts and washers", "M5 hex nut (the foot screws)", "standard", "ISO 4032 / DIN 934 M5",
-           used_by=("NUT_AF", "NUT_H"),
-           sources=(belmetric("NR5CLZ", "https://belmetric.com/hex-nut-class-8-steel-din-934/"), amazon("B01F5NGH8K", "nut kit")),
-           verified="datasheet"),
-    Record("nut_m6", "Nuts and washers", "M6 hex nut", "standard", "ISO 4032 M6", used_by=("NUT_AF", "NUT_H"),
-           sources=(belmetric("NR6CLZ", "https://belmetric.com/hex-nut-class-8-steel-din-934/"), amazon("B01F5NGH8K", "nut kit")),
-           verified="datasheet"),
+    _nut("nut_m2", "M2", "M2 hex nut, black", "ISO 4032 / DIN 934 M2", "90593A024", "$7.35 per pack of 50",
+         "H761-ND", "B&F MHNZ 002, zinc, 100 minimum; thickness not listed", pack=50, note="Paint the zinc ones black."),
+    _nut("nut_m3", "M3", "M3 hex nut", "ISO 4032 M3", "90591A250", "$3.06 per pack of 100",
+         "36-4708-ND", "Keystone 4708, zinc; listed 5.51 across flats: check three",
+         checks=(Check("across flats (ISO 4032: 5.32 to 5.5)", "NUT_AF[M3]", (5.32, 5.5), "on arrival", "calipers on three",
+                       "larger than 5.5: it does not enter its pockets; use nuts from another batch"),),
+         note="Black-oxide 90593A001 for the four tie nuts that show."),
+    _nut("nut_m4", "M4", "M4 hex nut", "ISO 4032 M4", "90591A255", "$3.39 per pack of 100",
+         "H763-ND", "B&F MHNZ 004, zinc; thickness not listed"),
+    _nut("nut_m5", "M5", "M5 hex nut (the foot screws)", "ISO 4032 / DIN 934 M5", "90591A260", "$3.88 per pack of 100",
+         "H764-ND", "B&F MHNZ 005, zinc; thickness not listed"),
+    _nut("nut_m6", "M6", "M6 hex nut", "ISO 4032 / DIN 934 M6", "90591A151", "$3.42 per pack of 100",
+         "H765-ND", "B&F MHNZ 006, zinc; thickness not listed"),
     Record("nut_m6_square_thin", "Nuts and washers", "M6 thin square nut 10 x 3.2", "standard", "DIN 562 M6",
            used_by=("KNOB_NUT_AF", "KNOB_NUT_H"),
-           sources=(belmetric("NSQ6JAMCLZ", "https://belmetric.com/square-nut-thin-class-4-steel-zinc-din-562"),
-                    amazon("B073S9G1RT", "Bolt Base DIN 562 M6")),
+           primary=mcmaster("97259A104", "$18.40 per pack of 100", 100, "pack of 100", notes="class 04 steel, zinc"),
+           alternative=amazon_search("M6 thin square nut DIN 562"),
+           not_sold_by=NO_FASTENER_AT_DK,
            checks=(Check("across flats", "KNOB_NUT_AF", (9.64, 10.0), "on arrival", "calipers",
                          "larger: file two flats; smaller: it turns in its trap, use a DIN 562 nut"),
                    Check("thickness", "KNOB_NUT_H", (2.9, 3.2), "on arrival", "calipers",
                          "thicker: it does not enter the knob's slit; use a DIN 562 nut")),
-           not_this=("DIN 557 square nut",), verified="datasheet"),
+           not_this=("DIN 557 square nut",), verified="distributor page"),
     Record("washer_m5", "Nuts and washers", "M5 washer 5.3 x 10 x 1.0", "standard", "ISO 7089 M5",
-           sources=(belmetric("WF5CLZ", "https://belmetric.com/flat-washer-din-125a-hv-140-steel/"),
-                    amazon("B01FGVH3BG", "washer assortment")),
-           verified="datasheet"),
+           primary=mcmaster("91166A240", "$3.09 per pack of 100", 100, "pack of 100"),
+           alternative=digikey("H769-ND", notes="B&F MFWZ 005, zinc; thickness not listed"),
+           verified="distributor page"),
     Record("washer_m3", "Nuts and washers", "M3 washer 3.2 x 7 x 0.5", "standard", "ISO 7089 M3", used_by=("DIN_WASHERS",),
-           sources=(amazon("B00DHV9DL6", "Small Parts black DIN 125 M3"),
-                    belmetric("WF3CLZ", "https://belmetric.com/flat-washer-din-125a-hv-140-steel/", notes="zinc")),
-           checks=(Check("thickness (0.8 does not enter the slit)", "", (None, 0.5), "before ordering", "the listing",
+           primary=mcmaster("91166A210", "$2.97 per pack of 100", 100, "pack of 100",
+                            notes="zinc; black-oxide 98269A420 for the eight under the tie heads that show"),
+           alternative=digikey("H767-ND", "", "$0.0194 at 100", "42,833", notes="B&F MFWZ 003, zinc, listed 0.53 thick"),
+           checks=(Check("nominal thickness 0.5 (a 0.8 does not enter the slit)", "", (None, 0.5), "before ordering",
+                         "the listing",
                          "buy the part by another listing"),),
-           verified="datasheet"),
+           verified="distributor page"),
     Record("washer_m3_large", "Nuts and washers", "M3 washer 9 x 0.8 (DIN rail screws)", "standard", "ISO 7093-1 M3",
            used_by=("DIN_SCREW_STACK", "DIN_WASHERS"),
-           sources=(mcmaster("91116A120", last_read="search result", notes="18-8 stainless, 3.2 x 9.0, 0.7-0.9 thick, pack of 100"),
-                    Source("Zoro", "named_shop", "Grainger", "G2722501",
-                           "https://www.zoro.com/zoro-select-fender-washer-for-screw-size-m3-steel-zinc-plated-"
-                           "finish-100-pk-m382100300001/i/G2722501",
-                           "search result", "$3.19 per 100", notes="Zoro Select M38210.030.0001, zinc, 3.2 x 9 x 0.8 min")),
+           primary=mcmaster("91116A120", "$4.81 per pack of 100", 100, "pack of 100",
+                            notes="18-8 stainless, DIN 9021, 3.2 x 9.0, 0.7-0.9 thick"),
+           alternative=amazon_search("M3 x 9mm flat washer 0.8 DIN 9021"),
+           not_sold_by=NO_FASTENER_AT_DK,
            checks=(Check("thickness", "", (0.7, 0.9), "on arrival", "calipers",
                          "thinner: add a second; thicker: the screw's tip is 0.1 short per 0.1 over, still inside its nut up to 1.2"),),
-           verified="search result"),
-    Record("washer_m2", "Nuts and washers", "M2 washer 2.2 x 5 x 0.3", "standard", "ISO 7089 M2",
-           sources=(belmetric("WF2CLZ", "https://belmetric.com/flat-washer-din-125a-hv-140-steel/"),
-                    amazon("B01FGVH3BG", "washer assortment; M2 series not stated")),
-           verified="datasheet"),
+           verified="distributor page"),
     Record("washer_m5_serrated", "Nuts and washers", "M5 serrated washer", "standard", "DIN 6797 J M5",
-           sources=(belmetric("WSI5CLZ", "https://belmetric.com/toothed-internal-star-lock-washer-6797-j-zinc-plated/"),
-                    amazon("B00VVR66OK", "Bolt Base DIN 6797J M5")),
-           verified="datasheet"),
+           primary=mcmaster("93925A420", "$4.38 per pack of 100", 100, "pack of 100",
+                            notes="zinc: it bonds the frame better than black oxide"),
+           alternative=amazon_search("M5 internal tooth lock washer DIN 6797"),
+           not_sold_by=NO_FASTENER_AT_DK, verified="distributor page"),
 
     # --- Consumables ---------------------------------------------------------------------
     Record(
         "petg_charcoal", "Consumables", "PETG 1.75 mm, charcoal, one maker and colour", "standard", "PETG 1.75 mm filament",
         maker="Prusa Research", maker_pn="Prusament PETG Anthracite Grey", qty_buy="3 x 1 kg in one order",
         used_by=("COL_PRIMARY",),
-        sources=(Source("Prusa Research shop", "maker_shop", "Prusa Research", "Prusament PETG Anthracite Grey",
-                        "https://www.prusa3d.com/", price_seen="$23.99", notes="deciding agent's read"),
-                 amazon("B0CB8DRBL2", "Polymaker PolyLite PETG Dark Grey")),
+        primary=Source("Prusa Research shop", "maker_shop", "Prusa Research", "Prusament PETG Anthracite Grey",
+                       "https://www.prusa3d.com/", notes="$23.99 a kilo when an earlier agent read it, not dated"),
+        alternative=amazon_search("Prusament PETG Anthracite Grey 1kg"),
+        exception="McMaster sells no grey PETG (static-dissipative black 3667N11, carbon-filled 3462N1 and clear); "
+                  "Digi-Key's Fabru PUREFIL anthracite (4301-100899-ND) shows 0 stock and takes no backorders "
+                  "(2026-11-29). The builder prints the parts: any charcoal PETG will do, no model dimension depends on it.",
         note="One order: shades differ between batches."),
     Record(
         "petg_light", "Consumables", "PETG 1.75 mm, light grey", "standard", "PETG 1.75 mm filament",
         maker="Prusa Research", maker_pn="Prusament PETG Urban Grey", qty_buy="1 x 1 kg", used_by=("COL_ACCENT",),
-        sources=(Source("Prusa Research shop", "maker_shop", "Prusa Research", "Prusament PETG Urban Grey",
-                        "https://www.prusa3d.com/", price_seen="$23.99", notes="deciding agent's read"),
-                 amazon("", "eSUN light grey PETG"))),
+        primary=Source("Prusa Research shop", "maker_shop", "Prusa Research", "Prusament PETG Urban Grey",
+                       "https://www.prusa3d.com/", notes="$23.99 a kilo when an earlier agent read it, not dated"),
+        alternative=amazon_search("Prusament PETG Urban Grey 1kg"),
+        exception="McMaster sells no grey PETG; Digi-Key's Fabru PUREFIL light grey (4301-102025-ND) shows 0 stock and "
+                  "takes no backorders (2026-11-29). Any light grey PETG will do."),
     Record(
-        "paint_black", "Consumables", "Matte black spray enamel", "standard", "matte black enamel spray",
-        sources=(Source("any hardware store", "named_shop", "any", "", "", notes="e.g. Rust-Oleum Stops Rust flat black"),),
-        sourcing="single_source", single_source_reason="A consumable sold everywhere; no listing was named.",
-        single_source_replacement="Any matte black enamel; cold blue (Birchwood Casey Perma Blue) works only on bare steel."),
+        "paint_black", "Consumables", "Matte black spray enamel", "standard", "matte black alkyd enamel, aerosol",
+        primary=mcmaster("7719T11", "$9.50 each", unit="12 oz can", notes="choose Black (Flat) on the page"),
+        alternative=amazon_search("Rust-Oleum Stops Rust flat black spray enamel"),
+        not_sold_by="Digi-Key: not checked (2026-11-29)",
+        note="Cold blue (Birchwood Casey Perma Blue) in its place works only on bare steel."),
 
     # --- Tools ---------------------------------------------------------------------------
     Record(
         "drill_3_1", "Tools", "3.1 mm HSS jobber drill", "standard", "DIN 338 HSS 3.1 mm",
-        sources=(amazon("B00KC3TTMA", "3.1 mm metric jobber"), mcmaster(notes="metric jobber drills; number not read")),
+        primary=mcmaster("2958A62", "$2.87 each", notes="black oxide, 65 long"),
+        alternative=amazon_search("3.1 mm HSS jobber drill DIN 338"),
+        not_sold_by="Digi-Key: not checked (2026-11-29)",
         note="Turn by hand in PETG."),
     Record(
         "drill_3_0", "Tools", "3.0 mm HSS jobber drill", "standard", "DIN 338 HSS 3.0 mm",
-        sources=(mcmaster(notes="metric jobber drills; number not read"), amazon("", "3.0 mm metric jobber")),
+        primary=mcmaster("2951A129", "$1.76 each", notes="uncoated, 70 long"),
+        alternative=amazon_search("3.0 mm HSS jobber drill DIN 338"),
+        not_sold_by="Digi-Key: not checked (2026-11-29)",
         note="Turn by hand in PETG."),
 )
 
@@ -1239,16 +1245,12 @@ def record(rid: str) -> Record:
     return BY_ID[rid]
 
 
-def independent(sources: tuple[Source, ...]) -> bool:
-    """Two of the sources are sold by different companies and are not both marketplace listings."""
-    return any(a.company != b.company and not a.seller_kind == b.seller_kind == "marketplace"
-               for i, a in enumerate(sources) for b in sources[i + 1:])
+def other(company: str) -> str:
+    """The other of McMaster-Carr and Digi-Key."""
+    return PRIMARY[1 - PRIMARY.index(company)]
 
 
-def distributed(sources: tuple[Source, ...]) -> bool:
-    """A maker's part is sold by two companies that are not marketplaces: two authorised distributors,
-    or the maker's own shop and one more (requirement 71)."""
-    return len({s.company for s in sources if s.seller_kind != "marketplace"}) >= 2
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def problems(r: Record) -> list[str]:
@@ -1260,16 +1262,31 @@ def problems(r: Record) -> list[str]:
         out.append("definition")
     if r.defined_by_kind == "maker_pn" and not (r.maker and r.maker_pn):
         out.append("maker part without maker or part number")
-    if r.sourcing not in SOURCINGS:
-        out.append(f"sourcing {r.sourcing!r}")
-    if r.sourcing == "dual" and not independent(r.sources):
-        out.append("no two independent sources")
-    if r.sourcing == "dual" and r.defined_by_kind == "maker_pn" and not distributed(r.sources):
-        out.append("a maker's part without two sellers that are not marketplaces")
-    if r.sourcing == "single_source" and not (r.single_source_reason and r.single_source_replacement and r.sources):
-        out.append("single source without a reason, a replacement or a seller")
-    if any(s.seller_kind not in SELLER_KINDS for s in r.sources):
-        out.append("seller kind")
+    if r.defined_by_kind == "catalogue" and not (r.drawing and r.primary and r.primary.seller_pn in r.defined_by):
+        out.append("catalogue part without its number and drawing")
+    if r.primary is None or r.alternative is None:
+        return out + ["no primary source and one alternative"]
+    p, a = r.primary, r.alternative
+    if (r.id in EXCEPTIONS) != bool(r.exception):
+        out.append("an exception without its reason, or a reason on a record that is not a named exception")
+    if r.id in EXCEPTIONS:
+        if a.company == p.company:
+            out.append("an exception's two sellers are one company")
+    else:
+        if p.company not in PRIMARY:
+            out.append("primary source not McMaster-Carr or Digi-Key")
+        elif a.company == other(p.company):
+            if a.part and a.part not in {e.pn for e in r.equivalents}:
+                out.append("the alternative sells neither the part nor an equivalent the record accepts")
+        elif not (a.company == "Amazon" and a.search and other(p.company) in r.not_sold_by):
+            out.append("alternative is neither the other of McMaster-Carr / Digi-Key nor an Amazon search saying why")
+    for s in r.sources:
+        if s.seller_kind not in SELLER_KINDS:
+            out.append("seller kind")
+        if (s.price_seen or s.stock_seen != "not confirmed") and not _DATE.match(s.last_read):
+            out.append(f"{s.seller}: a price or stock seen without the date it was read")
+        if s.pack < 1 or (s.pack > 1 and str(s.pack) not in s.unit):
+            out.append(f"{s.seller}: pack and unit disagree")
     if any(c.when not in WHENS for c in r.checks):
         out.append("check timing")
     if any(not isinstance(c.accepted, frozenset) and c.accepted == (None, None) for c in r.checks):

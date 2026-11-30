@@ -33,7 +33,7 @@ _CLOSURE = ("End closure", "Closes a cross end and the opening above it: a panel
 _CLOSURE_FRONT = ("End closure, front", "The same without the riser, under the drip tray.")
 _BRACKET = ("Corner bracket", "80/20 40-4302, black: an extruded 40-series inside corner tying the column's foot to the cross. Two flanged button-head M5 x 16 into roll-in T-nuts.")
 _ENDSTOP = "One Omron SS-01GL2 switch under a hood, on its own bracket in the column's -X slot: a key in the slot mouth and one M5 x 16 into a narrow roll-in T-nut (4 mm key through the hole in the hood's side). Loosen, slide, tighten: it moves alone. The arrowhead is where its roller trips. Its lead goes straight into the slot inside the bracket's end and lies beside the nut."
-_BLACK_NUTS = ("Nuts that show", "Black, because they can be seen. Grips: the tie screws' M3 nuts, sunk in the fixed jaw's outer face (threadlock them, they are only snugged), and the knob bolt's thin square M6 nut in a trap in the back wall, dropped in from the channel. Switch brackets: the two M2 clamp nuts in each bracket's back face.")
+_BLACK_NUTS = ("Nuts that show", "Black, because they can be seen. Grips: the tie screws' M3 nuts, sunk in the fixed jaw's outer face (threadlock them, they are only snugged), and the knob bolt's thin square M6 nut in a trap in the back wall, dropped in from the channel. Switch brackets: the two M2 clamp nuts in each bracket's back face. Idler bracket: the four M3 nuts in its arms, under the encoder plate's screws, seen through the slot along the pod's floor.")
 _FOOT = ("Foot", "Printed puck, dia 25, on a countersunk M5 x 25 into a nut in the tray floor's boss. The pad is stuck on over the screw's head.")
 _FOOT_PAD = ("Foot pad", "3M Bumpon SJ5744, dia 19.05 x 4.1, black: the only thing that touches the bench.")
 _PINS = ("Guide pins", "Two black-oxide hardened dowels, 3 m6 x 32 (DIN 6325 / ISO 8734), pressed through the back wall into a socket in the fixed jaw: the loose jaw slides on them. Drive one out from the fixed jaw's outer face through the 2 mm hole.")
@@ -77,7 +77,7 @@ INFO = {
     "idler_guard": ("Idler guard", "Closes the idler pulley's nip from below. Slides in from the front; the belt locks it."),
     "encoder_plate": ("Encoder plate", "The encoder is clamped to it on the bench: its three face screws pass freely through the plate's bore and pull the clamp ring behind it, so the encoder goes on at any angle and is turned until its gland points at the notch in the plate's top edge. The plate screws to the bracket's arms. Its finger is a ladder: the cord is tied to the rung it passes, just past its gland."),
     "encoder_ring": ("Encoder clamp ring", "Lies on the plate's face toward the coupler, round the bore. Three M3 x 10 go through its radial slots and the plate's bore into the encoder's face, on either hole circle (28 or 30 mm), and clamp the plate's rim between the ring and the encoder's body."),
-    "encoder_cover": ("Encoder pod", "One shell over the whole idler bracket, the coupler, the encoder and its plug, in the turret's outline. The encoder's cord turns off its gland under the roof and leaves through a notch in the rear rim at the column's corner; a lip on the rear face hides it where it crosses to the cable cover. Slides on from +X; one M3 x 10 from the rear."),
+    "encoder_cover": ("Encoder pod", "One shell over the whole idler bracket, the coupler, the encoder and its plug, in the turret's outline. The encoder's cord turns off its gland under the roof and leaves through a notch in the rear rim at the column's corner; a lip on the rear face hides it where it crosses to the cable cover. Its floor is open along the encoder's lowest line, so the largest body sold keeps a millimetre of air and the pod slides past it. Slides on from +X; one M3 x 10 from the rear."),
     "motor": ("NEMA17, 40 mm", "LDO-42STH40-1684AC. Its lead plugs into the socket on the body's underside at its rear end. Run it at the TB6600's 0.5 A (0.7 A peak) row."),
     "encoder": ("600 P/R encoder", "E38S6G5-600B-G24N, on the idler shaft: 60 counts/mm on a 20T pulley. Its cord's gland is turned to the notch in the plate's top edge: up and to the rear, toward the pod's corner."),
     "drive_pulley": ("GT2 20T pulley", "5 mm bore, on the motor shaft. Grub screw down."),
@@ -92,7 +92,7 @@ INFO = {
     "switch_esd_lo": ("ESD switch (bottom)", _SWITCH_ESD), "switch_esd_hi": ("ESD switch (top)", _SWITCH_ESD),
     # plinth
     "tray_fl": ("Plinth tray, front-left", "Power rocker and blue RESET on the 45-degree bevel."),
-    "tray_fr": ("Plinth tray, front-right", "NavKey and E-stop on the 45-degree bevel."),
+    "tray_fr": ("Plinth tray, front-right", "E-stop on the 45-degree bevel."),
     "tray_rl": ("Plinth tray, rear-left", "Holds the MaD Edge board, the host-port block over it (the CP2102N's USB-C for CTRL over the Prop Plug's Micro-B for PROG, both plugged in inside the bay), and the carrier with the two DC-DCs on its outer wall. The frame bond is here."),
     "tray_rr": ("Plinth tray, rear-right", "Holds the TB6600 (two ties through four floor arches), the DIN rail with relay K1 and fuses F1 and F2, the inrush resistor, the Wago holder and, over it, the jack block with the 24 V jack, behind louvres."),
     "lid_fl": ("Lid, front-left", "Carries the strip in front of the column. One M3 from the side."),
@@ -119,10 +119,6 @@ INFO = {
     "reset_button": ("RESET", "Schneider XB5AA61, blue. Re-arms motor power after an E-stop or ESD trip."),
     "reset_block": ("RESET body", "The XB5's fixing base and its one NO contact block, behind the bevel (envelope)."),
     "rocker": ("Power switch", "E-Switch RA1113112R, ahead of fuse F2."),
-    "navkey": ("NavKey", "DuPPa I2C NavKey (envelope). Conformal-coat its board."),
-    "navkey_washers": ("NavKey washers", "Four M2 washers, ISO 7089 (5 x 0.3), under the screw heads: the board's holes are 3 mm."),
-    "navkey_mask": ("NavKey mask", "A 0.6 mm plate between the bosses and the board. It hides the board round the dial and centres the dial in the cut-out."),
-    "navkey_ring": ("NavKey trim ring", "A flat ring on the front-right bevel round the dial. It covers the cut-out's flat top, so the opening is round like the two button holes. No screw, no glue: press its three prongs into the cut-out from the front, the single one downward."),
     "edge_board": ("MaD Edge v0.3", "From its KiCad file. Four M3 x 10 into nuts in the bosses."),
     "p2_module": ("P2 Edge module", "Parallax P2-EC, the plain one: the EC32MB's PSRAM takes the control port's pins (envelope: nothing printed stands within 3 mm of its faces or 15 mm of its top)."),
     "prop_plug": ("Prop Plug", "Parallax 32201 Rev E in the host-port block: its own Micro-B is the PROG port, flashing only. Opening this port resets the machine. Its 4-way socket goes to J1 on a jumper ribbon."),
@@ -187,7 +183,8 @@ def _fastener_text(part) -> str:
 
 # --- fastener table ------------------------------------------------------------------------
 BLACK = ("Black oxide: every socket head screw (they are drawn so; the tie screws, the belt clamp's and the guide block's "
-         "show), the four tie-screw nuts and their eight washers, and the eight M2 nuts of the switch brackets (they show "
+         "show), the four tie-screw nuts and their eight washers, the four M3 nuts in the idler bracket's arms (they show "
+         "through the slot along the encoder pod's floor), and the eight M2 nuts of the switch brackets (they show "
          "from behind). The two square knob nuts are sold zinc-plated: blacken them (cold blue or matte black paint). "
          "Zinc for the rest.")
 FAMILIES = (("tray_", "trays"), ("lid_", "lids"), ("bracket_", "corner brackets"), ("endstop_", "limit-switch brackets"),
@@ -227,7 +224,7 @@ VITAMIN_RECORDS: dict[str, tuple[tuple[str, str], ...]] = {
     "lower_pins": (("dowel_3x32", "solids"),), "upper_pins": (("dowel_3x32", "solids"),),
     "lower_washers": (("washer_m3", "solids"),), "upper_washers": (("washer_m3", "solids"),),
     "edge_board": (("edge_board", "one"),), "board": (("ds2_addon", "one"),), "p2_module": (("p2_edge", "one"),),
-    "driver": (("driver_tb6600", "one"),), "navkey": (("navkey", "one"),), "navkey_washers": (("washer_m2", "solids"),),
+    "driver": (("driver_tb6600", "one"),),
     "estop": (("estop", "one"),), "estop_block": (("estop", "with"),), "estop_legend": (("estop_legend", "one"),),
     "reset_button": (("reset_button", "one"),), "reset_block": (("reset_button", "with"),), "rocker": (("rocker", "one"),),
     "k1_relay": (("relay_k1", "one"),), "din_rail": (("din_rail", "one"),),
@@ -248,10 +245,10 @@ ZIP_TIED = ("tie saddle", "tie arch")     # the kinds of station (harness.Statio
 # in W11f's heat-shrink, the connectors and contacts on the Edge board's BOM, consumables and tools.
 # Their quantity is the record's own.
 NOT_DRAWN = ("brick_24v", "mains_cord", "usb_c_cable", "usb_microb_cable", "jumper_ribbon", "threadlocker", "r_2k2",
-             "microfit_4", "microfit_6", "microfit_10", "microfit_1x3", "microfit_1x5", "microfit_female",
-             "sl_housing", "sl_contact", "jst_phr5", "jst_sph", "dupont_1x3", "dupont_1x4", "dupont_1x5", "dupont_contact",
+             "microfit_4", "microfit_6", "microfit_10", "microfit_1x3", "microfit_female",
+             "sl_housing", "sl_contact", "dupont_1x3", "dupont_1x4", "dupont_1x5", "dupont_contact",
              "quick_connect", "butt_splice", "ferrule_014", "ferrule_034", "ferrule_075", "ferrule_100",
-             "heat_shrink_kit", "heat_shrink_white", "ring_terminal", "tie_290", "conformal_coating",
+             "heat_shrink_kit", "heat_shrink_white", "ring_terminal", "tie_290",
              "petg_charcoal", "petg_light", "paint_black", "drill_3_1", "drill_3_0")
 TABLED = ("Fasteners", "Nuts and washers")       # the groups the fastener table carries, with where each goes
 
@@ -276,7 +273,6 @@ def _frame_screw(owner: str, f: HW.Fastener) -> bool:
 def hardware_counts(L) -> dict[str, Counter]:
     """{record id: Counter(where -> how many)} for every screw, T-nut, nut and washer, read from
     the parts' fasteners and the drawn washers and pins."""
-    from parts import console
     out: dict[str, Counter] = defaultdict(Counter)
     owners = _owners(L)
     for owner, f in owners:
@@ -294,9 +290,6 @@ def hardware_counts(L) -> dict[str, Counter]:
             out["washer_m5"][where] += 1
         if _is_frame_bond(owner, f):
             out["washer_m5_serrated"]["frame bond"] += 1
-    for s in console.bevel_screws(1, -1):                    # not hardware.Fastener: they lie at 45 degrees
-        out[f"{s.size.lower()}x{s.length:g}"]["NavKey"] += 1
-        out[f"nut_{s.size.lower()}"]["NavKey"] += 1
     return out
 
 
@@ -314,7 +307,7 @@ def bought_counts(L) -> Counter:
     for wire, metres in harness.wire_lengths(L).items():
         out[WIRE_RECORDS[wire]] = metres
     held = harness.stations(L)
-    out["tie_100"] = sum(held[t].kind in ZIP_TIED for t in {t for r in harness.RUNS for t in r.ties})
+    out["tie_100"] = sum(held[t].kind in ZIP_TIED for t in {t for r in harness.RUNS for row in harness.ROWS for t in r.tied(row)})
     return out
 
 
@@ -325,6 +318,24 @@ def drawn_bought(L) -> list[str]:
     return sorted(n for n in names if render.kind(n) not in ("printed", "accent"))
 
 
+def _pieces(rid: str, counts: Counter) -> int | None:
+    """How many of a record the model counts by the piece (zip ties with their spares), or None
+    for wire, which is bought by length, and for what the model does not count."""
+    n = counts.get(rid, 0)
+    if rid in WIRE_RECORDS.values() or not n:
+        return None
+    return 10 * math.ceil(n * TIE_SPARE / 10) if rid == "tie_100" else int(n)
+
+
+def _order(r, s, counts: Counter) -> str:
+    """The seller's units to order from `s` for the model's count, where the seller does not
+    sell by the piece and the record does not already say what to order."""
+    n = _pieces(r.id, counts)
+    if n is None or r.qty_buy or (s.pack == 1 and s.unit == "each"):
+        return ""
+    return S.order(s, n)
+
+
 def _qty(rid: str, counts: Counter) -> str:
     """A record's quantity as the buy list prints it: the model's count (metres to buy for
     wire, ties with spares), then what to order when that differs."""
@@ -333,16 +344,22 @@ def _qty(rid: str, counts: Counter) -> str:
     if rid in WIRE_RECORDS.values():
         q = f"{math.ceil(n * WIRE_SPARE / WIRE_STEP) * WIRE_STEP:g} m ({n:.1f} m cut)"
     elif rid == "tie_100":
-        q = f"{10 * math.ceil(n * TIE_SPARE / 10)} ({n} tie points)"
+        q = f"{_pieces(rid, counts)} ({n} tie points)"
     else:
         q = f"{n:g}" if n else ""
-    return "; ".join(x for x in (q, r.qty_buy) if x)
+    return "; ".join(x for x in (q, r.qty_buy, _order(r, r.primary, counts)) if x)
+
+
+def _seller(s) -> str:
+    """A source as the tables name it: McMaster-Carr and Digi-Key with their part number."""
+    if s.search:
+        return f"{s.seller} search"
+    return f"{s.seller} {s.seller_pn}" if s.company in S.PRIMARY else s.seller
 
 
 def _sellers(r) -> str:
-    if r.sourcing == "single_source":
-        return f"{r.sources[0].seller} (single source)"
-    return " / ".join(dict.fromkeys(s.seller for s in r.sources))
+    """The primary source and its one alternative; the named exceptions say they are bought elsewhere."""
+    return f"{_seller(r.primary)} / {_seller(r.alternative)}" + (" (bought elsewhere)" if r.exception else "")
 
 
 def _md(text: str) -> str:
@@ -408,26 +425,35 @@ def where_to_buy(counts: Counter) -> str:
     """docs/where_to_buy.md: every record with its definition, sources, checks and look-alikes."""
     out = ["# Where to buy the parts", "",
            "Written by `viewer_export.py --readme` from `sourcing.py`, one record per bought part, with the quantity the "
-           "model uses (requirement 71). Every part is defined by a published standard or a maker's part number and has "
-           "two independent sellers, or is marked single-source with the reason and what replaces it. **Last read** is the "
-           "date a seller's page was read; re-read every source before ordering (README, 'Check sources').", ""]
+           "model uses (requirement 71). Every part is defined by a published standard, a maker's part number or a "
+           "McMaster-Carr catalogue number with its drawing. It is bought from McMaster-Carr or Digi-Key, and has one "
+           "alternative: the other of the two where it sells the part, else an Amazon search for the part as defined "
+           "(a search phrase: read the listing against the definition). The named exceptions are bought elsewhere, "
+           "each from two sellers, and say why. **Order** is the seller's units for the model's count. **Last read** "
+           "is the date a seller's page was read; re-read every source before ordering (README, 'Check sources').", ""]
     last = None
     for r in S.RECORDS:
         if r.group != last:
             out += [f"## {r.group}", ""]
             last = r.group
         out += [f"### {r.name}", "",
-                f"- **Defined by:** {r.defined_by}" + (f" ({r.maker} {r.maker_pn})" if r.maker_pn else ""),
-                f"- **Quantity:** {_qty(r.id, counts) or 'see note'}"]
+                f"- **Defined by:** {r.defined_by}" + (f" ({r.maker} {r.maker_pn})" if r.maker_pn else "")]
+        if r.drawing:
+            out += [f"- **Drawing:** {r.drawing}" + (f" (read {r.drawing_read})" if r.drawing_read else "")]
+        out += [f"- **Quantity:** {_qty(r.id, counts) or 'see note'}"]
         out += [f"- **Also accepted:** {e.pn}: {e.differs}" for e in r.equivalents]
-        if r.sourcing == "single_source":
-            out += [f"- **Single source.** {r.single_source_reason} Replacement: {r.single_source_replacement}"]
+        if r.exception:
+            out += [f"- **Bought elsewhere.** {r.exception}"]
+        if r.not_sold_by:
+            out += [f"- **The other seller:** {r.not_sold_by}"]
         if r.note:
             out += [f"- **Note:** {r.note}"]
-        out += ["", "| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |", "|---|---|---|---|---|---|---|"]
-        for s in r.sources:
+        out += ["", "| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |",
+                "|---|---|---|---|---|---|---|---|---|"]
+        for role, s in (("primary", r.primary), ("alternative", r.alternative)):
             seller = f"[{s.seller}]({s.url})" if s.url else s.seller
-            out.append(f"| {seller} | {s.seller_kind.replace('_', ' ')} | {_md(s.seller_pn)} | {s.last_read} | "
+            pn = f'search "{s.search}"' if s.search else s.seller_pn
+            out.append(f"| {role} | {seller} | {_md(pn)} | {_md(s.unit)} | {_order(r, s, counts)} | {s.last_read} | "
                        f"{_md(s.price_seen)} | {_md(s.stock_seen)} | {_md(s.notes)} |")
         if r.checks:
             out += ["", "Check:"] + [f"- {c.what} ({_accepted(c)}): {c.when}. {_sentence(c.how)} Outside it: {_sentence(c.outside)}" for c in r.checks]

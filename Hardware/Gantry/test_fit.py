@@ -425,25 +425,21 @@ def _between(text: str, tag: str) -> str:
 
 
 def test_the_fastener_table_counts_every_screw_once(L, statics, fasteners):
-    """viewer_export.hardware_counts sums the static parts, the carriage, the rail and the
-    NavKey's bevel screws, by sourcing record (requirement 71)."""
+    """viewer_export.hardware_counts sums the static parts, the carriage and the rail, by
+    sourcing record (requirement 71)."""
     import sourcing as S
     import viewer_export as VE
-    from parts import console
     hc = {rid: sum(w.values()) for rid, w in VE.hardware_counts(L).items()}
     screws = {rid: n for rid, n in hc.items() if S.record(rid).group == "Fasteners"}
-    bevel = console.bevel_screws(1, -1)
-    total = len(fasteners) + len(A.moving_fasteners(L.soft_hi)) + len(bevel)
-    assert sum(screws.values()) == total
-    assert len(bevel) == 4 and all(s.length in HW.STOCK_LEN for s in bevel)
+    assert sum(screws.values()) == len(fasteners) + len(A.moving_fasteners(L.soft_hi))
     assert all(f.length in HW.STOCK_LEN for f in fasteners + A.moving_fasteners(L.soft_hi))
     assert hc["tnut_m3"] == len(A.rail_fasteners())
     assert hc["tnut_m5_hammer"] + hc["tnut_m5_roll_in"] == sum(f.entry is not None and f.size == "M5" for f in fasteners)
     # the switch brackets' four (their leads lie beside them), the trays' twelve frame screws and the frame bond (placed blind)
     assert hc["tnut_m5_roll_in"] == 4 + 12 + 1 and P.ROLL_IN_TNUT[1] <= 12.0
     assert hc["nut_m6"] == 2 and hc["nut_m6_square_thin"] == 2        # each knob bolt: a hex nut on its tip, a square one in the wall
-    assert hc["nut_m2"] >= len(bevel)
-    assert len(screws) == 15                                 # kinds of screw to order
+    assert hc["nut_m2"] == 8                                 # the four switch brackets' two clamp nuts each
+    assert len(screws) == 14                                 # kinds of screw to order
     assert screws["m3x6"] == 4                               # the shortest M3: only where a tip must stay inside the tray's 3 mm floor
 
 
@@ -519,14 +515,15 @@ def test_the_assembly_draws_every_cable_and_the_nuts_that_show_black(L, statics)
     info = VE.cable_info(L)
     assert set(info) == set(cables) and all(title and what for title, what in info.values())
     still, moving = A.static_fasteners(statics), A.moving_fasteners(L.soft_hi)
-    for fs, shown in ((still, 3 + 8), (moving, 3)):
+    for fs, shown in ((still, 3 + 8 + 4), (moving, 3)):
         hw = A.drawn_hardware(fs)
         assert len(hw["black_nuts"].solids()) == shown == sum(A.nut_shows(f) for f in fs)
         assert len(hw["nuts"].solids()) == sum(f.nut_at is not None for f in fs) - shown
     assert sum(parts.is_switch_screw(f) for f in still) == 8 and not any(parts.is_switch_screw(f) for f in moving)
     assert render.kind("hw_black_nuts") == render.kind("hw_moving_black_nuts") == "bolt" and render.kind("hw_nuts") == "zinc"
     black = Counter(f.size for f in still + moving if A.nut_shows(f) and f.square_nut is None)
-    assert black["M2"] == 8 and black["M3"] == 4
+    assert sum(parts.is_plate_screw(f) for f in still) == 4 and not any(parts.is_plate_screw(f) for f in moving)
+    assert black["M2"] == 8 and black["M3"] == 8
 
 
 def test_colour_says_what_a_part_is(L, statics):
@@ -673,7 +670,7 @@ def test_with_the_harness_in_the_scene_no_inside_cable_shows_from_the_front_or_t
     still, _ = scenes
     cables = {k: render.mesh(v, tol=0.15) for k, v in A.harness_parts(L).items()}
     inside = {k for k in cables if render.cable_run(k).kind != "outside"}
-    assert len(inside) == len(cables) - 3 >= 25
+    assert len(inside) == len(cables) - 3 >= 24
     scene = still | cables
     shows = {}
     for view, eye in VIEWS.items():

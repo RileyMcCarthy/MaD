@@ -247,6 +247,41 @@ def test_the_rail_is_placed_by_its_top_end_and_either_length_takes_its_screws():
     assert not rb.is_inside(probe) and rb.is_inside(probe + Vector(0, 0.4, 0))
 
 
+def _cut_rail(ends: tuple[float, float], holes: int, lost: tuple[int, int], keep: tuple[float, float]) -> tuple[float, int]:
+    """A rail with `holes` holes and `ends` (each from the end hole's centre to the rail's end),
+    cut at each end `lost` holes in and to `keep` past the last hole kept there: (its length, its
+    holes). A cut takes metal off, never adds it."""
+    for e, n, k in zip(ends, lost, keep):
+        assert 0.0 <= e + n * P.RAIL_PITCH - k and k < P.RAIL_PITCH, (e, n, k)                # the cut lies past the holes lost
+    holes -= sum(lost)
+    return (holes - 1) * P.RAIL_PITCH + sum(keep), holes
+
+
+def test_the_bought_635_rail_cuts_to_a_length_the_frame_takes_whatever_its_end_holes():
+    """The rail is bought 635 mm long (HIWIN MGN-R12-R635, Digi-Key; HIWIN's MG catalogue, table
+    2-4-15: MGNR12 pitch 25, standard end 10, and an end no longer than half a pitch). 635 is not
+    a standard length, so its ends are one of: HIWIN's symmetric 17.5 (25 holes) or 5 (26 holes),
+    or a seller's cut from a long rail, with a factory 10 at one end and 25 at the cut end. With
+    17.5 or 5 at both ends, one cut cannot leave 12.5 at both: the builder cuts each end, 12.5
+    past its last hole kept (17.5 ends: 5 off one end and 30 off the other; 5 ends: 17.5 off
+    each), and has 600 with 24 holes. With a factory 10 at one end, that end stays and the other
+    is cut 10 past its last hole: 595 with 24 holes and 10 at each end. Both are lengths the
+    frame takes (RAIL_LENGTHS); one 35 mm cut, leaving 17.5 and 7.5, is not."""
+    assert P.RAIL_PITCH == 25.0 and P.RAIL_END == 12.5 == P.RAIL_PITCH / 2 and P.RAIL_LENGTHS == (595.0, 600.0)
+    layouts = {"HIWIN 17.5": ((17.5, 17.5), 25), "HIWIN 5": ((5.0, 5.0), 26), "factory 10": ((10.0, 25.0), 25)}
+    for ends, holes in layouts.values():
+        assert (holes - 1) * P.RAIL_PITCH + sum(ends) == 635.0
+    end = (P.RAIL_END, P.RAIL_END)
+    assert _cut_rail(*layouts["HIWIN 17.5"], (0, 1), end) == (P.RAIL_LEN, P.RAIL_HOLES) == (600.0, 24)
+    assert _cut_rail(*layouts["HIWIN 5"], (1, 1), end) == (600.0, 24)
+    assert {17.5 - 5.0, 17.5 + P.RAIL_PITCH - 30.0, 5.0 + P.RAIL_PITCH - 17.5} == {P.RAIL_END}   # the README's cuts
+    assert _cut_rail(*layouts["factory 10"], (0, 1), (10.0, P.RAIL_END_MIN)) == (595.0, 24)
+    with pytest.raises(AssertionError):                                                  # a factory 10 cannot become 12.5
+        _cut_rail(*layouts["factory 10"], (0, 1), end)
+    length, _ = _cut_rail(*layouts["HIWIN 17.5"], (0, 1), (17.5, 7.5))                   # one 35 mm cut
+    assert length == 600.0 and 7.5 < P.RAIL_END_MIN
+
+
 def test_the_idler_grub_can_be_reached_from_below_before_the_guard_goes_in(drive):
     (gx, gy, gz), d = V.pulley_grub(P.IDLER_Z)
     assert d == (0, 0, 1)
@@ -1483,7 +1518,7 @@ def test_the_pod_is_one_shell_over_the_whole_idler_bracket_in_the_turrets_planes
         b = drive[k].bounding_box()
         assert y0 + w <= b.min.Y and b.max.Y <= y1 - w and z0 <= b.min.Z + 1e-6 and b.max.Z <= z1 - w and b.max.X <= x1 - w, k
     assert A.clashes({"pod": pod}, {k: drive[k] for k in INSIDE_POD}) == []
-    assert pod.distance_to(drive["encoder"]) >= D.ENC_RELIEF / 2 - 0.05
+    assert pod.distance_to(drive["encoder"]) >= D.BODY_AIR - 1e-6
     # from the front, from above and from the end the bracket is wholly behind it
     hidden = box(x0, V.ENC_BOSS_FACE, D.MB_Y0, D.ARM_Y[1][1], z0 + P.R_M, D.pod_apron_top())   # above the pod's bottom round
     assert _unhidden(hidden, "y", -1, [y0 + w / 2], [pod]) <= 0.05
@@ -1504,7 +1539,8 @@ def test_the_pods_underside_is_the_brackets_own_bottom_face_with_a_reveal_round_
     """Five sides are closed. Underneath, the pod is cut out round the bracket's block and arms,
     a reveal all round, and the bracket's bottom face fills the cut-out flush: the belt and the
     carriage come up to the plane they always did. What is left of the floor closes the gap in
-    front of the bracket, the coupler bay and the space under the encoder."""
+    front of the bracket and the coupler bay, and under the encoder lies either side of a slot
+    along the body's lowest line."""
     pod, ib = drive["encoder_cover"], drive["idler_bracket"]
     w = D.COVER_WALL
     x0, x1, y0, y1, z0, z1 = D.encoder_cover_box()
@@ -1517,19 +1553,25 @@ def test_the_pods_underside_is_the_brackets_own_bottom_face_with_a_reveal_round_
         assert pod.is_inside(Vector(x, (y0 + a0 - P.REVEAL) / 2, zf))                      # the strip in front of the bracket
     xa = P.HALF + w                                                                        # ...which stops a reveal off the apron
     assert not pod.is_inside(Vector(xa + P.REVEAL - 0.2, (y0 + a0) / 2, zf)) and pod.is_inside(Vector(xa + P.REVEAL + 0.2, (y0 + a0) / 2, zf))
-    for y in (a1 + P.REVEAL + 0.2, P.PULLEY_Y, b0 - P.REVEAL - 0.2):                       # the tongue under the coupler bay
+    for y in (a1 + P.REVEAL + 0.2, b0 - P.REVEAL - 0.2):                                   # the tongue under the coupler bay
         assert pod.is_inside(Vector(xo + 0.2, y, zf)) and not pod.is_inside(Vector(xo - 0.2, y, zf))
     assert not pod.is_inside(Vector(70.0, a1 + P.REVEAL - 0.2, zf)) and not pod.is_inside(Vector(70.0, b0 - P.REVEAL + 0.2, zf))
     assert pod.is_inside(Vector(xr + 0.2, a0 + 3.0, zf)) and not pod.is_inside(Vector(xr - 0.2, a0 + 3.0, zf))   # past the arms' ends
     assert not pod.is_inside(Vector(30.0, b1 + P.REVEAL - 0.2, zf))
     cb = drive["coupler"].bounding_box()
     assert a1 + P.REVEAL <= cb.min.Y and cb.max.Y <= b0 - P.REVEAL and xo <= cb.min.X + 1e-6 + P.REVEAL and cb.max.X <= xr
-    # the floor is hollowed under the lowest line of the largest encoder sold (0.3 round it), and keeps the
-    # model's least wall, 1.2 mm, there
-    floor = P.IDLER_Z - (P.ENC_D + D.ENC_RELIEF) / 2 - z0
-    assert floor >= 1.2 and P.ENC_D + D.ENC_RELIEF >= P.ENC_BODY_D_MAX + 0.6
-    assert pod.is_inside(Vector(100.0, P.PULLEY_Y, z0 + floor - 0.2))
-    assert not pod.is_inside(Vector(100.0, P.PULLEY_Y, z0 + floor + 0.2))
+    # under the encoder the floor is open along its lowest line: the largest body sold stands lower than the floor's
+    # top, too near the underside for a floor to pass under it with air. The slot puts the floor's two top inner
+    # edges BODY_AIR off that body, and runs from the cut round the bracket's block to the end wall, through the
+    # tongue, so no floor in that line meets the body as the pod slides off toward +X
+    sx0, sx1, sy0, sy1 = D.floor_slot()
+    assert P.IDLER_Z - P.ENC_BODY_D_MAX / 2 - z0 < w and D.BODY_AIR == 1.0
+    for y in (sy0, sy1):
+        assert math.hypot(y - P.PULLEY_Y, P.IDLER_Z - (z0 + w)) == pytest.approx(P.ENC_BODY_D_MAX / 2 + D.BODY_AIR)
+    assert (sx0, sx1) == pytest.approx((xo, x1 - w))
+    for x in (sx0 + 0.2, (xo + xr) / 2, V.ENC_BODY_FACE, (sx0 + sx1) / 2, sx1 - 0.2):
+        assert not pod.is_inside(Vector(x, P.PULLEY_Y, zf)) and not pod.is_inside(Vector(x, sy0 + 0.2, zf))
+        assert pod.is_inside(Vector(x, sy0 - 0.2, zf)) and pod.is_inside(Vector(x, sy1 + 0.2, zf))
     # nothing over 8 x 3 opens under the idler: the pocket's floor is still the guard (requirement 11)
     gb = drive["idler_guard"].bounding_box()
     assert gb.min.Z - z0 == pytest.approx(D.GUARD_RECESS) and P.REVEAL <= D.BELT_SLOT[1]
@@ -1721,7 +1763,7 @@ def test_the_pods_section_gives_the_cord_room_to_turn_off_its_gland(drive):
 
 
 def test_the_pods_rear_top_corner_is_a_duct_just_big_enough_for_the_cords_turn(drive):
-    """The corner stands POD_CORNER (11.5 back, 13.5 up) proud of the pod's rear plane and roof,
+    """The corner stands POD_CORNER (11.5 back, 13.75 up) proud of the pod's rear plane and roof,
     a wall thick, from a reveal outside the head cap's skirt to the pod's outer end, its outer
     edge the pod's own R4 and its two flanks at 45 degrees. It is sized by the cord and nothing
     else: a gland is rigid, so the cord's R28 turn starts at its tip; from every gland the
@@ -1735,7 +1777,7 @@ def test_the_pods_rear_top_corner_is_a_duct_just_big_enough_for_the_cords_turn(d
     x0, x1, y0, y1, z0, z1 = D.encoder_cover_box()
     cn = D.pod_corner()
     back, up = D.POD_CORNER
-    assert (cn["y"], cn["z"]) == pytest.approx((y1 + back, z1 + up)) and (back, up) == (11.5, 13.5)
+    assert (cn["y"], cn["z"]) == pytest.approx((y1 + back, z1 + up)) and (back, up) == (11.5, 13.75)
     assert _clocks() == (51.0, 56.0, 61.0)
     assert cn["x0"] == pytest.approx(P.HEAD_HALF_X + P.REVEAL) == D.POD_CORNER_X0
     rr = P.ENC_LEAD_D_MAX / 2 + D.GLAND_AIR
@@ -1759,9 +1801,13 @@ def test_the_pods_rear_top_corner_is_a_duct_just_big_enough_for_the_cords_turn(d
             path = D.rounded(corners, P.ENC_LEAD_BEND, 1.0)
             path = [p for p, q in zip(path, path[1:]) if math.dist(p, q) > 1e-6] + [path[-1]]
             assert min(_radius(p, q, r) for p, q, r in zip(path, path[1:], path[2:])) >= P.ENC_LEAD_BEND - 0.05, (g, clock)
-    assert 0.0 <= min(spare_y) <= 0.3 and 0.0 <= min(spare_z) <= 0.3, (spare_y, spare_z)
+    # the lane is in the corner of the pod at its lowest (pod_tops: the layout puts the roof within its search step
+    # of the highest it can be), so with the roof at its highest the cord has the band's height more over it
+    low, high = D.pod_tops()
+    assert high == pytest.approx(z1) and high - low == D.TOP_BAND == 0.25
+    assert 0.0 <= min(spare_y) <= 0.3 and 0.0 <= min(spare_z) - D.TOP_BAND <= 0.3, (spare_y, spare_z)
     lane = D.cord_lane()
-    assert (lane[1], lane[2]) == pytest.approx((cn["y"] - w - rr, cn["z"] - w - rr))
+    assert (lane[1], lane[2]) == pytest.approx((cn["y"] - w - rr, cn["z"] - D.TOP_BAND - w - rr))
     assert lane[0] == pytest.approx(D.gland_tip()[0] - D.LANE_RUN) and D.LANE_RUN == 46.0
     # the duct: a wall thick on its rear and top faces, open inside to the pod, from x0 to the pod's end
     xm = (cn["x0"] + x1) / 2
@@ -1802,6 +1848,31 @@ def test_the_pods_rear_top_corner_is_a_duct_just_big_enough_for_the_cords_turn(d
     assert cn["zf"] - D.POD_VENT_DROP - D.POD_VENT_H > P.IDLER_Z
 
 
+def test_the_cord_as_the_harness_lays_it_keeps_its_air_off_the_pod_at_any_height_the_layout_gives_it(L, monkeypatch):
+    """The pod is built to the layout: its roof a reveal under the head cap's foot, which
+    assembly.layout() finds by bisection within its search step (TOP_BAND) under the highest it
+    can be. With the pod at either end of that band, and at the layout's own height, the largest
+    cord as harness.py lays it (run W2) from every encoder the prints take keeps GLAND_AIR off
+    the pod all the way, out through the rear notch too. The corner's lane and flanks are sized
+    over the band; the notch is cut NOTCH_BACK deep, and cut only as deep as one and a half
+    reveals it would not leave the cord its air."""
+    import inspect
+    import harness as HR
+    assert inspect.signature(A.layout).parameters["step"].default == D.TOP_BAND
+    low, high = D.pod_tops()
+    assert low <= L.column_h - P.REVEAL <= high
+    cords = {enc: HR.chains(L, True, enc)["W2"][0][0].solid() for enc in HR.ENCODERS}
+    assert len(cords) == 10
+    for top in (low, high, L.column_h - P.REVEAL):
+        pod = D.encoder_cover(top)
+        for enc, cord in cords.items():
+            assert cord.distance_to(pod) >= D.GLAND_AIR - 1e-3, (top, enc)
+    monkeypatch.setattr(D, "NOTCH_BACK", 1.5 * P.REVEAL)
+    monkeypatch.setattr(D, "POD_LIP", (D.POD_LIP[0], 1.5 * P.REVEAL, *D.POD_LIP[2:]))
+    pod = D.encoder_cover(high)
+    assert min(cord.distance_to(pod) for cord in cords.values()) < D.GLAND_AIR - 0.04
+
+
 def _gland_fit(drive, gland: tuple[float, float], clock: float) -> dict:
     """What a bought encoder with `gland` (its tip above the body's side, its axis from the body's
     face) left at `clock` has to spare in the printed parts: the largest hex's air to the nearest
@@ -1826,8 +1897,9 @@ def test_the_printed_pod_plate_and_ring_take_every_gland_the_sources_ship(drive,
     from the body's face (5 to 17 from the rear end of a body 35 to 36.5 long), with a hex up to
     13 across flats, at any clock the builder may leave it: at each of the four ends and at the
     gland drawn, the largest hex and the largest bare cord on its R28 turn keep GLAND_AIR off
-    every printed part, and the cord passes within reach of a rung of the finger. The range
-    stops where the parts do: a gland a millimetre longer puts the cord into the corner's air, a
+    every printed part, with the pod at either end of the height the layout may give it, and
+    the cord passes within reach of a rung of the finger. The range stops where the parts do: a
+    gland a millimetre longer puts the cord into the corner's air (the pod at its lowest), a
     millimetre further from the body's face puts the hex in the pod's end wall, and a millimetre
     nearer the face leaves the cord no length for its two bends. A shorter gland only has more
     room."""
@@ -1835,23 +1907,30 @@ def test_the_printed_pod_plate_and_ring_take_every_gland_the_sources_ship(drive,
     assert set(V.GLAND_ENDS) == {(o, a) for o in V.GLAND_OUT_RANGE for a in V.GLAND_ALONG_RANGE}
     lane = D.cord_lane()
     monkeypatch.setattr(D, "cord_lane", lambda: lane)                                     # the printed corner's lane stays put
-    for g in GLANDS:
-        for clock in _clocks():
-            fit = _gland_fit(drive, g, clock)
-            assert fit["gland"] >= D.GLAND_AIR - 1e-3 and fit["cord"] >= D.GLAND_AIR - 1e-3, (g, clock, fit)
-            assert fit["rung"] <= D.FINGER_PITCH / 2 + 0.5, (g, clock, fit)
+    low = drive | {"encoder_cover": D.encoder_cover(D.pod_tops()[0])}                    # the pod as low as the layout puts it
+    for parts in (drive, low):
+        for g in GLANDS:
+            for clock in _clocks():
+                fit = _gland_fit(parts, g, clock)
+                assert fit["gland"] >= D.GLAND_AIR - 1e-3 and fit["cord"] >= D.GLAND_AIR - 1e-3, (g, clock, fit)
+                assert fit["rung"] <= D.FINGER_PITCH / 2 + 0.5, (g, clock, fit)
     (lo, hi), (near, far) = V.GLAND_OUT_RANGE, V.GLAND_ALONG_RANGE
-    assert _gland_fit(drive, (hi + 1.0, far), _clocks()[-1])["cord"] < D.GLAND_AIR - 0.3    # longer: into the corner's air
+    assert _gland_fit(low, (hi + 1.0, far), _clocks()[-1])["cord"] < D.GLAND_AIR - 0.3      # longer: into the corner's air
     assert _gland_fit(drive, (hi, far + 1.0), _clocks()[0])["gland"] < 0.1                  # further out: in the end wall
     with pytest.raises((AssertionError, ValueError)):                                      # nearer the plate: no room to bend
         _gland_fit(drive, (hi, near - 1.0), _clocks()[0])
     for clock in _clocks():                                                                # shorter: more room, not less
         short = _gland_fit(drive, (lo - 2.0, far), clock)
         assert short["gland"] >= D.GLAND_AIR - 1e-3 and short["cord"] >= D.GLAND_AIR, (clock, short)
-    # the largest body sold touches nothing printed but the plate it is screwed to (the pod's screw lug is relieved
-    # round it: ENC_RELIEF)
+    # the largest body sold touches nothing printed but the plate it is screwed to, and keeps BODY_AIR off the pod
+    # (its floor is open under it: floor_slot); a body a millimetre fatter would not
     body = V.body_largest()
-    assert drive["encoder_cover"].distance_to(body) >= 0.3 - 1e-6 and drive["idler_bracket"].distance_to(body) >= 1.0
+    assert drive["encoder_cover"].distance_to(body) >= D.BODY_AIR - 1e-6 and drive["idler_bracket"].distance_to(body) >= 1.0
+    for d in (P.ENC_BODY_D_MIN, P.ENC_D):
+        assert drive["encoder_cover"].distance_to(cyl_x(V.ENC_BODY_FACE, V.ENC_BODY_FACE + P.ENC_BODY_L_MAX, P.PULLEY_Y,
+                                                         P.IDLER_Z, d)) >= D.BODY_AIR - 1e-6, d
+    fatter = cyl_x(V.ENC_BODY_FACE, V.ENC_BODY_FACE + P.ENC_BODY_L_MAX, P.PULLEY_Y, P.IDLER_Z, P.ENC_BODY_D_MAX + 1.0)
+    assert drive["encoder_cover"].distance_to(fatter) < D.BODY_AIR - 0.3
     assert drive["encoder_plate"].distance_to(body) < 1e-6 and (drive["encoder_plate"] & body).volume < 1e-6
 
 
@@ -1896,8 +1975,8 @@ def test_the_pods_screw_lug_never_sweeps_the_cord_or_the_gland_at_any_clock(driv
 
 def test_a_lip_on_the_pods_rear_face_hides_the_cord_where_it_crosses_to_the_cable_cover(drive):
     """Requirement 24. Behind the notch the encoder's cord crosses the 1 mm reveal between the
-    pod and the head's cable cover. A lip along the notch's outer edge stands one and a half
-    reveals off the pod's rear face, over the notch's whole height, 2 mm more above it (up to
+    pod and the head's cable cover. A lip along the notch's outer edge stands as far off the
+    pod's rear face as the notch is cut (over one and a half reveals), over the notch's whole height, 2 mm more above it (up to
     the pod's top) and 6 mm more below (down to its bottom round): from the +X side it stands in front of that crossing. Its outer flank leans back to the
     face at 45 degrees, which is how it prints on a pod that stands on its closed end."""
     pod = drive["encoder_cover"]
@@ -1905,7 +1984,7 @@ def test_a_lip_on_the_pods_rear_face_hides_the_cord_where_it_crosses_to_the_cabl
     t, proud, below, above = D.POD_LIP
     edge, zn0, zn1 = D.rear_notch()                                                        # the notch's outer edge
     assert (x0, y0) == pytest.approx((edge, D.COVER_REAR_Y)) and x1 - x0 == pytest.approx(t) and t >= 1.5
-    assert y1 - y0 == pytest.approx(proud) == pytest.approx(1.5 * P.REVEAL)
+    assert y1 - y0 == pytest.approx(proud) == pytest.approx(D.NOTCH_BACK) and proud >= 1.5 * P.REVEAL
     zb, zt = D.encoder_cover_box()[4:]
     foot = D.pod_corner()["zf"] + proud                                                   # up into the corner duct's lower flank: from
     assert zb < foot < zt                                                                  # there up the cord is inside the duct

@@ -9,7 +9,7 @@ cable, and written up in docs/harness.md from the same records.
 import math
 
 import pytest
-from build123d import Vector, Vertex
+from build123d import Plane, Vector, Vertex
 
 import assembly as A
 import hardware as HW
@@ -31,13 +31,13 @@ OVERLAP = 0.1                 # mm3: two solids that share less than this only t
 TANGENT = 1.0                 # degrees: two pieces of one cable meet this straight (requirement 66)
 TIE_100_GIRTH = math.pi * 22.0 - 5.0    # the loop a 100 x 2.5 mm tie closes (a 22 mm bundle, Panduit PLT1M), 5 mm in hand
 
-REQUIRED = ("motor", "encoder", "load cell", "force", "switch", "e-stop", "reset", "rocker", "navkey", "step",
+REQUIRED = ("motor", "encoder", "load cell", "force", "switch", "e-stop", "reset", "rocker", "step",
             "24 v", "usb", "frame bond")
 SWITCH_RUNS = dict(zip(("W5a", "W5b", "W5c", "W5d"), E.ORDER))
 # What to cut for each run, mm: its longest core (each piece's, for a run of several pieces) and its stowed slack,
 # up to the next 10.
-CUT = {"W1": 310, "W2": 1010, "W3": 130, "W4": 1150, "W5a": 1420, "W5b": 1300, "W5c": 1310, "W5d": 1420,
-       "W6a": 530, "W6b": 620, "W7": 690, "W8": 640, "W9": 580, "W10": 440, "W11a": 580, "W11b": 200, "W11c": 850,
+CUT = {"W1": 330, "W2": 1010, "W3": 130, "W4": 1150, "W5a": 1420, "W5b": 1300, "W5c": 1310, "W5d": 1420,
+       "W6a": 530, "W6b": 620, "W7": 690, "W8": 640, "W10": 470, "W11a": 580, "W11b": 250, "W11c": 850,
        "W11d": 410, "W11e": 580, "W11f": 390, "W11g": 350, "W11h": 200, "W12b": 240, "W12d": 280,
        "W13": 430, "W14a": 140, "W14b": 110, "W14c": 110}
 
@@ -215,7 +215,7 @@ def test_every_cable_requirement_63_lists_is_a_named_run_with_its_ends_wire_and_
     connectors, its wire (cores and gauge) and its route in words, under an ID of its own."""
     names = " | ".join(f"{r.id} {r.name} {r.src} {r.dst}".lower() for r in H.RUNS)
     assert [w for w in REQUIRED if w not in names] == []
-    assert len({r.id for r in H.RUNS}) == len(H.RUNS) == 28 and len({r.part for r in H.RUNS}) == 28
+    assert len({r.id for r in H.RUNS}) == len(H.RUNS) == 27 and len({r.part for r in H.RUNS}) == 27
     for r in H.RUNS:
         assert r.src and r.dst and r.connectors and r.way and r.ties, r.id
         assert r.wire in H.STOCK and r.kind in ("signal", "motor", "logic", "outside"), r.id
@@ -354,7 +354,7 @@ def test_docs_harness_md_is_the_table_the_model_writes(L):
     text = H.table(L)
     for r in H.RUNS:
         assert f"| {r.id} | {r.name} |" in text
-    assert len(H.rows(L)) == 28 and all(len(row) == len(H.HEAD) for row in H.rows(L))
+    assert len(H.rows(L)) == 27 and all(len(row) == len(H.HEAD) for row in H.rows(L))
     doc = H.document(L)
     assert "H07V-K" in doc and "4 x the diameter in intended use and 2 x" in doc and H.FORM == 3.0
 
@@ -469,7 +469,7 @@ def test_every_anchor_is_on_a_fixed_part_never_on_a_lid_or_a_cover(L, statics, s
     none is on a lid, the drip tray, the turret, the pod, the head cap, the cable cover, the
     hood at the column's foot, a strip or an end closure, so each of those comes off without
     cutting a tie."""
-    used = {n for r in H.RUNS for n in r.ties}
+    used = {n for r in H.RUNS for row in H.ROWS for n in r.tied(row)}
     assert len(used) >= 55 and "foot_hood" in H.COVERS
     # the cord's tie past its gland goes through the windows either side of a rung of the ladder in the encoder
     # plate's finger and round the rung, which stands upright in front of the cord: the cord runs along it, and the
@@ -505,14 +505,18 @@ def test_the_bundle_at_each_saddle_fits_the_room_the_parts_keep_for_it(L):
     """Requirement 65. Runs that share a tie are one bundle there. Laid as a round bundle
     (1.1 x the root of the sum of their diameters squared) the largest is at the bridge beside
     J13..J16, where the host leads, the drive's signal bundle and the runs along the spoke-side
-    wall meet, and is inside the TIE_ROOM the trays keep clear beyond every bar."""
-    share: dict[str, list[str]] = {}
-    for r in H.RUNS:
-        for n in r.ties:
-            share.setdefault(n, []).append(r.wire)
-    size = {n: 1.1 * math.sqrt(sum(H.STOCK[w].d ** 2 for w in ws)) for n, ws in share.items()}
+    wall meet, and is inside the TIE_ROOM the trays keep clear beyond every bar, with the
+    driver's terminal row either way round."""
+    size: dict[str, float] = {}
+    for row in H.ROWS:
+        share: dict[str, list[str]] = {}
+        for r in H.RUNS:
+            for n in r.tied(row):
+                share.setdefault(n, []).append(r.wire)
+        for n, ws in share.items():
+            size[n] = max(size.get(n, 0.0), 1.1 * math.sqrt(sum(H.STOCK[w].d ** 2 for w in ws)))
     worst = max(size, key=size.get)
-    print("largest bundle:", worst, round(size[worst], 1), len(share[worst]), "runs")
+    print("largest bundle:", worst, round(size[worst], 1))
     assert worst == "TB-RL-E5" and size[worst] <= P.TIE_ROOM
 
 
@@ -805,27 +809,26 @@ def test_the_signal_cables_leave_the_column_one_over_the_other_and_dive_under_th
     assert H.FOOT_DIVE == 30.0 and H.FOOT_R == pytest.approx(P.ENC_LEAD_BEND + H._stack("encoder" + H.LARGEST))
 
 
-def test_the_runs_to_x1_and_the_navkeys_cable_cross_the_spoke_over_the_signal_cables(L, chains):
+def test_the_runs_to_x1_cross_the_spoke_over_the_signal_cables(L, chains):
     """Requirement 63, where the runs cross the rear spoke behind the column. The two signal
     cables dive from the column's mouth under the lids; the runs to X1 cross on one line at
-    the back of the y 40 notches, CABLE_ROOM under the lid, with the NavKey's cable close under
-    them, off the notches' floor; both clear the signal cables by 2 AIR at both sizes. The drive's signal bundle crosses at y 140 with the motor-power sense pair.
-    On RL-Q's fin both signal cables lie within half the bar's width of its line."""
-    lane, trunk, d = H.LANE, H.STOCK[H.TRUNK].d, H.STOCK["5x0.14"].d
+    the back of the y 40 notches, CABLE_ROOM under the lid, and clear the signal cables by
+    2 AIR at both sizes. Nothing else crosses the spoke there, between the two. The drive's signal bundle
+    crosses at y 140 with the motor-power sense pair. On RL-Q's fin both signal cables lie
+    within half the bar's width of its line."""
+    lane, trunk = H.LANE, H.STOCK[H.TRUNK].d
     x1 = [p for s in chains["W5a"][0] if s.stock == H.SWITCH_LEAD for p in s.points(0.5) if abs(p[0]) < P.SEAM]
     assert x1 and all(p[1:] == pytest.approx(lane[1:]) for p in x1 if abs(p[0]) < 4.0)
-    nav = [p for s in chains["W9"][0] for p in s.points(0.5) if abs(p[0]) < P.SEAM and p[2] > 0.0]
-    assert nav and all(abs(p[1] - lane[1]) < 0.05 and p[2] == pytest.approx(H.NAVKEY_LEVEL) for p in nav)
-    assert lane[2] - trunk / 2 - (H.NAVKEY_LEVEL + d / 2) == pytest.approx(H.AIR)              # close under the bundle
     assert lane[1] + trunk / 2 + H.AIR == pytest.approx(P.NOTCH_SPOKE_Y[0] + P.NOTCH[0] / 2)   # at the notch's back
     assert lane[2] + trunk / 2 == pytest.approx(P.WALL_TOP - P.CABLE_ROOM)                      # under the lid
-    assert H.NAVKEY_LEVEL - d / 2 > H.NOTCH_FLOOR                                               # inside the notch
+    y0, y1 = P.NOTCH_SPOKE_Y[0] - P.NOTCH[0] / 2, P.NOTCH_SPOKE_Y[0] + P.NOTCH[0] / 2
+    there = {r.id for r in H.RUNS for c in chains[r.id] for s in c for p in s.points(0.5) if abs(p[0]) < P.SEAM and y0 < p[1] < y1}
+    assert there == {"W5a", "W5d", "W7", "W8", "W11d", "W11e", "W13", "W2", "W4"}        # the bundle over the signal cables
     for big in (False, True):
         sig = [(p, s.d) for rid in ("W2", "W4") for s in H.chains(L, big)[rid][0]
                if s.stock in ("signal", H._size("encoder", big)) for p in s.points(0.25) if abs(p[0]) < P.SEAM]
-        for (y, z), w in ((lane[1:], trunk), ((lane[1], H.NAVKEY_LEVEL), d)):
-            gap = min(math.hypot(p[1] - y, p[2] - z) - (w + ds) / 2 for p, ds in sig)
-            assert gap >= 2 * H.AIR, (big, w, gap)
+        gap = min(math.hypot(p[1] - lane[1], p[2] - lane[2]) - (trunk + ds) / 2 for p, ds in sig)
+        assert gap >= 2 * H.AIR, (big, gap)
     held = H.held(L, "W10")[0].ties
     assert {"TB-RL-E5", "TB-RR-W5"} <= set(held) and {"TB-RL-E5", "TB-RR-W5"} <= set(H.RUN["W11f"].ties)
     a = H.stations(L)[PL.RLQ]
@@ -898,6 +901,102 @@ def test_the_bundle_to_x1_passes_in_front_of_the_runs_at_the_bridges_height_and_
     gnd = [e for e in reliefs["W11a"] if e.tie == "RR-J2"]
     mine = [e for e in reliefs["W8"] if e.tie == "RR-J2"]
     assert len(gnd) == len(mine) == 1 and mine[0].straight == pytest.approx(gnd[0].straight) and mine[0].straight <= END_REACH / 2
+
+
+DRIVER_RUNS = ("W1", "W10", "W11a", "W11b", "W11f")
+
+
+@pytest.mark.parametrize("row", H.ROWS)
+def test_either_way_round_the_drivers_runs_keep_every_rule(L, machine, row):
+    """Requirements 63 to 68 for the TB6600 with its signal block at either end of its terminal
+    row: no drawing gives the order, and Riley has no driver yet. The runs to it are laid for
+    each row on that row's own saddles; every other run is the same either way. Each ends at
+    that row's terminals; at every end a tie it names is within 40 mm in a straight line with no
+    more than 80 mm of cable; every tie it names holds it; no stretch of it is unheld for over
+    120 mm; no bend is tighter than its rule and its pieces meet tangent; it passes through no
+    part, the driver drawn with that row, and no fastener, at nominal and at largest; no two
+    runs touch outside a bundle at either size; the motor's runs keep 30 mm from the signal
+    runs; and the table's cut length covers it."""
+    hardware, others = machine
+    assert tuple(r.id for r in H.RUNS if r.rows) == DRIVER_RUNS and H.ROWS == P.TB6600_ORDERS
+    if row != H.DRAWN_ROW:                                    # the driver drawn with its row mirrored
+        x0, x1 = P.TB6600_BOX[:2]
+        others = others | {"driver": others["driver"].mirror(Plane(origin=((x0 + x1) / 2, 0.0, 0.0), z_dir=(1, 0, 0)))}
+    span = VC.tb6600_terminal_x(row)
+    en = H.ends(L, row=row)
+    for block, (a, b) in span.items():
+        assert en[f"tb6600 {block}"][0] == pytest.approx((a + b) / 2)
+    for big in (False, True):
+        cs, drawn = H.chains(L, big, row=row), H.chains(L, big)
+        assert {rid: c for rid, c in cs.items() if rid not in DRIVER_RUNS} == \
+               {rid: c for rid, c in drawn.items() if rid not in DRIVER_RUNS}
+        sections = [(H.RUN[rid], i, j, sec) for rid in DRIVER_RUNS for i, c in enumerate(cs[rid]) for j, sec in enumerate(c)]
+        assert _overlaps(sections, others) == {}, (row, big)
+        assert H.crossings(L, big, row) == (), (row, big)
+        for r, i, j, sec in sections:
+            k = H.STOCK[sec.stock]
+            if sec.cores:
+                assert min(_least_bend(c) for c in sec.cores) >= (H.FORM if sec.free else H.BEND) * k.core - 1e-6, (r.id, i, j)
+            else:
+                assert sec.least_bend() >= (k.form if sec.free else k.bend) - 1e-6, (r.id, i, j)
+            assert sec.kinks() <= TANGENT, (r.id, i, j)
+        for rid in DRIVER_RUNS:
+            for chain in cs[rid]:
+                assert all(_angle(a.heading(1), b.heading(0)) <= TANGENT for a, b in zip(chain, chain[1:])), rid
+    for rid in DRIVER_RUNS:
+        r, es = H.RUN[rid], H.relief(L, rid, row=row)
+        assert any(e.terminal.startswith("tb6600") for e in es), rid
+        for e in es:
+            assert e.tie in r.tied(row) and e.straight <= END_REACH and e.free <= END_FREE, (rid, e)
+        hd = H.held(L, rid, row=row)
+        on = set().union(*(h.ties for h in hd))
+        assert [n for n in r.tied(row) if n not in on] == [n for n in r.tied(row) if n in H.OWN_ANCHOR.values()], rid
+        assert max(b - a for h in hd for a, b in h.gaps()) <= TIE_SPAN, rid
+        assert sum(H._pieces(L, rid, row=row)) + r.spare <= CUT[rid], rid
+    cs = H.chains(L, row=row)
+    pts = {rid: [p for c in cs[rid] for s in c for p in s.points(2.0)] for rid in ("W1", "W11a", "W11b", "W2", "W3", "W4")}
+    assert min(math.dist(p, q) for a in ("W2", "W3", "W4") for b in ("W1", "W11a", "W11b")
+               for p in pts[a][::2] for q in pts[b]) >= QUIET
+
+
+def test_each_rows_driver_runs_are_tied_on_that_rows_saddles_and_cut_for_the_longer(L):
+    """Saddles, routes and slack for both rows. With the signal block west, the drive's
+    signal bundle ends on RR-F1, the 0 V and the sense pair go on to RR-F2 west of the power
+    block and the supply comes onto RR-F3 east of it, the motor leads down RR-S1. With it east
+    the bundle goes on along its lane through F1 to RR-G1, the supply on west along its lane
+    through F3 and F2 to RR-G3, and the motor leads on along the wall over S1 to RR-S2. There
+    the power block stands by the bay's corner: a cable coming down it off TB-RR-W2 cannot lie
+    along the bar of a saddle west of the block (it needs its least bend clear of the corner and
+    a clear length before the bar's middle), and the block is within a formed end of that
+    bridge, so the 0 V and the sense pair are formed off it. Each run is cut for the row that
+    needs more."""
+    names = {row: C.TB6600_STATIONS[row] for row in H.ROWS}
+    west, east = H.ROWS
+    assert H.RUN["W1"].tied(west)[-1] == names[west]["motor"] and H.RUN["W1"].tied(east)[-1] == names[east]["motor"]
+    assert H.RUN["W10"].tied(west)[-1:] == (names[west]["signal"],)
+    assert H.RUN["W10"].tied(east)[-2:] == (names[west]["signal"], names[east]["signal"])
+    assert H.RUN["W11a"].tied(west)[-3:] == ("TB-RR-W2", names[west]["signal"], names[west]["power west"])
+    assert H.RUN["W11a"].tied(east)[-1] == "TB-RR-W2"
+    assert H.RUN["W11b"].tied(west)[-1] == names[west]["power east"]
+    assert H.RUN["W11b"].tied(east)[-3:] == (names[west]["power east"], names[west]["power west"], names[east]["power east"])
+    assert H.RUN["W11f"].tied(east)[0] == "TB-RR-W2"
+    assert H.ZERO_V_ON_FLOOR == {west: True, east: False}
+    # where the west row's rule would put a saddle west of the east row's power block
+    short, far = P.TIE_CLEAR + P.LEAD_FORM[0.75] + P.TIE_EASE, P.TB6600_BOX[2] - P.TB6600_LANE[1]
+    west_of = C._on_floor("RR", sum(VC.tb6600_terminal_x(east)["power"]) / 2 - short, far, H.X)
+    for k, rid in (("1x0.75", "W11a"), ("2x0.14", "W11f")):
+        w2, r, d = H._hold(L, "TB-RR-W2", k), H.STOCK[k].bend, H.STOCK[k].d
+        at = tuple(c + o * (west_of.reach + d / 2) for c, o in zip(west_of.at, west_of.off))
+        assert H._link(w2, H.NY, H._hold(L, names[west]["signal"], k), H.X, r)[1][0] > PL.IN_SEAM + d / 2   # onto F1 in the bay
+        assert H._link(w2, H.NY, at, H.X, r)[1][0] < PL.IN_SEAM                    # onto that one only through the wall
+        (gnd,) = [e for e in H.relief(L, rid, row=east) if e.terminal == "tb6600 power"]
+        assert gnd.tie == "TB-RR-W2"
+    assert "power west" not in names[east]                                         # so no saddle stands there
+    for rid in DRIVER_RUNS:
+        need = {row: sum(H._pieces(L, rid, row=row)) + H.RUN[rid].spare for row in H.ROWS}
+        assert H.cut_length(L, rid) == 10 * math.ceil(max(need.values()) / 10.0), rid
+    assert sum(H._pieces(L, "W10", row=east)) > sum(H._pieces(L, "W10", row=west)) + 20.0      # the east row is longer
+    assert sum(H._pieces(L, "W11b", row=east)) > sum(H._pieces(L, "W11b", row=west)) + 40.0
 
 
 @pytest.mark.parametrize("which", [1, 2], ids=["least", "most"])

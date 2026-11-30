@@ -203,9 +203,10 @@ def is_knob_bolt(f: HW.Fastener) -> bool:
 
 def nut_shows(f: HW.Fastener) -> bool:
     """A screw whose nut can be seen on the finished machine, so the nut is black: a grip's tie
-    rod, a grip's knob bolt, and a switch bracket's clamp screw (its nut lies in the bracket's
-    back face). Every other nut is zinc, in a trap out of sight."""
-    return is_tie_rod(f) or is_knob_bolt(f) or parts.is_switch_screw(f)
+    rod, a grip's knob bolt, a switch bracket's clamp screw (its nut lies in the bracket's back
+    face) and the encoder plate's four screws (their nuts face the coupler bay, open under the
+    pod's floor slot). Every other nut is zinc, in a trap out of sight."""
+    return is_tie_rod(f) or is_knob_bolt(f) or parts.is_switch_screw(f) or parts.is_plate_screw(f)
 
 
 def drawn_hardware(fs: list[HW.Fastener]) -> dict[str, Part]:

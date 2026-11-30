@@ -2,7 +2,7 @@
 
 This is the spec the Cross Plinth was built to (2026-11-07). It was chosen from three concepts by a judge step.
 Later rounds amend it: see `requirements.md` for the current numbered requirements and `review_2026-11-08_findings.json` for the verified review.
-Where they differ, `requirements.md` and the README win. Three sections here are superseded: 5 (the lids' drops, legs, tongues and motions), 11 (the wiring: wrong for the Edge v0.3 board) and 12 (the BOM).
+Where they differ, `requirements.md` and the README win. Three sections here are superseded: 5 (the lids' drops, legs, tongues and motions), 11 (the wiring: wrong for the Edge v0.3 board) and 12 (the BOM). The NavKey it names is not on the machine: the front-right bevel carries the E-stop alone, and nothing replaces the NavKey's status light.
 
 ## Why this concept
 

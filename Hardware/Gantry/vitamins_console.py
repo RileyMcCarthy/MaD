@@ -16,7 +16,7 @@ from functools import lru_cache
 
 from build123d import Cylinder, Location, Part, Plane, Pos, Rot, Vector
 
-from geom import box, cyl_x, cyl_y
+from geom import box, cyl_x
 import params as P
 from vitamins import _model, _placed
 
@@ -55,7 +55,7 @@ def lbox(u0: float, u1: float, v0: float, v1: float, w0: float, w1: float) -> Pa
     return box(u0, u1, v0, v1, w0, w1)
 
 
-# --- FR: E-stop (Schneider XB5AS8445, 1 NO + 1 NC) on its bought yellow legend, NavKey --
+# --- FR: E-stop (Schneider XB5AS8445, 1 NO + 1 NC) on its bought yellow legend ---------
 def estop_local() -> Part:
     """The red head after Schneider's XB5AS8445 sheet: a dia-40 mushroom, its top 39.5 in front
     of what it is clamped on, here the legend. Its collar's diameter is not published
@@ -104,45 +104,6 @@ def estop_legend_local(t: float = P.ESTOP_LEGEND_T, bore_d: float = P.ESTOP_LEGE
 
 def estop_legend() -> Part:
     return on_bevel(P.ESTOP_X, estop_legend_local())
-
-
-NAVKEY_PCB_W = -WALL - P.NAVKEY_BOSS[1] - P.NAVKEY_MASK[0]      # the board's front face: wall, bosses, mask
-NAVKEY_HOLE_D = 3.0                                             # the board's own mounting holes (the listings)
-
-
-def navkey_holes(board: str = P.NAV_BOARD) -> list[tuple[float, float]]:
-    """(u, v) of the dial board's four mounting holes, on its NAV_HOLES pitch."""
-    hu, hv = (d / 2 for d in P.NAV_HOLES[board])
-    return [(su * hu, sv * hv) for su in (-1, 1) for sv in (-1, 1)]
-
-
-def navkey_local() -> Part:
-    """Envelope of the DuPPa I2CNavKey (datasheet fig 1.1 and 1.3): the PCB parallel
-    to the bevel behind the bosses and the printed mask (joypad toward the panel), its four
-    3 mm holes, the dia-34.4 ring through the cut-out, a JST on the back."""
-    a, b, t = P.NAVKEY_PCB
-    pcb = lbox(-a / 2, a / 2, -b / 2, b / 2, NAVKEY_PCB_W - t, NAVKEY_PCB_W)
-    for hu, hv in navkey_holes():
-        pcb -= lcyl(NAVKEY_HOLE_D, NAVKEY_PCB_W - t - 0.1, NAVKEY_PCB_W + 0.1, hu, hv)
-    dial = lcyl(P.NAVKEY_DIAL[0], NAVKEY_PCB_W, NAVKEY_PCB_W + P.NAVKEY_DIAL[1])
-    jst = lbox(-6.0, 6.0, -12.0, -6.0, NAVKEY_PCB_W - t - 6.0, NAVKEY_PCB_W - t)
-    return pcb + dial + jst
-
-
-def navkey() -> Part:
-    return on_bevel(P.NAVKEY_X, navkey_local())
-
-
-def navkey_washers() -> Part:
-    """Four M2 washers, ISO 7089 (5 mm), one under each screw head on the board's back: an M2
-    cap head (dia 3.8) alone would bear on a 0.4 mm rim round a 3 mm hole."""
-    bore, d, t = P.NAVKEY_WASHER
-    back = NAVKEY_PCB_W - P.NAVKEY_PCB[2]
-    out = None
-    for hu, hv in navkey_holes():
-        w = lcyl(d, back - t, back, hu, hv) - lcyl(bore, back - t - 0.1, back + 0.1, hu, hv)
-        out = w if out is None else out + w
-    return on_bevel(P.NAVKEY_X, out)
 
 
 # --- FL: RESET (Schneider XB5AA61, blue flush) and the power rocker (E-Switch RA1113112R)
@@ -430,9 +391,20 @@ def tb6600() -> Part:
     A TB6600 is OFF while its enable input carries current (the bench drive held off with the
     firmware's enable pin high and moved with it low), so the machine profile needs
     'Drive Enable Active Low'. Which terminal block is where along the face is taken, not read
-    from a drawing (params.TB6600_TERMINAL_X): the driver's arrival check reads it off the case."""
+    from a drawing (params.TB6600_TERMINAL_X): the bay takes the row either way round
+    (tb6600_terminal_x)."""
     x0, x1, y0, y1, z0, z1 = P.TB6600_BOX
     return _placed("tb6600/tb6600.step", Rot(0, 0, -90), ((x0 + x1) / 2, y0 + 40.0, z0 + 12.0), tb6600_envelope)
+
+
+def tb6600_terminal_x(order: str) -> dict[str, tuple[float, float]]:
+    """Each terminal block's span along the driver's -Y face, for `order` (params.TB6600_ORDERS):
+    'signal west' is the model's row, 'signal east' that row mirrored about the case's middle."""
+    if order == "signal west":
+        return dict(P.TB6600_TERMINAL_X)
+    assert order == "signal east", order
+    m = P.TB6600_BOX[0] + P.TB6600_BOX[1]
+    return {block: (m - b, m - a) for block, (a, b) in P.TB6600_TERMINAL_X.items()}
 
 
 DIN_SLOT_IN = 5.5                                   # each rail screw this far into its slot from the slot's -X end
@@ -598,9 +570,9 @@ def models_used() -> dict[str, bool]:
 
 
 __all__ = ["bevel_plane", "on_bevel", "bevel_point", "estop", "estop_block", "estop_legend", "estop_legend_local",
-           "navkey", "navkey_holes", "navkey_washers", "reset_button", "reset_block", "rocker", "edge_board",
+           "reset_button", "reset_block", "rocker", "edge_board",
            "edge_holes", "edge_connector", "edge_plug",
            "p2_module", "p2_top", "prop_plug", "prop_plug_socket", "prop_header", "ctrl_pads", "HostBoard", "host_board",
            "host_socket", "ctrl_adapter", "xb5_block_local", "dcdc_5v",
-           "dcdc_12v", "tb6600", "din_rail", "din_washers", "k1_relay", "f1_fuse", "f2_fuse", "r_inrush", "wagos",
+           "dcdc_12v", "tb6600", "tb6600_terminal_x", "din_rail", "din_washers", "k1_relay", "f1_fuse", "f2_fuse", "r_inrush", "wagos",
            "wago_cells", "dc_inlet"]

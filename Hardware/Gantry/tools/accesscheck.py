@@ -1,12 +1,9 @@
 """Access check: can every nut, screw, T-nut and tie be fitted in the assembled machine?
 
-For every fastener of every part (assembly.static_parts + the carriage, and their .fasteners), and
-the NavKey's four screws on the front bevel (parts.console.bevel_screws: they lie at 45 degrees, so
-a tool here is turned onto a screw's axis whichever way that points):
+For every fastener of every part (assembly.static_parts + the carriage, and their .fasteners):
 
 (a) NUT CORRIDOR. A nut in a trap (f.nut_at) goes in straight: along the screw's axis from the
-    side its trap opens to, or across it from one of four sides (across a screw on the bevel:
-    along the bevel and up or down its slant), whichever is clearest. A trap that is shut along
+    side its trap opens to, or across it from one of four sides, whichever is clearest. A trap that is shut along
     the axis (a slot's roof, a pocket's floor) is no way in. Where no straight way is clear of
     the nut's own part, a way with a turn is looked for: laid in beside the seat along the axis
     and slid across. Along the axis a corridor is the nut's own section grown to across
@@ -92,7 +89,7 @@ BUILD_ORDER: tuple[tuple[str, tuple[str, ...]], ...] = (
            "endstop_esd_hi", "switch_esd_hi")),
     ("9", ("edge_board", "p2_module", "rl_carrier", "dcdc_5v", "dcdc_12v", "usb_block", "usb_plate", "ctrl_adapter",
            "prop_plug", "driver", "din_rail", "din_washers", "k1_relay", "f1_fuse", "f2_fuse", "r_inrush", "wago_holder",
-           "wagos", "jack_block", "dc_inlet", "navkey_mask", "navkey", "navkey_washers", "navkey_ring", "estop", "estop_block",
+           "wagos", "jack_block", "dc_inlet", "estop", "estop_block",
            "estop_legend", "rocker", "reset_button", "reset_block")),
     ("11.1", ("slot_covers",)),
     ("11.2", ("encoder_cover",)),
@@ -125,27 +122,21 @@ def on_before(name: str, other: str, order: dict[str, int] | None = None) -> boo
 
 
 def _turn(d):
-    """The turn that lays +z along d, for any direction: a tool drawn up z is put on a screw's axis by it."""
+    """The turn that lays +z along d: a tool drawn up z is put on a screw's axis by it."""
     from build123d import Plane
     return Plane(origin=(0, 0, 0), z_dir=tuple(d)).location
 
 
 def _across(d) -> list[tuple[float, float, float]]:
-    """The two ways across the unit axis d that a nut can be slid in along: the machine's axes
-    that lie square to d, and for a screw on a bevel, which has only one, the way square to both."""
-    from build123d import Vector
-    ways = [e for e in ((1, 0, 0), (0, 1, 0), (0, 0, 1)) if abs(sum(e[i] * d[i] for i in range(3))) < 1e-9]
-    if len(ways) == 1:
-        ways.append(tuple(Vector(*d).cross(Vector(*ways[0]))))
-    return ways
+    """The two ways across the screw's axis d (a machine axis) that a nut can be slid in along:
+    the machine's axes that lie square to d."""
+    return [e for e in ((1, 0, 0), (0, 1, 0), (0, 0, 1)) if abs(sum(e[i] * d[i] for i in range(3))) < 1e-9]
 
 
 def _way(u, sign) -> str:
-    """A name for the way sign * u: "+x" for a machine axis, the vector for any other."""
-    axis = [k for k in range(3) if abs(abs(u[k]) - 1.0) < 1e-9]
-    if axis:
-        return f"{'+-'[sign * u[axis[0]] < 0]}{'xyz'[axis[0]]}"
-    return "(" + ", ".join(f"{sign * v:+.2f}" for v in u) + ")"
+    """A name for the way sign * u along a machine axis: "+x", "-z"."""
+    k = next(k for k in range(3) if abs(abs(u[k]) - 1.0) < 1e-9)
+    return f"{'+-'[sign * u[k] < 0]}{'xyz'[k]}"
 
 
 def _prism(poly, s0, s1, origin, d, rot30):
@@ -393,15 +384,6 @@ def _covers(name, before):
     return any(name == b or name.endswith("_" + b) for b in before)
 
 
-def bevel_fasteners() -> list:
-    """The NavKey's screws as fasteners: each on the bevel's axis, its nut slid in from the side
-    of its boss. They are fitted with the NavKey, so they are its screws here."""
-    import hardware as HW
-    from parts import console
-    return [HW.Fastener(s.size, s.head, s.dir, s.length, nut_at=s.nut_at, before=s.before, side_nut=True)
-            for qx in (1, -1) for qy in (1, -1) for s in console.bevel_screws(qx, qy)]
-
-
 def owner_map(stat, moving):
     """fastener id -> its own part name."""
     own = {}
@@ -637,9 +619,6 @@ def run(only=("nuts", "drivers", "tnuts", "ties"), log=sys.stderr):
     for f in stat_fs:
         if id(f) not in own and (f.size, tuple(round(v, 4) for v in f.head)) in rail_ids:
             own[id(f)] = "rail"
-    bevel = bevel_fasteners()
-    stat_fs = stat_fs + bevel
-    own |= {id(f): "navkey" for f in bevel}
     t_build = time.time() - t0
     print(f"built in {t_build:.1f}s: {len(stat)} static + {len(mov)} moving parts, {len(stat_fs)} + {len(mov_fs)} fasteners",
           file=log, flush=True)
@@ -663,13 +642,10 @@ def selftest(log=sys.stderr):
     """Calibration on made-up parts: a corner-up M2 trap whose way out is clear passes and the same
     trap with a tie saddle's bar across it is flagged (the fault a print showed on a switch
     bracket: 18 mm3 of bar in the nut's way); a screw behind a key port is blocked for a
-    head-sized driver and passed by KEY_NOT_HEAD only when the screw can also reach its seat; a
-    screw on a 45 degree bevel whose nut slides in from the side passes, and with a bar across
-    the slot's mouth, or a plate behind its head, it does not."""
+    head-sized driver and passed by KEY_NOT_HEAD only when the screw can also reach its seat."""
     import geom
     import hardware as HW
     import params as P
-    from build123d import Plane
     wall = geom.box(-10, 10, 0, 6, -10, 10)
     f = HW.Fastener("M2", (0.0, -6.0, 0.0), (0, 1, 0), 16.0, nut_at=6.0 + 6.0 - P.NUT_H["M2"])
     trap = geom.hex_y(6.0 - P.NUT_H["M2"], 6.1, 0.0, 0.0, P.NUT_AF["M2"] + 0.3)
@@ -688,24 +664,10 @@ def selftest(log=sys.stderr):
             return {"p": round(v, 3)} if v > 0.01 else {}
         head = hits_with(driver(s5)[1])
         out[f"driver_{name}"] = {"head_blocked": bool(head), "key_rule": key_not_head(s5, hits_with)[0] if head else None}
-    # the bevel: a boss drawn with the screw up z (head under it at z -0.5, nut in a slot open to +x), then leant over
-    lean = Plane(origin=(0, 0, 0), x_dir=(1, 0, 0), z_dir=(0, math.sqrt(0.5), math.sqrt(0.5))).location
-    af, nh = P.NUT_AF["M2"], P.NUT_H["M2"]
-    boss = (geom.box(-6, 6, -6, 6, 0, 6) - geom.cyl_z(-1, 5, 0, 0, P.CLR["M2"])
-            - geom.box(-af / math.sqrt(3) - 0.2, 7, -af / 2 - 0.15, af / 2 + 0.15, 1.9, 2.1 + nh))
-    b2 = HW.Fastener("M2", tuple((lean * geom.Pos(0, 0, -0.5)).position), (0.0, math.sqrt(0.5), math.sqrt(0.5)), 5.0,
-                     nut_at=2.5, side_nut=True)
-    for name, part in (("clear", boss), ("barred", boss + geom.box(6, 8, -6, 6, 0, 6)),
-                       ("plated", boss + geom.box(-6, 6, -6, 6, -12, -10))):
-        part = lean * part
-        out[f"bevel_{name}"] = {"nut": round(min((c & part).volume for _, c in nut_corridors(b2, part)), 2),
-                                "head_blocked": (driver(b2)[1] & part).volume > FLAG_MM3}
     out["ok"] = (out["nut_clear"] <= FLAG_MM3 < out["nut_barred"]
                  and out["driver_open"] == {"head_blocked": False, "key_rule": None}
                  and out["driver_port"] == {"head_blocked": True, "key_rule": True}
-                 and out["driver_low_port"] == {"head_blocked": True, "key_rule": False}
-                 and out["bevel_clear"]["nut"] <= FLAG_MM3 < out["bevel_barred"]["nut"]
-                 and [out[f"bevel_{k}"]["head_blocked"] for k in ("clear", "barred", "plated")] == [False, False, True])
+                 and out["driver_low_port"] == {"head_blocked": True, "key_rule": False})
     return out
 
 

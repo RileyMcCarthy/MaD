@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from build123d import Align, Cone, Plane, Polygon, Pos, Rot, extrude
+from build123d import Align, Cone, Cylinder, Plane, Polygon, Pos, Rot, Shape, extrude
 
 import assembly as A
 import hardware as HW
@@ -127,6 +127,17 @@ def _rib(high):
     return box(*BLOCK, 0.0, 10.0) + _prism_z([(19.9, 10.0 - rw / 2), (19.9, 10.0 + rw / 2), (20.0 + high, 10.0)], 2.0, 7.0)
 
 
+def _rib_off_raster(fin):
+    """A rib like _rib's, 0.19 out, on a wall whose face and the rib's crest fall where the
+    raster puts a column of pixels outside the face, as on a closure's peg; or an upright fin as
+    far out and as wide at the face."""
+    rw, x, y = P.CLOSURE_RIB[0], 20.09, 10.04
+    body = box(0.0, x, 0.0, 20.0, 0.0, 10.0)
+    if fin:
+        return body + box(x - 0.1, x + 0.19, y - 0.13, y + 0.13, 2.0, 7.0)
+    return body + _prism_z([(x - 0.1, y - rw / 2), (x - 0.1, y + rw / 2), (x + 0.19, y)], 2.0, 7.0)
+
+
 def _crest(fin):
     """A 0.9 mm wall with a 0.3 lead-in on its top edge; or a 0.6 mm fin with the same top."""
     t = 0.6 if fin else 0.9
@@ -170,6 +181,33 @@ def _round_under(degrees, radius, turn=0.0):
     return Rot(0, 0, turn) * (box(*BLOCK, 0.0, 20.0) + under + box(20.0, 20.0 + out, 0.0, 20.0, cz, 20.0))
 
 
+def _cove(degrees, radius=10.0):
+    """A block with a shelf along its +X side whose underside is a concave round: it leaves the
+    wall upright and leans out to `degrees`, where an upright face takes over (at 90 degrees, a
+    flat ceiling). The round is a piece of a bore that has no crown."""
+    lean = math.radians(degrees)
+    out, cz = radius * (1.0 - math.cos(lean)), 8.0
+    shelf = box(20.0, 20.0 + out, 0.0, 20.0, cz, 20.0) - cyl_y(-1.0, 21.0, 20.0 + radius, cz, 2 * radius)
+    return box(*BLOCK, 0.0, 20.0) + shelf
+
+
+def _bore_seamed_at_crown(d):
+    """_hole(d), its cylinder turned about its axis so that the surface's seam lies on the crown."""
+    seamed = Plane((-1.0, 10.0, 10.1), x_dir=(0, 0, 1), z_dir=(1, 0, 0)) * Cylinder(d / 2, 22.0, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    return box(*BLOCK, 0.0, 20.0) - seamed
+
+
+def _bore_in_two_faces(d):
+    """_hole(d) in a block that is two halves, joined on the upright plane through the hole's
+    axis without their faces being merged: the roof is two faces meeting at the crown."""
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Fuse
+    bore = cyl_x(-1.0, 21.0, 10.0, 10.1, d)
+    halves = BRepAlgoAPI_Fuse((box(0.0, 20.0, 0.0, 10.0, 0.0, 20.0) - bore).wrapped, (box(0.0, 20.0, 10.0, 20.0, 0.0, 20.0) - bore).wrapped)
+    halves.Build()
+    (joined,) = Shape.cast(halves.Shape()).solids()
+    return joined
+
+
 def _mushroom(degrees):
     """A post whose head flares out in a cone leaning `degrees` from upright."""
     return cyl_z(0.0, 10.0, 0.0, 0.0, 10.0) + Pos(0, 0, 10.0) * Cone(5.0, 5.0 + 4.0 * math.tan(math.radians(degrees)), 4.0,
@@ -199,13 +237,6 @@ def _flare(degrees):
     return body
 
 
-def _plate(lifted):
-    """A plate three layers thick on the bed; or the same plate as a floor between two walls."""
-    if not lifted:
-        return box(*BLOCK, 0.0, 0.6)
-    return box(0.0, 2.0, 0.0, 20.0, 0.0, 5.0) + box(18.0, 20.0, 0.0, 20.0, 0.0, 5.0) + box(*BLOCK, 4.4, 5.0)
-
-
 # rule -> (the part's name as the rule sees it, the case it accepts, the near case it does not): each a (shape, screws)
 CASES = {
     "BED_CHAMFER": ("case", lambda: (_jog(0.0), []), lambda: (_jog(2.0), [])),
@@ -217,7 +248,6 @@ CASES = {
     "CRUSH_RIB": ("case", lambda: (_rib(P.CLOSURE_RIB[2]), []), lambda: (_rib(2 * P.CLOSURE_RIB[2]), [])),
     "SLOPE_FEATHER": ("case", lambda: (_crest(False), []), lambda: (_fin_by_chamfer(), [])),
     "BRIDGE_START": ("case", lambda: (_span(True), []), lambda: (_span(False), [])),
-    "FLAT_PLATE": ("case", lambda: (_plate(False), []), lambda: (_plate(True), [])),
     "ACUTE_EDGE": ("case", lambda: (_corner(60.0), []), lambda: (_corner(50.0), [])),
 }
 
@@ -243,6 +273,17 @@ def test_a_sheets_taper_is_the_slope_between_the_faces_over_and_under_it():
 def test_a_thin_tips_corner_is_read_off_the_outline(degrees):
     tips = [w for w in PR.check_shape(_corner(degrees))["thin_walls"] if w["bbox_bed"][0] < 1.0]
     assert len(tips) == 1 and tips[0]["corner_deg"] == pytest.approx(degrees, abs=0.5)
+
+
+def test_a_crush_ribs_crest_read_as_a_thin_wall_is_named_by_its_two_flanks():
+    """Where the raster puts a column of pixels outside a wall's face, a crush rib's crest reads
+    as a thin wall. CRUSH_RIB names it by the faces it is cut from: the rib's two flanks, which
+    lean together to meet at the crest. An upright fin as far out and as wide has parallel sides,
+    and its thin wall stands."""
+    out = PR.check_shape(_rib_off_raster(False))
+    assert out["thin_walls"] and [f for f in PR.judge("case", out)[0] if f["kind"] == "thin_wall"] == []
+    out = PR.check_shape(_rib_off_raster(True))
+    assert out["thin_walls"] and [f for f in PR.judge("case", out)[0] if f["kind"] == "thin_wall"] != []
 
 
 def test_a_thin_wall_with_no_corner_at_its_end_has_no_corner_angle():
@@ -375,6 +416,38 @@ def test_a_curved_underside_is_judged_by_its_steepest_normal(turn):
         assert bad[0]["lean_deg"] == pytest.approx(degrees, abs=0.05)
         assert bad[0]["steep_mm"] == pytest.approx(10.0 * (math.sin(math.radians(degrees)) - math.sin(math.radians(PC.LEAN_MAX))), abs=0.02)
         assert [f["id"] for f in PR.judge("case", out)[0] if f["kind"] == "face"] == [bad[0]["i"]]
+
+
+@pytest.mark.parametrize("turn", [0.0, 20.0])
+def test_a_concave_round_that_is_no_bore_is_judged_by_its_steepest_normal(turn):
+    """A concave round under a shelf that stops at 45 degrees is a teardrop's flank and prints.
+    One that goes on to 48 has no crown to be a hole's roof: it is a face 48 degrees past
+    upright, and it stands as one (not as a round hole too wide for its roof). Carried on to
+    90 degrees it meets the shelf's ceiling, and is still no hole."""
+    out = PR.check_shape(Rot(0, 0, turn) * _cove(45.0))
+    (cove,) = [f for f in out["faces"] if f["type"] == "CYLINDER"]
+    assert (cove["class"], cove["verdict"]) == ("hole_flank", "ok") and PR.judge("case", out)[0] == []
+    out = PR.check_shape(Rot(0, 0, turn) * _cove(48.0))
+    (cove,) = [f for f in out["faces"] if f["type"] == "CYLINDER"]
+    assert (cove["class"], cove["verdict"]) == ("overhang>45", "warn") and cove["rule"].startswith("OVERHANG_GT45: 48.0 deg")
+    assert "bore" not in cove and "hole" not in cove
+    assert [f["id"] for f in PR.judge("case", out)[0] if f["kind"] == "face"] == [cove["i"]]
+    out = PR.check_shape(Rot(0, 0, turn) * _cove(90.0))
+    (cove,) = [f for f in out["faces"] if f["type"] == "CYLINDER"]
+    assert cove["class"] == "overhang>45" and cove["rule"].startswith("OVERHANG_GT45: 90.0 deg") and "hole" not in cove
+
+
+@pytest.mark.parametrize("d", [3.0, 3.4])
+@pytest.mark.parametrize("shape, roofs", [(_hole, 1), (_bore_seamed_at_crown, 1), (_bore_in_two_faces, 2)])
+def test_a_bore_is_a_hole_wherever_its_seam_lies(shape, roofs, d):
+    """A round hole on its side is a hole by its crown, however its surface is cut into faces:
+    3 mm prints with a round roof, 3.4 does not."""
+    out = PR.check_shape(shape(d))
+    bores = [f for f in out["faces"] if f["type"] == "CYLINDER" and f["lean_deg"] > PC.LEAN_MAX]
+    assert len(bores) == roofs
+    for bore in bores:
+        assert bore["class"] == "hole" and bore["bore"] and bore["hole"]["d"] == pytest.approx(d)
+        assert bore["rule"].startswith("HOLE_ROUND_OK" if d <= PC.HOLE_ROUND_OK else "HOLE_ROUND:")
 
 
 def test_a_round_that_passes_45_degrees_within_one_layer_is_that_layers_step():

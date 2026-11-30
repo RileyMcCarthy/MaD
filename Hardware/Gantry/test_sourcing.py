@@ -1,14 +1,18 @@
-"""Requirement 71: every bought part can be bought again, from two places.
+"""Requirement 71: every bought part is bought from McMaster-Carr or Digi-Key, with one alternative.
 
 Every bought part the model draws or counts has a record in sourcing.py; every record is defined
-by a standard or a maker's part number and has two independent sellers or a single-source mark
-with its reason and replacement; every check names a parameter that exists and accepts its
-modelled value; and the README's buy list and fastener table and docs/where_to_buy.md are what
-the records and the model's counts generate.
+by a standard, a maker's part number or a catalogue number with its drawing; its primary source is
+McMaster-Carr or Digi-Key and it has one alternative (the other of the two where that one sells
+it, else an Amazon search for the part as defined), unless it is one of the named exceptions,
+which says why and has two current sellers; every check names a parameter that exists and
+accepts its modelled value, and the printed parts take the whole band; and the README's buy list
+and fastener table and docs/where_to_buy.md are what the records and the model's counts generate.
 """
 
+import math
 
 import pytest
+from build123d import Location, extrude
 
 import assembly as A
 import hardware as HW
@@ -27,74 +31,129 @@ def counts(L):
     return VE.bought_counts(L)
 
 
-def test_every_record_is_defined_and_sold_by_two_independent_sellers_or_says_why_not():
+# --- the rule -------------------------------------------------------------------------------
+def test_every_record_is_bought_from_mcmaster_or_digikey_with_one_alternative_or_is_a_named_exception():
     bad = {r.id: S.problems(r) for r in S.RECORDS if S.problems(r)}
     assert bad == {}
     assert len(S.BY_ID) == len(S.RECORDS)                                         # ids are unique
+    assert {r.id for r in S.RECORDS if r.exception} == set(S.EXCEPTIONS)
     for r in S.RECORDS:
-        if r.sourcing == "single_source":
-            assert r.single_source_reason and r.single_source_replacement, r.id
+        assert len(r.sources) == 2 and r.primary.company != r.alternative.company, r.id
+        if r.id in S.EXCEPTIONS:
+            continue
+        assert r.primary.company in S.PRIMARY, r.id
+        if r.alternative.company == S.other(r.primary.company):
+            assert not r.not_sold_by, r.id                                       # it is sold there: nothing to explain
         else:
-            assert len({s.company for s in r.sources}) >= 2, r.id
+            assert r.alternative.company == "Amazon" and r.alternative.search, r.id
+            assert r.not_sold_by.startswith(S.other(r.primary.company) + ":"), r.id
 
 
-def test_two_storefronts_of_one_company_or_two_marketplace_listings_are_not_two_sources():
-    a = S.zoro("x")
-    grainger = S.Source("Grainger", "named_shop", "Grainger")
-    assert not S.independent((a, grainger))
-    assert not S.independent((S.amazon("A"), S.Source("eBay", "marketplace", "eBay")))
-    assert S.independent((S.amazon("A"), S.belmetric("B")))
+def test_the_rule_names_each_way_a_record_can_break_it():
+    dk, mc = S.digikey("1"), S.mcmaster("2")
+    ok = S.Record("x", "Wiring", "x", "maker_pn", "x", maker="m", maker_pn="p", primary=dk, alternative=mc)
+    assert S.problems(ok) == []
+    shop = S.Source("BelMetric", "named_shop", "BelMetric", "B")
+    cases = {
+        "primary source not McMaster-Carr or Digi-Key": dict(primary=shop),
+        "alternative is neither the other of McMaster-Carr / Digi-Key nor an Amazon search saying why":
+            dict(alternative=S.amazon_search("x")),
+        "the alternative sells neither the part nor an equivalent the record accepts":
+            dict(alternative=S.mcmaster("2", part="McMaster-Carr 2")),
+        "no primary source and one alternative": dict(alternative=None),
+        "an exception without its reason, or a reason on a record that is not a named exception": dict(exception="why"),
+        "McMaster-Carr: a price or stock seen without the date it was read":
+            dict(alternative=S.mcmaster("2", price="$1", read="not re-read")),
+        "McMaster-Carr: pack and unit disagree": dict(alternative=S.mcmaster("2", pack=4, unit="pack of 5")),
+    }
+    for why, change in cases.items():
+        assert S.problems(S.Record(**(ok.__dict__ | change))) == [why], why
+    # an Amazon search is the alternative only where the other of the two does not sell the part, and says so
+    searched = S.Record(**(ok.__dict__ | dict(alternative=S.amazon_search("x"), not_sold_by="McMaster-Carr: not sold")))
+    assert S.problems(searched) == []
+    # an equivalent the record accepts is a fair alternative
+    accepted = S.Record(**(ok.__dict__ | dict(alternative=S.mcmaster("2", part="McMaster-Carr 2"),
+                                              equivalents=(S.Equivalent("McMaster-Carr 2", "y"),))))
+    assert S.problems(accepted) == []
 
 
-def test_a_makers_part_has_two_sellers_that_are_not_marketplaces():
-    """Requirement 71: a maker's part needs two authorised distributors, or the maker's own shop and
-    one more; a marketplace listing beside one distributor is not enough. A standard part may lean
-    on one marketplace listing."""
-    dk, mouser = S.digikey("1"), S.mouser("2")
-    assert not S.distributed((dk, S.amazon("A"))) and S.distributed((dk, mouser))
-    assert not S.distributed((dk, S.digikey("3")))                                 # two storefronts of one company
-    maker = S.Record("x", "Wiring", "x", "maker_pn", "x", maker="m", maker_pn="p", sources=(dk, S.amazon("A")))
-    assert S.problems(maker) == ["a maker's part without two sellers that are not marketplaces"]
-    standard = S.Record("y", "Fasteners", "y", "standard", "ISO 4762 M3 x 8", sources=(S.belmetric("B"), S.amazon("A")))
-    assert S.problems(standard) == []
+def test_only_mcmaster_digikey_and_amazon_searches_sell_anything_but_the_named_exceptions():
+    """The buy plan keeps to McMaster-Carr and Digi-Key; KB-3D, the 80/20 shop and the rest are gone.
+    80/20's parts are bought through Digi-Key; its pages are read only for their drawings."""
+    companies = {s.company for r in S.RECORDS if r.id not in S.EXCEPTIONS for s in r.sources}
+    assert companies == {"McMaster-Carr", "Digi-Key", "Amazon"}
     for r in S.RECORDS:
-        if r.defined_by_kind == "maker_pn" and r.sourcing == "dual":
-            assert S.distributed(r.sources), r.id
+        for s in r.sources:
+            assert not any(k in (s.seller + s.url).lower() for k in ("8020.net", "kb-3d", "belmetric", "zoro")), (r.id, s)
+            if s.company == "Amazon" and r.id not in S.EXCEPTIONS:
+                assert s.search and s.url == f"https://www.amazon.com/s?k={S.quote_plus(s.search)}" and not s.seller_pn, r.id
 
 
-def test_the_model_orders_fifteen_kinds_of_screw_each_from_two_independent_sellers(L):
-    """Fifteen kinds of screw, every one a standard part sold by two independent sellers; the guide
-    pins beside them are black, as requirement 50 asks of anything that shows."""
-    counted = {rid for rid, w in VE.hardware_counts(L).items() if sum(w.values())}
-    screws = sorted(rid for rid in counted if S.record(rid).group == "Fasteners")
-    assert len(screws) == 15, screws
-    for rid in screws:
+def test_the_exceptions_say_why_and_name_their_two_current_sellers():
+    for rid in S.EXCEPTIONS:
         r = S.record(rid)
-        assert r.defined_by_kind == "standard" and r.sourcing == "dual" and S.independent(r.sources), rid
-    pin = S.record("dowel_3x32")
-    assert "black" in pin.name and any(c.accepted == frozenset({"black"}) for c in pin.checks)
+        assert r.exception and r.primary.company not in S.PRIMARY, rid
+    assert "McMaster" in S.record("motor").exception and "Pololu 2267" in S.record("motor").exception
+    assert "product-1601" in S.record("encoder").exception                  # DFRobot SEN0230's own page
+    for rid in ("petg_charcoal", "petg_light"):
+        assert "0 stock" in S.record(rid).exception
 
 
-def test_the_rail_nut_is_drawn_as_the_maker_draws_it_lying_along_the_slot():
-    """The 13179 from 80/20's specs table: 20.0 long, its neck 8.0 wide standing 3.0 (A 8.70 less
-    C 5.70) up into the mouth, its wings across the hooks, a V bottom. Drawn lying along the
-    slot it touches no aluminium; drawn with its shoulder 1 mm higher it would cut the hooks."""
-    import vitamins as V
-    (f, *_) = A.rail_fasteners()
-    assert HW.tnut_size(f) == P.TNUT_M3 == (20.0, 14.3, 5.7) and P.TNUT_M3_NECK == pytest.approx((8.0, 3.0))
-    column = V.column(2 * f.entry[2])
-    nut = HW.tnut(f)
-    assert nut.is_valid and (nut & column).volume < 1e-6
-    bb = nut.bounding_box()
-    assert sorted(round(x, 3) for x in bb.size) == sorted((20.0, 14.3, 8.7))
-    lip = P.SLOT_LIP
-    try:
-        P.SLOT_LIP = lip - 1.0
-        assert (HW.tnut(f) & column).volume > 1e-3
-    finally:
-        P.SLOT_LIP = lip
+def test_the_navkey_and_everything_only_it_used_are_gone():
+    gone = ("navkey", "microfit_1x5", "jst_phr5", "jst_sph", "m2x6", "washer_m2", "conformal_coating")
+    assert [rid for rid in gone if rid in S.BY_ID] == []
+    assert [r.id for r in S.RECORDS if "navkey" in repr(r).lower()] == []
 
 
+def test_the_dfrobot_pages_are_the_right_way_round():
+    """product-1547 is the TB6600 driver and product-1601 the SEN0230 encoder."""
+    assert S.record("driver_tb6600").drawing == "https://www.dfrobot.com/product-1547.html"
+    assert "product-1601" not in repr(S.record("driver_tb6600"))
+    assert "product-1547" not in repr(S.record("encoder"))
+
+
+def test_each_t_nut_is_drawn_from_its_makers_page():
+    """The three 80/20 nuts the model sizes every slot fit by are read off 8020.net's specs
+    tables, not a distributor's listing or a guess, and bought through Digi-Key."""
+    for rid in ("tnut_m5_hammer", "tnut_m5_roll_in", "tnut_m3"):
+        r = S.BY_ID[rid]
+        assert r.verified == "maker's page" and r.drawing == f"https://8020.net/{r.maker_pn}.html", rid
+        assert r.drawing_read == "2026-11-21" and r.primary.company == "Digi-Key" and r.maker_pn in r.primary.seller_pn, rid
+
+
+# --- what to order -----------------------------------------------------------------------
+def test_an_order_is_the_models_count_in_the_sellers_units(counts):
+    """A seller that sells by the pack is ordered by the pack, enough for the model's count."""
+    four = S.record("tnut_m5_hammer").alternative
+    assert (four.pack, four.unit) == (4, "pack of 4")
+    assert [S.order(four, n) for n in (0, 1, 4, 5, 34)] == ["", "1 x pack of 4", "1 x pack of 4", "2 x pack of 4",
+                                                            "9 x pack of 4"]
+    for r in S.RECORDS:
+        n = counts.get(r.id, 0)
+        for s in r.sources:
+            if s.pack > 1 and n:
+                k = math.ceil(n / s.pack)
+                assert S.order(s, n) == f"{k} x {s.unit}" and (k - 1) * s.pack < n <= k * s.pack, (r.id, s.seller)
+    assert S.order(S.record("m3x12").primary, counts["m3x12"]) == "1 x pack of 100"
+    assert S.order(S.record("foot_pad").primary, counts["foot_pad"]) == "1 x sheet of 40"
+
+
+def test_the_rail_is_bought_635_long_and_cut_to_600_with_its_ends_as_the_model_has_them():
+    """HIWIN's MGNR12 holes are on 25 mm with equal ends. A 635 rail has 25 holes and 17.5 ends;
+    cut 5 off one end and 30 (a hole and 5) off the other, it is the model's 600 rail: 24 holes,
+    12.5 at each end."""
+    r = S.record("rail_mgn12")
+    assert "635" in r.maker_pn and "R635" in r.primary.notes
+    holes = int((635.0 - 2 * P.RAIL_END_MIN) // P.RAIL_PITCH) + 1
+    end = (635.0 - (holes - 1) * P.RAIL_PITCH) / 2
+    assert (holes, end) == (25, 17.5)
+    one, other = end - 5.0, end + P.RAIL_PITCH - 30.0
+    assert one == other == P.RAIL_END == 12.5 and holes - 1 == P.RAIL_HOLES and 635.0 - 35.0 == P.RAIL_LEN
+    (cut,) = [c for c in r.checks if c.param == "RAIL_LEN"]
+    assert "5 off one end, 30 off the other" in cut.how and set(cut.accepted) == set(P.RAIL_LENGTHS)
+
+
+# --- the checks -----------------------------------------------------------------------------
 def test_every_check_names_a_parameter_that_exists_and_accepts_its_modelled_value():
     outside = []
     for r in S.RECORDS:
@@ -119,7 +178,7 @@ def test_every_check_has_a_pass_band_and_says_what_to_do_outside_it_and_none_wai
     open_band = S.Check("x", "", (None, None), "on arrival", "calipers", "return it")
     silent = S.Check("x", "", (1.0, 2.0), "on arrival", "calipers", "")
     for bad, why in ((open_band, "check without a pass band"), (silent, "check that does not say what to do outside its band")):
-        r = S.Record("x", "Frame", "x", "standard", "x", sources=(S.belmetric("a"), S.mcmaster("b")), checks=(bad,))
+        r = S.Record("x", "Frame", "x", "standard", "x", primary=S.mcmaster("a"), alternative=S.digikey("b"), checks=(bad,))
         assert S.problems(r) == [why]
 
 
@@ -149,7 +208,6 @@ def test_each_arrival_band_is_the_range_the_printed_parts_are_built_for(L):
         ("estop_legend", "ESTOP_LEGEND_T"): P.ESTOP_LEGEND_T_RANGE,
         ("estop_legend", "ESTOP_LEGEND_BORE"): P.ESTOP_LEGEND_BORE_RANGE,
         ("edge_board", "EDGE_PCB_T"): P.EDGE_PCB_T_RANGE,
-        ("navkey", "NAVKEY_PCB[2]"): (P.NAVKEY_PCB[2] - P.NAVKEY_PCB_T_BAND, P.NAVKEY_PCB[2] + P.NAVKEY_PCB_T_BAND),
         ("driver_tb6600", "DRIVER_L"): (None, P.DRIVER_L + 2 * console.TB_FIT),
         ("brick_24v", "PLUG_24V_L"): (None, P.PLUG_24V_MOST[0]),
         ("brick_24v", "PLUG_24V_D"): (None, P.PLUG_24V_MOST[1]),
@@ -166,6 +224,9 @@ def test_each_arrival_band_is_the_range_the_printed_parts_are_built_for(L):
         ("nut_m3", "NUT_AF[M3]"): plinth.LID_NUT_AF,
         ("r_inrush", "R_INRUSH[0]"): (None, P.R_INRUSH[0]),
         ("r_inrush", "R_INRUSH[1]"): (None, P.R_INRUSH[1]),
+        ("extrusion_4040", "SLOT_LIP"): SLOT_LIP_TAKEN,
+        ("extrusion_4040", "EXT_WALL"): EXT_WALL_TAKEN,
+        ("extrusion_4040", "CORNER_CAVITY"): (CORNER_CAVITY_TAKEN, None),
     }
     for (rid, param), want in lo_hi.items():
         got = _band(rid, param)
@@ -177,6 +238,117 @@ def test_each_arrival_band_is_the_range_the_printed_parts_are_built_for(L):
         (c,) = [c for c in S.record(rid).checks if c.what.startswith(what)]
         wire = next(r.wire for r in H.RUNS if r.id == run)
         assert H.cut_length(L, run) + H.TERMINATE <= c.accepted[0] <= H.DEVICE_LEAD[wire], rid
+
+
+# --- the extrusion: 80/20's light 40 and the measured section both pass -----------------------
+SLOT_LIP_TAKEN = (3.9, 4.8)       # 80/20 draws 4.06 (3.9 at the hook's tip); the measured section is 4.5..4.75
+EXT_WALL_TAKEN = (1.5, 1.8)       # 80/20 1.5..1.7, the measured section 1.6..1.8
+CORNER_CAVITY_TAKEN = 6.2         # 80/20 6.2 clear; the measured section 6.5
+
+
+def _into_slots(L) -> list[tuple[str, HW.Fastener]]:
+    return [(o, f) for o, f in VE._owners(L) + [("carriage", f) for f in A.moving_fasteners(L.soft_hi)]
+            if f.entry is not None]
+
+
+def _spare_thread(f: HW.Fastener, lip: float) -> float:
+    """Thread past what the T-nut needs, its near face 0.3 under hooks `lip` below the face."""
+    return f.length - math.dist(f.head, f.entry) - (lip + 0.3) - P.TNUT_ENGAGE[f.size]
+
+
+def test_every_screw_into_a_slot_holds_at_both_ends_of_the_lip_band_and_the_band_has_no_more_room(L):
+    """Over the extrusion's SLOT_LIP band (80/20's 4.06 to the measured 4.75), every screw into
+    a T-nut takes the thread its nut needs and stops short of the slot's floor; at the deep end
+    the shortest has nothing to spare, so a deeper lip would leave it short."""
+    lo, hi = _band("extrusion_4040", "SLOT_LIP")
+    assert (lo, hi) == SLOT_LIP_TAKEN and lo <= 4.06 and hi >= 4.75 and lo <= P.SLOT_LIP <= hi
+    into = _into_slots(L)
+    assert len(into) > 50
+    for lip in (lo, P.SLOT_LIP, hi):
+        short = [(o, f.size, f.length, round(_spare_thread(f, lip), 2)) for o, f in into if _spare_thread(f, lip) < -1e-9]
+        assert short == [], lip
+        assert all(f.length - math.dist(f.head, f.entry) < P.SLOT_DEPTH for _, f in into)
+    assert min(_spare_thread(f, hi) for _, f in into) == pytest.approx(0.0, abs=1e-6)
+    assert min(_spare_thread(f, hi + 0.1) for _, f in into) < 0.0
+
+
+def test_the_printed_keys_and_the_t_nuts_necks_fit_the_shallowest_lip():
+    """At the shallow end of the band each printed key still ends inside the mouth, above the
+    T-nut drawn up under the hooks, and each nut's neck or boss still stands inside the mouth."""
+    from parts import drive as D, top as T
+    lo, _ = _band("extrusion_4040", "SLOT_LIP")
+    keys = {"idler bracket and switch brackets": D.KEY_D, "DS2 carrier saddle": T.KEY_H, "cable cover": P.COVER_KEY[1]}
+    assert {k: d for k, d in keys.items() if not d < lo} == {}
+    assert P.TNUT_M3_NECK[1] <= lo + 0.3 and 3.0 <= lo + 0.3                       # the 13179's neck, the 13116's boss
+
+
+def _closure_room(wall: float, chamber: float) -> tuple[float, float]:
+    """(room between each peg and the chamber's inward wall, how far the crush rib's crest stands
+    into the outward wall) for a closure drawn to the measured section, on a section with these."""
+    from parts import plinth as PL
+    a, rh = P.CLOSURE_PEG[0], P.CLOSURE_RIB[2]
+    wall_out, _ = PL.chamber()                       # where the pegs are drawn from: the measured section's
+    crest = P.HALF - (wall_out - 0.01)                # rib crest, from the outside face
+    inner = P.HALF - (wall_out - rh - a)              # the peg's inward face, from the outside face
+    return wall + chamber - inner, wall - crest
+
+
+@pytest.mark.parametrize("wall", EXT_WALL_TAKEN)
+def test_the_end_closures_go_on_every_section_the_extrusion_check_accepts(wall):
+    """The four end closures are drawn to the measured section. On any section the extrusion's
+    checks accept, from 80/20's 1.5 walls and 6.2 chambers up, each peg clears the chamber's
+    inward walls and its crush ribs stand no further into the outward wall than they crush."""
+    from parts import plinth as PL
+    chamber = _band("extrusion_4040", "CORNER_CAVITY")[0]
+    assert chamber == CORNER_CAVITY_TAKEN and _band("extrusion_4040", "EXT_WALL") == EXT_WALL_TAKEN
+    room, crush = _closure_room(wall, chamber)
+    assert room >= -1e-9 and crush <= P.CLOSURE_RIB[2] + 1e-9, (wall, chamber, room, crush)
+    if crush <= 0.0:                                 # no crush: the drawn closure must not meet the aluminium at all
+        saved = P.EXT_WALL, P.CORNER_CAVITY
+        try:
+            P.EXT_WALL, P.CORNER_CAVITY = wall, chamber
+            import vitamins as V
+            face = V._profile_face.__wrapped__()
+        finally:
+            P.EXT_WALL, P.CORNER_CAVITY = saved
+        stub = Location((PL.END - 20.0, 0.0, -P.HALF), (0, 90, 0)) * extrude(face, amount=20.0)
+        assert max((PL._closure(riser) & stub).volume for riser in (True, False)) < 1e-6
+
+
+# --- the model's parts all have records -------------------------------------------------------
+def test_the_model_orders_fourteen_kinds_of_screw_each_from_mcmaster_with_a_search_beside_it(L):
+    """Fourteen kinds of screw, every one a standard part from McMaster-Carr (Digi-Key sells no
+    steel ones), with an Amazon search for the same standard; the guide pins beside them are
+    black, as requirement 50 asks of anything that shows."""
+    counted = {rid for rid, w in VE.hardware_counts(L).items() if sum(w.values())}
+    screws = sorted(rid for rid in counted if S.record(rid).group == "Fasteners")
+    assert len(screws) == 14, screws
+    for rid in screws:
+        r = S.record(rid)
+        assert r.defined_by_kind == "standard" and r.primary.company == "McMaster-Carr", rid
+        assert r.alternative.search and r.not_sold_by.startswith("Digi-Key:"), rid
+    pin = S.record("dowel_3x32")
+    assert "black" in pin.name and any(c.accepted == frozenset({"black"}) for c in pin.checks)
+
+
+def test_the_rail_nut_is_drawn_as_the_maker_draws_it_lying_along_the_slot():
+    """The 13179 from 80/20's specs table: 20.0 long, its neck 8.0 wide standing 3.0 (A 8.70 less
+    C 5.70) up into the mouth, its wings across the hooks, a V bottom. Drawn lying along the
+    slot it touches no aluminium; drawn with its shoulder 1 mm higher it would cut the hooks."""
+    import vitamins as V
+    (f, *_) = A.rail_fasteners()
+    assert HW.tnut_size(f) == P.TNUT_M3 == (20.0, 14.3, 5.7) and P.TNUT_M3_NECK == pytest.approx((8.0, 3.0))
+    column = V.column(2 * f.entry[2])
+    nut = HW.tnut(f)
+    assert nut.is_valid and (nut & column).volume < 1e-6
+    bb = nut.bounding_box()
+    assert sorted(round(x, 3) for x in bb.size) == sorted((20.0, 14.3, 8.7))
+    lip = P.SLOT_LIP
+    try:
+        P.SLOT_LIP = lip - 1.0
+        assert (HW.tnut(f) & column).volume > 1e-3
+    finally:
+        P.SLOT_LIP = lip
 
 
 def test_every_parameter_a_record_names_exists():
@@ -236,12 +408,3 @@ def test_the_readme_and_where_to_buy_are_what_the_records_generate(L, counts):
     assert between("fasteners") == VE.bom_markdown(L, counts)
     assert between("checks") == VE.checks_markdown()
     assert VE.WHERE_TO_BUY.read_text() == VE.where_to_buy(counts)
-
-
-def test_each_t_nut_is_drawn_from_its_makers_page():
-    """The three 80/20 nuts the model sizes every slot fit by are read off 8020.net's specs
-    tables, not a distributor's listing or a guess."""
-    for rid in ("tnut_m5_hammer", "tnut_m5_roll_in", "tnut_m3"):
-        r = S.BY_ID[rid]
-        assert r.verified == "maker's page" and "UNVERIFIED" not in r.defined_by + r.note, rid
-        assert any(src.seller_kind == "maker_shop" and src.last_read == "2026-11-21" for src in r.sources), rid

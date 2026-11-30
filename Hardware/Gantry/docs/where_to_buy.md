@@ -1,45 +1,44 @@
 # Where to buy the parts
 
-Written by `viewer_export.py --readme` from `sourcing.py`, one record per bought part, with the quantity the model uses (requirement 71). Every part is defined by a published standard or a maker's part number and has two independent sellers, or is marked single-source with the reason and what replaces it. **Last read** is the date a seller's page was read; re-read every source before ordering (README, 'Check sources').
+Written by `viewer_export.py --readme` from `sourcing.py`, one record per bought part, with the quantity the model uses (requirement 71). Every part is defined by a published standard, a maker's part number or a McMaster-Carr catalogue number with its drawing. It is bought from McMaster-Carr or Digi-Key, and has one alternative: the other of the two where it sells the part, else an Amazon search for the part as defined (a search phrase: read the listing against the definition). The named exceptions are bought elsewhere, each from two sellers, and say why. **Order** is the seller's units for the model's count. **Last read** is the date a seller's page was read; re-read every source before ordering (README, 'Check sources').
 
 ## Frame
 
-### 40 x 40 slot-8 light profile with the item Line 8 groove, one centred slot per face
+### 40 x 40 slot-8 light profile, one centred slot per face, 80/20 40-4040-LITE
 
-- **Defined by:** item Profile 8 40x40 E natural 7.0.000.09 (5.07 cm2, 1.37 kg/m) (item 7.0.000.09)
-- **Quantity:** 5; cut to the model's lengths (800 + 340 + 150 + 150 + 140 mm)
-- **Also accepted:** 80/20 40-4040-LITE: 80/20's light 40 series; must pass the same six checks
-- **Also accepted:** EU 4040 light slot-8 section: any maker's, if it passes the six checks
-- **Note:** The printed parts are drawn for the section measured (docs/extrusion.md); another maker's section is held to these bands on its cut end.
+- **Defined by:** 80/20 40-4040-LITE (40 series light, 8 mm slot; 1.78 kg/m) (80/20 40-4040-LITE)
+- **Drawing:** https://8020.net/40-4040-lite.html (read 2026-11-29)
+- **Quantity:** 5; 2 x 1 m bars: cut 800 from one; 340 + 150 + 150 + 140 from the other (four kerfs, under 1000)
+- **Also accepted:** the measured light 4040 (docs/extrusion.md): the section the printed parts are drawn to, Riley's; it passes every check
+- **The other seller:** McMaster-Carr: 6575N406 is another section: its corner chambers (about 5.7) are smaller than the end closures' pegs take (2026-11-29)
+- **Note:** The printed parts are drawn for the section measured (docs/extrusion.md); 80/20's light 40 passes its bands. Saw the bars square and deburr the ends.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [item America web shop](https://www.item24.com/en-us/profile-8-40x40-e-natural-7000009) | maker shop | 7.0.000.09 | 2026-11-18 |  | not confirmed | cut to length; private checkout not confirmed |
-| [Amazon](https://www.amazon.com/dp/B0GQ8KWBPR) | marketplace | B0GQ8KWBPR | not re-read |  | not confirmed | generic 4040 slot-8 European profile by the piece |
-| [80/20 shop](https://8020.net/) | maker shop | 40-4040-LITE | not re-read |  | not confirmed | named fallback |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/80-20-llc/40-4040-LITE-1M/28310830) | 4876-40-4040-LITE-1M-ND | 1 m bar |  | 2026-11-29 | $43.50 each | not stocked; maker lead time 4 weeks |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=80%2F20+40-4040-LITE+1000+mm) | search "80/20 40-4040-LITE 1000 mm" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - slot mouth between the hook tips (8 to 8.3; modelled as SLOT_OPEN): on arrival. Calipers on the cut end, all four faces. Outside it: Narrower: the M3 rail nuts (8.0 neck) do not drop in, file their necks; wider than 8.3: the printed keys (7.6) sit loose, shim them with tape.
-- face to the underside of the hooks (4.4 to 4.8; modelled as SLOT_LIP): on arrival. Depth gauge on the cut end. Outside it: Set SLOT_LIP and print the parts that screw into a slot again: the screw lengths are worked out from it.
+- face to the underside of the hooks (80/20 draws 4.06; the measured section is 4.6) (3.9 to 4.8; modelled as SLOT_LIP): on arrival. Depth gauge on the cut end. Outside it: Deeper than 4.8: the shortest screws into a slot lose thread; use the next stock length on each screw that runs into this profile; shallower than 3.9: the printed keys reach the T-nuts, pare each key's tip by the difference.
 - cavity behind the hooks, and a test T-nut of each kind turns in it (at least 19.5; modelled as SLOT_CAVITY_W): on arrival. Calipers on the cut end; turn one of each T-nut. Outside it: Narrower: use roll-in nuts in place of the hammer nuts that will not turn.
 - an M5 goes this far into the slot (no screw's tip goes deeper) (at least 10.5; modelled as SLOT_DEPTH): on arrival. Run a screw in with a T-nut and measure. Outside it: Shallower: put an M5 washer under each head that bottoms.
-- corner chamber outer wall (1.2 to 1.8; modelled as EXT_WALL): on arrival. Calipers on the cut end. Outside it: The closures' pegs seat on these walls: set EXT_WALL and CORNER_CAVITY and print the four end closures again.
-- corner chamber across (at least 6.3; modelled as CORNER_CAVITY): on arrival. Calipers on the cut end. Outside it: Smaller: pare the closures' pegs until they enter.
+- corner chamber outer wall (1.5 to 1.8; modelled as EXT_WALL): on arrival. Calipers on the cut end. Outside it: Thicker: the closures' crush ribs do not enter, pare them; thinner: the closures sit loose, a drop of glue on each peg.
+- corner chamber across (at least 6.2; modelled as CORNER_CAVITY): on arrival. Calipers on the cut end. Outside it: Smaller: pare the closures' pegs on their two inward faces until they enter.
 - mass per metre (the tipping force needs it) (at least 1.35; modelled as EXT_KG_PER_M): on arrival. Weigh a measured piece. Outside it: Lighter: the tipping margin is smaller than the README's; weigh the built machine and rework the Tipping section's figure.
 
 ### T-nut, slot 8, 40 series, M5, hammer-head, 3 mm boss
 
 - **Defined by:** 80/20 13116 (16.0 x 7.9 head, 4.7 under the lip, 3.0 boss, 7.7 overall) (80/20 13116)
-- **Quantity:** 34; buy 40
-- **Also accepted:** generic EU40-M5 hammer nut: head about 19.5 x 8: can touch the webs, fit one first
-- **Note:** Fit one in the slot before buying fifty.
+- **Drawing:** https://8020.net/13116.html (read 2026-11-21)
+- **Quantity:** 34; 40
+- **Also accepted:** McMaster-Carr 6000N212: serrated, 16 x 7.7 head, 4.5 under it, 3 mm boss: fit one first
+- **Note:** Fit one in the slot before buying the rest.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Zoro](https://www.zoro.com/search?q=G0814611) | named shop | G0814611 | search result |  | not confirmed | 80/20 13116 |
-| [Steiner Electric](https://www.stei.com/) | named shop | 13116 | search result |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B09HS9V9Z8) | marketplace | B09HS9V9Z8 | not re-read |  | not confirmed | Tyenaza EU40-M5 |
-| [80/20 shop](https://8020.net/13116.html) | maker shop | 13116 | 2026-11-21 |  | not confirmed | specs table A 16.00, B 7.90, C 7.90, E 3.00 boss, F 4.70 under the lip, G 7.70 overall; steel, zinc |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/80-20-llc/13116/27389642) | 4876-13116-ND | each |  | 2026-11-29 | $1.28 each | not stocked; maker lead time 4 weeks |  |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/6000N212) | 6000N212 | pack of 4 |  | 2026-11-29 | $3.43 per pack of 4 | not confirmed |  |
 
 Check:
 - boss height 3 mm (not the 30-series 13115, 1.5 mm) (one of 3): before ordering. Read the listing's drawing. Outside it: Buy the part by another listing.
@@ -50,15 +49,15 @@ Not this: 80/20 13115 (30 series, 1.5 mm boss).
 ### T-nut, slot 8, M5, short roll-in with spring leaf
 
 - **Defined by:** 80/20 13091 (16.0 x 11.8, body 4.8, 9.3 with the leaf) (80/20 13091)
-- **Quantity:** 17; buy 20
+- **Drawing:** https://8020.net/13091.html (read 2026-11-21)
+- **Quantity:** 17; 20
+- **The other seller:** McMaster-Carr: its nearest, 5508N14, is 12.7 wide and 5.1-6.0 thick, outside the checks (2026-11-29)
 - **Note:** 13 placed blind, 4 under the limit-switch brackets.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [80/20 shop](https://8020.net/13091.html) | maker shop | 13091 | 2026-11-21 |  | not confirmed | specs table A 16.00, B 11.80, D 9.30 with the leaf, E 4.80 body, F 1.00, G 8.00 the boss across; steel, zinc |
-| [Zoro](https://www.zoro.com/search?q=G0814569) | named shop | G0814569 | search result |  | not confirmed |  |
-| [Neff Power](https://www.neffpower.com/itemdetail/13091) | named shop | 13091 | not re-read |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B0B3PRZYDQ) | marketplace | B0B3PRZYDQ | not re-read |  | not confirmed | 80/20 10-pack |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/80-20-llc/13091/27388968) | 4876-13091-ND | each |  | 2026-11-29 | $2.79 each | not stocked; maker lead time 4 weeks |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=80%2F20+13091+roll-in+T-nut+M5+spring+leaf) | search "80/20 13091 roll-in T-nut M5 spring leaf" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - length along the slot (at most 16; modelled as ROLL_IN_TNUT[0]): on arrival. Calipers. Outside it: Use the 80/20 13091.
@@ -70,46 +69,46 @@ Not this: tall spring-ball T-nut.
 ### Drop-in T-nut, slot 8, 15 and 40 series, M3, die-cast zinc
 
 - **Defined by:** 80/20 13179 (20.0 long, 8.0 neck, 5.7 under the shoulder, 8.7 overall; lies along the slot, its neck in the mouth) (80/20 13179)
-- **Quantity:** 24; buy 30
-- **Also accepted:** generic M3 hammer nut for 40-series slot 8: about 19.5 x 7.9 x 5.6: turns square, fit one first
+- **Drawing:** https://8020.net/13179.html (read 2026-11-21)
+- **Quantity:** 24; 30
+- **The other seller:** McMaster-Carr: its one M3 nut for 40 mm rail, 5278N42, is the spring-ball kind sized for 20 mm rail (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Global Industrial](https://www.globalindustrial.com/p/8020-15--40-series-rhombus-nut-m3-slot-8-die-cast-zinc-bright) | named shop | 13179 | search result |  | not confirmed | price and stock not confirmed |
-| [Zoro](https://www.zoro.com/search?q=G0815162) | named shop | G0815162 | search result |  | not confirmed | 80/20 13179 economy drop-in T-nut; M3 x 0.5 |
-| [80/20 shop](https://8020.net/13179.html) | maker shop | 13179 | 2026-11-21 |  | not confirmed | specs table A 8.70, B 8.00, C 5.70, D 20.00, E 10.00, M3 x 0.5; J and the 45 degree ends scaled from 13179_dimensional.png |
-| [Amazon](https://www.amazon.com/dp/B07TKJH82K) | marketplace | B07TKJH82K | not re-read |  | not confirmed | Flomore M3 T-nut for 4040 EU, 50 pcs |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/80-20-llc/13179/27386817) | 4876-13179-ND | each |  | 2026-11-29 | $1.82 each | not stocked; maker lead time 4 weeks |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=80%2F20+13179+M3+rhombus+drop-in+T-nut+40+series+slot+8) | search "80/20 13179 M3 rhombus drop-in T-nut 40 series slot 8" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - the neck drops into each face's mouth (it is 8.0 against mouths of 8.0 to 8.3) (at most 8; modelled as TNUT_M3_NECK[0]): on arrival. Drop one into each face of the column. Outside it: File the neck's sides until it drops in.
 
-Not this: 20-series M3 T-nut (10 x 6).
+Not this: 20-series M3 T-nut (10 x 6); spring-ball T-nut.
 
 ### Inside corner bracket, 40 series, 2 hole, black
 
 - **Defined by:** 80/20 40-4302-BLACK (40 x 40 legs, 36 wide, 6.0 thick, 8.3 holes at 20 from the heel) (80/20 40-4302-BLACK)
 - **Quantity:** 5
+- **Also accepted:** McMaster-Carr 5537T233: black powder coat, 40 legs, 36 wide, hole 20 from the heel; its M8 hole is larger (about 8.5-9), which the flanged M5 head still spans; leg about 6.1
 - **Note:** Four at the column's foot, one under the arm. Cut one leg of the foot's rear one to 26 mm from the heel (hacksaw, then file the cut square and break its edges): the force and encoder cables pass over it.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [80/20 shop](https://8020.net/40-4302.html) | maker shop | 40-4302 | not re-read |  | not confirmed |  |
-| [Zoro](https://www.zoro.com/search?q=G0831387) | named shop | G0831387 | search result |  | not confirmed |  |
-| [Steiner Electric](https://www.stei.com/) | named shop | 40-4302 | search result |  | not confirmed | clear anodised: paint it |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=40-4302-BLACK) | 4876-40-4302-BLACK-ND | each |  | 2026-11-29 | $8.69 each | not stocked; maker lead time 4 weeks |  |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/5537T233) | 5537T233 | each |  | 2026-11-29 | $9.36 each | not confirmed | comes with two M8 screw sets: use the model's M5 |
 
 Check:
 - leg thickness (a 4-5 mm cast bracket needs a washer and another screw length) (6; modelled as BRACKET_T): on arrival. Calipers. Outside it: A thinner leg: an M5 washer under each head, and check the screw still takes 5 mm of thread in its T-nut.
 
-### 1018 cold-finished steel flat 5/8 x 1-1/2 in, 18 in or longer (EN 40 x 16 also fits)
+### 1018 cold-finished steel flat 5/8 x 1-1/2 in, 2 ft
 
 - **Defined by:** ASTM A108 1018 CF flat 15.875 x 38.1 mm
-- **Quantity:** 1; 1 bar, cut 330 + 100
+- **Quantity:** 1; 1 bar of 2 ft, cut 330 + 100
+- **The other seller:** Digi-Key: not sold (2026-11-29)
 - **Note:** Drill 5.5 and countersink 10.6 for M5; degrease, matte black paint.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Speedy Metals](https://speedymetals.com/p-495-58-x-1-12-cold-finished-1018.aspx) | named shop | 5/8 x 1-1/2 1018 CF | 2026-11-18 | $17.98 (18 in) | not confirmed |  |
-| [Zoro](https://www.zoro.com/search?q=G2897553) | named shop | G2897553 | search result |  | not confirmed | 3 ft |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/8910K728) | 8910K728 | each |  | 2026-11-29 |  | not confirmed | choose the 2 ft length (1 ft is too short); its price shows once chosen |
+| alternative | [Amazon](https://www.amazon.com/s?k=1018+cold+finished+steel+flat+bar+5%2F8+x+1-1%2F2+x+24) | search "1018 cold finished steel flat bar 5/8 x 1-1/2 x 24" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - width (at most 40; modelled as BALLAST[1]): before ordering. The listing's size. Outside it: Buy the part by another listing.
@@ -120,48 +119,51 @@ Check:
 - **Defined by:** 3M Bumpon SJ5744 Black (polyurethane, 72 Shore M) (3M SJ5744)
 - **Quantity:** 4; one sheet of 40
 - **Also accepted:** Essentra RBS-44BK: same shape, softer
+- **The other seller:** McMaster-Carr: no 3/4 in polyurethane bumper about 0.16 in high (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/detail/3m/SJ-5744-BLACK/3866092) | authorised distributor | SJ5744-0-ND | 2026-11-18 | $14.03 a sheet of 40 | 177,720 |  |
-| [Mouser](https://www.mouser.com/c/?q=517-SJ-5744BK) | authorised distributor | 517-SJ-5744BK | search result |  | not confirmed | price and minimum not confirmed |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/3m/SJ-5744-BLACK/3866092) | SJ5744-0-ND | sheet of 40 |  | 2026-11-29 | $14.03 a sheet of 40 | 174,200 |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=3M+Bumpon+SJ5744+black) | search "3M Bumpon SJ5744 black" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - pad height (3.6 to 4.6; modelled as FOOT_PAD[1]): on arrival. Calipers. Outside it: A lower pad leaves the trays nearer the bench, a higher one further: either works on a flat bench; use four of one height.
 - contact face flat across 19 mm or more (at least 19; modelled as FOOT_PAD[0]): before ordering. 3M's Bumpon molded-shapes drawing. Outside it: Buy the part by another listing.
 - sway under 5 N at the upper knob (at most 0.25): after assembly. Dial indicator. Outside it: More sway: press the pads home, tighten the four foot brackets, and check the bench.
 
-### T-slot cover strip, black, soft 8 mm
+### T-slot cover strip, black, push-in, for the 40 mm 8 mm slot
 
-- **Defined by:** 80/20 40-2823 economy T-slot cover, black (80/20 40-2823)
-- **Quantity:** 6; 2 stock lengths, cut into the model's pieces
+- **Defined by:** McMaster-Carr 5537T25 dust cover for 30/40 mm single rail, 8 mm slot, black, 6 ft (its drawing: cap 8.8 wide, 3.8 overall)
+- **Drawing:** https://www.mcmaster.com/5537T25 (read 2026-11-29)
+- **Quantity:** 6; 2 x 6 ft, cut into the model's pieces
+- **The other seller:** Digi-Key: 80/20 40-2823 is not listed; its one 40-series cover, 80/20 40-2877, is a $168.58 box of unstated length, not stocked (2026-11-29)
+- **Note:** Rigid, and stands about 0.5 proud of the face.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Steiner Electric](https://www.stei.com/) | named shop | 40-2823 | search result |  | not confirmed |  |
-| [80/20 shop](https://8020.net/40-2823.html) | maker shop | 40-2823 | not re-read |  | not confirmed |  |
-| [Neff Power](https://www.neffpower.com/) | named shop | 40-2823 | search result |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B0DBHWL86B) | marketplace | B0DBHWL86B | not re-read |  | not confirmed | generic soft 8 mm slot cover, 10 m |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/5537T25) | 5537T25 | 6 ft strip |  | 2026-11-29 | $3.80 each | not confirmed | the colour listing 5537T319 reads 'same as 5537T25' with black chosen |
+| alternative | [Amazon](https://www.amazon.com/s?k=8+mm+slot+cover+strip+40+series+black) | search "8 mm slot cover strip 40 series black" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
-- how deep the strip reaches into the slot mouth (behind it the encoder's cord, 7 mm at the most, keeps its air) (at most 2.9; modelled as SLOT_COVER_IN_MAX): on arrival. Calipers on a fitted piece. Outside it: Deeper: leave the strip off the back slot, or slit its legs back to 2.9 where the cord runs.
+- how deep the strip reaches into the slot mouth (behind it the encoder's cord, 7 mm at the most, keeps its air): 5537T25's drawing scales to about 3.3 (at most 2.9; modelled as SLOT_COVER_IN_MAX): on arrival. Calipers on a fitted piece. Outside it: Deeper: on the back slot's pieces, where the cord runs, trim both legs back to 2.9 with a knife along a straightedge.
 
 ## Motion
 
-### MGN12 rail with one MGN12H long block, 24 holes, 595 or 600 mm, preload Z1 or Z0
+### MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600
 
-- **Defined by:** HIWIN MG series MGNR12 rail + MGN12H block (27 x 13 x 45.4, 4 x M3 on 20 x 20; counterbore 6 x 4.5) (HIWIN MGN12H + MGNR12)
-- **Quantity:** 1
-- **Also accepted:** generic MGN12H, 600 mm, Z1: another maker: check the counterbore depth
+- **Defined by:** HIWIN MGN12H block (27 x 13 x 45.4, 4 x M3 on 20 x 20) + MGNR12 rail (M3 on a 25 pitch, counterbore 6 x 4.5) (HIWIN MGN-12-H-Z1-HM + MGN-R12-R635-HM)
+- **Quantity:** 1; 1 block, 1 rail of 635 mm
+- **The other seller:** McMaster-Carr: 6725K603 + 6725K94 is a 44 mm clean-room block that runs only on its own rail (CAR_L is 45.4), $674.60 (2026-11-29)
 - **Note:** Set the rail's top end 725 mm above the column's foot, whichever length it is.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [KB-3D](https://kb-3d.com/store/motion/377-kb3d-mgn12h-linear-rail-guide-with-carriage-multiple-lengths-1646161437836.html) | named shop | KB3D MGN12H linear rail | 2026-11-18 |  | not confirmed | 600 mm, Z1; 600 mm stock and price not shown |
-| [Motion Constrained](https://motionconstrained.com/store/hiwin-linear-guides/hiwin-mg-series-linear-guides/hiwin-mgn12hz0c-long-block-linear-guides/) | named shop | Hiwin MGN12HZ0C | 2026-11-18 |  | not confirmed | 595 mm, Z0, class C; not an authorised HIWIN distributor |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-12-H-Z1-HM/16622980) | 4433-MGN-12-H-Z1-HM-ND + 4433-MGN-R12-R635-HM-ND | block and 635 mm rail |  | 2026-11-29 | $59.00 block + $265 rail | block 96; about 20 days | Digi-Key Marketplace, ships from Midwest Machine Tool Supply; the proposer's read; the verifier's re-read was refused (403). Rail: https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-R12-R635-HM/16623239 |
+| alternative | [Amazon](https://www.amazon.com/s?k=HIWIN+MGN12H+block+MGNR12+rail) | search "HIWIN MGN12H block MGNR12 rail" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
-- rail length (one of 595, 600): before ordering. The listing. Outside it: Buy the part by another listing.
+- hole pitch (HIWIN's MGNR12: 25) (one of 25): on arrival. Tape along ten holes. Outside it: Another pitch does not meet the rail jig's holes: return it.
+- rail length as cut, its end holes the same distance from each end (one of 595, 600): on arrival, after the cut. Measure the 635 rail's end holes first (HIWIN's MG catalogue, table 2-4-15: MGNR12 pitch 25, standard end 10; 635 is not a standard length); keep 24 holes and mark each cut 12.5 past the last hole kept at that end (17.5 ends: 5 off one end, 30 off the other; 5 ends: 17.5 off each); cut with an abrasive disc, the block off and the rail cooled, and stone the cut ends. Outside it: A factory 10 end (the rail cut from longer stock): keep that end and cut the other 10 past its 24th hole, to 595 with 10 at each end.
 - rail counterbore depth, at least RAIL_CBORE_MIN (else M3 x 14 on the rail) (at least 4; modelled as RAIL_CBORE[1]): on arrival. Depth gauge. Outside it: Shallower: use M3 x 14 on the rail (the M3 x 12 row's check says the same).
 - block length (45.4; modelled as CAR_L): on arrival. Calipers; 4 x M3 on 20 x 20. Outside it: A shorter block (MGN12C) does not carry the plate: return it.
 - rock on a dial indicator (at most 0.01): on arrival. Dial indicator on the block. Outside it: More rock: return it, or fit the next size of balls; the alignment figures assume this.
@@ -172,13 +174,13 @@ Check:
 - **Defined by:** LDO Motors LDO-42STH40-1684AC (drawing Rev A, 8/10/20) (LDO Motors LDO-42STH40-1684AC)
 - **Quantity:** 1
 - **Also accepted:** 17HS4401: 1.7 A, 0.40 N.m: fits, stalls the belt at 26 N
+- **Bought elsewhere.** Neither sells a NEMA 17 inside the drive's torque-per-amp band (NEMA_KT_RANGE 0.235-0.27 N.m/A): McMaster's 6627T67 has a 4.5 mm D shaft and 0.50 N.m; Digi-Key's Pololu 2267 (2183-2267-ND) gives 0.216 N.m/A, 300 mm leads and no published detent torque, so the carriage-holding margin could not be checked (2026-11-29). The drive is built round this motor.
 - **Note:** Fit socket down; leads leave one side at the rear.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [KB-3D](https://kb-3d.com/store/stepper-motors-servos/1046-ldo-stepper-motor-nema-17-42sth40-1684ac-1639621659575.html) | named shop | LDO-42STH40-1684AC | 2026-11-18 | $16.99 | 10 |  |
-| [Filastruder](https://www.filastruder.com/products/ldo-stepper-motors-nema-17) | named shop | LDO stepper motors (NEMA17), model 42STH40-1684AC | 2026-11-20 | $16.99 | in stock |  |
-| [West3D](https://west3d.com/products/ldo-motors-ldo-42sth40-1684ac-nema17-motor) | named shop | LDO1339 | 2026-11-20 | $15.99 | add to cart shown |  |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Filastruder](https://www.filastruder.com/products/ldo-stepper-motors-nema-17) | LDO stepper motors (NEMA17), model 42STH40-1684AC | each |  | 2026-11-20 | $16.99 | in stock |  |
+| alternative | [West3D](https://west3d.com/products/ldo-motors-ldo-42sth40-1684ac-nema17-motor) | LDO1339 | each |  | 2026-11-20 | $15.99 | add to cart shown |  |
 
 Check:
 - body length (38 to 40; modelled as NEMA_L): before ordering. The maker's drawing. Outside it: Buy the part by another listing.
@@ -188,33 +190,40 @@ Check:
 - rated current (NEMA_RATED_MIN) (at least 1.6; modelled as NEMA_RATED_A): before ordering. The maker's data. Outside it: Buy the part by another listing.
 - phase resistance (NEMA_R_MAX) (at most 2; modelled as NEMA_R_PHASE): before ordering. The maker's data. Outside it: Buy the part by another listing.
 - each lead's diameter over its insulation (at most 1.6; modelled as MOTOR_LEAD_D): on arrival. Calipers. Outside it: A fatter lead: open the grommet's slit with a knife.
-- the leads' length as they come (at least 360): on arrival. Tape measure. Outside it: Shorter: butt-splice 22 AWG hook-up wire to each lead inside the rear-right bay (the splices are on the buy list).
+- the leads' length as they come (at least 380): on arrival. Tape measure. Outside it: Shorter: butt-splice 22 AWG hook-up wire to each lead inside the rear-right bay (the splices are on the buy list).
 
 Not this: LDO-42STH40-1684AC (RSS9T) pinion version.
 
-### GT2 (2GT) open belt, 2 mm pitch, 6 mm wide, fibreglass cord
+### GT2 (2GT) open belt, 2 mm pitch, 6 mm wide, fibreglass cord, 2,000 mm
 
-- **Defined by:** Gates PowerGrip 2GT LL-2GT-6 RF (Gates LL-2GT-6)
-- **Quantity:** 1; 2 m
+- **Defined by:** McMaster-Carr 3682N1 cut-to-length GT belt, trade number LL2MR06 (2MGT, 6 mm, neoprene, fibreglass cord, nylon-faced teeth)
+- **Drawing:** https://www.mcmaster.com/3682N1 (read 2026-11-29)
+- **Quantity:** 1; 1 x 2,000 mm length
+- **Also accepted:** Gates PowerGrip 2GT LL-2GT-6: the belt the clamp's teeth are drawn to
+- **The other seller:** Digi-Key: only Olimex 1 m pieces; the belt is one open length of about 1.4 m (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [KB-3D](https://kb-3d.com/store/motion/215-gates-powergrip-2gt-belt-open-6mm-width.html) | named shop | M-BELT-LL-GT2-6 | 2026-11-18 |  | 27,565 units | genuine Gates, cut per 100 mm |
-| [Amazon](https://www.amazon.com/dp/B0CZDYZXQG) | marketplace | B0CZDYZXQG | not re-read |  | not confirmed | generic GT2 6 mm, 5 m |
-| [West3D](https://west3d.com/products/gates-gt2-open-belt-ll-2gt-6-6mm-wide-voron-v0-v1-v2-switchwire) | named shop | LL-2GT-6 | search result |  | not confirmed |  |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/3682N1) | 3682N1 | 2,000 mm length | 1 x 2,000 mm length | 2026-11-29 | $15.08 for 2,000 mm | not confirmed | choose the 2,000 mm length |
+| alternative | [Amazon](https://www.amazon.com/s?k=Gates+LL-2GT-6+2GT+belt+6mm+fiberglass+open+length) | search "Gates LL-2GT-6 2GT belt 6mm fiberglass open length" | each |  | a search, not opened |  | not confirmed |  |
+
+Check:
+- pitch (one of 2): before ordering. The listing. Outside it: Buy the part by another listing.
+- width (one of 6): before ordering. The listing. Outside it: Buy the part by another listing.
+- a piece meshes in the carriage clamp's teeth and the clamp closes on it (McMaster gives no thickness; the clamp is drawn to Gates' 1.38) (one of closes): on arrival. Lay a 60 mm piece in the clamp and draw its screws down. Outside it: It rides on the teeth or the clamp will not close: use the Gates LL-2GT-6.
 
 Not this: steel-cored PU belt; MXL, T2 or HTD belt.
 
 ### GT2 (2GT) pulley, 20 teeth, 5 mm bore, 6 mm belt, two flanges, hub with set screws
 
-- **Defined by:** GT2 20T 5 mm bore 6 mm belt (Gates PowerGrip 2GT 20T-5-6)
+- **Defined by:** GT2 20T 5 mm bore 6 mm belt, two flanges (Olimex GT2-5T20-6MM)
 - **Quantity:** 2
+- **The other seller:** McMaster-Carr: 3684N12 has one flange and a 7.8 hub (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [KB-3D](https://kb-3d.com/store/motion/213-gates-powergrip-2gt-pulley-20-tooth-5mm-6mm-1634481851944.html) | named shop | G2GT-20-5-6 | 2026-11-18 | $3.99 | 3,630 | no dimensions shown |
-| [Amazon](https://www.amazon.com/dp/B014ID115W) | marketplace | B014ID115W | not re-read |  | not confirmed | BEMONOC 5-pack |
-| [McMaster-Carr](https://www.mcmaster.com/) | named shop |  | not re-read |  | not confirmed | Gates 2GT 20T 5 mm family; no number read |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/olimex-ltd/GT2-5T20-6MM/21662519) | 1188-GT2-5T20-6MM-ND | each |  | 2026-11-29 | $0.93 each | 10 | the proposer's read; the verifier's re-read was refused (403) |
+| alternative | [Amazon](https://www.amazon.com/s?k=GT2+20+tooth+5mm+bore+6mm+belt+pulley+two+flanges) | search "GT2 20 tooth 5mm bore 6mm belt pulley two flanges" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - hub length (16 mm overall) (at most 7; modelled as PULLEY_HUB_L_MAX): on arrival. Calipers. Outside it: A longer hub: turn the pulley hub outward, or shorten the hub with a file.
@@ -226,40 +235,42 @@ Check:
 - **Defined by:** ISO 15 625-2Z
 - **Quantity:** 2
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [VXB](https://vxb.com/products/625zz-bearing-5x16x5-shielded-miniature) | named shop | 625ZZ | 2026-11-18 |  | not confirmed | price shown inconsistently |
-| [Amazon](https://www.amazon.com/dp/B0D12K2FSN) | marketplace | B0D12K2FSN | not re-read |  | not confirmed | XiKe 625ZZ 5-pack |
-| [MISUMI USA](https://us.misumi-ec.com/) | authorised distributor | 625ZZ | search result |  | not confirmed |  |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/olimex-ltd/BEARING-625ZZ/21662104) | 1188-BEARING-625ZZ-ND | each |  | 2026-11-29 | $0.81 each | 219 | Olimex; the proposer's read; the verifier's re-read was refused (403) |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/4481N33) | 4481N33 | each |  | 2026-11-29 | $32.43 each | not confirmed | trade number 625-2Z, ABEC 3 |
 
 Not this: F625ZZ (flanged); 625-2RS (sealed).
 
-### 5 mm ground shaft, slip fit in a 625 bearing, cut to 43 mm
+### 5 mm ground shaft, slip fit in a 625 bearing, 50 mm, cut to 43 mm
 
-- **Defined by:** 5 mm round shaft g6..h8 (goBILDA 2100-0005-0050)
+- **Defined by:** 5 mm round shaft g6..h8
 - **Quantity:** 1
+- **The other seller:** Digi-Key: none found (2026-11-29)
+- **Note:** Oil it: plain carbon steel.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [ServoCity](https://www.servocity.com/5mm-shaft-stainless-steel-50mm-length/) | maker shop | 2100-0005-0050 | 2026-11-18 | $2.39 | in stock |  |
-| [Amazon](https://www.amazon.com/dp/B0FXF4RFMP) | marketplace | B0FXF4RFMP | not re-read |  | not confirmed | Mssoomm 5 x 100 mm h8 rod |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/1327K509) | 1327K509 | each |  | 2026-11-29 | $4.72 each | not confirmed | 12L14 steel, 5 mm -0.005/0, 50 long |
+| alternative | [Amazon](https://www.amazon.com/s?k=5mm+x+100mm+h8+hardened+linear+shaft+rod) | search "5mm x 100mm h8 hardened linear shaft rod" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - cut length (43 to 45): on arrival. Cut and deburr. Outside it: Cut it again: shorter leaves the coupler too little shaft, longer touches the encoder's spigot.
 - slides into the bearings by hand (one of slides): on arrival. Try it. Outside it: Polish the shaft with fine paper in a drill until it slides.
 
-### Aluminium helical (beam) coupling 5 x 6 mm, 16-26 mm diameter, 20-28 mm long
+### Aluminium beam coupling 5 x 6 mm, set screws, 16-26 mm diameter, 20-28 mm long
 
-- **Defined by:** goBILDA 4002-0005-0006 (goBILDA 4002-0005-0006)
+- **Defined by:** McMaster-Carr 4147N156 spiral-cut beam coupling, 6 x 5 mm, 19.1 x 25.4
+- **Drawing:** https://www.mcmaster.com/4147N156 (read 2026-11-29)
 - **Quantity:** 1
-- **Also accepted:** D19 x L25 set-screw beam coupling, 5 x 6: generic
+- **Also accepted:** Ruland PSMR19-6-5-A: four-beam, 19.1 x 22.9: grips 6.4 of the shortest encoder shaft
+- **Also accepted:** McMaster-Carr 2463K4: clamp-on, 20 x 28
 - **Note:** Centre it between the shaft ends.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [ServoCity](https://www.servocity.com/5mm-to-6mm-flexible-clamping-shaft-coupler/) | maker shop | 4002-0005-0006 | 2026-11-18 | $6.99 | in stock |  |
-| [RobotShop](https://www.robotshop.com/products/servocity-flexible-clamping-shaft-coupler-5mm-6mm) | named shop | RB-Sct-1161 | 2026-11-18 | $6.99 | in stock |  |
-| [Amazon](https://www.amazon.com/dp/B085ZHJRXD) | marketplace | B085ZHJRXD | not re-read |  | not confirmed | Xnrtop D19 x L25 |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/4147N156) | 4147N156 | each |  | 2026-11-29 | $61.47 each | not confirmed |  |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=3188-PSMR19-6-5-A-ND) | 3188-PSMR19-6-5-A-ND | each |  | 2026-11-29 | $55.53 each | not confirmed | Digi-Key Marketplace, ships from a third party, not named; Ruland PSMR19-6-5-A; the proposer's read; the verifier's re-read was refused (403) |
 
 Check:
 - diameter (at most 26; modelled as COUPLER_D): on arrival. Calipers. Outside it: A fatter coupling touches the pod: use the listed one.
@@ -271,14 +282,12 @@ Not this: jaw coupling; 5 x 6.35 mm coupling.
 
 - **Defined by:** trade model E38S6G5-600B-G24N; catalogue part RobotShop RB-Smh-06 (ShangHai Mujie) (ShangHai Mujie E38S6G5-600B-G24N)
 - **Quantity:** 1
-- **Also accepted:** DFRobot SEN0230: 400 P/R, 39 mm body: set 40 counts/mm, confirm a 12 V supply
+- **Bought elsewhere.** McMaster sells none; Digi-Key's nearest, DFRobot SEN0230 (1738-1310-ND, 400 P/R, maker's page https://www.dfrobot.com/product-1601.html), is 5 V only and does not publish its shaft datum, gland or cord, and the pod and the plate are built round those (2026-11-29).
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [RobotShop](https://www.robotshop.com/products/rotary-encoder-600p-r-2-channel-6mm-npn) | named shop | RB-Smh-06 | 2026-11-18 | $20.64 | in stock |  |
-| [Amazon](https://www.amazon.com/dp/B0FP59FRDJ) | marketplace | B0FP59FRDJ | not re-read |  | not confirmed | WWZMDiB E38S6G5-600B-G24N |
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=1738-1310-ND) | authorised distributor | 1738-1310-ND | not re-read |  | not confirmed | fallback DFRobot SEN0230 (400 P/R) |
-| [DFRobot shop](https://www.dfrobot.com/product-1547.html) | maker shop | SEN0230 | not re-read |  | not confirmed | fallback |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [RobotShop](https://www.robotshop.com/products/rotary-encoder-600p-r-2-channel-6mm-npn) | RB-Smh-06 | each |  | 2026-11-18 | $20.64 | in stock |  |
+| alternative | [Amazon](https://www.amazon.com/dp/B0FP59FRDJ) | B0FP59FRDJ | each |  | not re-read |  | not confirmed | WWZMDiB E38S6G5-600B-G24N; not opened here |
 
 Check:
 - open collector (not voltage or push-pull) (one of NPN open collector): on arrival, before wiring. Measure A and B with the pull-ups off before plugging in. Outside it: A push-pull or voltage output: do not plug it in; return it.
@@ -299,12 +308,12 @@ Check:
 - **Defined by:** Omron (Aratas) SS-01GL2 (Omron / Aratas SS-01GL2)
 - **Quantity:** 4
 - **Also accepted:** SS-5GL2: same body, 5 A contact
+- **The other seller:** McMaster-Carr: its nearest, 7658K223 (Omron D2S-01L2D), is a smaller body with PCB pins (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/detail/omron-electronics-inc-emc-div/SS-01GL2/369849) | authorised distributor | 39-SS-01GL2-ND | 2026-11-18 | $4.72 | 2,135 |  |
-| Newark | authorised distributor | 1829515 | search result |  | not confirmed |  |
-| RS | authorised distributor | 686-6831 | search result |  | not confirmed |  |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/omron-electronics-inc-emc-div/SS-01GL2/369849) | 39-SS-01GL2-ND | each |  | 2026-11-29 | $4.72 each | 2,053 | the proposer's read |
+| alternative | [Amazon](https://www.amazon.com/s?k=Omron+SS-01GL2+roller+lever+micro+switch) | search "Omron SS-01GL2 roller lever micro switch" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - operating position, hole centre line to roller crown (13.7 to 15.3; modelled as SW_OP): on arrival. Press slowly to the click and measure. Outside it: A switch that trips outside the window does not stop the axis where the model says: use the Omron.
@@ -318,11 +327,12 @@ Not this: KW12-3 clone outside the operating window.
 
 - **Defined by:** HT Sensor TAL220 10 kg (sold as SparkFun SEN-13329) (HT Sensor TAL220 10 kg)
 - **Quantity:** 1
+- **The other seller:** McMaster-Carr: none (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [SparkFun](https://www.sparkfun.com/load-cell-10kg-straight-bar-tal220.html) | named shop | SEN-13329 | 2026-11-18 | $12.95 | line ambiguous |  |
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=1568-13329-ND) | authorised distributor | 1568-13329-ND | 2026-11-18 | $15.10 | 391 |  |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1568-13329-ND) | 1568-13329-ND | each |  | 2026-11-29 | $15.10 each | about 390 | SparkFun 13329; the proposer's read |
+| alternative | [Amazon](https://www.amazon.com/s?k=SparkFun+SEN-13329+TAL220+10kg+straight+bar+load+cell) | search "SparkFun SEN-13329 TAL220 10kg straight bar load cell" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - bar length (80; modelled as CELL_L): on arrival. Calipers. Outside it: A 75 mm bar's holes miss the plate: return it.
@@ -337,11 +347,10 @@ Not this: 75 mm bars; TAL220B.
 - **Quantity:** see note
 - **Note:** Steel on steel only: it cracks PETG.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=2275-1329837-ND) | authorised distributor | 2275-1329837-ND | not re-read |  | not confirmed | read by the deciding agent |
-| [Newark](https://www.newark.com/) | authorised distributor | 80R9545 | search result |  | 26 | Findchips 2026-11-20 |
-| [Amazon](https://www.amazon.com/dp/B004VODM24) | marketplace | B004VODM24 | not re-read |  | not confirmed | Loctite 1329837 |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91458A115) | 91458A115 | 10 ml bottle |  | 2026-11-29 | $18.42 each | not confirmed |  |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=2275-1329837-ND) | 2275-1329837-ND | each |  | 2026-11-29 | $25.85 each, minimum 5 | not confirmed | Digi-Key Marketplace, ships from Ellsworth; the proposer's read |
 
 ## Electronics
 
@@ -349,11 +358,12 @@ Not this: 75 mm bars; TAL220B.
 
 - **Defined by:** project board: KiCad files on origin/main (models/mad_edge_v03)
 - **Quantity:** 1
-- **Single source.** The project's own board: the machine is built round it. Replacement: Any other PCB house fabricates the same files; no model change. Their minimum panel (usually 5 boards) is a minimum order requirement 71 does not allow (not solved).
+- **Bought elsewhere.** The project's own board: no distributor sells it; any PCB house builds it from the files.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| a PCB house | named shop |  | not re-read |  | not confirmed | this repository's files, fabricated and assembled |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | a PCB house |  | each |  | not re-read |  | not confirmed | this repository's files, fabricated and assembled; its minimum panel (usually 5) is the order |
+| alternative | another PCB house |  | each |  | not re-read |  | not confirmed | the same files |
 
 Check:
 - board thickness (it is carried by its underside on four bosses) (1.6 to 4.6; modelled as EDGE_PCB_T): on arrival. Calipers. Outside it: Thicker than the file's 4.6: longer M3 screws in its four bosses.
@@ -362,57 +372,45 @@ Check:
 
 - **Defined by:** project board: Hardware/DS2Addon
 - **Quantity:** 1
-- **Single source.** The project's own board: the force gauge is built round it. Replacement: Any other PCB house fabricates the same files; no model change. Their minimum panel is a minimum order requirement 71 does not allow (not solved).
+- **Bought elsewhere.** The project's own board: no distributor sells it; any PCB house builds it from the files.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| a PCB house | named shop |  | not re-read |  | not confirmed | this repository's files, fabricated and assembled |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | a PCB house |  | each |  | not re-read |  | not confirmed | this repository's files, fabricated and assembled; its minimum panel (usually 5) is the order |
+| alternative | another PCB house |  | each |  | not re-read |  | not confirmed | the same files |
 
 ### Parallax P2 Edge module P2-EC (plain; NOT the P2-EC32MB)
 
 - **Defined by:** Parallax P2-EC (Parallax P2-EC)
 - **Quantity:** 1
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 - **Note:** One maker: if Parallax stops, the P2 has no second maker and the firmware cannot move.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/detail/parallax-inc/P2-EC/13557324) | authorised distributor | 149-P2-EC-ND | 2026-11-18 | $79.16 | 1, 3-week lead |  |
-| [Parallax shop](https://www.parallax.com/products/p2-edge-module) | maker shop | P2-EC | not re-read | $79.00 | not confirmed | first search; not confirmed today |
-| [Mouser](https://www.mouser.com/c/?q=619-P2-EC) | authorised distributor | 619-P2-EC | not re-read |  | not confirmed | snapshot |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/parallax-inc/P2-EC/13557324) | 149-P2-EC-ND | each |  | 2026-11-29 | $79.16 each | 1 |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=Parallax+P2-EC+P2+Edge+module) | search "Parallax P2-EC P2 Edge module" | each |  | a search, not opened |  | not confirmed |  |
 
 Not this: P2-EC32MB (its PSRAM takes P40-P57 and cannot carry the P53/P55 control port).
 
 ### TB6600 stepper driver module, DFRobot DRI0043
 
 - **Defined by:** DFRobot DRI0043 (TB67S109AFTG; 96 x 71 x 37 over terminals) (DFRobot DRI0043)
+- **Drawing:** https://www.dfrobot.com/product-1547.html
 - **Quantity:** 1
+- **The other seller:** McMaster-Carr: its 6627T911 is 66 x 94 x 20 with another terminal layout (2026-11-29)
 - **Note:** Never set above the 1.0 A row.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=DRI0043) | authorised distributor | DRI0043-ND | 2026-11-18 | $20.00 | 66 |  |
-| [DFRobot shop](https://www.dfrobot.com/product-1601.html) | maker shop | DRI0043 | 2026-11-18 | $20.00 | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B0BVVM2QHG) | marketplace | B0BVVM2QHG | not re-read |  | not confirmed | generic TB6600 |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=DRI0043) | DRI0043-ND | each |  | 2026-11-29 | $20.00 each | 6 |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=DFRobot+DRI0043+TB6600+stepper+driver) | search "DFRobot DRI0043 TB6600 stepper driver" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - length, fins the long way (the bay's end posts stand 0.5 off each end) (at most 97; modelled as DRIVER_L): on arrival. Calipers. Outside it: Longer: pare the two end posts of the bay until it drops in.
 - height over the fins and the cover (at most 38.5; modelled as DRIVER_H): on arrival. Calipers. Outside it: Taller: it stands nearer the lid; check the lid seats before screwing it down.
 - all terminals on one long face; a 0.5 A row on the case table (one of one face): on arrival. Look. Outside it: Terminals on two faces: the bay has one terminal lane; use the DFRobot.
-- terminals facing you, fins down: the six signal terminals (ENA, DIR, PUL) are the left block, the motor's four and the supply's two to their right (one of signal on the left): on arrival, before wiring. Read the case's legend. Outside it: Signal block on the right: the bay's saddles and cut lengths are laid for the other order (an open item in the README); cross the signal and supply runs in front of the driver, keep the motor's four in the middle, and say so on the wiring table.
-
-### DuPPa I2C NavKey, hardware v1.2, with the 30 cm free-wire lead
-
-- **Defined by:** DuPPa I2C NavKey v1.2 (datasheet v1.4) (DuPPa I2C NavKey v1.2)
-- **Quantity:** 1
-- **Single source.** One small maker (its Tindie page is the same seller); the firmware reads its registers and the front-right tray is built round its 34 mm wheel and 34 x 34 holes. Replacement: Adafruit 6310 (ANO wheel on a seesaw board, Adafruit and Digi-Key / Mouser): NAV_BOARD = 'ano6310' selects its hole pattern (30.48 x 35.56, to be read off Adafruit's fab print), a STEMMA QT 4-way lead replaces the PH 5-way, and a seesaw driver must be written in firmware.
-
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [DuPPa shop](https://www.duppa.net/shop/i2c-navkey/) | maker shop | I2C NavKey | 2026-11-18 | 14.00 EUR | not confirmed |  |
-
-Check:
-- hardware v1.2 has a JST PH 5-way (v1.1 JST XH, other pin order) (one of v1.2): before ordering. The listing. Outside it: Buy the part by another listing.
-- board thickness (its four M2 x 6 reach their nuts through it) (1.44 to 1.76; modelled as NAVKEY_PCB[2]): on arrival. Calipers. Outside it: Thicker: M2 x 8 in place of the four M2 x 6.
+- terminals facing you, fins down: which end of the row the six signal terminals (ENA, DIR, PUL) are at, the motor's four and the supply's two beside them (one of signal east, signal west): on arrival, before wiring. Read the case's legend: signal on the left is the model's 'signal west', on the right 'signal east'; tie each run to the driver on that order's saddles (README, 'Laying it'). Outside it: The signal block between the other two: the bay's saddles are laid for neither order; use the DFRobot.
 
 ## Power
 
@@ -420,11 +418,12 @@ Check:
 
 - **Defined by:** Mean Well GST60A24-P1J (Mean Well GST60A24-P1J)
 - **Quantity:** see note
+- **Also accepted:** McMaster-Carr 3824N129: 24 V 2.71 A, IEC C14, 5.5 x 2.1 centre positive, LPS; its lead and plug body are not published: hold them to the checks
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Master Electronics](https://www.masterelectronics.com/en/mean-well/gst60a24p1j-48236335.html) | authorised distributor | GST60A24-P1J | 2026-11-18 | $19.40 | 1,009 |  |
-| [Bravo Electro](https://www.bravoelectro.com/gst60a24-p1j.html) | authorised distributor | GST60A24-P1J | 2026-11-18 | $19.40 | not confirmed | cart shown, no stock figure |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/mean-well-usa-inc/GST60A24-P1J/7703715) | 1866-2152-ND | each |  | 2026-11-29 | $19.40 each | 0; 40 due 18-Dec-2026, 20 through the Marketplace |  |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/3824N129) | 3824N129 | each |  | 2026-11-29 | $32.46 each | not confirmed |  |
 
 Check:
 - lead diameter (its mouth saddle's tie grips 4.5 to 6.0) (4.5 to 6; modelled as BRICK_LEAD[0]): on arrival. Calipers. Outside it: Thinner: a turn of tape under the tie; fatter: use a 3.6 mm tie.
@@ -432,28 +431,31 @@ Check:
 - plug overmold diameter (at most 16; modelled as PLUG_24V_D): on arrival. Calipers. Outside it: Fatter: it does not enter the jack's pocket; use the listed brick.
 - 24 V, centre positive, LPS / Class 2 (one of 24 V centre positive): before ordering. The label. Outside it: Buy the part by another listing.
 
+Not this: GST60A24-P1JR (right-angled plug).
+
 ### IEC C13 to NEMA 5-15P mains cord, 18 AWG, UL
 
 - **Defined by:** IEC 60320 C13 / NEMA 5-15P cord set, 18 AWG (Qualtek 312007-01)
 - **Quantity:** see note
 - **Note:** The brick has a C14 inlet and comes without a cord.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=Qualtek 312007-01) | authorised distributor |  | search result |  | not confirmed | Qualtek 2 m SJT; stock not read |
-| Bravo Electro | authorised distributor | C13 cord | not re-read |  | not confirmed | offered with the brick; part number not read |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=Q102-ND) | Q102-ND | each |  | 2026-11-29 | $7.14 each | 4,532 | Qualtek 312007-01, 2 m |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/71535K54) | 71535K54 | each |  | 2026-11-29 | $11.26 each | not confirmed | 18 AWG SJT, about 6 ft |
 
 ### Panel DC jack Same Sky PJ-005A, 2.0 mm pin, 5/16-32 bushing, with nut and washer
 
 - **Defined by:** Same Sky PJ-005A (rev 1.09 drawing) (Same Sky PJ-005A)
 - **Quantity:** 1
-- **Also accepted:** Switchcraft 722A: second maker; Digi-Key SC1049-ND, 0 in stock, due 08-Dec-2026
+- **Also accepted:** Switchcraft 722A: second maker; Digi-Key SC1049-ND
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 - **Note:** Hold the lugs while tightening the nut.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/detail/same-sky-formerly-cui-devices/PJ-005A/165838) | authorised distributor | CP-5-ND | 2026-11-18 | $3.13 | 16,642 |  |
-| [Master Electronics](https://www.masterelectronics.com/en/same-sky%C2%AE/pj005a-52141852.html) | authorised distributor | PJ-005A | not re-read |  | not confirmed | sold in 10s |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/same-sky-formerly-cui-devices/PJ-005A/165838) | CP-5-ND | each |  | 2026-11-29 | $3.13 each | 16,048 | the proposer's read |
+| alternative | [Amazon](https://www.amazon.com/s?k=Same+Sky+CUI+PJ-005A+panel+mount+DC+jack) | search "Same Sky CUI PJ-005A panel mount DC jack" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - behind the flange to the lug tips (the rear-right bay's clearance) (15 to 16; modelled as DC_JACK_BEHIND[2]): on arrival. Calipers. Outside it: Longer lugs: bend each tip down 2 mm before soldering.
@@ -462,12 +464,12 @@ Check:
 
 - **Defined by:** Schneider Electric XB5AS8445 (Schneider Electric XB5AS8445)
 - **Quantity:** 1
+- **The other seller:** McMaster-Carr: no Schneider; its IDEC HW1B-V4F11-R (7480T122) does not publish the body behind the panel or the anti-rotation key the console is cut for (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/detail/schneider-electric/XB5AS8445/16614258) | authorised distributor | 4008-XB5AS8445-ND | not re-read | $121.28 | 27 | earlier read |
-| Newark | authorised distributor | 66AH7634 | search result |  | not confirmed |  |
-| [Mouser](https://www.mouser.com/c/?q=996-XB5AS8445) | authorised distributor | 996-XB5AS8445 | search result |  | not confirmed |  |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/schneider-electric/XB5AS8445/16614258) | 4008-XB5AS8445-ND | each |  | 2026-11-29 | $121.28 each | 25 | the proposer's read |
+| alternative | [Amazon](https://www.amazon.com/s?k=Schneider+XB5AS8445) | search "Schneider XB5AS8445" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - depth behind the panel's rear face, contact blocks on (at most 55; modelled as XB5_BEHIND): on arrival. Calipers. Outside it: Deeper (a second contact row is 66.6): it does not fit the bay; use one row of blocks.
@@ -476,13 +478,13 @@ Check:
 
 - **Defined by:** Schneider Electric ZBY9101 (Schneider Electric ZBY9101)
 - **Quantity:** 1
-- **Note:** Fallback: print the disc in yellow.
+- **The other seller:** McMaster-Carr: no Schneider; its 7480T211 has a keyway tab the console has no notch for (2026-11-29)
+- **Note:** Without one: print the disc in yellow.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=4008-ZBY9101-ND) | authorised distributor | 4008-ZBY9101-ND | not re-read |  | 2 | earlier read |
-| Galco | authorised distributor | ZBY9101 | search result |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B0018L8IYU) | marketplace | B0018L8IYU | not re-read |  | not confirmed |  |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=4008-ZBY9101-ND) | 4008-ZBY9101-ND | each |  | 2026-11-29 | $3.00 each | 2 | listed as a blank yellow legend |
+| alternative | [Amazon](https://www.amazon.com/s?k=Schneider+ZBY9101+yellow+60mm+emergency+stop+legend) | search "Schneider ZBY9101 yellow 60mm emergency stop legend" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - thickness (the E-stop clamps it with the 3 mm wall, 6 in all at the most) (0.5 to 3; modelled as ESTOP_LEGEND_T): on arrival. Calipers. Outside it: Thicker: the E-stop's nut has no thread left; leave the legend off and print the disc in yellow at 1 mm.
@@ -492,29 +494,29 @@ Check:
 
 - **Defined by:** Schneider Electric XB5AA61 (Schneider Electric XB5AA61)
 - **Quantity:** 1
+- **The other seller:** McMaster-Carr: its 22 mm push buttons were not searched for an XB5AA61 (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/detail/schneider-electric/XB5AA61/16612475) | authorised distributor | 4008-XB5AA61-ND | not re-read |  | 10 | earlier read |
-| [Mouser](https://www.mouser.com/c/?q=996-XB5AA61) | authorised distributor | 996-XB5AA61 | search result |  | 9 |  |
-| [Amazon](https://www.amazon.com/dp/B0028YBMYE) | marketplace | B0028YBMYE | not re-read |  | not confirmed |  |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/schneider-electric/XB5AA61/16612475) | 4008-XB5AA61-ND | each |  | 2026-11-29 | $28.30 each | 4 |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=Schneider+XB5AA61) | search "Schneider XB5AA61" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - depth behind the panel's rear face, contact block on (at most 55; modelled as XB5_BEHIND): on arrival. Calipers. Outside it: Deeper: it does not fit the bay; use one contact block.
-- bezel diameter on the panel (Schneider's sheet: 28.5) (at least 27.5; modelled as XB5_BEZEL_D): on arrival. Calipers. Outside it: Smaller: the hole's flat roof corners show; print a trim ring like the NavKey's.
+- bezel diameter on the panel (Schneider's sheet: 28.5) (at least 27.5; modelled as XB5_BEZEL_D): on arrival. Calipers. Outside it: Smaller: the hole's flat roof corners show; print a trim ring.
 
 ### E-Switch RA1113112R rocker switch (power)
 
 - **Defined by:** E-Switch RA1113112R (E-Switch RA1113112R)
 - **Quantity:** 1
 - **Also accepted:** Wurth 471001264143: same cut-out
+- **The other seller:** McMaster-Carr: its 7395K28 takes a 19.05 x 12.7 cut-out and is loose in the console's 19.4 x 13.1 (2026-11-29)
 - **Note:** 4.8 mm tabs.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/detail/e-switch/RA1113112R/3778055) | authorised distributor | EG5619-ND | not re-read |  | 8,252 | proposer's read |
-| [Mouser](https://www.mouser.com/c/?q=RA1113112R) | authorised distributor |  | search result |  | not confirmed |  |
-| Newark | authorised distributor |  | search result |  | not confirmed |  |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/e-switch/RA1113112R/3778055) | EG5619-ND | each |  | 2026-11-29 | $0.64 each | 8,136 | the proposer's read |
+| alternative | [Amazon](https://www.amazon.com/s?k=E-Switch+RA1113112R+rocker+switch) | search "E-Switch RA1113112R rocker switch" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - snap-in cut-out width (19.2 to 19.6; modelled as ROCKER_CUT[0]): before ordering. The maker's drawing. Outside it: Buy the part by another listing.
@@ -524,21 +526,22 @@ Check:
 
 - **Defined by:** Finder 38.52.7.024.0050 (Finder 38.52.7.024.0050)
 - **Quantity:** 1
+- **The other seller:** McMaster-Carr: not checked for the Finder (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/detail/finder-relays-inc/38-52-7-024-0050/10055815) | authorised distributor | 2066-38.52.7.024.0050-ND | not re-read |  | 802 | earlier read |
-| Newark | authorised distributor | 08X7079 | not re-read |  | not confirmed | page not read; Farnell stock in snippets |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/finder-relays-inc/38-52-7-024-0050/10055815) | 2066-38.52.7.024.0050-ND | each |  | 2026-11-29 | $24.69 each | 789 | the proposer's read |
+| alternative | [Amazon](https://www.amazon.com/s?k=Finder+38.52.7.024.0050+relay) | search "Finder 38.52.7.024.0050 relay" | each |  | a search, not opened |  | not confirmed |  |
 
 ### TS35 x 7.5 slotted DIN rail, 45 mm
 
 - **Defined by:** IEC / EN 60715 TH 35-7.5, slotted, 1 mm steel
-- **Quantity:** 1; cut 45 mm from a 1 m length
+- **Quantity:** 1; cut 45 mm from a 250 mm length
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [AutomationDirect](https://www.automationdirect.com/pn/DN-R35S-150-4) | named shop | DN-R35S-150-4 | not re-read | $8.00 for 4 x 1 m | not confirmed | proposer's read |
-| [Amazon](https://www.amazon.com/dp/B019Q7153S) | marketplace | B019Q7153S | not re-read |  | not confirmed | not opened |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=277-1207639-ND) | 277-1207639-ND | 250 mm length |  | 2026-11-29 | $4.79 each | 2,190 | Phoenix Contact 1207639 NS 35/7,5 PERF |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/8961K84) | 8961K84 | 2 in length |  | 2026-11-29 | $4.47 each | not confirmed | round 6.3 holes on 25 centres; trim the 50.8 piece to 45 about its holes |
 
 Check:
 - slots 6.3 x 18 on a 25 mm pitch, else drill two holes 25 apart (one of 25): on arrival. Calipers. Outside it: Another pitch: drill two 3.4 mm holes 25 apart in the rail's web.
@@ -547,11 +550,12 @@ Check:
 
 - **Defined by:** Phoenix Contact 3046032 (Phoenix Contact 3046032)
 - **Quantity:** 2
+- **The other seller:** McMaster-Carr: its 7641K55 is 8 mm wide against the 6.2 the DIN rail's layout has room for (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Master Electronics](https://www.masterelectronics.com/en/phoenix-contact/3046032-12158201.html) | authorised distributor | 3046032 | 2026-11-18 | $6.14 | 25 |  |
-| [Digi-Key](https://www.digikey.com/en/products/detail/phoenix-contact/3046032/2051197) | authorised distributor | 277-2034-ND | 2026-11-18 |  | 0, 50 due 19-Nov-2026 |  |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/phoenix-contact/3046032/2051197) | 277-2034-ND | each |  | 2026-11-29 | $5.83 at 1 | 12,773 | packaging 'Box', box quantity not stated |
+| alternative | [Amazon](https://www.amazon.com/s?k=Phoenix+Contact+3046032+UT+4-HESI+5x20+fuse+terminal) | search "Phoenix Contact 3046032 UT 4-HESI 5x20 fuse terminal" | each |  | a search, not opened |  | not confirmed |  |
 
 Not this: UT 4-HESI LED variants.
 
@@ -560,10 +564,10 @@ Not this: UT 4-HESI LED variants.
 - **Defined by:** IEC 60127-2/3 time-lag T3.15A (Littelfuse 02183.15MXP)
 - **Quantity:** 1
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=F1754-ND) | authorised distributor | F1754-ND | not re-read |  | not confirmed | earlier read |
-| [Amazon](https://www.amazon.com/dp/B07X2K4NTQ) | marketplace | B07X2K4NTQ | not re-read |  | not confirmed | BOJACK |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=F1754-ND) | F1754-ND | each |  | 2026-11-29 | $1.56 each | 12,793 | the proposer's read |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/6978K757) | 6978K757 | pack of 5 | 1 x pack of 5 | 2026-11-29 | $11.60 per pack of 5 | not confirmed |  |
 
 Check:
 - end cap reads T, not F (one of T): on arrival, before wiring. Read the cap. Outside it: A fast (F) fuse blows on the driver's inrush: get the T.
@@ -573,10 +577,10 @@ Check:
 - **Defined by:** IEC 60127-2/3 time-lag T2A (Littelfuse 0218002.MXP)
 - **Quantity:** 1
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=F1746-ND) | authorised distributor | F1746-ND | not re-read |  | not confirmed | earlier read |
-| [Amazon](https://www.amazon.com/dp/B07X3GFV8K) | marketplace | B07X3GFV8K | not re-read |  | not confirmed | BOJACK |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=F1746-ND) | F1746-ND | each |  | 2026-11-29 | $1.56 each | 13,782 | the proposer's read |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/6978K749) | 6978K749 | pack of 5 | 1 x pack of 5 | 2026-11-29 | $11.60 per pack of 5 | not confirmed |  |
 
 Check:
 - end cap reads T, not F (one of T): on arrival, before wiring. Read the cap. Outside it: A fast (F) fuse blows on the DC-DCs' inrush: get the T.
@@ -586,11 +590,12 @@ Check:
 - **Defined by:** Vishay AC03000002208JAC00 (Vishay AC03000002208JAC00)
 - **Quantity:** 1
 - **Also accepted:** Vishay Dale RS02B2R200FE12: another wirewound body
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=749-AC03000002208JAC00CT-ND) | authorised distributor | 749-AC03000002208JAC00CT-ND | not re-read |  | 1,794 | proposer's read |
-| Newark | authorised distributor | 24R5503 | not re-read |  | not confirmed | listed; stock not read |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=749-AC03000002208JAC00CT-ND) | 749-AC03000002208JAC00CT-ND | each |  | 2026-11-29 | $1.02 each | 1,792 | the proposer's read; body 13.0 x 4.8; 23-week maker lead time past the stock |
+| alternative | [Amazon](https://www.amazon.com/s?k=Vishay+AC03+2.2+ohm+3W+wirewound+resistor) | search "Vishay AC03 2.2 ohm 3W wirewound resistor" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - body length (at most 16; modelled as R_INRUSH[0]): on arrival, before wiring. Calipers. Outside it: Longer: it does not lie between its two saddles; use the listed part.
@@ -601,12 +606,12 @@ Check:
 - **Defined by:** Vishay MRS25000C2201FCT00 (Vishay MRS25000C2201FCT00)
 - **Quantity:** see note
 - **Also accepted:** TE LR1F2K2: another maker
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=BC4060CT-ND) | authorised distributor | BC4060CT-ND | not re-read |  | not confirmed | proposer's read |
-| [Mouser](https://www.mouser.com/c/?q=MRS25000C2201FCT00) | authorised distributor | 594-MRS25000C2201FCT | 2026-11-20 | $0.25 | 24,917 | minimum 1 |
-| [Amazon](https://www.amazon.com/dp/B0CZJS93CG) | marketplace | B0CZJS93CG | not re-read |  | not confirmed |  |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=BC4060CT-ND) | BC4060CT-ND | each |  | 2026-11-29 | $0.25 each | 4,085 | the proposer's read |
+| alternative | [Amazon](https://www.amazon.com/s?k=Vishay+MRS25+2.2k+0.6W+metal+film+resistor) | search "Vishay MRS25 2.2k 0.6W metal film resistor" | each |  | a search, not opened |  | not confirmed |  |
 
 ### DC-DC 24 to 5 V isolated regulated, 3 W SIP8
 
@@ -614,11 +619,12 @@ Check:
 - **Quantity:** 1
 - **Also accepted:** Traco TMR 3-2411: same SIP8 pin-out
 - **Also accepted:** RECOM RS3-2405S: only after the bench check
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=SPBW03F-05) | authorised distributor | 1866-4802-ND | 2026-11-18 | $8.25 | 2,703 |  |
-| [Bravo Electro](https://www.bravoelectro.com/spbw03f-05.html) | authorised distributor | SPBW03F-05 | not re-read | $9.73 | not confirmed | proposer's read |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=SPBW03F-05) | 1866-4802-ND | each |  | 2026-11-29 | $8.25 each | 6,772 | the proposer's read |
+| alternative | [Amazon](https://www.amazon.com/s?k=Mean+Well+SPBW03F-05) | search "Mean Well SPBW03F-05" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - body length (21.3 to 22.3; modelled as DCDC_5V[0]): on arrival. Calipers. Outside it: Use one of the three listed makers' parts: the carrier's fences are cut for this body.
@@ -633,11 +639,12 @@ Check:
 - **Quantity:** 1
 - **Also accepted:** Traco TMR 3-2412: same SIP8 pin-out
 - **Also accepted:** RECOM RS3-2412S: same SIP8 pin-out
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=1866-4803-ND) | authorised distributor | 1866-4803-ND | not re-read | $8.25 | 3,959 | proposer's read |
-| [Bravo Electro](https://www.bravoelectro.com/spbw03f-12.html) | authorised distributor | SPBW03F-12 | not re-read | $9.73 | not confirmed |  |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1866-4803-ND) | 1866-4803-ND | each |  | 2026-11-29 | $8.25 each | 3,977 | the proposer's read |
+| alternative | [Amazon](https://www.amazon.com/s?k=Mean+Well+SPBW03F-12) | search "Mean Well SPBW03F-12" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - body length (21.3 to 22.3; modelled as DCDC_12V[0]): on arrival. Calipers. Outside it: Use one of the three listed makers' parts: the carrier's fences are cut for this body.
@@ -649,19 +656,18 @@ Check:
 
 - **Defined by:** WAGO 221-413 (WAGO 221-413)
 - **Quantity:** 8
-- **Note:** Genuine WAGO.
+- **Also accepted:** McMaster-Carr 8904T12: three 24-12 AWG, orange lever, made in Germany, maker not named; 18.8 x 8.4 x 18.6 on its drawing (the proposer's read): hold it to the checks
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=2946-221-413-ND) | authorised distributor | 2946-221-413-ND | not re-read |  | 430,038 | proposer's read |
-| Del City | named shop | 907061 | search result |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B0719LG1TF) | marketplace | B0719LG1TF | not re-read |  | not confirmed |  |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=2946-221-413-ND) | 2946-221-413-ND | each |  | 2026-11-29 | $0.76 each | 414,898 | the proposer's read |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/8904T12) | 8904T12 | pack of 10 | 1 x pack of 10 | 2026-11-29 | $7.26 per pack of 10 | not confirmed |  |
 
 Check:
 - width across the three entries (WAGO's sheets give 18.7 and 18.8) (18.7 to 18.8; modelled as WAGO_221[0]): on arrival. Calipers. Outside it: A copy of another size does not stand in the holder: use genuine WAGO 221-413.
 - an open lever stands this far out of its face (at most 13.5; modelled as WAGO_LEVER): on arrival. Calipers. Outside it: Further: lift the holder out on its two screws to open that lever.
 
-Not this: 221-413 copies (sizes differ).
+Not this: 221-413 copies of another size.
 
 ## Host link
 
@@ -669,11 +675,12 @@ Not this: 221-413 copies (sizes differ).
 
 - **Defined by:** Adafruit product 5335 (Adafruit 5335)
 - **Quantity:** 1
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Adafruit](https://www.adafruit.com/product/5335) | maker shop | 5335 | not re-read | $5.95 | not confirmed | deciding agent's read |
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=1528-5335-ND) | authorised distributor | 1528-5335-ND | not re-read |  | 1,466 | deciding agent's read |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1528-5335-ND) | 1528-5335-ND | each |  | 2026-11-29 | $5.95 each | 1,436 | the proposer's read |
+| alternative | [Amazon](https://www.amazon.com/s?k=Adafruit+5335+CP2102N+Friend+USB-C) | search "Adafruit 5335 CP2102N Friend USB-C" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - board thickness (the board lies component face down on two rails, so this only moves its bare face) (1.44 to 1.76; modelled as CTRL_ADAPTER[2]): on arrival. Calipers. Outside it: It will not slide into its grooves: pare the grooves' upper lips.
@@ -685,12 +692,12 @@ Check:
 
 - **Defined by:** Parallax 32201 (Parallax 32201)
 - **Quantity:** 1
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/detail/parallax-inc/32201/1774508) | authorised distributor | 32201-ND | 2026-11-18 | $21.58 | 41 |  |
-| [Parallax shop](https://www.parallax.com/) | maker shop | 32201 | not re-read | $18.95 | not confirmed | first search |
-| [Mouser](https://www.mouser.com/c/?q=619-32201) | authorised distributor | 619-32201 | not re-read |  | not confirmed |  |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/parallax-inc/32201/1774508) | 32201-ND | each |  | 2026-11-29 | $21.58 each | 41 | the proposer's read; the page does not state Rev E or Micro-B |
+| alternative | [Amazon](https://www.amazon.com/s?k=Parallax+Prop+Plug+32201) | search "Parallax Prop Plug 32201" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - board thickness (0.8 to 1.6; modelled as PROP_PLUG_PCB_T[0]): on arrival. Calipers. Outside it: Thicker: pare the grooves' upper lips until the board slides in.
@@ -704,22 +711,23 @@ Check:
 
 - **Defined by:** Adafruit 1955 (Adafruit 1955)
 - **Quantity:** see note
+- **The other seller:** McMaster-Carr: not checked (2026-11-29)
 - **Note:** Any 2.54 mm M/M jumper ribbon 200 mm or longer will do.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Adafruit](https://www.adafruit.com/product/1955) | maker shop | 1955 | not re-read | $3.95 | not confirmed | deciding agent's read |
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=Adafruit 1955) | authorised distributor |  | not re-read |  | not confirmed | named by Adafruit; order number not confirmed |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1528-1965-ND) | 1528-1965-ND | each |  | 2026-11-29 | $3.95 each | 1,369 | the proposer's read |
+| alternative | [Amazon](https://www.amazon.com/s?k=Adafruit+1955+male+male+jumper+wires+300mm) | search "Adafruit 1955 male male jumper wires 300mm" | each |  | a search, not opened |  | not confirmed |  |
 
 ### USB A to USB-C data cable (CTRL)
 
 - **Defined by:** USB 2.0 A to C data cable (Adafruit 4474)
 - **Quantity:** see note
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Adafruit](https://www.adafruit.com/product/4474) | maker shop | 4474 | search result | $4.95 | not confirmed |  |
-| Amazon | marketplace |  | not re-read |  | not confirmed | generic USB-C data cable |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1528-4474-ND) | 1528-4474-ND | each |  | 2026-11-29 | $4.95 each | 846 | Adafruit 4474, 3 ft; the proposer's read |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/4974T45) | 4974T45 | each |  | 2026-11-29 | $12.22 each | not confirmed | Eaton U038-003, 3 ft, double shielded |
 
 Check:
 - plug body width (at most 15; modelled as USB_C_OPEN[0]): before ordering. The listing or calipers. Outside it: Buy the part by another listing.
@@ -727,13 +735,13 @@ Check:
 
 ### USB A to Micro-B data cable, not charge-only (PROG)
 
-- **Defined by:** USB 2.0 A to Micro-B data cable (Adafruit 592)
+- **Defined by:** USB 2.0 A to Micro-B data cable (Lynn USB-AMB-MM-03)
 - **Quantity:** see note
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Adafruit](https://www.adafruit.com/product/592) | maker shop | 592 | search result | $2.95 | shown both ways |  |
-| Amazon | marketplace |  | not re-read |  | not confirmed | generic Micro-B data cable |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/4974T171) | 4974T171 | each |  | 2026-11-29 | $2.54 each | in stock | Lynn USB-AMB-MM-03, 3 ft, data |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1528-592-ND) | 1528-592-ND | each |  | 2026-11-29 | $2.95 each | not stocked; maker lead time 4 weeks | Adafruit 592 |
 
 Check:
 - plug body width (at most 10.6; modelled as USB_MICROB_PLUG[0]): before ordering. The listing or calipers. Outside it: Buy the part by another listing.
@@ -746,25 +754,26 @@ Not this: charge-only Micro-B cable.
 ### Shielded cable 6 x 28 AWG foil + drain, 3.25 mm (the force cable)
 
 - **Defined by:** Alpha Wire 78106 (EcoCable Mini) (Alpha Wire 78106 SL199)
-- **Quantity:** 1.5 m (1.1 m cut); by the foot (10 ft)
+- **Quantity:** 1.5 m (1.1 m cut); 10 ft, by the foot
+- **The other seller:** McMaster-Carr: its 3890N25 (5 x 28 AWG) has a braid and no drain wire (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/detail/alpha-wire/78106-SL199/4989270) | authorised distributor | 78106 SL199 | 2026-11-18 |  | 4,842 ft |  |
-| [OnlineComponents](https://www.onlinecomponents.com/en/productdetail/alpha-wire/78106sl199-48253956.html) | authorised distributor | 78106-SL199 | 2026-11-18 |  | 190 ft | minimum 5 ft; marked discontinued there |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/alpha-wire/78106-SL199/4989270) | 216-78106SL199-DS-ND | foot |  | 2026-11-29 | $7.56/ft at 1, $6.431/ft at 10 | 4,842 ft |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=Alpha+Wire+78106+SL199+shielded+cable) | search "Alpha Wire 78106 SL199 shielded cable" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - outside diameter (at most 3.5; modelled as SIGNAL_CABLE_D): before ordering. A substitute: 5 or more cores 28-26 AWG, overall shield with drain. Outside it: Buy the part by another listing.
 
-### Hook-up wire UL1007 26 AWG 7/34 stranded, six colours
+### Hook-up wire UL1007 26 AWG 7/34 stranded, six colours or more
 
-- **Defined by:** UL style 1007 26 AWG (Remington Industries 26UL1007STRKIT)
-- **Quantity:** 30.5 m (24.3 m cut)
+- **Defined by:** UL style 1007 26 AWG
+- **Quantity:** 27 m (21.5 m cut); 1 rack (8 x 25 ft, 7.6 m of a colour at the most)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Remington Industries](https://www.remingtonindustries.com/hook-up-wire/electronics/ul1007-300-volt/) | maker shop | 26UL1007STRKIT | search result |  | not confirmed | the wire maker's own shop (its UL1007 range seen 2026-11-20; the kit's page not opened) |
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=A3049B-100-ND) | authorised distributor | A3049B-100-ND | not re-read |  | not confirmed | Alpha Wire 3049 spools |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/6616N41) | 6616N41 | rack of eight 25 ft spools |  | 2026-11-29 | $36.53 each | not confirmed | Consolidated 815, UL AWM 1007/1569, 1.27 OD |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=A3049B-100-ND) | A3049B-100-ND | 100 ft spool |  | 2026-11-29 | $73.19 per 100 ft | 324 | Alpha Wire 3049 BK005; one spool per colour |
 
 Check:
 - insulation diameter (at most 1.3; modelled as HOOKUP_D[0.14]): before ordering. The datasheet. Outside it: Buy the part by another listing.
@@ -773,87 +782,81 @@ Not this: silicone wire.
 
 ### Hook-up wire UL1007 22 AWG stranded, red and black
 
-- **Defined by:** UL style 1007 22 AWG (Remington Industries 22UL1007STRKIT)
-- **Quantity:** 4 m (2.8 m cut)
+- **Defined by:** UL style 1007 22 AWG
+- **Quantity:** 4 m (2.8 m cut); 1 rack (5 x 25 ft)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Remington Industries](https://www.remingtonindustries.com/hook-up-wire/electronics/ul1007-300-volt/) | maker shop | 22UL1007STRKIT | search result |  | not confirmed | the wire maker's own shop (its UL1007 range seen 2026-11-20; the kit's page not opened) |
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=Alpha Wire 3051) | authorised distributor |  | not re-read |  | not confirmed | Alpha Wire 3051 spools |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/9948T25) | 9948T25 | rack of five 25 ft spools |  | 2026-11-29 | $35.10 each | not confirmed | Consolidated 818, 1.52 OD |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/detail/alpha-wire/3051-RD005/204372) | A2016R-100-ND | 100 ft spool |  | 2026-11-29 | $89.20 per 100 ft | 1,640 | Alpha Wire 3051 RD005; black is 3051 BK005 |
 
 ### Hook-up wire UL1007 18 AWG stranded, red, black, green
 
-- **Defined by:** UL style 1007 18 AWG (Remington Industries 18UL1007STRKIT)
-- **Quantity:** 3.5 m (2.5 m cut)
+- **Defined by:** UL style 1007 18 AWG
+- **Quantity:** 3.5 m (2.5 m cut); 1 rack (5 x 25 ft)
 - **Note:** Green-yellow is not required.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Remington Industries](https://www.remingtonindustries.com/hook-up-wire/electronics/ul1007-300-volt/) | maker shop | 18UL1007STRKIT | search result |  | not confirmed | the wire maker's own shop (its UL1007 range seen 2026-11-20; the kit's page not opened) |
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=Alpha Wire 3055) | authorised distributor |  | not re-read |  | not confirmed | Alpha Wire 3055 spools |
-| Amazon | marketplace |  | not re-read |  | not confirmed | SCHDRA 18 AWG kit |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/9948T27) | 9948T27 | rack of five 25 ft spools |  | 2026-11-29 | $45.39 each | not confirmed | Consolidated 822, 2.03 OD |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/detail/alpha-wire/3055-BK005/204410) | A2064B-100-ND | 100 ft spool |  | 2026-11-29 | $116.74 per 100 ft | 275 | Alpha Wire 3055 BK005 |
 
 ### Molex Micro-Fit 3.0 receptacle housing, 2 x 2, 43025-0400
 
 - **Defined by:** Molex 43025-0400 (Molex 43025-0400)
 - **Quantity:** see note
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 - **Note:** Edge field connectors.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM1784-ND) | authorised distributor | WM1784-ND | not re-read |  | not confirmed | earlier read |
-| [Mouser](https://www.mouser.com/c/?q=43025-0400) | authorised distributor |  | not re-read |  | not confirmed | snapshot stock |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM1784-ND) | WM1784-ND | each |  | 2026-11-29 | $0.42 each | 206,168 |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=Molex+Micro-Fit+3.0+43025-0400+receptacle+housing) | search "Molex Micro-Fit 3.0 43025-0400 receptacle housing" | each |  | a search, not opened |  | not confirmed |  |
 
 ### Molex Micro-Fit 3.0 receptacle housing, 2 x 3, 43025-0600
 
 - **Defined by:** Molex 43025-0600 (Molex 43025-0600)
 - **Quantity:** see note
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 - **Note:** Edge field connectors, the J4 lead among them.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM1785-ND) | authorised distributor | WM1785-ND | not re-read |  | not confirmed | earlier read |
-| [Mouser](https://www.mouser.com/c/?q=43025-0600) | authorised distributor |  | not re-read |  | not confirmed | snapshot stock |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM1785-ND) | WM1785-ND | each |  | 2026-11-29 | $0.51 each | 146,671 |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=Molex+43025-0600+Micro-Fit+3.0+housing) | search "Molex 43025-0600 Micro-Fit 3.0 housing" | each |  | a search, not opened |  | not confirmed |  |
 
 ### Molex Micro-Fit 3.0 receptacle housing, 2 x 5, 43025-1000
 
 - **Defined by:** Molex 43025-1000 (Molex 43025-1000)
 - **Quantity:** see note
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM1787-ND) | authorised distributor | WM1787-ND | not re-read |  | not confirmed | earlier read |
-| [Mouser](https://www.mouser.com/c/?q=43025-1000) | authorised distributor |  | not re-read |  | not confirmed | snapshot stock |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM1787-ND) | WM1787-ND | each |  | 2026-11-29 | $0.75 each | 61,547 |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=Molex+43025-1000+Micro-Fit+3.0+housing) | search "Molex 43025-1000 Micro-Fit 3.0 housing" | each |  | a search, not opened |  | not confirmed |  |
 
 ### Molex Micro-Fit 3.0 receptacle housing, 1 x 3, 43645-0300
 
 - **Defined by:** Molex 43645-0300 (Molex 43645-0300)
 - **Quantity:** see note
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM1846-ND) | authorised distributor | WM1846-ND | not re-read |  | not confirmed | earlier read |
-| [Mouser](https://www.mouser.com/c/?q=43645-0300) | authorised distributor |  | not re-read |  | not confirmed | snapshot stock |
-
-### Molex Micro-Fit 3.0 receptacle housing, 1 x 5, 43645-0500
-
-- **Defined by:** Molex 43645-0500 (Molex 43645-0500)
-- **Quantity:** see note
-
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM1848-ND) | authorised distributor | WM1848-ND | not re-read |  | not confirmed | earlier read |
-| [Mouser](https://www.mouser.com/c/?q=43645-0500) | authorised distributor |  | not re-read |  | not confirmed | snapshot stock |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM1846-ND) | WM1846-ND | each |  | 2026-11-29 | $0.42 each | 154,532 |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=Molex+43645-0300+Micro-Fit+1x3+housing) | search "Molex 43645-0300 Micro-Fit 1x3 housing" | each |  | a search, not opened |  | not confirmed |  |
 
 ### Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG
 
 - **Defined by:** Molex 43030-0010 (Molex 43030-0010)
-- **Quantity:** buy 100
+- **Quantity:** 100
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM1838-ND) | authorised distributor | WM1838-ND | not re-read |  | not confirmed | earlier read |
-| [Mouser](https://www.mouser.com/c/?q=538-43030-0010) | authorised distributor | 538-43030-0010 | not re-read |  | not confirmed | snapshot |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM1838-ND) | WM1838-ND | each |  | 2026-11-29 | $0.20 at 1, $0.1456 at 100 | 174,282 |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=Molex+43030-0010+Micro-Fit+crimp+terminal+26-30+AWG) | search "Molex 43030-0010 Micro-Fit crimp terminal 26-30 AWG" | each |  | a search, not opened |  | not confirmed |  |
 
 Not this: 43030-0001 / 43030-0007 (20-24 AWG).
 
@@ -861,332 +864,298 @@ Not this: 43030-0001 / 43030-0007 (20-24 AWG).
 
 - **Defined by:** Molex 50-57-9402 (Molex 50-57-9402)
 - **Quantity:** see note
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM2900-ND) | authorised distributor | WM2900-ND | not re-read |  | not confirmed | earlier read |
-| [Mouser](https://www.mouser.com/c/?q=50-57-9402) | authorised distributor | 538-50-57-9402 | search result |  | 156,666 | Findchips 2026-11-20 |
-| [Newark](https://www.newark.com/) | authorised distributor | 59M5717 | search result |  | 59,305 | Findchips 2026-11-20 |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM2900-ND) | WM2900-ND | each |  | 2026-11-29 | $0.32 each | 84,448 |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=Molex+50-57-9402+SL+2+position+housing) | search "Molex 50-57-9402 SL 2 position housing" | each |  | a search, not opened |  | not confirmed |  |
 
 ### Molex SL crimp contact 16-02-0103 (DS2 Addon J2)
 
 - **Defined by:** Molex 16-02-0103 (Molex 16-02-0103)
-- **Quantity:** buy 10
+- **Quantity:** 10
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM2512-ND) | authorised distributor | WM2512-ND | not re-read |  | not confirmed | earlier read |
-| [Mouser](https://www.mouser.com/c/?q=16-02-0103) | authorised distributor | 538-16-02-0103 | search result |  | 166,607 | Findchips 2026-11-20 |
-| [Newark](https://www.newark.com/) | authorised distributor | 01AM6649 | search result |  | 38,968 | Findchips 2026-11-20 |
-
-### JST PH 5-way housing PHR-5 (NavKey end of W9)
-
-- **Defined by:** JST PHR-5 (JST PHR-5)
-- **Quantity:** see note
-
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/detail/jst-sales-america-inc/PHR-5/608605) | authorised distributor | 455-1163-ND | not re-read |  | not confirmed | deciding agent's read |
-| [Newark](https://www.newark.com/) | authorised distributor | 92K8051 | search result |  | 389,169 | Findchips 2026-11-20 |
-| [Mouser](https://www.mouser.com/c/?q=PHR-5) | authorised distributor | 306-PHR-5PP | search result |  | 90,161 | Findchips 2026-11-20 |
-
-### JST PH crimp contact SPH-002T-P0.5S
-
-- **Defined by:** JST SPH-002T-P0.5S (JST SPH-002T-P0.5S)
-- **Quantity:** buy 10
-
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=SPH-002T-P0.5S) | authorised distributor |  | search result |  | not confirmed |  |
-| [Newark](https://www.newark.com/) | authorised distributor | 06R6484 | search result |  | 7,217,785 | Findchips 2026-11-20 |
-| [Mouser](https://www.mouser.com/c/?q=SPH-002T-P0.5S) | authorised distributor | 306-SPH-002T-P0.5S | search result |  | 1,400,261 | Findchips 2026-11-20 |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM2512-ND) | WM2512-ND | each |  | 2026-11-29 | $0.25 at 1, $0.212 at 10 | 222,262 |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=Molex+16-02-0103+SL+crimp+contact) | search "Molex 16-02-0103 SL crimp contact" | each |  | a search, not opened |  | not confirmed |  |
 
 ### 2.54 mm crimp housing 1 x 3
 
 - **Defined by:** Harwin M20-1060300 (Harwin M20-1060300)
 - **Quantity:** see note
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 - **Note:** Do not mix a kit's contacts with Harwin housings.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=952-2228-ND) | authorised distributor | 952-2228-ND | not re-read |  | not confirmed |  |
-| [Mouser](https://www.mouser.com/c/?q=M20-1060300) | authorised distributor | 855-M20-1060300 | 2026-11-20 | $0.15 | 24,453 | minimum 1 |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=952-2228-ND) | 952-2228-ND | each |  | 2026-11-29 | $0.15 each | 19,197 |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=Harwin+M20-1060300+crimp+housing) | search "Harwin M20-1060300 crimp housing" | each |  | a search, not opened |  | not confirmed |  |
 
 ### 2.54 mm crimp housing 1 x 4
 
 - **Defined by:** Harwin M20-1060400 (Harwin M20-1060400)
 - **Quantity:** see note
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 - **Note:** Do not mix a kit's contacts with Harwin housings.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=952-2229-ND) | authorised distributor | 952-2229-ND | not re-read |  | not confirmed |  |
-| [Mouser](https://www.mouser.com/c/?q=M20-1060400) | authorised distributor | 855-M20-1060400 | 2026-11-20 | $0.22 | 12,619 | minimum 1 |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=952-2229-ND) | 952-2229-ND | each |  | 2026-11-29 | $0.22 each | 35,795 |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=Harwin+M20-1060400+crimp+housing) | search "Harwin M20-1060400 crimp housing" | each |  | a search, not opened |  | not confirmed |  |
 
 ### 2.54 mm crimp housing 1 x 5
 
 - **Defined by:** Harwin M20-1060500 (Harwin M20-1060500)
 - **Quantity:** see note
-- **Also accepted:** Amphenol 65039-032LF: 5-way
-- **Note:** Do not mix a kit's contacts with Harwin housings.
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
+- **Note:** Do not mix a kit's contacts with Harwin housings. Order it first: back-ordered.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=952-2230-ND) | authorised distributor | 952-2230-ND | not re-read |  | not confirmed |  |
-| [Mouser](https://www.mouser.com/c/?q=M20-1060500) | authorised distributor | 855-M20-1060500 | 2026-11-20 | $0.24 | 3,955 | minimum 1 |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=952-2230-ND) | 952-2230-ND | each |  | 2026-11-29 | $0.24 each | 0; 1,000 due 02-Feb-2027 |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=Harwin+M20-1060500+crimp+housing) | search "Harwin M20-1060500 crimp housing" | each |  | a search, not opened |  | not confirmed |  |
 
 ### 2.54 mm crimp contact, female
 
 - **Defined by:** Harwin M20-1160042 (Harwin M20-1160042)
-- **Quantity:** buy 25
+- **Quantity:** 25
+- **The other seller:** McMaster-Carr: not sold (2026-11-29)
 - **Note:** Sleeve 28 AWG cores.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=952-M20-1160042CT-ND) | authorised distributor | 952-M20-1160042CT-ND | not re-read |  | not confirmed |  |
-| [Mouser](https://www.mouser.com/c/?q=M20-1160042) | authorised distributor | 855-M20-1160042 | 2026-11-20 | $0.10 | 358,326 | minimum 1 |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=952-M20-1160042CT-ND) | 952-M20-1160042CT-ND | each |  | 2026-11-29 | $0.10 at 1, $0.08 at 25 | 231,824 |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=Harwin+M20-1160042+crimp+contact) | search "Harwin M20-1160042 crimp contact" | each |  | a search, not opened |  | not confirmed |  |
 
 ### Quick-connect receptacle 0.187 x 0.032 in, fully insulated, 22-18 AWG, red
 
 - **Defined by:** TE 2-520193-2 (TE Connectivity 2-520193-2)
 - **Quantity:** see note
+- **The other seller:** McMaster-Carr: its 0.187 x 0.032 female, 7060K302, is insulated on the barrel only (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=A27806CT-ND) | authorised distributor | A27806CT-ND | not re-read |  | not confirmed | earlier read |
-| [Newark](https://www.newark.com/) | authorised distributor | 27X7155 | search result |  | 13,500 | Findchips 2026-11-20; minimum not seen; Mouser's 571-25201932-CT cut strip is 100 minimum |
-| Amazon | marketplace |  | not re-read |  | not confirmed | NSI IF22-187-3N |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=A27806CT-ND) | A27806CT-ND | each |  | 2026-11-29 | $0.31 at 1 | 156,343 |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=TE+2-520193-2+fully+insulated+0.187+x+0.032+female+quick+disconnect) | search "TE 2-520193-2 fully insulated 0.187 x 0.032 female quick disconnect" | each |  | a search, not opened |  | not confirmed |  |
 
-Not this: 0.020 in tab quick-connect.
+Not this: 0.020 in tab quick-connect; barrel-insulated quick-connect.
 
 ### Butt splice 22-16 AWG, red
 
 - **Defined by:** TE 320559 (TE Connectivity 320559)
 - **Quantity:** see note
+- **Also accepted:** McMaster-Carr 7227K22: nylon, fully insulated, 22-18 AWG, red
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=A1069-ND) | authorised distributor | A1069-ND | not re-read |  | not confirmed | deciding agent's read |
-| [Mouser](https://www.mouser.com/c/?q=320559) | authorised distributor | 571-320559 | 2026-11-20 | $1.31 | 76,411 | minimum 1 |
-| [Amazon](https://www.amazon.com/dp/B07YGD9C9R) | marketplace | B07YGD9C9R | not re-read |  | not confirmed | 3M vinyl butt connector 22-18 AWG |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/te-connectivity-amp-connectors/320559/20588) | A1069-ND | each |  | 2026-11-29 | $1.31 at 1, $1.115 at 10 | 24,209 |  |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/7227K22) | 7227K22 | pack of 50 |  | 2026-11-29 | $17.09 per pack of 50 | not confirmed |  |
 
-### Ferrule DIN 46228-4, 0.14 mm2
+### Ferrule DIN 46228-4, 0.14 mm2, grey
 
-- **Defined by:** Phoenix 3203011 (Phoenix Contact 3203011)
+- **Defined by:** DIN 46228-4 insulated, 0.14 mm2 (Phoenix Contact 3203011)
 - **Quantity:** see note
 - **Note:** Pull-test every 0.14.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=3203011) | authorised distributor |  | not re-read |  | not confirmed | earlier read |
-| [Mouser](https://www.mouser.com/c/?q=3203011) | authorised distributor |  | not re-read |  | not confirmed | snapshot |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/phoenix-contact/3203011/3596771) | 277-7433-ND | each |  | 2026-11-29 | $0.38 each | 26,459 |  |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/7950K151) | 7950K151 | pack of 100 |  | 2026-11-29 | $14.03 per pack of 100 | not confirmed | 28-26 AWG, grey |
 
 ### Ferrule DIN 46228-4, 0.34 mm2
 
-- **Defined by:** Phoenix 3203066 (Phoenix Contact 3203066)
+- **Defined by:** DIN 46228-4 insulated, 0.34 mm2 (Phoenix Contact 3203066)
 - **Quantity:** see note
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=3203066) | authorised distributor |  | not re-read |  | not confirmed | earlier read |
-| [Mouser](https://www.mouser.com/c/?q=3203066) | authorised distributor |  | not re-read |  | not confirmed | snapshot |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=277-2160-ND) | 277-2160-ND | each |  | 2026-11-29 | $0.32 each | 122,706 |  |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/7950K15) | 7950K15 | pack of 100 |  | 2026-11-29 | $7.08 per pack of 100 | not confirmed | 22-20 AWG, grey |
 
-### Ferrule DIN 46228-4, 0.75 mm2
+### Ferrule DIN 46228-4, 0.75 mm2 (18 AWG)
 
-- **Defined by:** Phoenix 3200519 (Phoenix Contact 3200519)
+- **Defined by:** DIN 46228-4 insulated, 0.75 mm2 (Phoenix Contact 3200519)
 - **Quantity:** see note
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=3200519) | authorised distributor |  | not re-read |  | not confirmed | earlier read |
-| [Mouser](https://www.mouser.com/c/?q=3200519) | authorised distributor |  | not re-read |  | not confirmed | snapshot |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/phoenix-contact/3200519/349935) | 277-2186-ND | each |  | 2026-11-29 | $0.18 each | 74,657 |  |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/7950K72) | 7950K72 | pack of 100 |  | 2026-11-29 | $7.52 per pack of 100 | not confirmed | 18 AWG, red; it suits the 18 AWG UL1007 (0.81 mm2) |
 
 ### Ferrule DIN 46228-4, 1.0 mm2 (18 AWG if needed)
 
-- **Defined by:** Phoenix 3200030 (Phoenix Contact 3200030)
+- **Defined by:** DIN 46228-4 insulated, 1.0 mm2 (Phoenix Contact 3200030)
 - **Quantity:** see note
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=3200030) | authorised distributor |  | not re-read |  | not confirmed | earlier read |
-| [Mouser](https://www.mouser.com/c/?q=3200030) | authorised distributor |  | not re-read |  | not confirmed | snapshot |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/phoenix-contact/3200030/349907) | 277-2188-ND | each |  | 2026-11-29 | $0.18 each | 328,850 |  |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/7950K72) | 7950K72 | pack of 100 |  | 2026-11-29 | $7.52 per pack of 100 | not confirmed | the same pack as the 0.75's |
 
 ### Heat-shrink 2:1 polyolefin assortment 1.5-6.5 mm
 
 - **Defined by:** UL 224 polyolefin 2:1
 - **Quantity:** see note
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [SparkFun](https://www.sparkfun.com/) | named shop | PRT-09353 | not re-read |  | not confirmed |  |
-| Amazon | marketplace |  | not re-read |  | not confirmed | polyolefin 2:1 assortment |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/7496K21) | 7496K21 | 45-piece assortment |  | 2026-11-29 | $43.36 each | not confirmed | black, 1.3-19 mm before shrinking |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/detail/qualtek/Q2-F-QK4-11-6IN-141/1210359) | Q2F15-KIT-ND | 141-piece kit |  | 2026-11-29 | $31.47 each | 386 | Qualtek Q2-F-QK4-11-6IN-141 |
 
 ### Heat-shrink 2:1 polyolefin, white, 3/16 in (labels)
 
-- **Defined by:** SAE AMS-DTL-23053/5 class 1 polyolefin 2:1, 3/16 in, white (3M FP-301-3/16-WHITE)
-- **Quantity:** 1 ft
-- **Also accepted:** Alpha Wire F2213/16 WH103: another maker
-- **Also accepted:** TE RNF-100-3/16-WH: another maker
+- **Defined by:** SAE AMS-DTL-23053/5 class 1 polyolefin 2:1, 3/16 in, white
+- **Quantity:** 1 x 4 ft
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=3M FP-301 3/16 white) | authorised distributor |  | 2026-11-18 |  | 1,047 ft | 3M FP-301 by the foot |
-| [Master Electronics](https://www.onlinecomponents.com/) | authorised distributor | F2213/16-WH103 | search result |  | 596 | Findchips 2026-11-20; Alpha Wire FIT 221 3/16 white, sold as onlinecomponents.com |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/7856K142) | 7856K142 | 4 ft length |  | 2026-11-29 | $4.19 each | not confirmed | order by 7856K142: 7856K264 is the colour family |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/detail/alpha-wire/F2213-16-WH103/3718376) | F2213/16WH103-ND | 4 ft length |  | 2026-11-29 | $6.89 each | 444; 28-week lead time past it | Alpha Wire FIT-221 3/16 white |
 
 ### Ring terminal #10 / M5, 22-18 AWG, red
 
 - **Defined by:** Panduit PV18-10R (Panduit PV18-10R)
 - **Quantity:** see note
+- **Also accepted:** McMaster-Carr 7113K98: #10, 22-18 AWG, red vinyl
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=298-10080-ND) | authorised distributor | 298-10080-ND | not re-read |  | not confirmed | deciding agent's read |
-| [Mouser](https://www.mouser.com/c/?q=PV18-10R-CY) | authorised distributor | 644-PV18-10R-CY | 2026-11-20 | $0.79 | 8,699 | minimum 1; -CY is the packaging suffix |
-| [Amazon](https://www.amazon.com/dp/B07YCQJ4MS) | marketplace | B07YCQJ4MS | not re-read |  | not confirmed | 3M ring terminal #10 |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=298-10080-ND) | 298-10080-ND | each |  | 2026-11-29 | $0.79 at 1 | 15,518 | PV18-10R-CY: -CY is the packaging |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/7113K98) | 7113K98 | pack of 100 |  | 2026-11-29 | $29.94 per pack of 100 | not confirmed |  |
 
 ### Cable tie nylon 6.6, 100 x 2.5 mm
 
 - **Defined by:** Panduit PLT1M-C0 (Panduit PLT1M-C0)
-- **Quantity:** 90 (58 tie points)
+- **Quantity:** 90 (59 tie points)
+- **Also accepted:** McMaster-Carr 7130K52: 102 x 2.54 x 1.0, black, 18 lbf
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=298-1040-ND) | authorised distributor | 298-1040-ND | not re-read |  | not confirmed | deciding agent's read |
-| [Mouser](https://www.mouser.com/c/?q=PLT1M-C0) | authorised distributor | 644-PLT1M-C0 | 2026-11-20 | $0.267 each | 79,800 | sold by the bag of 100 |
-| Amazon | marketplace |  | not re-read |  | not confirmed | GTSE 4 in x 2.5 mm pack |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=298-1040-ND) | 298-1040-ND | each |  | 2026-11-29 | $0.31 at 1, $0.2677 at 100 | 90,407 |  |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/7130K52) | 7130K52 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $3.59 per pack of 100 | not confirmed |  |
 
 ### Cable tie nylon 6.6, 290 x 3.6 mm
 
 - **Defined by:** Panduit PLT3I-C0 (Panduit PLT3I-C0)
 - **Quantity:** see note
+- **Also accepted:** McMaster-Carr 7130K727: 356 x 3.56 x 1.27, black, 40 lbf
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=298-1052-ND) | authorised distributor | 298-1052-ND | not re-read |  | not confirmed | deciding agent's read |
-| [Mouser](https://www.mouser.com/c/?q=PLT3I-C0) | authorised distributor | 644-PLT3I-C0 | 2026-11-20 |  | 24,200 | sold by the bag of 100 |
-| Amazon | marketplace |  | not re-read |  | not confirmed | GTSE 12 in x 3.6 mm pack |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=298-1052-ND) | 298-1052-ND | each |  | 2026-11-29 | $0.66 at 1, $0.568 at 100 | 10,336 |  |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/7130K727) | 7130K727 | pack of 100 |  | 2026-11-29 | $14.00 per pack of 100 | not confirmed |  |
 
 Check:
 - tie width 3.5-3.7 mm: the arches' tunnel takes the widest (at least 3.7; modelled as TIE_TUNNEL[0]): before ordering. The listing. Outside it: Buy the part by another listing.
 
-### Acrylic conformal coating, brush, 55 ml
-
-- **Defined by:** MG Chemicals 419D-55ML (MG Chemicals 419D-55ML)
-- **Quantity:** see note
-
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Digi-Key](https://www.digikey.com/en/products/result?keywords=473-1388-ND) | authorised distributor | 473-1388-ND | not re-read |  | not confirmed | earlier read |
-| [Mouser](https://www.mouser.com/c/?q=419D-55ML) | authorised distributor | 590-419D-55ML | search result |  | 127 | Findchips 2026-11-20 |
-| [Amazon](https://www.amazon.com/dp/B0FJX5LPR7) | marketplace | B0FJX5LPR7 | not re-read |  | not confirmed | MG Chemicals 419D-55ML |
-
 ## Fasteners
-
-### M2 x 6 socket head, 12.9 black
-
-- **Defined by:** ISO 4762 M2 x 6
-- **Quantity:** 4
-
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [McMaster-Carr](https://www.mcmaster.com/) | named shop |  | search result |  | not confirmed | ISO 4762 M2 x 6 by the catalogue filter; no number read |
-| [Zoro](https://www.zoro.com/zoro-select-m2-040-socket-head-cap-screw-black-oxide-steel-6-mm-length-100-pk-m070000200006/i/G2851274) | named shop | G2851274 | search result |  | not confirmed | Zoro Select M07000.020.0006, DIN 912 black oxide, 100 pk |
 
 ### M2 x 16 socket head, 12.9 black
 
 - **Defined by:** ISO 4762 M2 x 16
-- **Quantity:** 8
+- **Quantity:** 8; 1 x pack of 100
+- **The other seller:** Digi-Key: its socket head screws are Essentra PEEK, no steel to this standard (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [McMaster-Carr](https://www.mcmaster.com/) | named shop |  | search result |  | not confirmed | ISO 4762 M2 x 16 by the catalogue filter; no number read |
-| [Zoro](https://www.zoro.com/zoro-select-m2-040-socket-head-cap-screw-socket-black-oxide-steel-16-mm-length-100-pk-m070000200016/i/G9485113) | named shop | G9485113 | search result | $4.99 per 100 | not confirmed | Zoro Select M07000.020.0016, DIN 912 class 12.9 black oxide |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91290A047) | 91290A047 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $14.20 per pack of 100 | not confirmed |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=M2+x+16mm+socket+head+cap+screw+12.9+black+oxide+ISO+4762) | search "M2 x 16mm socket head cap screw 12.9 black oxide ISO 4762" | each |  | a search, not opened |  | not confirmed |  |
 
 ### M3 x 6 socket head, 12.9 black
 
 - **Defined by:** ISO 4762 M3 x 6
-- **Quantity:** 4
+- **Quantity:** 4; 1 x pack of 100
+- **The other seller:** Digi-Key: its socket head screws are Essentra PEEK, no steel to this standard (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/m3x0-5-socket-head-cap-screw-din-912-class-12-9/) | named shop | BSH3X6 | 2026-11-20 |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B0C8M4WK8D) | marketplace | B0C8M4WK8D | not re-read |  | not confirmed | DAKUO M3 12.9 black assortment |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91290A111) | 91290A111 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $11.59 per pack of 100 | not confirmed |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=M3+x+6mm+socket+head+cap+screw+12.9+black+oxide+ISO+4762) | search "M3 x 6mm socket head cap screw 12.9 black oxide ISO 4762" | each |  | a search, not opened |  | not confirmed |  |
 
 ### M3 x 8 socket head, 12.9 black
 
 - **Defined by:** ISO 4762 M3 x 8
-- **Quantity:** 16
+- **Quantity:** 16; 1 x pack of 100
+- **The other seller:** Digi-Key: its socket head screws are Essentra PEEK, no steel to this standard (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/m3x0-5-socket-head-cap-screw-din-912-class-12-9/) | named shop | BSH3X8 | 2026-11-20 |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B0C8M4WK8D) | marketplace | B0C8M4WK8D | not re-read |  | not confirmed | DAKUO M3 12.9 black assortment |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91290A400) | 91290A400 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $6.48 per pack of 100 | not confirmed |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=M3+x+8mm+socket+head+cap+screw+12.9+black+oxide+ISO+4762) | search "M3 x 8mm socket head cap screw 12.9 black oxide ISO 4762" | each |  | a search, not opened |  | not confirmed |  |
 
 ### M3 x 10 socket head, 12.9 black
 
 - **Defined by:** ISO 4762 M3 x 10
-- **Quantity:** 19
+- **Quantity:** 19; 1 x pack of 100
+- **The other seller:** Digi-Key: its socket head screws are Essentra PEEK, no steel to this standard (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/m3x0-5-socket-head-cap-screw-din-912-class-12-9/) | named shop | BSH3X10 | 2026-11-20 |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B0C8M4WK8D) | marketplace | B0C8M4WK8D | not re-read |  | not confirmed | DAKUO M3 12.9 black assortment |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91290A115) | 91290A115 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $13.23 per pack of 100 | not confirmed |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=M3+x+10mm+socket+head+cap+screw+12.9+black+oxide+ISO+4762) | search "M3 x 10mm socket head cap screw 12.9 black oxide ISO 4762" | each |  | a search, not opened |  | not confirmed |  |
 
 ### M3 x 12 socket head, 12.9 black
 
 - **Defined by:** ISO 4762 M3 x 12
-- **Quantity:** 29
+- **Quantity:** 29; 1 x pack of 100
+- **The other seller:** Digi-Key: its socket head screws are Essentra PEEK, no steel to this standard (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/m3x0-5-socket-head-cap-screw-din-912-class-12-9/) | named shop | BSH3X12 | 2026-11-20 |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B0C8M4WK8D) | marketplace | B0C8M4WK8D | not re-read |  | not confirmed | DAKUO M3 12.9 black assortment |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91290A500) | 91290A500 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $5.87 per pack of 100 | not confirmed |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=M3+x+12mm+socket+head+cap+screw+12.9+black+oxide+ISO+4762) | search "M3 x 12mm socket head cap screw 12.9 black oxide ISO 4762" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
-- rail counterbore under 4.0 deep: use M3 x 14 on the rail (at least 4; modelled as RAIL_CBORE[1]): on arrival. Depth gauge on the rail. Outside it: Shallower: use M3 x 14 on the rail.
+- rail counterbore under 4.0 deep: use M3 x 14 on the rail (at least 4; modelled as RAIL_CBORE[1]): on arrival. Depth gauge on the rail. Outside it: Shallower: use M3 x 14 on the rail (McMaster-Carr 91290A600).
 
 ### M3 x 16 socket head, 12.9 black
 
 - **Defined by:** ISO 4762 M3 x 16
-- **Quantity:** 4
+- **Quantity:** 4; 1 x pack of 100
+- **The other seller:** Digi-Key: its socket head screws are Essentra PEEK, no steel to this standard (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/m3x0-5-socket-head-cap-screw-din-912-class-12-9/) | named shop | BSH3X16 | 2026-11-20 |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B0C8M4WK8D) | marketplace | B0C8M4WK8D | not re-read |  | not confirmed | DAKUO M3 12.9 black assortment |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91290A120) | 91290A120 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $12.22 per pack of 100 | not confirmed |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=M3+x+16mm+socket+head+cap+screw+12.9+black+oxide+ISO+4762) | search "M3 x 16mm socket head cap screw 12.9 black oxide ISO 4762" | each |  | a search, not opened |  | not confirmed |  |
 
 ### M3 x 25 socket head, 12.9 black
 
 - **Defined by:** ISO 4762 M3 x 25
-- **Quantity:** 1
+- **Quantity:** 1; 1 x pack of 100
+- **The other seller:** Digi-Key: its socket head screws are Essentra PEEK, no steel to this standard (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/m3x0-5-socket-head-cap-screw-din-912-class-12-9/) | named shop | BSH3X25 | 2026-11-20 |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B074SX7B94) | marketplace | B074SX7B94 | not re-read |  | not confirmed | HH Fasteners |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91290A125) | 91290A125 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $17.78 per pack of 100 | not confirmed | 18 mm of thread: the lug and the floor put 9.35 between head and nut, so it reaches |
+| alternative | [Amazon](https://www.amazon.com/s?k=M3+x+25mm+socket+head+cap+screw+12.9+black+oxide+ISO+4762) | search "M3 x 25mm socket head cap screw 12.9 black oxide ISO 4762" | each |  | a search, not opened |  | not confirmed |  |
 
 ### M3 x 45 socket head, 12.9 black
 
 - **Defined by:** ISO 4762 M3 x 45
-- **Quantity:** 4
+- **Quantity:** 4; 1 x pack of 25
+- **The other seller:** Digi-Key: its socket head screws are Essentra PEEK, no steel to this standard (2026-11-29)
 - **Note:** Any thread length.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/m3x0-5-socket-head-cap-screw-din-912-class-12-9/) | named shop | BSH3X45 | 2026-11-20 |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B015A3FLWI) | marketplace | B015A3FLWI | not re-read |  | not confirmed | uxcell M3 x 45 |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91290A079) | 91290A079 | pack of 25 | 1 x pack of 25 | 2026-11-29 | $3.96 per pack of 25 | not confirmed | 18 mm of thread: the tie nut sits in its last 3.4 |
+| alternative | [Amazon](https://www.amazon.com/s?k=M3+x+45mm+socket+head+cap+screw+12.9+black+oxide+ISO+4762) | search "M3 x 45mm socket head cap screw 12.9 black oxide ISO 4762" | each |  | a search, not opened |  | not confirmed |  |
 
 ### Dowel pin 3 m6 x 32, hardened, black
 
-- **Defined by:** DIN 6325 / ISO 8734 3 m6 x 32, black oxide (JW Winco 6325-3M6-32-ST)
-- **Quantity:** 4; a pack of 25 from McMaster
-- **Also accepted:** Holo-Krome standard dowel, black lustre (ASME B18.8.5M and DIN 6325): black as sold, but listed only at 3 x 16, 20 and 25 (02007, 02009, 02011): no 3 x 32 was found
-- **Note:** No black-oxide 3 x 32 hardened dowel was found at a US seller (2026-11-20): buy the bright ones and blacken them.
+- **Defined by:** DIN 6325 / ISO 8734 3 m6 x 32, black oxide
+- **Quantity:** 4; 1 x pack of 25
+- **The other seller:** Digi-Key: none found (2026-11-29)
+- **Note:** McMaster lists no black-oxide 3 x 32 (2026-11-29): buy the bright ones and blacken them.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [McMaster-Carr](https://www.mcmaster.com/91595A138) | named shop | 91595A138 | search result |  | not confirmed | pack of 25; bright |
-| [JW Winco](https://www.jwwinco.com/) | maker shop | 6325-3M6-32-ST | 2026-11-18 |  | not confirmed | delivery 'call'; bright |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91595A138) | 91595A138 | pack of 25 | 1 x pack of 25 | 2026-11-29 | $12.05 per pack of 25 | not confirmed | 52100 steel, HRC 52, bright |
+| alternative | [Amazon](https://www.amazon.com/s?k=3mm+x+32mm+dowel+pin+m6+hardened) | search "3mm x 32mm dowel pin m6 hardened" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - black: blacken a bright pin before it is pressed in (degrease, then cold blue: the black paint record's named alternative for bare steel) (one of black): on arrival. Look: no bright steel at the jaw faces. Outside it: Bright: cold-blue it before pressing it in.
@@ -1196,22 +1165,24 @@ Not this: DIN 7 soft dowel.
 ### M4 x 16 socket head, 12.9 black
 
 - **Defined by:** ISO 4762 M4 x 16
-- **Quantity:** 6
+- **Quantity:** 6; 1 x pack of 100
+- **The other seller:** Digi-Key: its socket head screws are Essentra PEEK, no steel to this standard (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/m4x0-7-socket-head-cap-screw-din-912-class-12-9/) | named shop | BSH4X16 | not re-read |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B015A34ZMK) | marketplace | B015A34ZMK | not re-read |  | not confirmed | uxcell |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91290A154) | 91290A154 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $13.72 per pack of 100 | not confirmed |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=M4+x+16mm+socket+head+cap+screw+12.9+black+oxide+ISO+4762) | search "M4 x 16mm socket head cap screw 12.9 black oxide ISO 4762" | each |  | a search, not opened |  | not confirmed |  |
 
 ### M5 x 16 flanged button head, black
 
 - **Defined by:** ISO 7380-2 M5 x 16
-- **Quantity:** 10
+- **Quantity:** 10; 1 x pack of 25
+- **The other seller:** Digi-Key: its socket head screws are Essentra PEEK, no steel to this standard (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/m5x0-8-allen-button-flange-a2-stainless-black-iso-7380-2/) | named shop | SBFA5X16BLKSS | not re-read |  | not confirmed | 16 mm stock not confirmed |
-| [McMaster-Carr](https://www.mcmaster.com/) | named shop |  | not re-read |  | not confirmed | ISO 7380-2 M5; number not read |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/92137A420) | 92137A420 | pack of 25 | 1 x pack of 25 | 2026-11-29 | $10.24 per pack of 25 | delivers in 1-3 weeks | class 10.9, flange 11.8, head 8.8 x 2.75 |
+| alternative | [Amazon](https://www.amazon.com/s?k=M5+x+16mm+flanged+button+head+socket+screw+ISO+7380-2+black) | search "M5 x 16mm flanged button head socket screw ISO 7380-2 black" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - flange diameter over the bracket's 8.3 hole (11.1 to 11.8; modelled as FLANGE_HEAD[M5][0]): on arrival. Calipers. Outside it: A smaller flange sinks into the bracket's hole: add an M5 washer; a larger one: use the ISO 7380-2 screw.
@@ -1219,69 +1190,74 @@ Check:
 ### M5 x 16 socket head, 12.9 black
 
 - **Defined by:** ISO 4762 M5 x 16
-- **Quantity:** 29
+- **Quantity:** 29; 1 x pack of 100
+- **The other seller:** Digi-Key: its socket head screws are Essentra PEEK, no steel to this standard (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/m5x0-8-socket-head-cap-screw-din-912-class-12-9/) | named shop | BSH5X16 | not re-read |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B0BLNLH7YY) | marketplace | B0BLNLH7YY | not re-read |  | not confirmed | MewuDecor |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91290A232) | 91290A232 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $17.27 per pack of 100 | not confirmed |  |
+| alternative | [Amazon](https://www.amazon.com/s?k=M5+x+16mm+socket+head+cap+screw+12.9+black+oxide+ISO+4762) | search "M5 x 16mm socket head cap screw 12.9 black oxide ISO 4762" | each |  | a search, not opened |  | not confirmed |  |
 
 ### M5 x 16 countersunk, 10.9 black
 
 - **Defined by:** ISO 10642 M5 x 16
-- **Quantity:** 10
+- **Quantity:** 10; 1 x pack of 100
+- **The other seller:** Digi-Key: its socket head screws are Essentra PEEK, no steel to this standard (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/m5x0-8-flat-head-cap-screw-steel-10-9-din-7991/) | named shop | SF5X16 | not re-read |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B07CPJP7NN) | marketplace | B07CPJP7NN | not re-read |  | not confirmed | Newport Fasteners |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91294A212) | 91294A212 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $10.56 per pack of 100 | not confirmed | head 10 x 2.8 |
+| alternative | [Amazon](https://www.amazon.com/s?k=M5+x+16mm+flat+head+socket+cap+screw+10.9+black+ISO+10642) | search "M5 x 16mm flat head socket cap screw 10.9 black ISO 10642" | each |  | a search, not opened |  | not confirmed |  |
 
 ### M5 x 25 countersunk, 10.9 black
 
 - **Defined by:** ISO 10642 M5 x 25
-- **Quantity:** 8
+- **Quantity:** 8; 1 x pack of 100
+- **The other seller:** Digi-Key: its socket head screws are Essentra PEEK, no steel to this standard (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/m5x0-8-flat-head-cap-screw-steel-10-9-din-7991/) | named shop | SF5X25 | not re-read |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B0BYT2D2H3) | marketplace | B0BYT2D2H3 | not re-read |  | not confirmed | flat head kit |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91294A216) | 91294A216 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $12.47 per pack of 100 | not confirmed | head 10 x 2.8 |
+| alternative | [Amazon](https://www.amazon.com/s?k=M5+x+25mm+flat+head+socket+cap+screw+10.9+black+ISO+10642) | search "M5 x 25mm flat head socket cap screw 10.9 black ISO 10642" | each |  | a search, not opened |  | not confirmed |  |
 
 ### M6 x 30 hex head, fully threaded, 8.8
 
 - **Defined by:** ISO 4017 M6 x 30
-- **Quantity:** 2
+- **Quantity:** 2; 1 x pack of 50
+- **The other seller:** Digi-Key: its one M6 x 30 hex is a Marketplace item sold by the 1,000 (2026-11-29)
+- **Note:** Paint the zinc black.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Amazon](https://www.amazon.com/dp/B0FY3P9XMP) | marketplace | B0FY3P9XMP | not re-read |  | not confirmed | MetricFasteners M6 x 30 full thread |
-| [BelMetric](https://belmetric.com/m6x1-0-hex-bolt-steel-8-8-din-931-933/) | named shop | DIN 933 M6 | not re-read |  | not confirmed | 30 mm full thread not confirmed |
-| [McMaster-Carr](https://www.mcmaster.com/) | named shop |  | not re-read |  | not confirmed | ISO 4017 M6 x 30 |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91280A338) | 91280A338 | pack of 50 | 1 x pack of 50 | 2026-11-29 | $10.87 per pack of 50 | not confirmed | zinc-plated, 10 AF x 4 |
+| alternative | [Amazon](https://www.amazon.com/s?k=M6+x+30mm+hex+head+bolt+fully+threaded+8.8+DIN+933) | search "M6 x 30mm hex head bolt fully threaded 8.8 DIN 933" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - fully threaded (one of full thread): before ordering. The listing. Outside it: Buy the part by another listing.
 
 ## Nuts and washers
 
-### M2 hex nut
+### M2 hex nut, black
 
-- **Defined by:** ISO 4032 M2
-- **Quantity:** 12
-- **Note:** Paint the black ones if zinc.
+- **Defined by:** ISO 4032 / DIN 934 M2
+- **Quantity:** 8; 1 x pack of 50
+- **Note:** Paint the zinc ones black.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/hex-nut-class-8-steel-din-934/) | named shop | NR2CLZ | not re-read |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B01F5NGH8K) | marketplace | B01F5NGH8K | not re-read |  | not confirmed | HH Fasteners black nut assortment |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/90593A024) | 90593A024 | pack of 50 | 1 x pack of 50 | 2026-11-29 | $7.35 per pack of 50 | not confirmed |  |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=H761-ND) | H761-ND | each |  | 2026-11-29 |  | not confirmed | B&F MHNZ 002, zinc, 100 minimum; thickness not listed |
 
 ### M3 hex nut
 
 - **Defined by:** ISO 4032 M3
-- **Quantity:** 42
+- **Quantity:** 42; 1 x pack of 100
+- **Note:** Black-oxide 90593A001 for the four tie nuts that show.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/hex-nut-class-8-steel-din-934/) | named shop | NR3CLZ | not re-read |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B0C8M4WK8D) | marketplace | B0C8M4WK8D | not re-read |  | not confirmed | DAKUO M3 12.9 black assortment |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/90591A250) | 90591A250 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $3.06 per pack of 100 | not confirmed |  |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=36-4708-ND) | 36-4708-ND | each |  | 2026-11-29 |  | not confirmed | Keystone 4708, zinc; listed 5.51 across flats: check three |
 
 Check:
 - across flats (ISO 4032: 5.32 to 5.5) (5.32 to 5.5; modelled as NUT_AF[M3]): on arrival. Calipers on three. Outside it: Larger than 5.5: it does not enter its pockets; use nuts from another batch.
@@ -1289,42 +1265,43 @@ Check:
 ### M4 hex nut
 
 - **Defined by:** ISO 4032 M4
-- **Quantity:** 4
+- **Quantity:** 4; 1 x pack of 100
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/hex-nut-class-8-steel-din-934/) | named shop | NR4CLZ | not re-read |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B01F5NGH8K) | marketplace | B01F5NGH8K | not re-read |  | not confirmed | nut kit |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/90591A255) | 90591A255 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $3.39 per pack of 100 | not confirmed |  |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=H763-ND) | H763-ND | each |  | 2026-11-29 |  | not confirmed | B&F MHNZ 004, zinc; thickness not listed |
 
 ### M5 hex nut (the foot screws)
 
 - **Defined by:** ISO 4032 / DIN 934 M5
-- **Quantity:** 4
+- **Quantity:** 4; 1 x pack of 100
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/hex-nut-class-8-steel-din-934/) | named shop | NR5CLZ | not re-read |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B01F5NGH8K) | marketplace | B01F5NGH8K | not re-read |  | not confirmed | nut kit |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/90591A260) | 90591A260 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $3.88 per pack of 100 | not confirmed |  |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=H764-ND) | H764-ND | each |  | 2026-11-29 |  | not confirmed | B&F MHNZ 005, zinc; thickness not listed |
 
 ### M6 hex nut
 
-- **Defined by:** ISO 4032 M6
-- **Quantity:** 2
+- **Defined by:** ISO 4032 / DIN 934 M6
+- **Quantity:** 2; 1 x pack of 100
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/hex-nut-class-8-steel-din-934/) | named shop | NR6CLZ | not re-read |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B01F5NGH8K) | marketplace | B01F5NGH8K | not re-read |  | not confirmed | nut kit |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/90591A151) | 90591A151 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $3.42 per pack of 100 | not confirmed |  |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=H765-ND) | H765-ND | each |  | 2026-11-29 |  | not confirmed | B&F MHNZ 006, zinc; thickness not listed |
 
 ### M6 thin square nut 10 x 3.2
 
 - **Defined by:** DIN 562 M6
-- **Quantity:** 2
+- **Quantity:** 2; 1 x pack of 100
+- **The other seller:** Digi-Key: none found (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/square-nut-thin-class-4-steel-zinc-din-562) | named shop | NSQ6JAMCLZ | not re-read |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B073S9G1RT) | marketplace | B073S9G1RT | not re-read |  | not confirmed | Bolt Base DIN 562 M6 |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/97259A104) | 97259A104 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $18.40 per pack of 100 | not confirmed | class 04 steel, zinc |
+| alternative | [Amazon](https://www.amazon.com/s?k=M6+thin+square+nut+DIN+562) | search "M6 thin square nut DIN 562" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - across flats (9.64 to 10; modelled as KNOB_NUT_AF): on arrival. Calipers. Outside it: Larger: file two flats; smaller: it turns in its trap, use a DIN 562 nut.
@@ -1335,58 +1312,50 @@ Not this: DIN 557 square nut.
 ### M5 washer 5.3 x 10 x 1.0
 
 - **Defined by:** ISO 7089 M5
-- **Quantity:** 12
+- **Quantity:** 12; 1 x pack of 100
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/flat-washer-din-125a-hv-140-steel/) | named shop | WF5CLZ | not re-read |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B01FGVH3BG) | marketplace | B01FGVH3BG | not re-read |  | not confirmed | washer assortment |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91166A240) | 91166A240 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $3.09 per pack of 100 | not confirmed |  |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=H769-ND) | H769-ND | each |  | 2026-11-29 |  | not confirmed | B&F MFWZ 005, zinc; thickness not listed |
 
 ### M3 washer 3.2 x 7 x 0.5
 
 - **Defined by:** ISO 7089 M3
-- **Quantity:** 10
+- **Quantity:** 10; 1 x pack of 100
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Amazon](https://www.amazon.com/dp/B00DHV9DL6) | marketplace | B00DHV9DL6 | not re-read |  | not confirmed | Small Parts black DIN 125 M3 |
-| [BelMetric](https://belmetric.com/flat-washer-din-125a-hv-140-steel/) | named shop | WF3CLZ | not re-read |  | not confirmed | zinc |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91166A210) | 91166A210 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $2.97 per pack of 100 | not confirmed | zinc; black-oxide 98269A420 for the eight under the tie heads that show |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=H767-ND) | H767-ND | each |  | 2026-11-29 | $0.0194 at 100 | 42,833 | B&F MFWZ 003, zinc, listed 0.53 thick |
 
 Check:
-- thickness (0.8 does not enter the slit) (at most 0.5): before ordering. The listing. Outside it: Buy the part by another listing.
+- nominal thickness 0.5 (a 0.8 does not enter the slit) (at most 0.5): before ordering. The listing. Outside it: Buy the part by another listing.
 
 ### M3 washer 9 x 0.8 (DIN rail screws)
 
 - **Defined by:** ISO 7093-1 M3
-- **Quantity:** 2
+- **Quantity:** 2; 1 x pack of 100
+- **The other seller:** Digi-Key: none found (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [McMaster-Carr](https://www.mcmaster.com/91116A120) | named shop | 91116A120 | search result |  | not confirmed | 18-8 stainless, 3.2 x 9.0, 0.7-0.9 thick, pack of 100 |
-| [Zoro](https://www.zoro.com/zoro-select-fender-washer-for-screw-size-m3-steel-zinc-plated-finish-100-pk-m382100300001/i/G2722501) | named shop | G2722501 | search result | $3.19 per 100 | not confirmed | Zoro Select M38210.030.0001, zinc, 3.2 x 9 x 0.8 min |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/91116A120) | 91116A120 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $4.81 per pack of 100 | not confirmed | 18-8 stainless, DIN 9021, 3.2 x 9.0, 0.7-0.9 thick |
+| alternative | [Amazon](https://www.amazon.com/s?k=M3+x+9mm+flat+washer+0.8+DIN+9021) | search "M3 x 9mm flat washer 0.8 DIN 9021" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
 - thickness (0.7 to 0.9): on arrival. Calipers. Outside it: Thinner: add a second; thicker: the screw's tip is 0.1 short per 0.1 over, still inside its nut up to 1.2.
 
-### M2 washer 2.2 x 5 x 0.3
-
-- **Defined by:** ISO 7089 M2
-- **Quantity:** 4
-
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/flat-washer-din-125a-hv-140-steel/) | named shop | WF2CLZ | not re-read |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B01FGVH3BG) | marketplace | B01FGVH3BG | not re-read |  | not confirmed | washer assortment; M2 series not stated |
-
 ### M5 serrated washer
 
 - **Defined by:** DIN 6797 J M5
-- **Quantity:** 1
+- **Quantity:** 1; 1 x pack of 100
+- **The other seller:** Digi-Key: none found (2026-11-29)
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [BelMetric](https://belmetric.com/toothed-internal-star-lock-washer-6797-j-zinc-plated/) | named shop | WSI5CLZ | not re-read |  | not confirmed |  |
-| [Amazon](https://www.amazon.com/dp/B00VVR66OK) | marketplace | B00VVR66OK | not re-read |  | not confirmed | Bolt Base DIN 6797J M5 |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/93925A420) | 93925A420 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $4.38 per pack of 100 | not confirmed | zinc: it bonds the frame better than black oxide |
+| alternative | [Amazon](https://www.amazon.com/s?k=M5+internal+tooth+lock+washer+DIN+6797) | search "M5 internal tooth lock washer DIN 6797" | each |  | a search, not opened |  | not confirmed |  |
 
 ## Consumables
 
@@ -1394,32 +1363,36 @@ Check:
 
 - **Defined by:** PETG 1.75 mm filament (Prusa Research Prusament PETG Anthracite Grey)
 - **Quantity:** 3 x 1 kg in one order
+- **Bought elsewhere.** McMaster sells no grey PETG (static-dissipative black 3667N11, carbon-filled 3462N1 and clear); Digi-Key's Fabru PUREFIL anthracite (4301-100899-ND) shows 0 stock and takes no backorders (2026-11-29). The builder prints the parts: any charcoal PETG will do, no model dimension depends on it.
 - **Note:** One order: shades differ between batches.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Prusa Research shop](https://www.prusa3d.com/) | maker shop | Prusament PETG Anthracite Grey | not re-read | $23.99 | not confirmed | deciding agent's read |
-| [Amazon](https://www.amazon.com/dp/B0CB8DRBL2) | marketplace | B0CB8DRBL2 | not re-read |  | not confirmed | Polymaker PolyLite PETG Dark Grey |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Prusa Research shop](https://www.prusa3d.com/) | Prusament PETG Anthracite Grey | each |  | not re-read |  | not confirmed | $23.99 a kilo when an earlier agent read it, not dated |
+| alternative | [Amazon](https://www.amazon.com/s?k=Prusament+PETG+Anthracite+Grey+1kg) | search "Prusament PETG Anthracite Grey 1kg" | each |  | a search, not opened |  | not confirmed |  |
 
 ### PETG 1.75 mm, light grey
 
 - **Defined by:** PETG 1.75 mm filament (Prusa Research Prusament PETG Urban Grey)
 - **Quantity:** 1 x 1 kg
+- **Bought elsewhere.** McMaster sells no grey PETG; Digi-Key's Fabru PUREFIL light grey (4301-102025-ND) shows 0 stock and takes no backorders (2026-11-29). Any light grey PETG will do.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Prusa Research shop](https://www.prusa3d.com/) | maker shop | Prusament PETG Urban Grey | not re-read | $23.99 | not confirmed | deciding agent's read |
-| Amazon | marketplace |  | not re-read |  | not confirmed | eSUN light grey PETG |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [Prusa Research shop](https://www.prusa3d.com/) | Prusament PETG Urban Grey | each |  | not re-read |  | not confirmed | $23.99 a kilo when an earlier agent read it, not dated |
+| alternative | [Amazon](https://www.amazon.com/s?k=Prusament+PETG+Urban+Grey+1kg) | search "Prusament PETG Urban Grey 1kg" | each |  | a search, not opened |  | not confirmed |  |
 
 ### Matte black spray enamel
 
-- **Defined by:** matte black enamel spray
+- **Defined by:** matte black alkyd enamel, aerosol
 - **Quantity:** see note
-- **Single source.** A consumable sold everywhere; no listing was named. Replacement: Any matte black enamel; cold blue (Birchwood Casey Perma Blue) works only on bare steel.
+- **The other seller:** Digi-Key: not checked (2026-11-29)
+- **Note:** Cold blue (Birchwood Casey Perma Blue) in its place works only on bare steel.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| any hardware store | named shop |  | not re-read |  | not confirmed | e.g. Rust-Oleum Stops Rust flat black |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/7719T11) | 7719T11 | 12 oz can |  | 2026-11-29 | $9.50 each | not confirmed | choose Black (Flat) on the page |
+| alternative | [Amazon](https://www.amazon.com/s?k=Rust-Oleum+Stops+Rust+flat+black+spray+enamel) | search "Rust-Oleum Stops Rust flat black spray enamel" | each |  | a search, not opened |  | not confirmed |  |
 
 ## Tools
 
@@ -1427,20 +1400,22 @@ Check:
 
 - **Defined by:** DIN 338 HSS 3.1 mm
 - **Quantity:** see note
+- **The other seller:** Digi-Key: not checked (2026-11-29)
 - **Note:** Turn by hand in PETG.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [Amazon](https://www.amazon.com/dp/B00KC3TTMA) | marketplace | B00KC3TTMA | not re-read |  | not confirmed | 3.1 mm metric jobber |
-| [McMaster-Carr](https://www.mcmaster.com/) | named shop |  | not re-read |  | not confirmed | metric jobber drills; number not read |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/2958A62) | 2958A62 | each |  | 2026-11-29 | $2.87 each | not confirmed | black oxide, 65 long |
+| alternative | [Amazon](https://www.amazon.com/s?k=3.1+mm+HSS+jobber+drill+DIN+338) | search "3.1 mm HSS jobber drill DIN 338" | each |  | a search, not opened |  | not confirmed |  |
 
 ### 3.0 mm HSS jobber drill
 
 - **Defined by:** DIN 338 HSS 3.0 mm
 - **Quantity:** see note
+- **The other seller:** Digi-Key: not checked (2026-11-29)
 - **Note:** Turn by hand in PETG.
 
-| Seller | Kind | Part number | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|
-| [McMaster-Carr](https://www.mcmaster.com/) | named shop |  | not re-read |  | not confirmed | metric jobber drills; number not read |
-| Amazon | marketplace |  | not re-read |  | not confirmed | 3.0 mm metric jobber |
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| primary | [McMaster-Carr](https://www.mcmaster.com/2951A129) | 2951A129 | each |  | 2026-11-29 | $1.76 each | not confirmed | uncoated, 70 long |
+| alternative | [Amazon](https://www.amazon.com/s?k=3.0+mm+HSS+jobber+drill+DIN+338) | search "3.0 mm HSS jobber drill DIN 338" | each |  | a search, not opened |  | not confirmed |  |

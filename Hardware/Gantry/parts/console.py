@@ -1,5 +1,5 @@
-"""Controls and electronics in the plinth: E-stop, RESET, power rocker and NavKey on the
-front bevels; the MaD Edge board (v0.3), the host ports, the drive-side supplies, TB6600,
+"""Controls and electronics in the plinth: E-stop, RESET and power rocker on the front
+bevels; the MaD Edge board (v0.3), the host ports, the drive-side supplies, TB6600,
 relay, fuses, inrush resistor, Wagos and inlet in the rear bays.
 
 The plinth's tray() calls tray_features(qx, qy) to merge these into each tray: it adds
@@ -9,15 +9,14 @@ v = up the slant, w = out of the outer face): every face there is at 0 or 45 deg
 the bed, so the 45-degree bevel prints its cut-outs, bosses and nut grooves unsupported.
 
     FL (-,-): power rocker (x -140), blue RESET (x -70), debossed IEC labels
-    FR (+,-): NavKey (x 70) behind its printed mask and inside its printed trim ring, E-stop on
-              its bought yellow legend (x 140)
+    FR (+,-): E-stop on its bought yellow legend (x 140)
     RL (-,+): MaD Edge on four bosses; two host ports, PROG (the Prop Plug's Micro-B, a
               ribbon to J1) under CTRL (the CP2102N Friend's USB-C, a lead to J4), both boards
               in the usb_block that hangs over the Edge from the rear wall, their sockets in its
               plate facing -X; the carrier with the two drive-side DC-DCs on three pads on the
               outer side wall; the frame bond
     RR (+,+): TB6600 on ribs, held by ties through four floor arches; DIN rail with K1, F1
-              and F2 (nuts pressed in from the floor's underside); the inrush resistor on
+              and F2 (nuts pushed in from the floor's underside past keeper ridges); the inrush resistor on
               saddles; the Wago holder (junction X1) with its tie shelf; the 24 V jack in the
               jack_block over it, facing +X; louvres
 
@@ -33,14 +32,14 @@ tie windows in the carrier and on the Wago holder's shelf, and the mouth saddles
 harness_anchors() gives every station's position, the bar's direction and the side the
 cable lies on, so the runs and the tests read them from the parts.
 
-Seven printed parts live here: the RL carrier, the RL usb_block and its socket plate, the RR
-Wago holder and jack_block, and the NavKey's mask and trim ring.
+Five printed parts live here: the RL carrier, the RL usb_block and its socket plate, the RR
+Wago holder and jack_block.
 """
 
 import math
 from dataclasses import dataclass
 
-from build123d import Axis, CenterArc, Face, Part, Plane, Polygon, Polyline, Pos, Rot, Wire, extrude, loft, revolve
+from build123d import CenterArc, Face, Part, Plane, Polygon, Polyline, Pos, Wire, extrude, loft
 
 from geom import bore, box, cyl_x, cyl_z, hex_z, rprism
 from hardware import Fastener as F, tnut_length
@@ -54,8 +53,8 @@ FLOOR_TOP = P.FLOOR_Z0 + P.FLOOR_T            # -40
 REAR_IN = P.PLINTH_HALF - WALL                # 172: rear wall inner face
 XBEAM_IN = P.SEAM + WALL                      # 23.5: X-beam-side / spoke-side wall inner faces
 M3_TRAP = P.NUT_AF["M3"] + TRAP               # 5.8
-M3_PRESS = P.NUT_AF["M3"] + 0.1               # a floor pocket entered from below: a press fit, so the nut stays
-                                              # put while the tray is turned back onto its feet
+M3_PRESS = P.NUT_AF["M3"] + 0.1               # a block's nut slot entered from below: a press fit, so the nut stays
+                                              # put while the block is lowered in (a loose one takes a drop of glue)
 SIDE_SLOT_Z = (FLOOR_TOP + 1.6, FLOOR_TOP + 1.6 + P.NUT_H["M3"] + 0.4)   # -38.4..-35.6: side-entry M3 slots
 FENCE_T, FENCE_H = 1.2, 2.0                   # locating stubs round a module on a printed carrier
 TIE_SLOT = (2.0, 4.5)                         # a tie slot through a carrier: along the tie, across it
@@ -88,7 +87,6 @@ def _through(x: float, shape: Part) -> Part:
 
 BEVEL_ROOF = 30.0                              # degrees off the slant: the flanks of a bore's roof (bevel_bore)
 BEVEL_EASE = 0.5                               # the C0.5 round a bore's mouth on the bevel face
-RING_SILL = 0.8                                # what the trim ring's key notch leaves of the wall behind it
 
 
 def roof_half(d: float) -> float:
@@ -153,100 +151,6 @@ def _xb5_hole(x: float) -> Part:
     return _through(x, c)
 
 
-def navkey_slot_w() -> tuple[float, float]:
-    """The M2 nut slot's w range: its outer face NAVKEY_SLOT_SKIN under the bevel face."""
-    top = -P.NAVKEY_SLOT_SKIN
-    return top - P.NAVKEY_NUT_SLOT[1], top
-
-
-def navkey_key() -> tuple[float, float, float, float]:
-    """(u0, u1, v0, v1) of the notch under the dial's cut-out that takes the trim ring's lower
-    prong: NAVKEY_RING_KEY down the slant from the circle. It is cut from
-    the bevel face (_key_notch) and stops RING_SILL short of the inner one, so the wall stays
-    shut behind it."""
-    kw, kd = P.NAVKEY_RING_KEY
-    r = P.NAVKEY_CUT_D / 2
-    return -kw / 2, kw / 2, -r - kd, -math.sqrt(r * r - kw * kw / 4)
-
-
-NAVKEY_CLEAR = 1.0                             # a boss's rail stands this far off the dial's cut-out
-NAVKEY_RAIL = 1.2                              # the rail that joins a side's two bosses, outboard of the cut-out
-NAVKEY_BOSS_OUT = P.NAVKEY_CUT_D / 2 + NAVKEY_CLEAR + NAVKEY_RAIL    # 20.2: every boss's outboard face, |u|
-NAVKEY_GROOVE = 4.8                            # the nut's groove beyond that face: an M2 nut is 4.62 corner to corner
-NAVKEY_FOOT = 0.5                              # a rail's foot this far into the front wall
-NAVKEY_NUT_WALL = 0.8                          # the least of a boss between a nut's slot and the boss's own faces
-
-
-def navkey_boss(s: int, board: str = P.NAV_BOARD) -> list[tuple[float, float]]:
-    """(u, v) outline of the rail and lower boss on the side s (+1 = +u) of the dial. Nothing
-    can start on the underside of the bevel, which leans over the bay at 45 degrees, so the
-    two bosses stand on a rail that comes up the slant from the front wall: full width up to
-    the lower boss, NAVKEY_RAIL wide past the cut-out and on up the upper boss's outboard
-    side (navkey_upper widens it to that boss). Its outboard face is straight, where the nuts'
-    grooves open. The lower boss's inboard top corner gives way to the cut-out's clearance,
-    and no further: the nut's slot stays under the boss."""
-    bd = P.NAVKEY_BOSS[0]
-    hu, hv = (d / 2 for d in P.NAV_HOLES[board])
-    out, rail, inner, top = NAVKEY_BOSS_OUT, NAVKEY_BOSS_OUT - NAVKEY_RAIL, hu - bd / 2, -hv + bd / 2
-    foot = (-REAR_IN - NAVKEY_FOOT - P.CTRL_YZ[0]) * math.sqrt(2.0) - WALL - P.NAVKEY_BOSS[1]   # in the front wall
-    ease = max(0.0, (P.NAVKEY_CUT_D / 2 + NAVKEY_CLEAR) * math.sqrt(2.0) - (inner - top))
-    pts = [(inner, foot), (out, foot), (out, hv + bd / 2), (rail, hv + bd / 2), (rail, top), (inner + ease, top),
-           (inner, top - ease)]
-    return [(s * u, v) for u, v in pts]
-
-
-def navkey_upper(s: int, board: str = P.NAV_BOARD) -> tuple[list[tuple[float, float]], float]:
-    """The upper boss on the side s: ((u, v) outline of the block it is cut from, k). The
-    block is the boss's width from the lower boss's top to its own; it keeps what lies on or
-    over the plane s * u + (v + w) / sqrt 2 = k. That plane leans 45 degrees toward the dial
-    as printed, level front to back, so each layer of the boss starts on the rail's side of
-    the one below, and it meets the boss's face square in plan: a plane through the w axis
-    would meet it at an acute corner on every layer. k keeps NAVKEY_NUT_WALL under the nut's
-    slot, and stands NAVKEY_CLEAR off the cut-out where the two allow."""
-    bd, gw = P.NAVKEY_BOSS[0], P.NAVKEY_NUT_SLOT[0]
-    hu, hv = (d / 2 for d in P.NAV_HOLES[board])
-    rail, inner = NAVKEY_BOSS_OUT - NAVKEY_RAIL, hu - bd / 2
-    sq = math.sqrt(0.5)
-    clear = (P.NAVKEY_CUT_D / 2 + NAVKEY_CLEAR) * math.sqrt(1.5) - WALL * sq           # at the boss's root, w = -WALL
-    slot = hu - _corner(gw) - 0.2 + (hv - gw / 2 + navkey_slot_w()[0]) * sq - NAVKEY_NUT_WALL * math.sqrt(2.0)
-    block = [(inner, -hv + bd / 2), (rail, -hv + bd / 2), (rail, hv + bd / 2), (inner, hv + bd / 2)]
-    return [(s * u, v) for u, v in block], min(clear, slot)
-
-
-def _navkey_bosses(s: int, board: str) -> Part:
-    """One side's bosses, rail and all, in the machine frame."""
-    bh = P.NAVKEY_BOSS[1]
-    base = Plane.XY.offset(-WALL - bh)
-    block, k = navkey_upper(s, board)
-    x, z, far = P.NAVKEY_X, P.CTRL_YZ[1], 300.0
-    over = rprism(Plane.XZ, [(x + s * (k + far), z - far), (x + s * far, z - far), (x + s * far, z + far),
-                           (x + s * (k - far), z + far)], 0.0, far)                  # s (x - x0) + (z - z0) >= k
-    return _through(x, rprism(base, navkey_boss(s, board), 0.0, bh + 0.5)) + (_through(x, rprism(base, block, 0.0, bh + 0.5)) & over)
-
-
-def _navkey_features(board: str = P.NAV_BOARD) -> tuple[Part, Part]:
-    """Dia-36 cut-out (bevel_bore) with a C0.5 outside and the trim ring's key notch under it
-    (navkey_key); the dial board's four bosses,
-    NAVKEY_BOSS[1] high, on the inner face (navkey_boss, navkey_upper), with M2 side-entry nut
-    slots, open outboard along u: each nut is laid in the groove beside its boss and slid
-    under it. The bore stops NAVKEY_SKIN under the outer face and the slot NAVKEY_SLOT_SKIN
-    under it, so the visible face stays whole over both."""
-    d, (_, bh) = P.NAVKEY_CUT_D, P.NAVKEY_BOSS
-    cut = bevel_bore(d, -WALL - 0.5, 0.5, ease=BEVEL_EASE)
-    ku0, ku1, kv0, _ = navkey_key()
-    cut += _key_notch((ku1 - ku0) / 2, -kv0, -WALL + RING_SILL)
-    inside = box(-P.PLINTH_HALF, P.PLINTH_HALF, -REAR_IN - NAVKEY_FOOT, 0.0, P.FLOOR_Z0, P.WALL_TOP)
-    add = _union([_navkey_bosses(s, board) for s in (-1, 1)]) & inside    # 0.5 into the bevel; its foot ends in the front wall
-    gw = P.NAVKEY_NUT_SLOT[0]
-    w0, w1 = navkey_slot_w()
-    for hu, hv in VC.navkey_holes(board):
-        s = 1 if hu > 0 else -1
-        cut += bevel_bore(P.CLR["M2"], -WALL - bh - 0.1, -P.NAVKEY_SKIN, hu, hv)
-        u0, u1 = sorted((hu - s * (_corner(gw) + 0.2), s * (NAVKEY_BOSS_OUT + NAVKEY_GROOVE)))
-        cut += VC.lbox(u0, u1, hv - gw / 2, hv + gw / 2, w0, w1)
-    return add, _through(P.NAVKEY_X, cut)
-
-
 def _rocker_cut() -> Part:
     cu, cv = P.ROCKER_CUT
     pu, pv = P.ROCKER_POCKET
@@ -288,133 +192,13 @@ def _label_reset(v: float) -> Part:
 
 
 def _front_features(qx: int) -> tuple[Part | None, Part | None, list[F]]:
-    if qx > 0:                                             # FR: NavKey, E-stop, their tie saddles
-        add, cut = _navkey_features()
-        cut += _xb5_hole(P.ESTOP_X)
-        return _union([add] + _saddles("FR")), cut, []
+    if qx > 0:                                             # FR: E-stop, its tie saddles
+        return _union(_saddles("FR")), _xb5_hole(P.ESTOP_X), []
     cut = _rocker_cut() + _xb5_hole(P.RESET_X)           # FL: rocker, RESET, labels, their tie saddles
     bezel = P.ROCKER_BEZEL[1] / 2
     cut += _through(P.ROCKER_X, _label_power(bezel + 3.0 + P.LABEL_CAP_H / 2))
     cut += _through(P.RESET_X, _label_reset(P.XB5_BEZEL_D / 2 + 2.0 + P.LABEL_CAP_H / 2))
     return _union(_saddles("FL")), cut, []
-
-
-@dataclass(frozen=True)
-class BevelScrew:
-    """A screw on the 45-degree bevel axis, which hardware.Fastener (axis directions only)
-    can't draw yet: head bearing-face centre, unit direction head -> tip, length, the hex
-    nut's near face this far along the shank, and the washer under its head."""
-    size: str
-    head: tuple[float, float, float]
-    dir: tuple[float, float, float]
-    length: float
-    nut_at: float
-    before: tuple[str, ...] = ()
-    washer: str = ""
-
-
-NAVKEY_PCB_BACK = VC.NAVKEY_PCB_W - P.NAVKEY_PCB[2]                   # -7.2: the washers lie on the board's back
-NAVKEY_HEAD_W = NAVKEY_PCB_BACK - P.NAVKEY_WASHER[2]                  # -7.5: the screw heads bear on them
-NAVKEY_WASHER = "M2 washer, ISO 7089"
-
-
-def bevel_screws(qx: int, qy: int) -> list[BevelScrew]:
-    """The NavKey's four M2 x 6, each on a washer (the board's holes are 3 mm), in from the
-    PCB side through the board and the mask into the side-entry nuts."""
-    if (qx, qy) != (1, -1):
-        return []
-    d = tuple(VC.N_OUT)
-    return [BevelScrew("M2", VC.bevel_point(P.NAVKEY_X, hu, hv, NAVKEY_HEAD_W), d, P.NAVKEY_SCREW_L,
-                       nut_at=navkey_slot_w()[0] - NAVKEY_HEAD_W, before=("lid_fr",), washer=NAVKEY_WASHER)
-            for hu, hv in VC.navkey_holes()]
-
-
-def navkey_mask_local() -> Part:
-    """The NavKey's mask in the bevel frame, lying on w = 0..its thickness: a plate the size
-    of the board, clamped between the bosses and the board by the same four screws, with a
-    bore just over the dial. The cut-out's clearance round the dial then shows the mask, not
-    the bare board (requirement 50), and the bore centres the dial in the cut-out (an M2 in
-    the board's 3 mm hole leaves 0.5 mm of play). Prints flat."""
-    a, b, _ = P.NAVKEY_PCB
-    t, bore_d = P.NAVKEY_MASK
-    m = rprism(Plane.XY, [(-a / 2, -b / 2), (a / 2, -b / 2), (a / 2, b / 2), (-a / 2, b / 2)], P.R_S, t)
-    m -= VC.lcyl(bore_d, -0.1, t + 0.1)
-    for hu, hv in VC.navkey_holes():
-        m -= VC.lcyl(P.CLR["M2"], -0.1, t + 0.1, hu, hv)
-    return m
-
-
-def navkey_mask() -> Part:
-    """The mask where it sits: on the board's face, under the bosses."""
-    return VC.on_bevel(P.NAVKEY_X, Pos(0.0, 0.0, VC.NAVKEY_PCB_W) * navkey_mask_local())
-
-
-RING_PRONG = WALL - RING_SILL - 0.2             # 2.0: a prong's reach into the wall, 0.2 short of the key notch's floor
-RING_PRONG_MIN = 1.0                           # a corner prong ends where its pocket is this deep beyond the circle
-RING_RIB_LEAD = 0.6                            # a prong is this far in before its rib bites
-RING_NIP = P.CLOSURE_RIB[2] / 2                # 0.1: how far each rib's crest stands into the face it bears on, as drawn
-RING_FIT_BAND = 2 * RING_NIP                   # so the press takes the cut-out's span up the slant and the ring's own, each
-                                               # 0.1 out either way: at the loose end the crests still touch, at the tight
-                                               # end the ribs are crushed whole and the prongs' own faces arrive
-
-
-def ring_prongs() -> dict[str, tuple[list[tuple[float, float]], tuple[float, float, int]]]:
-    """The trim ring's three prongs in the bevel frame: name -> ((u, v) outline before the
-    dial's circle is bored through it, (u, v of its crush rib's root, the way the rib points
-    along v)). Two stand in the corners the cut-out's flat roof leaves beyond its circle, one
-    in the key notch under it (navkey_key). A rib on each roof face and one on the lower
-    prong's underside bear up the slant against down it, so the ring is pressed in and held
-    by the three. The faces that carry a rib stand the rib's height less RING_NIP off the
-    tray; every other face of a prong stands the rib's whole height off it."""
-    rh = P.CLOSURE_RIB[2]
-    gap = rh - RING_NIP
-    r = P.NAVKEY_CUT_D / 2
-    ri, top = r - rh, r - gap                                                # the flanks' line; the roof faces' line
-    lean = math.radians(BEVEL_ROOF)
-    ra = r + RING_PRONG_MIN
-    a0 = lean + math.acos(ri / ra)                                           # where the flank is RING_PRONG_MIN off the circle
-    corner = (roof_half(2 * ri) - (top - ri) * math.tan(lean), top)          # the flank's line, carried up to the roof face
-    end = (math.sqrt(ra * ra - top * top), top)                              # ... and where the roof is
-    out = {}
-    for name, s in (("left", -1), ("right", 1)):
-        pts = [(0.0, 0.0), (ra * math.cos(a0), ra * math.sin(a0)), corner, end]
-        out[name] = ([(s * u, v) for u, v in pts], (s * (corner[0] + end[0]) / 2, top, 1))
-    u0, u1, v0, v1 = navkey_key()
-    out["lower"] = ([(u0 + rh, v0 + gap), (u1 - rh, v0 + gap), (u1 - rh, v1 + 1.0), (u0 + rh, v1 + 1.0)], (0.0, v0 + gap, -1))
-    return out
-
-
-def navkey_ring_local(seated: bool = False) -> Part:
-    """The NavKey's trim ring in the bevel frame, its back on w = 0: a flat ring on the bevel
-    face, bored the cut-out's own circle, wide enough to cover the cut-out's flat roof and its
-    corners, so the dial sits in a round opening as the E-stop and the RESET sit in their
-    bezels. Three prongs on its back press into the cut-out (ring_prongs): no glue, no screw,
-    and it goes on from the front at any time. Its bore is flush with the cut-out's, which
-    leaves the dial the cut-out's own clearance. As printed each rib is CLOSURE_RIB high;
-    `seated`, its crest is flat on the face that crushed it (RING_NIP of it gone)."""
-    od, t = P.NAVKEY_RING
-    r, ro, c = P.NAVKEY_CUT_D / 2, od / 2, P.C_FOOT
-    rw, _, rh = P.CLOSURE_RIB
-    lap = 0.5                                                                # drawn into the bore, which is cut last
-    ring = revolve(Plane.XZ * Polygon((r - lap, 0.0), (ro, 0.0), (ro, t - c), (ro - c, t), (r + c, t), (r - lap, t - c - lap),
-                                      align=None), Axis.Z)
-    crest = RING_NIP / rh * rw / 2 if seated else 0.0                         # half the flat a crushed rib ends in
-    high = rh - RING_NIP if seated else rh
-    for pts, (ur, vr, sv) in ring_prongs().values():
-        ring += rprism(Plane.XY.offset(-RING_PRONG), pts, 0.0, RING_PRONG + 0.1)
-        rib = [(ur - rw / 2, vr - sv * 0.1), (ur + rw / 2, vr - sv * 0.1), (ur + crest, vr + sv * high), (ur - crest, vr + sv * high)]
-        ring += rprism(Plane.XY.offset(-RING_PRONG + RING_RIB_LEAD), rib[:4 if seated else 3], 0.0, RING_PRONG - RING_RIB_LEAD + 0.1)
-    return ring - VC.lcyl(2 * r, -RING_PRONG - 1.0, t + 1.0)
-
-
-def navkey_ring() -> Part:
-    """The trim ring where it sits, pressed home: on the bevel's outer face, round the dial."""
-    return VC.on_bevel(P.NAVKEY_X, navkey_ring_local(seated=True))
-
-
-def navkey_ring_print() -> Part:
-    """The trim ring as it prints: its visible face on the bed, its prongs up."""
-    return Pos(0.0, 0.0, P.NAVKEY_RING[1]) * Rot(180.0, 0.0, 0.0) * navkey_ring_local()
 
 
 # =====================================================================================
@@ -755,8 +539,9 @@ def usb_block() -> Part:
 
 
 def usb_plate() -> Part:
-    """The socket plate on the usb_block's -X face: each host socket's opening, for its plug's
-    overmold through the outer 2.2 mm, and in the last 0.8 a window for the receptacle's own
+    """The socket plate on the usb_block's -X face: each host socket's opening, square-cornered
+    for its plug's overmold wherever in its band the socket stands, through the outer 2.2 mm,
+    and in the last 0.8 a window for the receptacle's own
     shell (host_window): the shell stands in it wherever in its band its axis is, and the
     PCB's front edge bears on the plate beside it. Two M3 x 8 from its outer face into the
     body's nuts, fitted at the bench with the boards in. Prints flat on its inner face: the
@@ -771,7 +556,7 @@ def usb_plate() -> Part:
                                            (y - w / 2, z + h / 2)], r, b - a)
 
     for port, overmold, window in HOST_OPENINGS:
-        plate -= opening(port, overmold, xo - 0.5, xi - HOST_LIP, P.R_S)
+        plate -= opening(port, overmold, xo - 0.5, xi - HOST_LIP, 0.0)
         plate -= opening(port, window, xi - HOST_LIP - 0.1, xi + 0.5, 0.0)
     fs = []
     for s in (-1, 1):
@@ -879,15 +664,35 @@ def wago_holder() -> Part:
     return part
 
 
+FLOOR_NUT_AF = P.NUT_AF["M3"] + plinth.LID_NUT_FIT   # a floor nut's pocket over the largest nut's flats, as a lid's
+
+
+def floor_nut_ridges() -> tuple[float, float, float]:
+    """A floor nut's two keeper ridges, the lids' (plinth.lid_nut_ridge) at the pocket's mouth:
+    (z of their foot, z of their top, the gap between their crests). They are a ridge's width
+    tall, under the seated nut, and stand on the bed as the tray prints: a crush rib up a wall."""
+    _, _, crests = plinth.lid_nut_ridge()
+    return P.FLOOR_Z0, FLOOR_TOP - P.DIN_NUT_SKIN - P.NUT_H["M3"], crests
+
+
 def _floor_pocket(x: float, y: float, stack: float, before: tuple[str, ...]) -> tuple[list[Part], F]:
-    """An M3 x FLOOR_SCREW_L down through the floor into a nut pressed into a pocket from the
+    """An M3 x FLOOR_SCREW_L down through the floor into a nut pushed into a pocket from the
     floor's underside, DIN_NUT_SKIN under the floor top: the screw clamps the part and the skin
     into the nut. Its head bears `stack` over the floor top, so its tip ends inside the floor,
-    in the pocket, past the whole nut: nothing stands out under the tray. The pocket's roof
-    is bridged whole (BRIDGE_SKIN)."""
+    in the pocket, past the whole nut: nothing stands out under the tray. The pocket is a free
+    fit (FLOOR_NUT_AF) with the lids' keeper ridges across its two flats at the mouth
+    (floor_nut_ridges): the nut is pushed past them to the roof, and they hold it there while
+    the tray is turned back onto its feet. The roof is bridged whole (BRIDGE_SKIN)."""
     roof = FLOOR_TOP - P.DIN_NUT_SKIN
     head_z = FLOOR_TOP + stack
-    cuts = [cyl_z(roof + BRIDGE_SKIN, FLOOR_TOP + 0.1, x, y, P.CLR["M3"]), hex_z(P.FLOOR_Z0 - 0.1, roof, x, y, M3_PRESS)]
+    pocket = hex_z(P.FLOOR_Z0 - 0.1, roof, x, y, FLOOR_NUT_AF)
+    rw, _, rh = P.CLOSURE_RIB
+    z0, z1, _ = floor_nut_ridges()
+    for side in (-1, 1):                                   # geom.hex_z's two flats square to X
+        flat = x + side * FLOOR_NUT_AF / 2
+        ridge = [(flat, y - rw / 2), (flat, y + rw / 2), (flat - side * rh, y)]
+        pocket -= rprism(Plane.XY.offset(z0 - 0.2), ridge, 0.0, z1 - z0 + 0.2)
+    cuts = [cyl_z(roof + BRIDGE_SKIN, FLOOR_TOP + 0.1, x, y, P.CLR["M3"]), pocket]
     return cuts, F("M3", (x, y, head_z), NZ, P.FLOOR_SCREW_L, nut_at=head_z - roof, before=before)
 
 
@@ -924,8 +729,6 @@ def _saddle(x0: float, x1: float, y: float, axis_z: float, r: float) -> Part:
 # Harness anchors (requirements 64, 65, 66)
 # =====================================================================================
 BRIDGE_Z = P.WALL_TOP - P.NOTCH[1] - P.TIE_BRIDGE_DROP - P.TIE_BRIDGE[1] / 2     # 18.5: the notch bridges' bar centres
-FRONT_WALL_TOP = P.BEVEL_P0[1] - WALL * (math.sqrt(2.0) - 1.0)                   # -1.24: the front wall's inner face
-                                                                                 # ends here, under the bevel
 TIE_ROOM_CLR = 0.5                            # a saddle's room this far clear of a part beside it
 TB_SILL = 3.0                                 # the sill and posts beyond the TB6600's +X end, to their far face
 TB_FIT = 0.5                                  # ... and off each of its ends: a driver a millimetre longer than the
@@ -1058,15 +861,15 @@ def mouth_saddle(p: Port) -> Anchor:
 def _mouth(p: Port, size: tuple[float, float] | None) -> Part:
     """A port's mouth through the rear wall, its sill level with the saddle's bar: the brick's
     an open-topped notch that its lead drops into (the lid closes it), a host cable's a window
-    that its device plug threads through (`size`: its overmold's opening)."""
+    that its device plug threads through (`size`: its overmold's opening). Its corners are square:
+    a window's top is a bridge, and a round in its corner would lean past 45 degrees under it."""
     sill = p.socket[2] - p.d_max / 2
     if size is None:
         w, z1 = p.d_max + 1.0, P.WALL_TOP + 1.0
     else:
         w, z1 = size[0], sill + size[1]
     return rprism(Plane.XZ.offset(-(P.PLINTH_HALF + 0.1)), [(p.x - w / 2, sill), (p.x + w / 2, sill), (p.x + w / 2, z1),
-                                                            (p.x - w / 2, z1)], 0.0 if size is None else P.R_S,
-                  P.PLINTH_HALF - REAR_IN + 0.2)
+                                                            (p.x - w / 2, z1)], 0.0, P.PLINTH_HALF - REAR_IN + 0.2)
 
 
 # --- the RR jack_block: the 24 V jack's port pocket over the Wago holder ------------------------
@@ -1135,6 +938,15 @@ def _jack_block_mounts() -> tuple[list[Part], list[F]]:
     return cut, fs
 
 
+TB6600_STATIONS = {"signal west": {"signal": "RR-F1", "power west": "RR-F2", "power east": "RR-F3", "motor": "RR-S1"},
+                   "signal east": {"signal": "RR-G1", "power east": "RR-G3", "motor": "RR-S2"}}
+                                              # the driver's stations for each order of its terminal row: a run
+                                              # to the driver is tied on its order's. With the signal block east the
+                                              # power block stands by the bay's corner, where no cable coming down it
+                                              # can lie along a saddle west of the block: the 0 V and the sense pair
+                                              # are formed off the bridge above (harness.ZERO_V_ON_FLOOR)
+
+
 def saddle_stations() -> dict[str, Anchor]:
     """Every tie saddle this package prints on a tray. A station's first two letters name its
     tray. One that is a cable's last tie before a terminal faces that terminal: it stands
@@ -1151,10 +963,13 @@ def saddle_stations() -> dict[str, Anchor]:
         of the frame bond's lug; P2 on a post north of J4, facing it (the lead to J4 comes
         along the rear wall); M1 and M2 on corbels off the rear wall in the CTRL and PROG
         cables' mouths.
-    RR  F1 west of the TB6600's signal block on the near lane; F2 west and F3 east of its
-        power block on the far lane; S1 upright on the X-beam-side wall under the notch
-        bridge the motor leads come in over: they turn down off the bridge on their least
-        bend and fan out from S1 to their terminals; F6 on the floor under E1, a quarter turn
+    RR  The TB6600's own, laid for each order of its terminal row (TB6600_STATIONS): F1 (G1)
+        west of its signal block on the near lane; F2 west (with the signal block west only)
+        and F3 (G3) east of its power block on the far lane; S1 (S2) upright on the X-beam-side
+        wall just east of its motor block, the motor leads coming west along the wall from the
+        notch bridge they come in over and turning down onto it on their least bend, then
+        fanning out to their terminals. Each order's cores pass over the other's floor
+        saddles as they climb to their terminals. F6 on the floor under E1, a quarter turn
         from the resistor's east lead; F8 in the aisle, south of the DIN rail (K1's front
         terminals are reached from it); E1 on the outer wall south of the fuses, N2 and N3
         on the rear wall west of the fuses and of K1, each at the middle of where its
@@ -1165,12 +980,11 @@ def saddle_stations() -> dict[str, Anchor]:
         forming bend. The runs for X1 come north along that wall over the driver, and are tied
         on J2 and J1 on their way past the jack and down onto the Wago shelf; S3
         on the X-beam-side wall between the notch and the corner.
-    FR  S1 under the NavKey's plug, F1 behind the E-stop's contact blocks, F2 and F3 on the
-        way to the notch.
+    FR  F1 behind the E-stop's contact blocks, F2 on the way to the notch.
     FL  W1 on the outer wall where the rocker's cores reach it square, W2 further back under
         the lid screw's pad, as high as the pair's S between the two can take it, F1 behind the RESET's contact
         block, F2 on the way to the notch."""
-    slot, h, gap, t = P.TIE_BRIDGE
+    slot, _, gap, t = P.TIE_BRIDGE
     half = slot / 2 + P.TIE_POST
     clear, form = P.TIE_CLEAR, P.LEAD_FORM
     short = {mm2: clear + bend + P.TIE_EASE for mm2, bend in form.items()}     # from a tie to its terminal's axis
@@ -1200,13 +1014,19 @@ def saddle_stations() -> dict[str, Anchor]:
     # RR
     _, tb_x1, tb_y0, _, _, _ = P.TB6600_BOX
     near, far = (tb_y0 - d for d in P.TB6600_LANE)
-    out["RR-F1"] = _on_floor("RR", mid(P.TB6600_TERMINAL_X["signal"]) - short[0.14], near, X)
-    out["RR-F2"] = _on_floor("RR", mid(P.TB6600_TERMINAL_X["power"]) - short[0.75], far, X)
-    out["RR-F3"] = _on_floor("RR", mid(P.TB6600_TERMINAL_X["power"]) + short[0.75], far, X)
     bridge = plinth.harness_anchors()["TB-RR-Sa"].at          # the motor leads come in over this notch bridge, heading -X
     motor_bend = P.MOTOR_BUNDLE[1]
-    out["RR-S1"] = Anchor((bridge[0] - clear - motor_bend - P.TIE_EASE, XBEAM_IN + gap + t / 2,
-                           bridge[2] - motor_bend - clear), Z, Y, t / 2, TRAY["RR"])
+    motor_x = bridge[0] - clear - motor_bend - P.TIE_EASE      # they turn down off it onto the upright saddle here ...
+    beside = motor_x - mid(VC.tb6600_terminal_x("signal west")["motor"])   # ... just east of the motor block
+    for order, names in TB6600_STATIONS.items():
+        span = VC.tb6600_terminal_x(order)
+        floor = {"signal": (mid(span["signal"]) - short[0.14], near), "power west": (mid(span["power"]) - short[0.75], far),
+                 "power east": (mid(span["power"]) + short[0.75], far)}
+        for role, (x, y) in floor.items():
+            if role in names:
+                out[names[role]] = _on_floor("RR", x, y, X)
+        out[names["motor"]] = Anchor((mid(span["motor"]) + beside, XBEAM_IN + gap + t / 2, bridge[2] - motor_bend - clear),
+                                     Z, Y, t / 2, TRAY["RR"])
     yc = P.DIN_RAIL[2]
     k1 = (yc - P.K1_SIZE[1] / 2, yc + P.K1_SIZE[1] / 2)
     fuse_s = yc - P.F1_SIZE[1] / 2
@@ -1232,11 +1052,8 @@ def saddle_stations() -> dict[str, Anchor]:
     out["RR-J2"] = _on_wall("RR", X, XBEAM_IN, cy - short[0.75], cz)
     out["RR-S3"] = _on_wall("RR", Y, XBEAM_IN, (XBEAM_IN + P.NOTCH_XBEAM_X - notch_w / 4) / 2, BRIDGE_Z)
     # FR
-    out["FR-S1"] = _on_wall("FR", Y, -REAR_IN, P.NAVKEY_X, FRONT_WALL_TOP - 4.0 - h / 2)
     out["FR-F1"] = _on_floor("FR", P.ESTOP_X, block_end(P.ESTOP_BEHIND) + P.TIE_BESIDE, Y)
     out["FR-F2"] = _on_floor("FR", P.NOTCH_XBEAM_X + notch_w / 4, P.FRONT_LID_SCREW_Y, Y)
-    out["FR-F3"] = _on_floor("FR", mid((P.NAVKEY_X + P.NAVKEY_PCB[0] / 2, P.ESTOP_X - P.XB5_BODY[0] / 2)),
-                             mid((out["FR-S1"].at[1], out["FR-F2"].at[1])), Y)
     # FL
     turn = form[0.75] + 0.1                                   # the rocker's cores: out of its tabs square to the bevel,
     tabs = VC.bevel_point(P.ROCKER_X, 0.0, 0.0, -P.ROCKER_LEADS - turn)       # a quarter turn toward the outer wall,
@@ -1305,7 +1122,7 @@ def _rl_features() -> tuple[Part, Part, list[F]]:
     c, f = _usb_block_mounts()
     cut += c
     fs += f
-    for name, opening in (("ctrl", P.USB_C_OPEN), ("prog", P.USB_MICROB_OPEN)):
+    for name, opening in P.HOST_MOUTH.items():
         p = ports()[name]
         cut.append(_mouth(p, opening))
         cut.append(rear_label(name.upper(), LABEL_X, p.socket[2] - p.d_max / 2 + opening[1] / 2))
@@ -1357,7 +1174,7 @@ def _rr_features() -> tuple[Part, Part, list[F]]:
         xc = vx0 + k * (vx1 - vx0) / 7
         cut.append(box(xc - 1.5, xc + 1.5, vy0, vy0 + 50.0, P.FLOOR_Z0 - 0.1, FLOOR_TOP + 0.1))
     # DIN rail on the floor: two M3 x 6 on two washers down through its web's slots and a 1.2 skin into
-    # nuts pressed into pockets from the floor's underside, so they clamp the rail to the tray (not just
+    # nuts pushed into pockets from the floor's underside, so they clamp the rail to the tray (not just
     # to a loose nut).
     yc = P.DIN_RAIL[2]
     for sx in P.DIN_RAIL_SCREW_X:
@@ -1398,8 +1215,7 @@ def _rr_features() -> tuple[Part, Part, list[F]]:
 
 def tray_features(qx: int, qy: int):
     """What this module adds to tray (qx, qy): (solid to add or None, solid to cut or None,
-    list of hardware.Fastener). Coordinates are the machine frame. The bevel's NavKey
-    screws are not in the list (non-axis): see bevel_screws()."""
+    list of hardware.Fastener). Coordinates are the machine frame."""
     if qy < 0:
         return _front_features(qx)
     return _rl_features() if qx < 0 else _rr_features()
@@ -1408,13 +1224,11 @@ def tray_features(qx: int, qy: int):
 # =====================================================================================
 # The machine's share
 # =====================================================================================
-PRINT_UP = {"rl_carrier": X, "wago_holder": Z, "navkey_mask": Z, "navkey_ring": Z, "usb_block": X, "usb_plate": NX,
-            "jack_block": Z}
-QTY = {"rl_carrier": 1, "wago_holder": 1, "navkey_mask": 1, "navkey_ring": 1, "usb_block": 1, "usb_plate": 1, "jack_block": 1}
-KIND = {"rl_carrier": "printed", "wago_holder": "printed", "navkey_mask": "printed", "navkey_ring": "printed",
-        "usb_block": "printed", "usb_plate": "printed", "jack_block": "printed",
+PRINT_UP = {"rl_carrier": X, "wago_holder": Z, "usb_block": X, "usb_plate": NX, "jack_block": Z}
+QTY = {"rl_carrier": 1, "wago_holder": 1, "usb_block": 1, "usb_plate": 1, "jack_block": 1}
+KIND = {"rl_carrier": "printed", "wago_holder": "printed", "usb_block": "printed", "usb_plate": "printed", "jack_block": "printed",
         "estop": "red", "estop_block": "dark", "estop_legend": "yellow", "reset_button": "blue", "reset_block": "dark",
-        "rocker": "dark", "navkey": "dark", "navkey_washers": "zinc", "edge_board": "pcb", "p2_module": "pcb",
+        "rocker": "dark", "edge_board": "pcb", "p2_module": "pcb",
         "prop_plug": "pcb", "ctrl_adapter": "pcb", "dcdc_5v": "dark",
         "dcdc_12v": "dark", "din_rail": "zinc", "k1_relay": "dark", "f1_fuse": "dark", "f2_fuse": "dark",
         "din_washers": "zinc", "r_inrush": "dark", "wagos": "dark", "dc_inlet": "dark"}
@@ -1423,7 +1237,6 @@ KIND = {"rl_carrier": "printed", "wago_holder": "printed", "navkey_mask": "print
 def vitamin_parts() -> dict[str, Part]:
     return {"estop": VC.estop(), "estop_block": VC.estop_block(), "estop_legend": VC.estop_legend(),
             "reset_button": VC.reset_button(), "reset_block": VC.reset_block(), "rocker": VC.rocker(),
-            "navkey": VC.navkey(), "navkey_washers": VC.navkey_washers(),
             "edge_board": VC.edge_board(), "p2_module": VC.p2_module(), "prop_plug": VC.prop_plug(),
             "ctrl_adapter": VC.ctrl_adapter(),
             "dcdc_5v": VC.dcdc_5v(), "dcdc_12v": VC.dcdc_12v(), "din_rail": VC.din_rail(),
@@ -1432,9 +1245,8 @@ def vitamin_parts() -> dict[str, Part]:
 
 
 def placed_prints() -> dict[str, Part]:
-    """The seven prints where they sit in the machine."""
-    return {"rl_carrier": rl_carrier(), "wago_holder": wago_holder(), "navkey_mask": navkey_mask(), "navkey_ring": navkey_ring(),
-            "usb_block": usb_block(), "usb_plate": usb_plate(), "jack_block": jack_block()}
+    """The five prints where they sit in the machine."""
+    return {"rl_carrier": rl_carrier(), "wago_holder": wago_holder(), "usb_block": usb_block(), "usb_plate": usb_plate(), "jack_block": jack_block()}
 
 
 def assembly_parts(L) -> dict[str, Part]:
@@ -1444,6 +1256,5 @@ def assembly_parts(L) -> dict[str, Part]:
 def print_parts(L) -> dict[str, Part]:
     """The Wago holder and the jack_block are built lying flat in RR (print Z up), the carrier
     standing on the RL outer wall with its stubs toward +X (prints X up), the usb_block on its
-    -X face (prints X up) and its socket plate on its inner face (prints -X up); the NavKey's mask and trim ring sit on
-    the 45-degree bevel, so each is given flat in its own frame (prints Z up), the ring on its visible face."""
-    return placed_prints() | {"navkey_mask": navkey_mask_local(), "navkey_ring": navkey_ring_print()}
+    -X face (prints X up) and its socket plate on its inner face (prints -X up): each is given where it sits."""
+    return placed_prints()

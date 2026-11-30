@@ -97,6 +97,7 @@ HOOD_NOSE = 0.6                       # ... and so does the lean of the hood's b
                                       # leaves it under the skin)
 REST_GAP = 11.0                       # between the two rests of a pair
 REST_W = 4.0                          # rest thickness, normal to the bevel
+REST_RIB = 4.0                        # ... and its rib's width, along the lid's edge
 REAR_TONGUE = (10.0, 1.5, 4.0)        # rear-lid tongue: wide, thick at the tip, long; its top rises at 45 deg
 REAR_TONGUE_Z0 = 34.0                 # its flat underside (z); the tip is at y -24
 WINDOW_W, WINDOW_CLR = 11.0, 0.35     # its slanted window in the front tray's X-beam-side wall
@@ -607,7 +608,7 @@ def _lid_features(qx: int, qy: int) -> tuple[list[Part], list[Part]]:
     prof = [(y0, y0 + c2), (y0, y0 + BEV_IN + 1.0), (ZT - BEV_IN - 1.0, ZT), (ZT - c2, ZT)]
     for c in P.FRONT_LID_REST_X:
         for sgn in (-1, 1):
-            add.append(_yz(prof, qx * (c + sgn * REST_GAP / 2), qx * (c + sgn * (REST_GAP / 2 + 4.0))))
+            add.append(_yz(prof, qx * (c + sgn * REST_GAP / 2), qx * (c + sgn * (REST_GAP / 2 + REST_RIB))))
     return add, cut
 
 

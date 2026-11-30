@@ -6,8 +6,7 @@ puts it on) and checks every fastener and every tie station against it: a nut re
 past its own part and the parts already on; a driver reaches every head; a T-nut drops into a
 mouth that is still open; a tie threads through its saddle. Here the whole machine is run
 through it once, the order is held to the README and to every screw's own `before`, and the one
-named rule (KEY_NOT_HEAD) is held to the screws it passes. The NavKey's four screws stand square
-to the console's bevel, on no machine axis: they are checked like every other.
+named rule (KEY_NOT_HEAD) is held to the screws it passes.
 """
 
 import io
@@ -99,7 +98,6 @@ NUTS_FIRST = {
     "carriage_plate": "drop a blackened square M6 nut into the square trap in the back wall, from the channel",
     "idler_bracket": "Push five M3 nuts into the arms: four from inside the coupler bay, one into the pocket in the rear arm's end",
     "motor_bracket": "Three kinds of nut go into the bracket now, because the motor plate closes their ways in",
-    "tray_fr": "first lay each of the four M2 nuts flat in the groove beside its boss and slide it under the boss",
     "tray_rl": "nuts into the four Edge bosses and the wall pads",
     "upper_grip": "drop a blackened square M6 nut into the square trap in the back wall, from the channel",
 }
@@ -138,16 +136,6 @@ def test_the_screws_driven_by_a_key_past_a_wall_are_the_ones_the_readme_fits_tha
     assert [k for k, words in KEYED.items() if words not in README] == []
 
 
-def test_the_navkeys_screws_on_the_bevel_are_checked(access):
-    """Four M2 screws square to the bevel, each with a nut slid into a side slot: every one has
-    its nut's way in and its driver's way checked, along a direction that is no machine axis."""
-    nuts = [r for r in access["nuts"] if r["part"] == "navkey"]
-    drivers = [r for r in access["drivers"] if r["part"] == "navkey"]
-    assert len(nuts) == 4 and len(drivers) == 4
-    assert all(r["size"] == "M2" and r["side_nut"] and r["host"].startswith("tray_f") for r in nuts)
-    assert all(sorted(abs(round(v, 3)) for v in r["dir"]) == [0.0, 0.707, 0.707] for r in nuts + drivers)
-
-
 def test_every_tnut_drops_into_an_open_mouth(access):
     assert _failed(access["tnuts"]) == []
     assert len(access["tnuts"]) >= 75
@@ -162,14 +150,9 @@ def test_every_tie_can_be_threaded(access):
 def test_the_checker_tells_its_calibration_cases_apart():
     """A clear trap passes and one with a bar across its mouth does not. KEY_NOT_HEAD: a screw
     behind a key port passes when it has its own length of room in front of its seat, and the
-    near case, a port so low that it has not, does not. A screw leant 45 degrees with its nut in a
-    side slot: the nut slides in along the slot, a bar across the slot stops it, and a plate
-    over the head stops the driver."""
+    near case, a port so low that it has not, does not."""
     out = AC.selftest(log=io.StringIO())
     assert out["nut_clear"] <= AC.FLAG_MM3 < out["nut_barred"]
     assert out["driver_open"] == {"head_blocked": False, "key_rule": None}
     assert out["driver_port"] == {"head_blocked": True, "key_rule": True}
     assert out["driver_low_port"] == {"head_blocked": True, "key_rule": False}
-    assert out["bevel_clear"] == {"nut": 0, "head_blocked": False}
-    assert out["bevel_barred"]["nut"] > AC.FLAG_MM3 and not out["bevel_barred"]["head_blocked"]
-    assert out["bevel_plated"] == {"nut": 0, "head_blocked": True}

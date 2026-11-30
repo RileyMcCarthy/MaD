@@ -37,7 +37,7 @@ Conventions
 """
 
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path as FilePath
 
@@ -513,6 +513,16 @@ DRAWN = Encoder()
 # Every encoder the prints take, at its worst: the gland drawn and the four corners of the range the sources ship
 # (short and near the rear end to long and at mid-body), each left at either end of the builder's tolerance.
 ENCODERS = tuple(Encoder(clock, gland) for gland in (V.GLAND, *V.GLAND_ENDS) for clock in ENC_CLOCKS)
+# The TB6600 may come with its signal block at either end of its terminal row (no drawing gives the order): the runs
+# to it are laid for both rows, on each row's own saddles (console.TB6600_STATIONS). The model draws the first.
+ROWS = P.TB6600_ORDERS
+DRAWN_ROW = ROWS[0]
+
+
+def _driver(row: str, role: str) -> str:
+    """The station that holds the run to the driver's `role` ('signal', 'power east', 'motor')
+    with its terminal row `row`."""
+    return CON.TB6600_STATIONS[row][role]
 
 
 def _perp_up(along: Vec) -> Vec:
@@ -583,9 +593,10 @@ LUG_L = 11.0                         # an M5 ring lug for 0.75 mm2, from the scr
 
 
 @lru_cache(maxsize=None)
-def ends(L, enc: Encoder = DRAWN) -> dict[str, Vec]:
+def ends(L, enc: Encoder = DRAWN, row: str = DRAWN_ROW) -> dict[str, Vec]:
     """Name -> the point a run's cores reach: where they leave a mated housing, a terminal's
-    mouth, a solder tab or pin; the gland's tip where encoder `enc` puts it.
+    mouth, a solder tab or pin; the gland's tip where encoder `enc` puts it; the driver's
+    terminals where its terminal row `row` has them.
     A terminal whose height its part gives as a range is taken mid-range."""
     out: dict[str, Vec] = {ref: VC.edge_plug(ref) for ref in VC.EDGE_CONNECTORS}
     out["prop plug"] = VC.prop_plug_socket()
@@ -594,7 +605,7 @@ def ends(L, enc: Encoder = DRAWN) -> dict[str, Vec]:
     x0, x1, y0, _, z0, z1 = P.TB6600_BOX
     from geom import box
     term = (VC.tb6600() & box(x0, x1, y0, y0 + 11.5, z0, z1)).bounding_box()
-    for block, (a, b) in P.TB6600_TERMINAL_X.items():
+    for block, (a, b) in VC.tb6600_terminal_x(row).items():
         out[f"tb6600 {block}"] = ((a + b) / 2, y0, (term.min.Z + term.max.Z) / 2)
     # the DIN rail's three devices: terminals at both ends, at mid-height of where they may be
     yc = P.DIN_RAIL[2]
@@ -617,7 +628,6 @@ def ends(L, enc: Encoder = DRAWN) -> dict[str, Vec]:
     out["estop blocks"] = VC.bevel_point(P.ESTOP_X, 0.0, 0.0, -P.ESTOP_BEHIND)
     out["reset block"] = VC.bevel_point(P.RESET_X, 0.0, 0.0, -P.RESET_BEHIND)
     out["rocker tabs"] = VC.bevel_point(P.ROCKER_X, 0.0, 0.0, -P.ROCKER_LEADS)
-    out["navkey plug"] = VC.bevel_point(P.NAVKEY_X, 0.0, -9.0, CON.NAVKEY_PCB_BACK - 6.0)
     rl, _, lead = P.R_INRUSH
     rx, ry, rz = P.R_INRUSH_XYZ
     for tag, s in (("west", -1), ("east", 1)):
@@ -1049,15 +1059,16 @@ RLQ_PAST = 2.0                                              # a run over the fin
 # =====================================================================================
 # The runs on the column and the head
 # =====================================================================================
-def _w1(L, largest: bool = False) -> list[list[Section]]:
+def _w1(L, largest: bool = False, row: str = DRAWN_ROW) -> list[list[Section]]:
     """Motor: the motor's own lead, out of its plug in the socket under the motor's rear end,
     to the lead arm, down through the grommet in the lid's slot under the turret, east on the X
-    beam, in through the rear-right notch onto its bridge, down the wall through the upright
-    saddle, and each lead across to its terminal."""
-    st, en = stations(L), ends(L)
+    beam, in through the rear-right notch onto its bridge, west along the wall at the bridge's
+    height to over the upright saddle beside the driver's motor block (for either row of its
+    terminals), down through that saddle, and each lead across to its terminal."""
+    st, en = stations(L), ends(L, row=row)
     k = _size("motor", largest)
     d, r = STOCK[k].d, STOCK[k].bend
-    arm, sa, s1 = (st[n].hold(d) for n in ("MOTOR-ARM", "TB-RR-Sa", "RR-S1"))
+    arm, sa, s1 = (st[n].hold(d) for n in ("MOTOR-ARM", "TB-RR-Sa", _driver(row, "motor")))
     xs, ys, _ = PL.lead_bore()                                                 # down through the grommet in the lid's slot
     z_beam = d / 2 + AIR                                                       # lying on the X beam under the lid
     a, b = _over_bridge(L, "TB-RR-Sa", k)
@@ -1238,15 +1249,15 @@ WAGO = {"SW a": 0, "0V a": 1, "SW b": 2, "N1": 3, "0V c": 4, "N3": 5, "N2": 6, "
 TRUNK = "2x0.75"                          # the runs to and from X1 are one bundle from the spoke to RR-J2: drawn on one
                                           # line, which bends as its stiffest member does
 # y at which that bundle crosses the rear spoke through the y 40 notches: at their back, where the two signal cables
-# have dived from the column's mouth under it on their way to RL-Q; the NavKey's cable crosses under it there
+# have dived from the column's mouth under it on their way to RL-Q
 SPOKE_LANE = P.NOTCH_SPOKE_Y[0] + P.NOTCH[0] / 2 - STOCK[TRUNK].d / 2 - AIR
 OUT = STOCK["6x0.14"].d + AIR             # it comes north along the rear-right bay's wall this far off the saddles' line,
                                           # so that it passes in front of the runs that lie at the bridges' height (the
                                           # drive's signal bundle the thickest)
 SLANT_IN = 15.0                           # degrees off the wall's line: it comes in onto the saddles' line no steeper, so the
                                           # bend that ends its fall carries it sideways less than AIR at the bridges' height
-LANE_IN = 2.0                             # it is level on the lane this far into the rear-right bay: over where the NavKey's
-                                          # cable comes up under it
+LANE_IN = 2.0                             # it is level on the lane this far into the rear-right bay: it lies against the
+                                          # notch's back, so its turn toward that side starts clear of the wall
 RISE = 50.0                               # Its members leave the rear-left bay's wall line this far before the notch.
 
 
@@ -1266,16 +1277,14 @@ def _through_notches(L, k: str, near: str, far: str) -> list[Vec]:
 
 
 # Where the bundle to X1 comes out of the rear-left bay's y 40 notch: on SPOKE_LANE, as high as the lid lets it
-# (CABLE_ROOM under it), with the NavKey's cable under it from bay to bay: both as far over the signal cables as
-# the notch has room for.
+# (CABLE_ROOM under it): as far over the signal cables as the notch has room for.
 LANE = (-PL.IN_SEAM, SPOKE_LANE, P.WALL_TOP - P.CABLE_ROOM - STOCK[TRUNK].d / 2)
-NAVKEY_LEVEL = LANE[2] - (STOCK[TRUNK].d + STOCK["5x0.14"].d) / 2 - AIR      # z of the NavKey's cable there
 
 
 def _lane_to_wall(L, k: str, tie: str = "RR-J2") -> tuple[list[Vec], float]:
     """(corners, the radius to round them at) for a cable on its way to X1, from the rear-left
     bay's side of the y 40 notches on: straight through both notches on the lane, over the
-    NavKey's cable and the two signal cables, then north along the rear-right bay's spoke-side
+    two signal cables, then north along the rear-right bay's spoke-side
     wall OUT off the saddles' line, falling from that one turn to the height of wall saddle
     `tie`: in front of the runs at the bridges' height, to under them and over the driver.
     Level there it slants in onto the saddles' line and ends on the saddle, heading north.
@@ -1307,11 +1316,11 @@ def _wall_to_lane(L, k: str, frm: Vec) -> list[Vec]:
     return [frm, *_link(start, X, LANE, X, STOCK[k].bend, 0.0, 0.0), LANE]
 
 
-def _lane_to_s1(L, k: str, lane: Vec | None = None) -> list[Vec]:
-    """Corners from the lane at the rear-left bay's side of the y 40 notches (or the NavKey's own)
-    down across the bay's corner onto RL-S1, heading west."""
-    s1, start = _hold(L, "RL-S1", k), LANE if lane is None else lane
-    return [start, *_link(start, NX, s1, NX, STOCK[k].bend, 0.5), s1]
+def _lane_to_s1(L, k: str) -> list[Vec]:
+    """Corners from the lane at the rear-left bay's side of the y 40 notches down across the
+    bay's corner onto RL-S1, heading west."""
+    s1 = _hold(L, "RL-S1", k)
+    return [LANE, *_link(LANE, NX, s1, NX, STOCK[k].bend, 0.5), s1]
 
 
 def _shelf(L, k: str, frm: int, to: int, like: str | None = None) -> list[Vec]:
@@ -1526,63 +1535,91 @@ def _w8(L) -> list[list[Section]]:
             [on_shelf, to_f2, _from(L, to_f2, en["f2 north"], Y)]]
 
 
-def _w9(L) -> list[list[Section]]:
-    en = ends(L)
-    k = "5x0.14"
-    r = STOCK[k].bend
-    s1, f3, fa, sa, s3 = (_hold(L, n, k) for n in ("FR-S1", "FR-F3", "TB-FR-a", "TB-RR-Sa", "RR-S3"))
-    trunk = _sec(k, [s1, *_link(s1, X, f3, Y, r), f3, *_link(f3, Y, fa, _toward(L, "TB-FR-a"), r),
-                     *_through_notches(L, k, "TB-FR-a", "TB-RR-Sa"), sa, s3,
-                     *_link(s3, NX, (PL.IN_SEAM, SPOKE_LANE, NAVKEY_LEVEL), NX, r, CLEAR, 0.0),
-                     *_lane_to_s1(L, k, (-PL.IN_SEAM, SPOKE_LANE, NAVKEY_LEVEL))])
-    return [[_into(L, trunk, en["navkey plug"], INTO_BAY), trunk, _from(L, trunk, en["J19"], Z)]]
+def _signal_lane(L, row: str) -> list[str]:
+    """The floor saddles of the lane nearer the driver, west to east, as far as the one in front
+    of its signal terminals with its terminal row `row`: the lane's first, or, with the signal
+    block at the east end, that and the next."""
+    lane = sorted({_driver(r, "signal") for r in ROWS}, key=lambda n: stations(L)[n].at[0])
+    return lane[:lane.index(_driver(row, "signal")) + 1]
 
 
-def _w10(L) -> list[list[Section]]:
+def _power_lane(L, row: str) -> list[str]:
+    """The floor saddles of the lane further from the driver, east to west, from the first the
+    supply from the inrush resistor comes onto to the one east of the power block with its
+    terminal row `row`."""
+    lane = sorted({n for r in ROWS for side, n in CON.TB6600_STATIONS[r].items() if side.startswith("power")},
+                  key=lambda n: -stations(L)[n].at[0])
+    lane = lane[lane.index(_driver(DRAWN_ROW, "power east")):]
+    return lane[:lane.index(_driver(row, "power east")) + 1]
+
+
+# The driver's 0 V and the sense pair come down the bay's corner off bridge TB-RR-W2. With the signal block west they
+# come onto the floor by the signal block's saddle and go on to the saddle west of the power block. With it east the
+# power block stands nearer that corner than a cable coming down it can come onto a saddle west of the block along
+# the saddle's bar, on its least bend; and it is within a formed end of the bridge: they are formed off it.
+ZERO_V_ON_FLOOR = {"signal west": True, "signal east": False}
+
+
+def _w10(L, row: str = DRAWN_ROW) -> list[list[Section]]:
     """The drive's step, direction and enable: from the bridge beside J21 north along the
     rear-left bay's spoke-side wall over the two signal cables on RL-Q's fin, over the spoke at
     y 140 with the motor-power sense pair, south along the rear-right bay's spoke-side wall at
-    the bridges' height and down the bay's corner onto the floor saddle in front of the
-    driver's signal terminals."""
-    en = ends(L)
+    the bridges' height, down the bay's corner onto the lane of floor saddles nearer the driver
+    and east along it to the saddle in front of the driver's signal terminals."""
+    en = ends(L, row=row)
     k = "6x0.14"
-    w5, w2, f1 = (_hold(L, n, k) for n in ("TB-RR-W5", "TB-RR-W2", "RR-F1"))
+    lane = [_hold(L, n, k) for n in _signal_lane(L, row)]
+    w5, w2 = _hold(L, "TB-RR-W5", k), _hold(L, "TB-RR-W2", k)
     trunk = _sec(k, [*_e_wall(L, k, "TB-RL-E2", "TB-RL-E5"), *_through_notches(L, k, "TB-RL-E5", "TB-RR-W5"), w5, w2,
-                     *_link(w2, NY, f1, X, STOCK[k].bend), f1])
+                     *_link(w2, NY, lane[0], X, STOCK[k].bend), *lane])
     return [[_into(L, trunk, en["J21"], Z), trunk, _from(L, trunk, en["tb6600 signal"], NY)]]
 
 
 # --- 24 V ------------------------------------------------------------------------------------
-def _w11a(L) -> list[list[Section]]:
+def _to_power_west(L, k: str, row: str) -> list[Vec]:
+    """Corners from bridge TB-RR-W2, heading south, to where the driver's 0 V and the sense pair
+    end their tied way: on the saddle west of the power block, by the signal block's, or on the
+    bridge itself (ZERO_V_ON_FLOOR)."""
+    w2 = _hold(L, "TB-RR-W2", k)
+    if not ZERO_V_ON_FLOOR[row]:
+        return [w2]
+    r = STOCK[k].bend
+    f1, f2 = (_hold(L, _driver(row, n), k) for n in ("signal", "power west"))
+    return [w2, *_link(w2, NY, f1, X, r), f1, *_link(f1, X, f2, X, r), f2]
+
+
+def _w11a(L, row: str = DRAWN_ROW) -> list[list[Section]]:
     """24 V in: three cores from the jack's lugs, each on one forming bend onto a saddle on the
     spoke-side wall beside it. The + core and X1's 0 V north through RR-J1, down past the Wago
     holder's end onto its shelf and east: the + core on to the rear wall's saddle by the fuses
     and into F1, the 0 V into its Wago. The driver's 0 V south through RR-J2, up to the bridge
-    by the y 40 notch, down the bay's corner and east along the floor saddles in front of the
-    driver."""
-    en = ends(L)
+    by the y 40 notch, and down the bay's corner to the driver's power block (_to_power_west)."""
+    en = ends(L, row=row)
     k = "1x0.75"
     r = STOCK[k].bend
     cups = en["inlet cups"]
-    j1, j2, g1, n2, w2, f1, f2 = (_hold(L, n, k) for n in ("RR-J1", "RR-J2", "WAG-1", "RR-N2", "TB-RR-W2", "RR-F1", "RR-F2"))
+    j1, j2, g1, n2, w2 = (_hold(L, n, k) for n in ("RR-J1", "RR-J2", "WAG-1", "RR-N2", "TB-RR-W2"))
     down = [j1, *_link(j1, Y, g1, X, r, CLEAR, CLEAR_WINDOW), g1]
     shelf = _shelf(L, k, 1, 3)
     plus = _sec(k, [*down, *shelf[1:], *_link(shelf[-1], X, n2, X, r, CLEAR_WINDOW), n2])
-    gnd = _sec(k, [j2, *_climb((j2[0], j2[1] - CLEAR, j2[2]), NY, w2[2] - j2[2], r), w2, *_link(w2, NY, f1, X, r), f1,
-                   *_link(f1, X, f2, X, r), f2])
+    gnd = _sec(k, [j2, *_climb((j2[0], j2[1] - CLEAR, j2[2]), NY, w2[2] - j2[2], r), *_to_power_west(L, k, row)])
     zero = _sec(k, down)
     return [[_into(L, plus, cups, NX), plus, _from(L, plus, en["f1 north"], Y)],
             [_into(L, zero, cups, NX), zero, *_from_west(L, k, "0V c", 1, k)],
             [_into(L, gnd, cups, NX), gnd, _from(L, gnd, en["tb6600 power"], NY)]]
 
 
-def _w11b(L) -> list[list[Section]]:
-    en = ends(L)
+def _w11b(L, row: str = DRAWN_ROW) -> list[list[Section]]:
+    """The motor branch: F1 to K1 by the outer wall's saddle, K1 to the resistor by the floor
+    saddle under it, and from the resistor west along the lane of floor saddles further from the
+    driver to the one east of its power block (_power_lane)."""
+    en = ends(L, row=row)
     k = "1x0.75"
     r = STOCK[k].bend
-    e1, f6, f3 = (_hold(L, n, k) for n in ("RR-E1", "RR-F6", "RR-F3"))
+    e1, f6 = (_hold(L, n, k) for n in ("RR-E1", "RR-F6"))
+    lane = [_hold(L, n, k) for n in _power_lane(L, row)]
     west = en["resistor west"]
-    on = _sec(k, [west, *_link(west, NX, f3, NX, r, 1.0), f3])
+    on = _sec(k, [west, *_link(west, NX, lane[0], NX, r, 1.0), *lane])
     return [[_rev(_form(L, k, e1, Y, en["f1 south"], NY)), _form(L, k, e1, NY, en["k1 south"], NY)],
             [_rev(_form(L, k, f6, Y, en["k1 south"], NY)), _form(L, k, f6, NY, en["resistor east"], X)],
             [on, _from(L, on, en["tb6600 power"], NY)]]
@@ -1687,13 +1724,14 @@ def _w11e(L) -> list[list[Section]]:
             [_from(L, trunk, en["dcdc 5v pins"], Z)]]
 
 
-def _w11f(L) -> list[list[Section]]:
-    en = ends(L)
+def _w11f(L, row: str = DRAWN_ROW) -> list[list[Section]]:
+    """The motor-power sense pair: from the driver's power block as its 0 V comes to it
+    (_to_power_west, walked back), north along the rear-right bay's spoke-side wall and over the
+    spoke at y 140 to the bridge beside J17."""
+    en = ends(L, row=row)
     k = "2x0.14"
-    r = STOCK[k].bend
-    f2, f1, w2, w5, e5 = (_hold(L, n, k) for n in ("RR-F2", "RR-F1", "TB-RR-W2", "TB-RR-W5", "TB-RL-E5"))
-    trunk = _sec(k, [f2, *_link(f2, NX, f1, NX, r), f1, *_link(f1, NX, w2, Y, r), w2, w5,
-                     *_through_notches(L, k, "TB-RR-W5", "TB-RL-E5"), e5])
+    w5, e5 = _hold(L, "TB-RR-W5", k), _hold(L, "TB-RL-E5", k)
+    trunk = _sec(k, [*_to_power_west(L, k, row)[::-1], w5, *_through_notches(L, k, "TB-RR-W5", "TB-RL-E5"), e5])
     return [[_into(L, trunk, en["tb6600 power"], NY), trunk, _from(L, trunk, en["J17"], Z)]]
 
 
@@ -1789,7 +1827,8 @@ class Run:
     cores that leave it at a tie for a second terminal. `kind` sorts it for requirement 67:
     'signal' (load cell, force, encoder), 'motor' (the motor run and the 24 V motor branch),
     'logic' or 'outside'. `spare` is cut length beyond the modelled centre line (slack that
-    is stowed, not drawn)."""
+    is stowed, not drawn). A run to the driver is laid for each row of its terminals (ROWS):
+    `rows` gives its ties for each row but the drawn one, and its route takes the row."""
     id: str
     name: str
     src: str
@@ -1802,15 +1841,21 @@ class Run:
     way: str = ""
     spare: float = 0.0
     shield: str = ""
+    rows: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     @property
     def part(self) -> str:
         return f"cable_{self.id.lower()}"
 
+    def tied(self, row: str = DRAWN_ROW) -> tuple[str, ...]:
+        """The stations that hold it with the driver's terminal row `row`."""
+        return self.rows.get(row, self.ties)
+
 
 _X1 = "junction X1 (Wago 221-413)"
+_MOTOR_SHIFT = abs(sum(VC.tb6600_terminal_x(ROWS[0])["motor"]) - sum(VC.tb6600_terminal_x(ROWS[1])["motor"])) / 2
 _TO_J2 = ("up across the rear-left bay's corner to the y 40 notches, over the spoke at their back just under the lid, "
-          "over the NavKey's cable and the two signal cables, north along the rear-right bay's wall over the driver, "
+          "over the two signal cables, north along the rear-right bay's wall over the driver, "
           "down to the jack's height and in onto the saddle south of the jack")
 _TO_X1 = _TO_J2 + (", past the jack through the saddle north of it, east and down past the Wago holder's end onto its "
                    "shelf")
@@ -1820,8 +1865,11 @@ RUNS: tuple[Run, ...] = (
         ("MOTOR-ARM", "TB-RR-Sa", "RR-S1"), _w1, "motor",
         "the motor's own 500 mm lead, used as it comes and trimmed at the driver: out of its plug under the motor's rear "
         "end, back to the lead arm, down through the grommet in the right-rear lid's slot "
-        "under the turret, east on the X beam under the lid, in through the rear-right notch onto its bridge, straight down the "
-        "wall through the upright saddle, and each lead across to its terminal"),
+        "under the turret, east on the X beam under the lid, in through the rear-right notch onto its bridge, west along the "
+        "wall at its height to over the upright saddle just east of the driver's motor block, down through it, and each "
+        "lead across to its terminal. With the driver's signal block at the east end its motor block is "
+        f"{_MOTOR_SHIFT:g} mm further west: the lead goes on along the wall over the first upright saddle to the second",
+        rows={"signal east": ("MOTOR-ARM", "TB-RR-Sa", "RR-S2")}),
     Run("W2", "Encoder", "encoder's cable gland", "Edge J20 (A .1, B .3, 0 V .5), J25.2 (+V)",
         "the encoder's own cord, uncut; Micro-Fit 2x5 receptacle at J20, 2.54 mm 1x3 housing at J25", "encoder",
         (ENC_GLAND, "ENC-FINGER", PL.RLQ), _w2, "signal",
@@ -1896,19 +1944,14 @@ RUNS: tuple[Run, ...] = (
         + _TO_J2 + "; one core from there on one forming bend into the jack's + lug, the other on past the jack "
         "through the saddle north of it, down onto the Wago holder's shelf and along it to the rear wall's saddle by "
         "the fuses, east along the rear wall, a quarter turn south onto the post north of F2, and into F2"),
-    Run("W9", "NavKey (I2C)", "NavKey's connector, on the back of its board", "Edge J19 (3V3 .1, P15 .2, P14 .3, P13 .4, GND .5)",
-        "JST PHR-5 at the NavKey; Micro-Fit 1x5 receptacle 43645-0500 at J19", "5x0.14",
-        ("FR-S1", "FR-F3", "TB-FR-a", "TB-RR-Sa", "RR-S3", "RL-S1"), _w9, "logic",
-        "the saddle under the NavKey, the floor saddle beside the E-stop, over the X beam, west along the rear-right "
-        "bay's wall, up and straight through the y 40 notches at their back, close under the bundle to X1 and "
-        "over the two signal cables, down across the "
-        "rear-left bay's corner to the saddle between J9 and J19"),
     Run("W10", "Step, direction, enable", "Edge J21 (PUL+ .2, PUL- .3, DIR- .4, DIR+ .5, ENA .7, SC_5V .1)",
         "TB6600 PUL+ PUL- DIR+ DIR- ENA+ ENA-", "Micro-Fit 2x5 receptacle; ferrules", "6x0.14",
         ("TB-RL-E2", "RL-E3", "TB-RL-E5", "TB-RR-W5", "TB-RR-W2", "RR-F1"), _w10, "logic",
         "north along the rear-left bay's spoke-side wall over the two signal cables to the bridge beside J13..J16, over "
         "the spoke at y 140 with the motor-power sense pair, south along the rear-right bay's wall at the bridges' height "
-        "and down the bay's corner to the floor saddle in front of the driver's signal terminals"),
+        "and down the bay's corner onto the floor saddle in front of the driver's signal terminals. With the driver's "
+        "signal block at the east end, on east along that lane through the first saddle to the second",
+        rows={"signal east": ("TB-RL-E2", "RL-E3", "TB-RL-E5", "TB-RR-W5", "TB-RR-W2", "RR-F1", "RR-G1")}),
     Run("W11a", "24 V in", "the 24 V jack's lugs (pin 1 +, pin 2 0 V)", f"F1 (rear terminal); {_X1}: 0 V; TB6600 GND",
         "solder lugs under heat-shrink; ferrules; a Wago lever", "1x0.75",
         ("RR-J1", "RR-J2", "WAG-1", "WAG-2", "WAG-3", "RR-N2", "TB-RR-W2", "RR-F1", "RR-F2"), _w11a, "motor",
@@ -1916,13 +1959,17 @@ RUNS: tuple[Run, ...] = (
         "core and X1's 0 V north through the saddle north of the jack, down past the Wago holder's end onto its shelf and "
         "east: the + core on to the rear wall's saddle by the fuses and into F1, the 0 V into its Wago. The driver's 0 V "
         "south through the saddle south of the jack, up to the bridge by the y 40 notch, down the bay's corner and east "
-        "along the floor saddles in front of the driver"),
+        "along the floor saddles in front of the driver to the one west of its power block. With the driver's signal "
+        "block at the east end its power block is by that corner: the 0 V is formed off the bridge into it",
+        rows={"signal east": ("RR-J1", "RR-J2", "WAG-1", "WAG-2", "WAG-3", "RR-N2", "TB-RR-W2")}),
     Run("W11b", "Motor branch", "F1 (front terminal)", "K1 11; K1 14 to the inrush resistor; resistor to TB6600 VCC",
         "ferrules; the resistor's leads in butt splices under heat-shrink", "1x0.75",
         ("RR-E1", "RR-F6", "RR-R", "RR-F3"), _w11b, "motor",
         "three short pieces: F1 to K1 by the saddle on the outer wall in front of the fuses; K1 to the resistor by the "
-        "floor saddle under it; from the resistor (held by its own tie arch) west to the floor saddle in front of the "
-        "driver's power terminals"),
+        "floor saddle under it; from the resistor (held by its own tie arch) west to the floor saddle east of the "
+        "driver's power block. With the driver's signal block at the east end, on west along that lane through two "
+        "more saddles to the one east of the power block there",
+        rows={"signal east": ("RR-E1", "RR-F6", "RR-R", "RR-F3", "RR-F2", "RR-G3")}),
     Run("W11c", "Logic wiring in the rear-right bay", "F2 (front terminal); K1 21; K1 A2", f"{_X1}: SW, N3, 0 V; and X1's three links",
         "ferrules; Wago levers", "1x0.34",
         ("RR-E1", "RR-F8", "RR-N3", "WAG-3", "WAG-2", "WAG-1"), _w11c, "logic",
@@ -1949,7 +1996,9 @@ RUNS: tuple[Run, ...] = (
         "ferrules; Micro-Fit 1x3 receptacle 43645-0300 (pin 3 empty)", "2x0.14",
         ("RR-F2", "RR-F1", "TB-RR-W2", "TB-RR-W5", "TB-RL-E5"), _w11f, "logic",
         "west along the floor saddles in front of the driver, up the bay's corner to the spoke-side wall, north, over the "
-        "spoke at y 140 to the bridge beside J17"),
+        "spoke at y 140 to the bridge beside J17. With the driver's signal block at the east end, formed off the bridge "
+        "in the bay's corner into the power block there, as the driver's 0 V is",
+        rows={"signal east": ("TB-RR-W2", "TB-RR-W5", "TB-RL-E5")}),
     Run("W11g", "Drive-side 5 V and encoder 12 V", "both DC-DC modules' output pins", "Edge J21.1 and .8; J25.1 and .3",
         "soldered under heat-shrink; crimped into the J21 and J25 housings", "4x0.14",
         ("CAR-1", "RL-N4", "RL-N3", "RL-N2", "RL-N1", "TB-RL-E6", "TB-RL-E5", "RL-E3", "TB-RL-E2"), _w11g, "logic",
@@ -1994,18 +2043,20 @@ KIND = {r.part: "dark" for r in RUNS}          # render material per part name, 
 
 
 @lru_cache(maxsize=None)
-def _route(L, rid: str, largest: bool, enc: Encoder) -> list[list[Section]]:
+def _route(L, rid: str, largest: bool, enc: Encoder, row: str) -> list[list[Section]]:
     r = RUN[rid]
     if r.wire == "encoder":
         return r.route(L, largest, enc)
-    return r.route(L, largest) if r.wire in DEVICE else r.route(L)
+    extra = {"row": row} if r.rows else {}
+    return r.route(L, largest, **extra) if r.wire in DEVICE else r.route(L, **extra)
 
 
-def chains(L, largest: bool = False, enc: Encoder = DRAWN) -> dict[str, list[list[Section]]]:
+def chains(L, largest: bool = False, enc: Encoder = DRAWN, row: str = DRAWN_ROW) -> dict[str, list[list[Section]]]:
     """Run ID -> its chains of sections for this layout; with `largest`, each device's own
-    cable at the largest any source ships; the cord from encoder `enc`. A run is laid once
-    for each size and encoder it depends on."""
-    return {r.id: _route(L, r.id, largest and r.wire in DEVICE, enc if r.wire == "encoder" else DRAWN) for r in RUNS}
+    cable at the largest any source ships; the cord from encoder `enc`; the runs to the driver
+    to its terminal row `row`. A run is laid once for each size, encoder and row it depends on."""
+    return {r.id: _route(L, r.id, largest and r.wire in DEVICE, enc if r.wire == "encoder" else DRAWN,
+                         row if r.rows else DRAWN_ROW) for r in RUNS}
 
 
 def length(L, rid: str) -> float:
@@ -2016,11 +2067,11 @@ def length(L, rid: str) -> float:
 JOINT = 0.2                   # a chain that ends this near another chain of its run parts from it, or joins it, there
 
 
-def _pieces(L, rid: str, enc: Encoder = DRAWN) -> list[float]:
+def _pieces(L, rid: str, enc: Encoder = DRAWN, row: str = DRAWN_ROW) -> list[float]:
     """The length of each separate piece of a run: the longest way through it from one of its
     ends to another. Cores that part from a run, or join it, are part of its piece: the whole
     piece is cut as long as its longest core and the others are trimmed."""
-    cs, joint = chains(L, enc=enc)[rid], joints(L, rid, enc)
+    cs, joint = chains(L, enc=enc, row=row)[rid], joints(L, rid, enc, row)
     total = [sum(s.length for s in c) for c in cs]
     marks = {i: {0.0, total[i]} for i in range(len(cs))}
     for (i, e), (j, at) in joint.items():
@@ -2060,9 +2111,11 @@ def _pieces(L, rid: str, enc: Encoder = DRAWN) -> list[float]:
 def cut_length(L, rid: str) -> int:
     """What to cut for the run: each of its pieces as long as its longest core, and its stowed
     slack, up to the next 10 mm. The encoder's cord is as long as the encoder that makes it
-    longest: whichever gland it has, at whichever clock."""
+    longest: whichever gland it has, at whichever clock; a run to the driver as long as the row
+    of its terminals that makes it longest."""
     encs = (DRAWN, *ENCODERS) if RUN[rid].wire == "encoder" else (DRAWN,)
-    return 10 * math.ceil((max(sum(_pieces(L, rid, e)) for e in encs) + RUN[rid].spare) / 10.0)
+    rows = ROWS if RUN[rid].rows else (DRAWN_ROW,)
+    return 10 * math.ceil((max(sum(_pieces(L, rid, e, w)) for e in encs for w in rows) + RUN[rid].spare) / 10.0)
 
 
 def wire_lengths(L) -> dict[str, float]:
@@ -2147,12 +2200,12 @@ class Held:
         return out
 
 
-def held(L, rid: str, enc: Encoder = DRAWN) -> list[Held]:
+def held(L, rid: str, enc: Encoder = DRAWN, row: str = DRAWN_ROW) -> list[Held]:
     """How each chain of run `rid` is supported, from the run's own ties and the channels, with
-    the cord from encoder `enc`."""
+    the cord from encoder `enc` and the driver's terminal row `row`."""
     st, boxes = stations(L, enc), list(channels(L).values())
     out = []
-    for chain in chains(L, enc=enc)[rid]:
+    for chain in chains(L, enc=enc, row=row)[rid]:
         pts, d_at = [], []
         for sec in chain:
             new = sec.points(1.0)
@@ -2162,7 +2215,7 @@ def held(L, rid: str, enc: Encoder = DRAWN) -> list[Held]:
         for p, q in zip(pts, pts[1:]):
             along.append(along[-1] + math.dist(p, q))
         ties = {}
-        for name in RUN[rid].ties:
+        for name in RUN[rid].tied(row):
             best = min(range(len(pts)), key=lambda i: math.dist(pts[i], st[name].hold(d_at[i])))
             if math.dist(pts[best], st[name].hold(d_at[best])) <= NEAR:
                 ties[name] = along[best]
@@ -2226,12 +2279,12 @@ def _point_at(chain: list[Section], along: float) -> Vec:
     return chain[-1].end
 
 
-def joints(L, rid: str, enc: Encoder = DRAWN) -> dict[tuple[int, int], tuple[int, float]]:
+def joints(L, rid: str, enc: Encoder = DRAWN, row: str = DRAWN_ROW) -> dict[tuple[int, int], tuple[int, float]]:
     """(chain, end: 0 start / 1 end) -> (the chain of the same run it lies on, mm along that
     chain), for every chain end of run `rid` that is not at a terminal: a core that parts
     from its run or joins it there."""
-    terminals = list(ends(L, enc).values())
-    cs = chains(L, enc=enc)[rid]
+    terminals = list(ends(L, enc, row).values())
+    cs = chains(L, enc=enc, row=row)[rid]
     out = {}
     for i, chain in enumerate(cs):
         for e, p in ((0, chain[0].start), (1, chain[-1].end)):
@@ -2244,12 +2297,12 @@ def joints(L, rid: str, enc: Encoder = DRAWN) -> dict[tuple[int, int], tuple[int
     return out
 
 
-def relief(L, rid: str, enc: Encoder = DRAWN) -> list[Relief]:
+def relief(L, rid: str, enc: Encoder = DRAWN, row: str = DRAWN_ROW) -> list[Relief]:
     """What relieves each end of run `rid` that is at a terminal: the nearest tie along its
     cable, on its own chain or, for a core that parts from the run, on the chain it parts
-    from; with the cord from encoder `enc`."""
-    st, en = stations(L, enc), ends(L, enc)
-    cs, hd, joint = chains(L, enc=enc)[rid], held(L, rid, enc), joints(L, rid, enc)
+    from; with the cord from encoder `enc` and the driver's terminal row `row`."""
+    st, en = stations(L, enc), ends(L, enc, row)
+    cs, hd, joint = chains(L, enc=enc, row=row)[rid], held(L, rid, enc, row), joints(L, rid, enc, row)
     out = []
     for i, chain in enumerate(cs):
         for e, p in ((0, chain[0].start), (1, chain[-1].end)):
@@ -2296,10 +2349,10 @@ class Crossing:
     depth: float
 
 
-def _samples(L, rid: str, largest: bool = False) -> list[tuple[int, float, Vec, Vec, float]]:
+def _samples(L, rid: str, largest: bool = False, row: str = DRAWN_ROW) -> list[tuple[int, float, Vec, Vec, float]]:
     """(chain, mm along it, a, b, diameter) for short straight pieces of every line of a run."""
     out = []
-    for i, chain in enumerate(chains(L, largest)[rid]):
+    for i, chain in enumerate(chains(L, largest, row=row)[rid]):
         at = 0.0
         for sec in chain:
             for segs, d in sec.lines():
@@ -2320,23 +2373,24 @@ def _seg_dist(p: Vec, a: Vec, b: Vec) -> float:
     return math.dist(p, _add(a, _mul(ab, t)))
 
 
-@lru_cache(maxsize=4)
-def crossings(L, largest: bool = False) -> tuple[Crossing, ...]:
+@lru_cache(maxsize=8)
+def crossings(L, largest: bool = False, row: str = DRAWN_ROW) -> tuple[Crossing, ...]:
     """Every place two runs pass through each other where they are not one bundle (with
-    `largest`, the devices' own cables at their largest). Two runs are one bundle from where
+    `largest`, the devices' own cables at their largest; the runs to the driver to its
+    terminal row `row`). Two runs are one bundle from where
     they come together to where they part, if on that stretch they pass a tie both are held
     at, or reach a terminal both end at (one housing, one terminal block); a core that parts
     from its run inside a bundle is still of the bundle until it is clear of it. Cores of one
     run are never tested against each other."""
     ids = [r.id for r in RUNS]
-    cs = chains(L, largest)
-    samples = {rid: _samples(L, rid, largest) for rid in ids}
+    cs = chains(L, largest, row=row)
+    samples = {rid: _samples(L, rid, largest, row) for rid in ids}
     grid: dict[tuple[int, int, int], list[tuple[str, Vec, Vec, float]]] = {}
     for rid in ids:
         for _, _, a, b, d in samples[rid]:
             m = _mul(_add(a, b), 0.5)
             grid.setdefault(tuple(int(math.floor(c / CELL)) for c in m), []).append((rid, a, b, d))
-    hold = {rid: held(L, rid) for rid in ids}
+    hold = {rid: held(L, rid, row=row) for rid in ids}
     tied_at = {rid: set().union(*(h.ties for h in hold[rid])) for rid in ids}
     tips = {rid: [p for chain in cs[rid] for p in (chain[0].start, chain[-1].end)] for rid in ids}
     groups: dict[tuple[str, int, str], list[list[tuple[float, float, Vec]]]] = {}
@@ -2424,7 +2478,8 @@ def rows(L) -> list[tuple[str, ...]]:
     out = []
     for r in RUNS:
         wire = STOCK[r.wire].text + (f"; shield: {r.shield}" if r.shield else "")
-        out.append((r.id, r.name, r.src, r.dst, r.connectors, wire, str(cut_length(L, r.id)), r.way, ", ".join(r.ties)))
+        at = "; ".join(f"{row}: " * bool(r.rows) + ", ".join(r.tied(row)) for row in (ROWS if r.rows else (DRAWN_ROW,)))
+        out.append((r.id, r.name, r.src, r.dst, r.connectors, wire, str(cut_length(L, r.id)), r.way, at))
     return out
 
 
@@ -2480,6 +2535,11 @@ def document(L) -> str:
         "the printed parts carry; their names are the part modules' (`harness_anchors()`). A length is the run's "
         "longest core from terminal to terminal, plus stowed slack, rounded up to 10 mm; a run of several pieces is "
         "their sum. Add what your terminations need.",
+        "",
+        "The TB6600 may come with its signal block (PUL, DIR, ENA) at either end of its terminal row; no drawing "
+        "gives the order. The rear-right tray carries saddles for both, and the five runs to the driver are laid "
+        f"both ways: read which end the block is at, and tie each run on its row's stations ({ROWS[0]}, as the "
+        f"model draws it, or {ROWS[1]}: the last column gives both). Their lengths are for the longer way.",
         "",
         table(L),
         "",

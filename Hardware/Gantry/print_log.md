@@ -7,8 +7,8 @@ Each line names the design state the file came from: if a part's design changes 
 
 | Date | Part | Qty | Source file | Design state | Status |
 |---|---|---|---|---|---|
-| 2026-11-20 | end_closure | 3 | print_now/end_closure.stl | round 7 tree (settled part) | printed (batch 1, done 2026-11-21) |
-| 2026-11-20 | end_closure_front | 1 | print_now/end_closure_front.stl | round 7 tree (settled part) | printed (batch 1, done 2026-11-21) |
+| 2026-11-20 | end_closure | 3 | print_now/end_closure.stl | round 7 tree; file refreshed 2026-11-30 (pegs 5.8 for an 80/20 LITE, either copy is fine) | printed (batch 1, done 2026-11-21) |
+| 2026-11-20 | end_closure_front | 1 | print_now/end_closure_front.stl | round 7 tree; file refreshed 2026-11-30 (pegs 5.8 for an 80/20 LITE, either copy is fine) | printed (batch 1, done 2026-11-21) |
 | 2026-11-20 | rail_jig | 1 | print_now/rail_jig.stl | round 7 tree (settled part) | printed (batch 1, done 2026-11-21) |
 | 2026-11-20 | align_gauge | 1 | print_now/align_gauge.stl | round 7 tree (settled part) | printed (batch 1, done 2026-11-21) |
 | 2026-11-20 | foot | 4 | print_now/foot.stl | round 7 tree (settled part) | printed (batch 1, done 2026-11-21) |
@@ -19,20 +19,20 @@ Each line names the design state the file came from: if a part's design changes 
 | 2026-11-21 | belt_clamp | 1 | print_batch_2/belt_clamp.stl | round 8 tree (carriage final) | printed (batch 2) |
 | 2026-11-21 | endstop_soft_lo | 1 | print_batch_3/endstop_soft_lo.stl | round 8 tree (endstops final) | printed (batch 3) |
 | 2026-11-21 | endstop_esd_lo | 1 | print_batch_3/endstop_esd_lo.stl | round 8 tree (endstops final) | printed (batch 3) |
-| 2026-11-21 | navkey_mask | 1 | print_batch_3/navkey_mask.stl | round 8 tree (front console final) | printed (batch 3) |
-| 2026-11-25 | ds2_carrier | 1 | print_batch_4/ds2_carrier.stl | round 10b tree; file refreshed 2026-11-27 (ramps 45.7° → 45°, either copy is fine) | printing (batch 4, started 2026-11-29) |
-| 2026-11-25 | wago_holder | 1 | print_batch_4/wago_holder.stl | round 10b tree (passes print + access checks) | printing (batch 4, started 2026-11-29) |
-| 2026-11-25 | motor_lead_arm | 1 | print_batch_4/motor_lead_arm.stl | round 10b tree (passes print + access checks) | printing (batch 4, started 2026-11-29) |
-| 2026-11-25 | lead_clamp | 1 | print_batch_4/lead_clamp.stl | round 10b tree (passes print + access checks) | printing (batch 4, started 2026-11-29) |
-| 2026-11-25 | lead_grommet | 1 | print_batch_4/lead_grommet.stl | round 10b tree (passes print + access checks) | printing (batch 4, started 2026-11-29) |
-| 2026-11-26 | lid_rl | 1 | print_batch_5/lid_rl.stl | round 10c tree; file refreshed 2026-11-29 (nut keeper ridges, either copy is fine) | released (batch 5) |
-| 2026-11-26 | motor_bracket | 1 | print_batch_5/motor_bracket.stl | round 10c tree (whole suite 0 failed) | released (batch 5) |
-| 2026-11-26 | motor_plate | 1 | print_batch_5/motor_plate.stl | round 10c tree (whole suite 0 failed) | released (batch 5) |
-| 2026-11-26 | cell_plate | 1 | print_batch_5/cell_plate.stl | round 10c tree; file refreshed 2026-11-27 (thin neck removed, either copy is fine) | released (batch 5) |
-| 2026-11-26 | endstop_esd_hi | 1 | print_batch_5/endstop_esd_hi.stl | round 10c tree (whole suite 0 failed) | released (batch 5) |
-| 2026-11-26 | jack_block | 1 | print_batch_5/jack_block.stl | round 10c tree (whole suite 0 failed) | released (batch 5) |
-| 2026-11-26 | foot_hood | 1 | print_batch_5/foot_hood.stl | round 10c tree (whole suite 0 failed) | released (batch 5) |
-| 2026-11-26 | drip_tray | 1 (light grey) | print_batch_5/drip_tray.stl | round 10c tree (whole suite 0 failed) | released (batch 5) |
+| 2026-11-21 | navkey_mask | 1 | print_batch_3/navkey_mask.stl | round 8 tree (front console final); no longer used: the NavKey is gone from the machine, so this print is spare | printed (batch 3) |
+| 2026-11-25 | ds2_carrier | 1 | print_batch_4/ds2_carrier.stl | round 10b tree; file refreshed 2026-11-27 (ramps 45.7° → 45°, either copy is fine) | printed (batch 4, done 2026-11-29) |
+| 2026-11-25 | wago_holder | 1 | print_batch_4/wago_holder.stl | round 10b tree (passes print + access checks) | printed (batch 4, done 2026-11-29) |
+| 2026-11-25 | motor_lead_arm | 1 | print_batch_4/motor_lead_arm.stl | round 10b tree (passes print + access checks) | printed (batch 4, done 2026-11-29) |
+| 2026-11-25 | lead_clamp | 1 | print_batch_4/lead_clamp.stl | round 10b tree (passes print + access checks) | printed (batch 4, done 2026-11-29) |
+| 2026-11-25 | lead_grommet | 1 | print_batch_4/lead_grommet.stl | round 10b tree (passes print + access checks) | printed (batch 4, done 2026-11-29) |
+| 2026-11-26 | lid_rl | 1 | print_batch_5/lid_rl.stl | round 10c tree; file refreshed 2026-11-29 (nut keeper ridges, either copy is fine) | printing (batch 5, started 2026-11-29) |
+| 2026-11-26 | motor_bracket | 1 | print_batch_5/motor_bracket.stl | round 10c tree (whole suite 0 failed) | printing (batch 5, started 2026-11-29) |
+| 2026-11-26 | motor_plate | 1 | print_batch_5/motor_plate.stl | round 10c tree (whole suite 0 failed) | printing (batch 5, started 2026-11-29) |
+| 2026-11-26 | cell_plate | 1 | print_batch_5/cell_plate.stl | round 10c tree; file refreshed 2026-11-27 (thin neck removed, either copy is fine) | printing (batch 5, started 2026-11-29) |
+| 2026-11-26 | endstop_esd_hi | 1 | print_batch_5/endstop_esd_hi.stl | round 10c tree (whole suite 0 failed) | printing (batch 5, started 2026-11-29) |
+| 2026-11-26 | jack_block | 1 | print_batch_5/jack_block.stl | round 10c tree (whole suite 0 failed) | printing (batch 5, started 2026-11-29) |
+| 2026-11-26 | foot_hood | 1 | print_batch_5/foot_hood.stl | round 10c tree (whole suite 0 failed) | printing (batch 5, started 2026-11-29) |
+| 2026-11-26 | drip_tray | 1 (light grey) | print_batch_5/drip_tray.stl | round 10c tree (whole suite 0 failed) | printing (batch 5, started 2026-11-29) |
 | 2026-11-27 | endstop_soft_lo | 1 | print_batch_6/endstop_soft_lo.stl | round 10d tree (whole suite 0 failed) — REPRINT, replaces the batch 3 copy | released (batch 6) |
 | 2026-11-27 | endstop_soft_hi | 1 | print_batch_6/endstop_soft_hi.stl | round 10d tree (whole suite 0 failed) | released (batch 6) |
 | 2026-11-27 | top_plate_nx | 1 | print_batch_6/top_plate_nx.stl | round 10d tree (whole suite 0 failed) | released (batch 6) |
@@ -47,9 +47,14 @@ Each line names the design state the file came from: if a part's design changes 
 | 2026-11-29 | encoder_plate | 1 | print_batch_8/encoder_plate.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
 | 2026-11-29 | encoder_ring | 1 | print_batch_8/encoder_ring.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
 | 2026-11-29 | tray_fl | 1 | print_batch_8/tray_fl.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
-| 2026-11-29 | tray_rl | 1 | print_batch_8/tray_rl.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
+| 2026-11-29 | tray_rl | 1 | print_batch_8/tray_rl.stl | round 11 tree; file refreshed 2026-11-30 (square window corners, either copy is fine) | released (batch 8) |
 | 2026-11-29 | lid_fl | 1 | print_batch_8/lid_fl.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
 | 2026-11-29 | usb_block | 1 | print_batch_8/usb_block.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
+| 2026-11-30 | tray_fr | 1 | print_batch_9/tray_fr.stl | round 12 tree (whole suite 1116 passed, 0 failed) | released (batch 9) |
+| 2026-11-30 | lid_fr | 1 | print_batch_9/lid_fr.stl | round 12 tree (whole suite 1116 passed, 0 failed) | released (batch 9) |
+| 2026-11-30 | tray_rr | 1 | print_batch_9/tray_rr.stl | round 12 tree (whole suite 1116 passed, 0 failed) | released (batch 9) |
+| 2026-11-30 | lid_rr | 1 | print_batch_9/lid_rr.stl | round 12 tree (whole suite 1116 passed, 0 failed) | released (batch 9) |
+| 2026-11-30 | usb_plate | 1 | print_batch_9/usb_plate.stl | round 12 tree (whole suite 1116 passed, 0 failed) | released (batch 9) |
 
 Not yet printed: everything else (see README, "Print list").
 
@@ -69,5 +74,8 @@ A printed or released part whose design has changed since its file was made. "Us
 | cell_plate | The gate through the +X wall: its top rises from the bay's ceiling to full height at the base's face, instead of standing at full height all the way in (+12.9 mm3 inside the gate; no outside face moved). It leaves a whole wall between the gate and the lead clamp's nut trap, where the released file has a 0.5 x 0.2 mm neck over two layers | usable as it is | None. If the neck beside the nut trap prints as a hair, pick it out |
 | ds2_carrier | The two board-boss ramps lean 45.0° from vertical instead of 45.7°: each foot is 0.1 mm further forward (+3.9 mm3 in all). The bosses' tops and holes did not move | usable as it is | None |
 | lid_rl | Two keeper ridges, 0.8 wide and 0.2 high, at the mouth of each nut pocket, one on each upright flat (+1.05 mm3 in all): the screw draws the nut past them and they keep it in when the screw is out. Nothing else moved | usable as it is | None. If a nut is loose in its pocket, a drop of glue |
+| tray_rl | The two cable windows in the rear wall (CTRL 15 x 9, PROG 11.6 x 9.2) have square corners in place of 1 mm rounds, which leaned past 45 degrees under each window's bridged top (-5.2 mm3; nothing added, nothing else moved) | usable as it is | None |
+| end_closure (3), end_closure_front | Each peg 5.8 mm square instead of 5.9: its two inward faces stand 0.1 further from the profile's corner, so it clears the corner chambers of an 80/20 40-4040-LITE (1.5 wall, 6.2 chamber). The crush ribs stay on the outward faces, centred on the narrower face (-37.0 mm3, +0.4 mm3 where a rib moved 0.05 along its face) | usable as it is on the measured extrusion | On an 80/20 LITE, if a closure will not go on, file 0.1 mm off each peg's two inward faces |
+| navkey_mask | The NavKey is gone from the machine: the part is no longer used | spare | None |
 
-Unchanged since they were printed or released: end_closure, end_closure_front, rail_jig, align_gauge, foot, navkey_mask, wago_holder, motor_lead_arm, lead_clamp, lead_grommet, motor_bracket, motor_plate, endstop_esd_hi, jack_block, foot_hood, drip_tray, endstop_soft_hi, top_plate_nx, rl_carrier, and batch 6's endstop_soft_lo.
+Unchanged since they were printed or released: rail_jig, align_gauge, foot, wago_holder, motor_lead_arm, lead_clamp, lead_grommet, motor_bracket, motor_plate, endstop_esd_hi, jack_block, foot_hood, drip_tray, endstop_soft_hi, top_plate_nx, rl_carrier, batch 6's endstop_soft_lo, batch 7's upper_grip, belt_clamp and grip_knob, and batch 8's head_cap, cable_cover, idler_bracket, idler_guard, encoder_plate, encoder_ring, tray_fl, lid_fl and usb_block.
