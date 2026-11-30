@@ -52,7 +52,10 @@ look identical.
 
 ## Disconnecting and reconnecting
 
-- **Disconnect** closes the port. The machine is not affected.
+- **Disconnect** closes the port. The machine is not affected: a test keeps
+  running from its SD card. During a test, **Disconnect** asks first, since
+  **STOP** is not available again until you reconnect; after reconnecting the
+  app follows the run again.
 - If the link drops (cable pulled, machine power-cycled), the screen shows
   **Connection to the device was lost** with a **Reconnect** button, which
   retries the same port and baud rate. The app also reconnects by itself when

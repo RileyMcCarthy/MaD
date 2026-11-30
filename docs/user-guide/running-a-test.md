@@ -84,8 +84,9 @@ a program upload and a new sample profile, so the running test keeps its own
 program, its own sample limits and its own recording.
 
 !!! warning "Losing the UI doesn't stop the test"
-    The test keeps running even if you close the tab or unplug USB — the app just
-    reconnects to keep monitoring. If you reload or reopen the app while the
+    The test keeps running even if you close the tab, unplug USB or press
+    **Disconnect** (which asks first during a test) — the app just reconnects
+    to keep monitoring. If you reload or reopen the app while the
     machine is still running the test, it follows the newest run still marked
     *running* again and records how it ends. A run still marked *running* when
     the app reconnects to an idle machine is marked **completed**, so its data
