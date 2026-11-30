@@ -24,8 +24,8 @@ on:
         default: p2-eval
         type: string
       scenarios:
-        description: Scenario ids, comma-separated; empty runs the whole suite (hours)
-        required: false
+        description: Scenario ids, comma-separated, or all for the whole suite (hours)
+        required: true
         default: HIL-PREFLIGHT,HIL-STOP-2
         type: string
       firmware:
@@ -81,7 +81,11 @@ jobs:
         working-directory: Software/Control
         env:
           SCENARIOS: ${{ inputs.scenarios }}
+        # A dispatch replaces an empty input with its default, so the whole
+        # suite is asked for by name. bench.sh runs every scenario when
+        # SCENARIOS is unset.
         run: |
+          if [ "$SCENARIOS" = all ]; then unset SCENARIOS; fi
           args=(--out "$RUNNER_TEMP/hil")
           if [ -n "${FW_IMAGE:-}" ]; then args+=(--image "$FW_IMAGE" --name "$FW_NAME"); fi
           e2e/hil/bench.sh "${args[@]}"
