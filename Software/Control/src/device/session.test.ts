@@ -71,6 +71,10 @@ vi.mock('comlink', () => ({
     manualMove: async () => (remote.sent.push('jog'), ACCEPTED),
     openLoopMove: async () => (remote.sent.push('open-loop-move'), ACCEPTED),
     homeAxis: async () => (remote.sent.push('home'), ACCEPTED),
+    writeSampleProfile: async () => (remote.sent.push('sample-profile'), ACCEPTED),
+    zeroForce: async () => void remote.sent.push('zero-force'),
+    zeroLength: async () => void remote.sent.push('zero-length'),
+    downloadTestFile: async () => (remote.sent.push('download'), { success: true, csv: '' }),
     runTest: async (p: { gcodeId: string; testDataId: string }) =>
       remote.runTest
         ? remote.runTest()
@@ -272,6 +276,32 @@ describe('DeviceClient motion block', () => {
       expect(await client.setMotionEnabled(false)).toEqual({ outcome: 'accepted' });
       expect(await client.emergencyStop()).toEqual({ outcome: 'accepted' });
       expect(remote.sent).toEqual(['motion-enable:false', 'estop']);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'session.firmware-block-refuses-profile-zero-download',
+      covers: 'src/device/session.ts#DeviceClient.setMotionBlock',
+      given: 'the connected firmware not shown to speak the app\'s protocol',
+      expect: {
+        'profile-refused': 'writing a sample profile is refused with the block\'s reason, without reaching the machine',
+        'zero-withheld': 'zeroing the force and the length reaches nothing',
+        'download-refused': 'downloading a recording fails with the block\'s reason, without reaching the machine',
+      },
+      why: {
+        'download-refused': 'a recording is decoded in the app\'s sample layout, which other firmware may not share',
+      },
+    },
+    async () => {
+      remote.sent.length = 0;
+      const client = new DeviceClient({ workerFactory: () => new FakeWorker() as unknown as Worker });
+      client.setMotionBlock('firmware too old');
+      expect(await client.writeSampleProfile({} as never)).toEqual({ outcome: 'withheld', why: 'firmware too old' });
+      await client.zeroForce();
+      await client.zeroLength();
+      expect(await client.downloadTestFile('000001')).toEqual({ success: false, error: 'firmware too old' });
+      expect(remote.sent).toEqual([]);
     },
   );
 

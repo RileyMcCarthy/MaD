@@ -334,6 +334,8 @@ export class DeviceClient {
   }
 
   writeSampleProfile(profile: SampleProfile): Promise<CommandResult> {
+    const refused = this.refuseMotion('write-sample-profile');
+    if (refused) return Promise.resolve(refused);
     return this.call<CommandResult>((r) => r.writeSampleProfile(profile));
   }
 
@@ -347,10 +349,12 @@ export class DeviceClient {
   }
 
   /**
-   * Refuse every command that can move the gantry, with `reason` as the
-   * explanation, until cleared with null. Set while the connected firmware
-   * speaks another protocol than this app: no motion command's encoding can
-   * be trusted then. Disabling motion and STOP always go through.
+   * Refuse every command whose meaning rests on the firmware speaking this
+   * app's protocol, with `reason` as the explanation, until cleared with null:
+   * those that move the gantry, the sample profile, zeroing and downloading a
+   * recording. Set while the connected firmware has not shown it speaks this
+   * app's protocol: none of their encodings can be trusted then. Disabling
+   * motion and STOP always go through.
    */
   setMotionBlock(reason: string | null): void {
     if (reason !== this.motionBlock) {
@@ -365,8 +369,8 @@ export class DeviceClient {
   }
 
   /**
-   * The command withheld, and logged, when motion commands must be refused;
-   * null when they may be sent.
+   * The command withheld, and logged, while the firmware is not vouched for
+   * (see setMotionBlock); null when it may be sent.
    */
   private refuseMotion(command: string): CommandResult | null {
     if (this.motionBlock === null) return null;
@@ -404,11 +408,15 @@ export class DeviceClient {
     return this.call<CommandResult>((r) => r.homeAxis());
   }
 
+  /** Zero the force reading; withheld (and logged) while the firmware is not vouched for. */
   zeroForce(): Promise<void> {
+    if (this.refuseMotion('zero-force')) return Promise.resolve();
     return this.call((r) => r.zeroForce());
   }
 
+  /** Zero the sample length; withheld (and logged) while the firmware is not vouched for. */
   zeroLength(): Promise<void> {
+    if (this.refuseMotion('zero-length')) return Promise.resolve();
     return this.call((r) => r.zeroLength());
   }
 
@@ -438,6 +446,9 @@ export class DeviceClient {
     testName: string,
     onProgress?: (p: FileDownloadProgress) => void,
   ): Promise<DownloadResult> {
+    // Recorded samples are decoded in this app's layout, which firmware on
+    // another protocol may not share.
+    if (this.refuseMotion('download')) return Promise.resolve({ success: false, error: this.motionBlock! });
     return this.call((r) => r.downloadTestFile(testName, onProgress ? Comlink.proxy(onProgress) : undefined));
   }
 }

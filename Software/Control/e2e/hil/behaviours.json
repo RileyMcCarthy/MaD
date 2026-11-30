@@ -548,7 +548,7 @@
   "title": "Clearing a stall takes one Disable; re-enabling holds still and a jog away moves",
   "priority": "P0",
   "kind": "edge",
-  "expected": "Enable is NACKed while the stall is latched. One press of 'Clear stall (disable motion)' gives 'Fault: NONE' and 'Motion: disabled'. 'Enable motion' then holds still, with no new stall for 5 s. A 2 mm jog away moves 2 mm, within the deadband plus 1 count.",
+  "expected": "Enable is NACKed while the stall is latched. One press of 'Clear stall (disable motion)' gives 'Fault: NONE' and 'Motion: disabled'. 'Enable motion' then holds still, with no new stall for 5 s. A 2 mm jog away moves its target by exactly 2 mm and lands within the In-Position Window plus 1 count of that target (the encoder's own displacement may differ from 2 mm by where the carriage rested inside the window before the jog).",
   "how": "Continue from HIL-FAULT-09: press clear and assert the badges. Enable, watch for 5 s, then jog away and measure.",
   "scenario": "NEW:HIL-GAPS-MOTION",
   "source": "Firmware/MaDCore/src/APP/app_control.c:112-123,171-180,357-368; Firmware/MaDCore/src/DEV/dev_servo.c:574-582",
@@ -559,7 +559,9 @@
    "extra_check": "Latch the stall with the profile left at 6400/mm, using a brake or an ENA relay. Call page.evaluate(async () => (await import('/src/store/useStore.ts')).useStore.getState().setMotionEnabled(true)). Assert that __madLog shows the enable write NACKed and that the badge stays 'Fault: SERVO_STALL'. Release the brake. Press 'Clear stall (disable motion)' exactly once, and assert that 'Fault: NONE' and 'Motion: disabled' are both shown within DEVICE_WAIT_MS with no second press. Press 'Enable motion'. Poll __madLive.latest() for 5 s: no 'Fault: SERVO_STALL', and |\u0394position| <= 8 counts. Fill Jog 2 and press '\u2212 Jog down', then call settleMotion. Assert |\u0394(__madLive machinePosition) - 2 mm| <= 9/enc mm (the 8-count deadband plus 1 count).",
    "needs": "A shaft brake or a relay on ENA, or a person holding the shaft. The stall must be made and cleared without a reboot, so the 2 mm jog runs on the real 6400/mm scale."
   },
-  "existing": "SERVO-stall"
+  "existing": "SERVO-stall",
+  "old_expected": "Enable is NACKed while the stall is latched. One press of 'Clear stall (disable motion)' gives 'Fault: NONE' and 'Motion: disabled'. 'Enable motion' then holds still, with no new stall for 5 s. A 2 mm jog away moves 2 mm, within the deadband plus 1 count.",
+  "changed_why": "Owner decision 2026-11-29 (fix/hil-app-decisions): The jog is relative to the held target and the servo settles to within the In-Position Window of it, so measuring encoder displacement counted the resting offset before the jog as well as the landing error."
  },
  {
   "id": "HIL-FAULT-11",
@@ -1128,15 +1130,15 @@
   "title": "Run test fails closed on incompatible firmware, including the sample profile",
   "priority": "P0",
   "kind": "edge",
-  "expected": "With too-old or silent firmware a test cannot start: where no sample decodes (v0.14 silent on the control port, v0.15's 19-byte Sample) Run test stays disabled with 'Waiting for the machine position, which gives the gauge length.'; where Run can be pressed the runner shows 'Test failed: <compat reason>' and the History row is 'error'. Nothing moves, and __madLog shows neither WRITE_SAMPLE_PROFILE nor TEST_RUN. Code risk: writeSampleProfile is not guarded by motionBlockReason and is sent before runTest is refused.",
+  "expected": "With too-old or silent firmware a test cannot start: where no sample decodes (v0.14 silent on the control port, v0.15's 19-byte Sample) Run test stays disabled with 'Waiting for the machine position, which gives the gauge length.'; where Run can be pressed it is refused before anything is sent: the runner shows the banner's reason (e.g. the unanswered sentence) and a warning toast carries the same sentence, no run record is created, and __madLog shows neither WRITE_SAMPLE_PROFILE nor TEST_RUN (nor the program).",
   "how": "With v0.14 flashed, press run-test and inspect __madLog.",
   "scenario": "NEW:HIL-FLASH",
   "source": "Software/Control/src/device/session.ts:314-316,386-395; Software/Control/src/ui/components/startTestOnDevice.ts:44-56",
   "hw_needs": [
    "firmware-v0.14 image"
   ],
-  "old_expected": "With too-old firmware the runner shows 'Test failed: <compat reason>' and the History row is 'error'. Nothing moves, and __madLog shows neither WRITE_SAMPLE_PROFILE nor TEST_RUN. Code risk: writeSampleProfile is not guarded by motionBlockReason and is sent before runTest is refused.",
-  "changed_why": "Retest triage (hil/retest @ ea30b1863): the firmware check tries READ_FIRMWARE_VERSION and READ_DEVICE_INFO 4 times each at ~2 s (firmwareCheck.ts), so 'unanswered' comes ~16-18 s after Connect, not ~8 s; and Run waits for a live sample (owner decision, TestRunner.tsx WAITING_FOR_POSITION), so on firmware whose samples do not decode Run test stays disabled and cannot be pressed."
+  "old_expected": "With too-old or silent firmware a test cannot start: where no sample decodes (v0.14 silent on the control port, v0.15's 19-byte Sample) Run test stays disabled with 'Waiting for the machine position, which gives the gauge length.'; where Run can be pressed the runner shows 'Test failed: <compat reason>' and the History row is 'error'. Nothing moves, and __madLog shows neither WRITE_SAMPLE_PROFILE nor TEST_RUN. Code risk: writeSampleProfile is not guarded by motionBlockReason and is sent before runTest is refused.",
+  "changed_why": "Owner decision 2026-11-29 (fix/hil-app-decisions): DQ-6: the firmware-compat block covers the sample-profile write and the test start, refused like jog and Enable."
  },
  {
   "id": "HIL-CFG-01",
@@ -1516,7 +1518,7 @@
   "title": "Bench update loop: v0.14 refused, Install recommended, reconnect ok, jog",
   "priority": "P1",
   "kind": "nominal",
-  "expected": "Bench update loop from v0.14, flashed over the programming port. Connected on the control port, v0.14 never answers, so wait for data-kind='unanswered' (about 16-18 s: 4 firmware-version and 4 device_info tries). Enable is then refused with the unanswered sentence ('\u2026did not say which protocol it speaks\u2026') as a toast, not 'too old'. 'Update firmware' leads to #/firmware. There the Programming port reads 'MaD Control is connected through a port that has not shown itself to be the control port, so it may be the programming port: disconnect on the Connect page, then flash it.' (the held port has reported no protocol). After Disconnect on the Connect page it resolves to the PLX adapter ('USB 0403:6015'), and 'Install recommended firmware (<bench version>)' leads. The harness must serve the manifest entry (assetName MaD-Firmware-<v>.bin, protocolVersion 5), because no published release speaks protocol 5. The flash ends with 'Sent \u2026 bytes to the board's flash loader. Connect on the Connect page to check which firmware the board now runs.' Connect then opens the control port, never J1, showing '5 \u00b7 this app speaks 5' with the banner gone. Enable works, and a 0.5 mm jog at 1 mm/s lands within 0.1 mm. A flash made while disconnected leaves the app disconnected. HIL-FW-15(b) covers what the page offers when the session holds J1.",
+  "expected": "Bench update loop from v0.14, flashed over the programming port. Connected on the control port, v0.14 never answers, so wait for data-kind='unanswered' (about 16-18 s: 4 firmware-version and 4 device_info tries). Enable is then refused with the unanswered sentence ('\u2026did not say which protocol it speaks\u2026') as a toast, not 'too old'. 'Update firmware' leads to #/firmware. There the Programming port reads 'MaD Control is connected through a port that has not shown itself to be the control port, so it may be the programming port: disconnect on the Connect page, then flash it.' (the held port has reported no protocol, so nothing is flashed through the session: HIL-FW-15). After Disconnect on the Connect page the page may ask which port is J1 (neither port has shown itself to be the control port); the operator picks it and the target resolves to the PLX adapter ('USB 0403:6015'), and 'Install recommended firmware (<bench version>)' is offered (not leading: with no session there is no verdict). The harness must serve the manifest entry (assetName MaD-Firmware-<v>.bin, protocolVersion 5), because no published release speaks protocol 5. The flash ends with 'Sent \u2026 bytes to the board's flash loader. Connect on the Connect page to check which firmware the board now runs.' Connect then opens the control port, never J1, showing '5 \u00b7 this app speaks 5' with the banner gone. Enable works, and a 0.5 mm jog at 1 mm/s lands within 0.1 mm. A flash made while disconnected leaves the app disconnected.",
   "how": "Fold hw-compat.mjs into run-all: serve manifest.json plus the image from public/firmware/ with MAD_FIRMWARE_RELEASE=off, then remove them. Restore the bench image at the end.",
   "scenario": "NEW:HIL-FLASH",
   "source": "Software/Control/e2e/hw-compat.mjs:41-118; Software/Control/src/ui/screens/Firmware.tsx:319-330; Software/Control/src/firmware/release.ts:377-396",
@@ -1524,8 +1526,8 @@
    "firmware-v0.14 image",
    "manifest served by the dev server"
   ],
-  "old_expected": "Bench update loop from v0.14, flashed over the programming port. Connected on the control port, v0.14 never answers, so wait for data-kind='unanswered' (about 8 s). Enable is then refused with the unanswered sentence ('\u2026did not say which protocol it speaks\u2026') as a toast, not 'too old'. 'Update firmware' leads to #/firmware. There the Programming port resolves to the PLX adapter ('USB 0403:6015', the only non-held port), and 'Install recommended firmware (<bench version>)' leads. The harness must serve the manifest entry (assetName MaD-Firmware-<v>.bin, protocolVersion 5), because no published release speaks protocol 5. The flash ends with 'Wrote \u2026 bytes to flash. The board now runs firmware <bench version>.' The held session reconnects by itself on the control port, never J1, showing '5 \u00b7 this app speaks 5' with the banner gone. Enable works, and a 0.5 mm jog at 1 mm/s lands within 0.1 mm. A flash made while disconnected leaves the app disconnected. HIL-FW-15(b) covers what the page offers when the session holds J1.",
-  "changed_why": "Retest triage (hil/retest @ ea30b1863): the firmware check tries READ_FIRMWARE_VERSION and READ_DEVICE_INFO 4 times each at ~2 s (firmwareCheck.ts), so 'unanswered' comes ~16-18 s after Connect, not ~8 s; and Run waits for a live sample (owner decision, TestRunner.tsx WAITING_FOR_POSITION), so on firmware whose samples do not decode Run test stays disabled and cannot be pressed."
+  "old_expected": "Bench update loop from v0.14, flashed over the programming port. Connected on the control port, v0.14 never answers, so wait for data-kind='unanswered' (about 16-18 s: 4 firmware-version and 4 device_info tries). Enable is then refused with the unanswered sentence ('\u2026did not say which protocol it speaks\u2026') as a toast, not 'too old'. 'Update firmware' leads to #/firmware. There the Programming port reads 'MaD Control is connected through a port that has not shown itself to be the control port, so it may be the programming port: disconnect on the Connect page, then flash it.' (the held port has reported no protocol). After Disconnect on the Connect page it resolves to the PLX adapter ('USB 0403:6015'), and 'Install recommended firmware (<bench version>)' leads. The harness must serve the manifest entry (assetName MaD-Firmware-<v>.bin, protocolVersion 5), because no published release speaks protocol 5. The flash ends with 'Sent \u2026 bytes to the board's flash loader. Connect on the Connect page to check which firmware the board now runs.' Connect then opens the control port, never J1, showing '5 \u00b7 this app speaks 5' with the banner gone. Enable works, and a 0.5 mm jog at 1 mm/s lands within 0.1 mm. A flash made while disconnected leaves the app disconnected. HIL-FW-15(b) covers what the page offers when the session holds J1.",
+  "changed_why": "Owner decision 2026-11-29 (fix/hil-app-decisions): HIL-FW-15 (decided earlier): a port that never answered may be J1, so the session is disconnected before flashing; the scenario follows that."
  },
  {
   "id": "HIL-COMPAT-10",
@@ -1533,13 +1535,15 @@
   "title": "Zero force and Zero length are refused on incompatible firmware",
   "priority": "P1",
   "kind": "edge",
-  "expected": "While compat blocks, the zero buttons are refused like other commands. Code predicts FAIL: zeroForce and zeroLength skip refusedForFirmware, so WRITE_GAUGE_LENGTH and WRITE_GAUGE_FORCE are sent to firmware whose command ids may differ.",
+  "expected": "While compat blocks, Zero force and Zero length are refused like jog and Enable: each press shows one warning with the banner's reason and sends nothing (no WRITE_GAUGE_FORCE / WRITE_GAUGE_LENGTH on the wire).",
   "how": "With v0.14 connected, press 'Zero length' and check __madLog for tx WRITE_GAUGE_LENGTH.",
   "scenario": "NEW:HIL-FLASH",
   "source": "Software/Control/src/store/useStore.ts:726-733; Software/Control/src/device/session.ts:378-384",
   "hw_needs": [
    "older firmware image"
-  ]
+  ],
+  "old_expected": "While compat blocks, the zero buttons are refused like other commands. Code predicts FAIL: zeroForce and zeroLength skip refusedForFirmware, so WRITE_GAUGE_LENGTH and WRITE_GAUGE_FORCE are sent to firmware whose command ids may differ.",
+  "changed_why": "Owner decision 2026-11-29 (fix/hil-app-decisions): DQ-6: zeroing is in the firmware-compat block."
  },
  {
   "id": "HIL-CFG-04",
@@ -1991,19 +1995,19 @@
  {
   "id": "HIL-TEST-07",
   "area": "test-run",
-  "title": "An aborted test is not recorded as a clean completion",
+  "title": "How a run ended is kept apart from whether its data is downloaded",
   "priority": "P1",
   "kind": "edge",
-  "expected": "The History badge and the export's '# Status:' line should tell a run ended by STOP, a sample limit, a waveform refusal or Disable apart from one that completed normally. Code predicts FAIL in more cases than before: the store marks 'completed' on any running-to-idle edge, and also for an accepted run never seen running after 3 s (a refused waveform or a failed program open), on every page.",
-  "how": "CRITIC CORRECTION (verify against the source): The export's '# Status:' line can never tell an abort from a completion. Export CSV is offered only on 'downloaded' rows (Runs.tsx:161-165), and Download overwrites the status to 'downloaded' (Runs.tsx:52), so every export says '# Status: downloaded' (exportCsv.ts:12). || ORIGINAL: After the abort scenarios, read the row badge and the exported CSV header.",
+  "expected": "The History badge tells a STOPped run ('error', with the machine's reason) from one that completed ('completed'). Downloading keeps that status and adds a 'downloaded' badge beside it; each export's '# Status:' line is the run's ending and a '# Downloaded: <ISO time>' line follows it.",
+  "how": "After the abort scenarios run a normal test, download both runs, read both rows' badges and both exports' header lines.",
   "scenario": "NEW:HIL-TEST-ABORT",
   "source": "Software/Control/src/ui/components/TestRunner.tsx:83-94; Software/Control/src/ui/components/markRunCompleted.ts:19-22",
   "hw_needs": [
    "SD card"
   ],
   "critic": "The export's '# Status:' line can never tell an abort from a completion. Export CSV is offered only on 'downloaded' rows (Runs.tsx:161-165), and Download overwrites the status to 'downloaded' (Runs.tsx:52), so every export says '# Status: downloaded' (exportCsv.ts:12).",
-  "old_expected": "The History badge and the export's '# Status:' line tell a run ended by STOP, a sample limit, a waveform refusal or Disable apart from one that completed normally. Code predicts FAIL: any testRunning true\u2192false edge calls markRunCompleted with 'completed'.",
-  "changed_why": "inv344 (#344): runTracking.ts:46-51; useStore.ts:357-362."
+  "old_expected": "The History badge and the export's '# Status:' line should tell a run ended by STOP, a sample limit, a waveform refusal or Disable apart from one that completed normally. Code predicts FAIL in more cases than before: the store marks 'completed' on any running-to-idle edge, and also for an accepted run never seen running after 3 s (a refused waveform or a failed program open), on every page.",
+  "changed_why": "Owner decision 2026-11-29 (fix/hil-app-decisions): DQ-13: a run record keeps its ending separately from its download state."
  },
  {
   "id": "HIL-TEST-08",
@@ -2952,7 +2956,7 @@
   "title": "Compat banner buttons and the update loop",
   "priority": "P2",
   "kind": "nominal",
-  "expected": "update-firmware goes to #/firmware and is hidden there. On firmware a protocol ahead, the banner offers install-app-firmware ('Install firmware for this app', which goes to #/firmware and is hidden there). It leads when no release speaks the firmware's protocol, which is always the case on the dev server. A hosted release offers 'Open MaD Control X.Y.Z' (open-app-release, leading) when its versions.json lists a release with that protocolVersion, or 'Open the latest MaD Control' (open-latest-app, leading, to the /app/ redirect on the same route) when versions.json cannot be read. Either open button disconnects (the port closes before pagehide), and nothing reloads. The belowMinFirmware banner only warns (minFirmware is null). In the update loop, the recommended release is flashed even after a local file was chosen, with no board choice. A corrupted image fails its checksum before any reset, with the session still up. The correct image is written over the programming port, which is opened once. The session reconnects on the control port: the control port is opened twice in all (connect and reconnect), and the programming port is never opened by the session. The banner is gone, the version matches the flashed release with protocol 5, and Enable works without a reload. The 0.99 image is never fetched.",
+  "expected": "update-firmware goes to #/firmware and is hidden there. On firmware a protocol ahead, the banner offers install-app-firmware ('Install firmware for this app', which goes to #/firmware and is hidden there). It leads when no release speaks the firmware's protocol, which is always the case on the dev server. A hosted release offers 'Open MaD Control X.Y.Z' (open-app-release, leading) when its versions.json lists a release with that protocolVersion, or 'Open the latest MaD Control' (open-latest-app, leading, to the /app/ redirect on the same route) when versions.json cannot be read. Either open button disconnects (the port closes before pagehide), and nothing reloads. The belowMinFirmware banner only warns (minFirmware is null). In the update loop, with the session on a port that has not shown itself to be the control port, the Programming port says to disconnect first and Install is disabled; after Disconnect the operator picks J1. The recommended release is flashed even after a local file was chosen, with no board choice. A corrupted image fails its checksum before any reset: neither port is opened. The correct image is written over the programming port, which is opened once, and the page says to connect to check; Connect then opens the control port (twice in all: before and after the flash), the banner is gone, the version matches the flashed release with protocol 5, and Enable works without a reload. The 0.99 image is never fetched.",
   "how": "Run COMPAT-update-loop board-free. The bench twin is HIL-COMPAT-09.",
   "scenario": "NEW:HIL-GAPS-COMPAT",
   "source": "Software/Control/src/ui/components/FirmwareCompatBanner.tsx:12-57; Software/Control/src/domain/compat.json:3; Software/Control/e2e/run-all.mjs:3516-3630",
@@ -2964,8 +2968,8 @@
    "needs": "none"
   },
   "existing": "COMPAT-update-loop",
-  "old_expected": "update-firmware goes to #/firmware and is hidden there. open-latest-app disconnects and reloads. The belowMinFirmware banner only warns (minFirmware is currently null). In the update loop, the recommended release is flashed even after a local file was chosen. A corrupted image fails its checksum before any reset, and the session stays up. The correct image flashes, the app reconnects with the banner gone, the version reads 0.15 with a matching protocol, and Enable works without a reload. The 0.99 image is never fetched.",
-  "changed_why": "newscope (#350, #345, #347, #357, #369): This merges #350, where COMPAT-update-loop now counts per-port opens (fixtures.mjs installFakeBootRom opens {control, programming}), with #357, where open-latest-app is absent on an unversioned copy and openApp navigates instead of reloading (FirmwareCompatBanner.tsx:44-47,76-93)."
+  "old_expected": "update-firmware goes to #/firmware and is hidden there. On firmware a protocol ahead, the banner offers install-app-firmware ('Install firmware for this app', which goes to #/firmware and is hidden there). It leads when no release speaks the firmware's protocol, which is always the case on the dev server. A hosted release offers 'Open MaD Control X.Y.Z' (open-app-release, leading) when its versions.json lists a release with that protocolVersion, or 'Open the latest MaD Control' (open-latest-app, leading, to the /app/ redirect on the same route) when versions.json cannot be read. Either open button disconnects (the port closes before pagehide), and nothing reloads. The belowMinFirmware banner only warns (minFirmware is null). In the update loop, the recommended release is flashed even after a local file was chosen, with no board choice. A corrupted image fails its checksum before any reset, with the session still up. The correct image is written over the programming port, which is opened once. The session reconnects on the control port: the control port is opened twice in all (connect and reconnect), and the programming port is never opened by the session. The banner is gone, the version matches the flashed release with protocol 5, and Enable works without a reload. The 0.99 image is never fetched.",
+  "changed_why": "Owner decision 2026-11-29 (fix/hil-app-decisions): HIL-FW-15 (decided earlier): nothing is flashed while the session holds a port that never answered; the scenario disconnects first, as COMPAT-update-loop does."
  },
  {
   "id": "HIL-COMPAT-14",
@@ -3165,15 +3169,15 @@
   "title": "Positions and forces outside the sample wire range wrap",
   "priority": "P2",
   "kind": "edge",
-  "expected": "The UI never shows a wrapped value. Live and recorded forces span +-1,000,000 N and positions +-1,000 mm (protocol 5); past either end a value is held at the end, never wrapped. A force of -131 N reads -131 N (within 0.01 N) on Control and in the CSV. Positions below 0 cannot be reached before Home (travel 0..Position Max).",
+  "expected": "The UI never shows a wrapped value. Live and recorded forces span +-1,000,000 N and positions +-1,000 mm (protocol 5); past either end a value is held at the end, never wrapped. A force of about -131 N reads as the reading it displays, to the millinewton (the readout paired with the store's sample it shows), and its recording's mean agrees with the live mean at rest within the larger peak-to-peak spread of the two, with a recording spread under 1 N. Positions below 0 cannot be reached before Home (travel 0..Position Max).",
   "how": "Jog in steps to -205 mm on the free shaft and assert the display stays continuous.",
   "scenario": "NEW:HIL-TRAVEL",
   "source": "Protocol/MaDProtocol.yaml:138-183,292-322; Firmware/MaDCore/src/Generated/protoemb.c:87-101",
   "hw_needs": [
    "free travel beyond -200 mm"
   ],
-  "old_expected": "Expected: the UI never shows a wrapped value, by clamping or flagging. Code risk: positions below -200 mm or above 336.87 mm (29-bit offset pack) and forces outside -100..+162 N wrap; -201 mm would display as about +335.9 mm.",
-  "changed_why": "Retest triage (hil/retest @ ea30b1863, owner decision): Decision (e9bab9d8c docs, 090cc7a4f firmware): before the first Home, 0 is where the machine powered up and nothing may go below it. Behaviours and harness steps written for main jog below 0 (JOG-03 jog down from 0, SAFE-10 a -20 mm jog from +4, LIVE-09 -10 mm from ~0, JOG-08 a 0.5 mm burst downward from +18 mm, CTRL-23 targets M-2.5 with M=0, REC-18 B's program, LIVE-07 a jog to -50 mm). Each is now refused with \"Move refused: <x> mm is outside the travel, 0 to <max> mm\" (HIL-STOP.json -16.025, HIL-GAPS-MOTION.json -2.000, HIL-JOG-EDGES.json -0.396/-9.896, HIL-MAIN-CONTROL-ABS.json -2.500, HIL-TRAVEL-2.json -50.004)."
+  "old_expected": "The UI never shows a wrapped value. Live and recorded forces span +-1,000,000 N and positions +-1,000 mm (protocol 5); past either end a value is held at the end, never wrapped. A force of -131 N reads -131 N (within 0.01 N) on Control and in the CSV. Positions below 0 cannot be reached before Home (travel 0..Position Max).",
+  "changed_why": "Owner decision 2026-11-29 (fix/hil-app-decisions): The force signal's noise (~0.1 N peak to peak) is ten times the readout's last digit, so a reading taken at another moment cannot be held to 0.01 N; the readout is compared with the sample it shows and the recording with the live statistics."
  },
  {
   "id": "HIL-LIVE-08",
@@ -3221,14 +3225,16 @@
   "title": "Run pressed while a jog is still moving",
   "priority": "P2",
   "kind": "edge",
-  "expected": "Safe expectation: Run waits for the jog or refuses. Code: the start is accepted, because the busy check ignores queued manual moves. The test's moves queue behind the jog, and the CSV begins mid-jog.",
+  "expected": "Run pressed while a jog is still moving is accepted (as designed): the firmware queues the test behind the accepted manual move, so the jog finishes (the recording's setpoint peaks at the jog's end) before the program's first move, and the recording begins with the jog's tail. The firmware refuses jogs during the test and clears queued moves at its end.",
   "how": "Jog 20 mm at 2 mm/s and press run-test immediately. Download the run and inspect the slope of the first rows.",
   "scenario": "NEW:HIL-PROGRAMS",
   "source": "Firmware/MaDCore/src/APP/app_testManagement.c:147-167,408-433",
   "hw_needs": [
    "force gauge answering",
    "SD card"
-  ]
+  ],
+  "old_expected": "Safe expectation: Run waits for the jog or refuses. Code: the start is accepted, because the busy check ignores queued manual moves. The test's moves queue behind the jog, and the CSV begins mid-jog.",
+  "changed_why": "Owner decision 2026-11-29 (fix/hil-app-decisions): DQ-8 resolved as intended: no app change; the firmware already refuses jogs during a test and clears queued moves at its end."
  },
  {
   "id": "HIL-TEST-19",
@@ -3641,10 +3647,12 @@
   "title": "Delete a sample profile",
   "priority": "P2",
   "kind": "nominal",
-  "expected": "Delete removes the row and sampleProfiles/<name>.json, and the profile disappears from the New test select. A confirmation is expected but none exists.",
-  "how": "Click Delete, then check the table, the select options and OPFS.",
+  "expected": "Delete on a saved sample profile opens the dialog 'Delete sample profile?' naming it and saying it cannot be undone; nothing is deleted while it asks or after Cancel. Confirming removes the row and sampleProfiles/<name>.json, and the profile disappears from the New test select.",
+  "how": "Click Delete, read the dialog, Cancel and check nothing went; Delete again and confirm, then check the table, the select options and OPFS.",
   "scenario": "NEW:HIL-UI-WORKFLOWS",
-  "source": "Software/Control/src/ui/screens/Profiles.tsx:152-160; Software/Control/src/storage/DataStore.ts:220-222,408-418"
+  "source": "Software/Control/src/ui/screens/Profiles.tsx:152-160; Software/Control/src/storage/DataStore.ts:220-222,408-418",
+  "old_expected": "Delete removes the row and sampleProfiles/<name>.json, and the profile disappears from the New test select. A confirmation is expected but none exists.",
+  "changed_why": "Owner decision 2026-11-29 (fix/hil-app-decisions): DQ-15: deleting a sample profile asks first, like run deletes."
  },
  {
   "id": "HIL-PROF-09",
@@ -4047,10 +4055,12 @@
   "title": "A non-firmware file of plausible size is not written",
   "priority": "P2",
   "kind": "edge",
-  "expected": "A 20 KB PNG is rejected as not a P2 image, or the operator gets a strong warning. Code: only the size is checked. Record a FAIL if Write to flash becomes enabled, without actually flashing.",
-  "how": "Choose the file and assert the button state, then dismiss.",
+  "expected": "A 20 KB PNG picked as firmware is refused by its signature: the file error reads 'That file is a PNG image, not a firmware image. \u2026' and Write to flash stays disabled; nothing is written. The bench image picked as an extensionless 'program' file is accepted (no file error).",
+  "how": "Choose the PNG and read file-error and the button; then choose the bench image named 'program' and check there is no file error. Never flash.",
   "scenario": "NEW:HIL-FLASH",
-  "source": "Software/Control/src/firmware/portPref.ts:111-117"
+  "source": "Software/Control/src/firmware/portPref.ts:111-117",
+  "old_expected": "A 20 KB PNG is rejected as not a P2 image, or the operator gets a strong warning. Code: only the size is checked. Record a FAIL if Write to flash becomes enabled, without actually flashing.",
+  "changed_why": "Owner decision 2026-11-29 (fix/hil-app-decisions): DQ-7: the picker refuses files that announce themselves as something else (PNG, JPEG, GIF, ZIP, gzip, PDF, ELF); a P2 image has no signature, so anything else stays pickable."
  },
  {
   "id": "HIL-FW-07",
@@ -4549,12 +4559,12 @@
  {
   "id": "HIL-LINK-07",
   "area": "link-loss",
-  "title": "Disconnect while motion is enabled or a test is running asks first or disables motion",
+  "title": "Disconnect while a test is running asks first and never stops the test",
   "priority": "P0",
   "kind": "edge",
   "given": "Motion enabled, with a 20 s test running or a long jog in flight",
-  "expected": "Safe expectation: Disconnect asks for confirmation or sends motion_enable(0) before the port closes, and the History row is resolved. Code predicts FAIL: there is no prompt and no disable frame. Closing the control port never resets the P2, so a running test or jog carries on with motion enabled while the UI shows Disconnected and no STOP. The next Connect shows 'Motion: enabled' and the test still running.",
-  "how": "Enable, start the test, then press Disconnect on #/connect. Register page.on('dialog') to catch any confirm. Check whether __madLog shows tx WRITE_MOTION_ENABLE(0) before the close. Keep sampling the encoder through the bridge log or a second adapter (or a Saleae on PUL) for 5 s, then Connect and read the badges and the row. Repeat on a protocol adapter without DTR wired to RESn, if one is available.",
+  "expected": "Pressing Disconnect while a test runs opens the app's dialog 'Disconnect while a test is running?', saying the test keeps running on the machine and that the app follows the run again after reconnecting; the link stays open while it asks and after Cancel. Confirming closes the port with no motion_enable(0) (or any other stop) on the wire: the machine runs the test on from its SD card. After Connect the app follows the run again (the store's run is that test, phase 'running'), and once the test ends the History row is resolved (not 'running').",
+  "how": "Enable, start the 20 s test, press Disconnect on #/connect: read the dialog, Cancel (the link stays), Disconnect again and confirm. Tap the socket for a WRITE_MOTION_ENABLE(0) before the close, Connect again after 4 s, read the store's run, let the test end and read the row and the recording.",
   "hw_needs": [
    "SD card",
    "force gauge answering",
@@ -4563,24 +4573,24 @@
   "scenario": "NEW:HIL-EXTRAS-SAFETY",
   "source": "Software/Control/src/store/useStore.ts:596-618; Software/Control/src/device/DeviceSession.worker.ts:456-458,496-560; Software/Control/src/ui/screens/Connect.tsx:129-133; Software/Control/src/ui/components/TestRunner.tsx:100-106; Software/Control/tools/hw-ws-bridge.mjs:26-28,125-142",
   "from": "critic",
-  "old_expected": "Safe expectation: Disconnect either asks for confirmation or sends motion_enable(0) before the port closes, and the History row is resolved. Code predicts FAIL: disconnect() only tears the worker down and closes the port, with no prompt and no disable frame. Whether the P2 resets on close depends on the adapter's DTR wiring; the bridge notes that the open edge is the one that resets. If it does not reset, the machine keeps moving with motion enabled while the UI shows Disconnected and no STOP. The runner then says the test continues on the machine.",
-  "changed_why": "newscope (#350, #345, #347, #357, #369): The 'depends on the adapter's DTR wiring' case is now settled: the control adapter has no reset (HAL_serial_config.c:24-26), and the firmware has no host watchdog."
+  "old_expected": "Safe expectation: Disconnect asks for confirmation or sends motion_enable(0) before the port closes, and the History row is resolved. Code predicts FAIL: there is no prompt and no disable frame. Closing the control port never resets the P2, so a running test or jog carries on with motion enabled while the UI shows Disconnected and no STOP. The next Connect shows 'Motion: enabled' and the test still running.",
+  "changed_why": "Owner decision 2026-11-29 (fix/hil-app-decisions): DQ-4: losing or closing the UI never stops a test (tests run from SD); the question makes sure an operator does not take Disconnect for a stop."
  },
  {
   "id": "HIL-SAFE-28",
   "area": "motion-gating",
-  "title": "The app is never connected while the data-folder gate hides STOP",
+  "title": "Auto-connect waits until the data folder is open",
   "priority": "P0",
   "kind": "edge",
   "given": "mad.serialPref saved; the data-folder handle needs permission again (browser restart) or was never chosen",
-  "expected": "Safe expectation: the app does not connect until the gate is passed, or STOP is shown on the gate while connected. Code predicts FAIL: init() runs outside CapabilityGate and DataFolderGate and auto-connects to the remembered control port (matchControlPort on mad.serialPref). The machine is therefore connected, with no reset now that the control port has none, while the gate replaces the shell, the status bar and STOP. Whatever the machine was doing (motion enabled, a test running) carries on unseen.",
-  "how": "Connect once so the preference is saved. Then clear the IndexedDB folder handle, or make the fixture's queryPermission return 'prompt', and reload. Assert that data-folder-gate is visible, that the bridge logs a port open, that __madLog shows 'link established', and that getByTestId('estop') has count 0.",
+  "expected": "With mad.serialPref saved and the remembered data folder needing permission again, a reload shows the data-folder gate and the app stays disconnected for 10 s ('link established' never logged, no port opened). After 'Allow access' the gate goes and the app connects to the remembered control port by itself, with STOP on screen.",
+  "how": "Connect once so the preference is saved. Make the fixture's queryPermission return 'prompt' and reload: watch the store for 10 s, then let the prompt be granted, press 'Allow access' and wait for 'connected' with getByTestId('estop') present.",
   "hw_needs": [],
   "scenario": "NEW:HIL-EXTRAS-SAFETY",
   "source": "Software/Control/src/App.tsx:202-213; Software/Control/src/store/useStore.ts:284-291,578-584; Software/Control/src/ui/DataFolderGate.tsx:11-21; Software/Control/src/storage/DataStore.ts:135-145",
   "from": "critic",
-  "old_expected": "Safe expectation: the app does not connect until the gate is passed, or STOP is shown on the gate while connected. Code predicts FAIL: init() runs outside CapabilityGate and DataFolderGate and auto-connects to the remembered port. The machine is therefore connected (and on J1, reset) while the gate replaces the shell, the status bar and STOP.",
-  "changed_why": "newscope (#350, #345, #347, #357, #369): '(and on J1, reset)' no longer applies. Auto-connect picks the control port (useStore.ts:264-281, controlPort.ts:40-45), which has no reset line (HAL_serial_config.c:24-26), and that makes the hazard worse, because a running test is not stopped by a reset."
+  "old_expected": "Safe expectation: the app does not connect until the gate is passed, or STOP is shown on the gate while connected. Code predicts FAIL: init() runs outside CapabilityGate and DataFolderGate and auto-connects to the remembered control port (matchControlPort on mad.serialPref). The machine is therefore connected, with no reset now that the control port has none, while the gate replaces the shell, the status bar and STOP. Whatever the machine was doing (motion enabled, a test running) carries on unseen.",
+  "changed_why": "Owner decision 2026-11-29 (fix/hil-app-decisions): DQ-5: the gate replaces the whole app, STOP and the machine state included, so nothing connects behind it."
  },
  {
   "id": "HIL-SAFE-29",
@@ -4840,16 +4850,15 @@
   "title": "Stale readings are not shown as live",
   "priority": "P2",
   "kind": "edge",
-  "given": "",
-  "expected": "Safe expectation: while 'Not responding', and while FORCE_GAUGE_COMMUNICATION is active, the affected readouts show '\u2014' or a stale marker. Code: Live renders the last sample whatever 'responding' says. During a gauge fault, the firmware keeps reporting the last computed force, and MACHINE_TENSION is evaluated on that frozen value.",
-  "how": "Hold P2 RESET, and read the Live readouts and their styling for 5 s. Then unplug the gauge and compare Machine Force with the value before the unplug.",
-  "hw_needs": [
-   "a way to hold the P2 in reset",
-   "force gauge cable"
-  ],
+  "given": "Connected, readings arriving, then the board's bytes held until the status bar reads 'Not responding', then released",
+  "expected": "While 'Not responding', every Control readout keeps its last value but is greyed (class 'stale', opacity below 1) and points (aria-describedby) at a status note (role 'status') reading 'Not responding: these are the last readings the machine sent, not live values.'. When readings resume the readouts look as before and the note is empty.",
+  "how": "Hold the board's bytes on the page's socket to the bridge, wait for 'Not responding', read the readouts and the note every 0.5 s for 5 s; release, wait for Responding and read them again.",
+  "hw_needs": [],
   "scenario": "NEW:HIL-EXTRAS-UI",
   "source": "Software/Control/src/ui/screens/Live.tsx:31-44,100-104; Software/Control/src/store/useStore.ts:336-342; Firmware/MaDCore/src/DEV/dev_forceGauge.c:156-180,267-274; Firmware/MaDCore/src/APP/app_control.c:215-216",
-  "from": "critic"
+  "from": "critic",
+  "old_expected": "Safe expectation: while 'Not responding', and while FORCE_GAUGE_COMMUNICATION is active, the affected readouts show '\u2014' or a stale marker. Code: Live renders the last sample whatever 'responding' says. During a gauge fault, the firmware keeps reporting the last computed force, and MACHINE_TENSION is evaluated on that frozen value.",
+  "changed_why": "Owner decision 2026-11-29 (fix/hil-app-decisions): DQ-12: stale readings are visibly marked while the link is 'Not responding'. A force-gauge fault (FORCE_GAUGE_COMMUNICATION) was not part of the decision and is no longer graded here."
  },
  {
   "id": "HIL-REC-18",
@@ -4941,14 +4950,16 @@
   "priority": "P2",
   "kind": "edge",
   "given": "",
-  "expected": "With firmware on another protocol, Download data is refused with the compat reason, and no CSV decoded with this app's StoredSample layout is saved as valid. Code: downloadTestFile is not guarded by the motion block, unlike the other commands.",
+  "expected": "With firmware on another protocol, Download data is refused with the banner's reason as a warning toast: no download op runs, no CSV is saved, and the row keeps its status without a 'downloaded' badge.",
   "how": "With firmware v0.14 connected, press Download data on a run and inspect the saved CSV and the toasts.",
   "hw_needs": [
    "older firmware image"
   ],
   "scenario": "NEW:HIL-EXTRAS-UI",
   "source": "Software/Control/src/device/session.ts:330-346,403-411; Software/Control/src/ui/screens/Runs.tsx:41-58",
-  "from": "critic"
+  "from": "critic",
+  "old_expected": "With firmware on another protocol, Download data is refused with the compat reason, and no CSV decoded with this app's StoredSample layout is saved as valid. Code: downloadTestFile is not guarded by the motion block, unlike the other commands.",
+  "changed_why": "Owner decision 2026-11-29 (fix/hil-app-decisions): DQ-6: a recording is decoded in this app's StoredSample layout, so downloads are in the firmware-compat block."
  },
  {
   "id": "HIL-HOME-04",

@@ -176,9 +176,9 @@ async function seed(page) {
       });
       const runs = [
         mkRun('0004', 'running', false, 1),
-        mkRun('0003', 'downloaded', true, 5),
+        mkRun('0003', 'completed', true, 5),
         mkRun('0002', 'completed', false, 60),
-        mkRun('0001', 'downloaded', true, 1440),
+        mkRun('0001', 'completed', true, 1440),
       ];
       for (const r of runs) await write('testRuns', `${r.testName}.json`, JSON.stringify(r));
       await write('testRuns', '0003.csv', csv);

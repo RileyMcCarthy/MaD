@@ -206,7 +206,7 @@ function drawBugs() {
     '<tr><td colspan="5" class="empty">No bugs match.</td></tr>';
 }
 document.getElementById('dq-rows').innerHTML = DATA.questions.map((q) =>
-  '<tr><td><span class="mono">' + esc(q.id) + '</span><br><b>' + esc(q.title) + '</b></td><td>' + esc(q.what_happens) + '</td><td class="ev">' + esc(q.risk) + '</td></tr>').join('');
+  '<tr><td><span class="mono">' + esc(q.id) + '</span><br><b>' + esc(q.title) + '</b></td><td>' + esc(q.what_happens) + '</td><td class="ev">' + esc(q.risk) + (q.resolution ? '<br><b>Resolved' + (q.resolution.as === 'intended' ? ' as intended' : '') + ' (' + esc(q.resolution.decided) + '):</b> ' + esc(q.resolution.what) : '') + '</td></tr>').join('');
 function drawRows() {
   const p = document.getElementById('f-p').value, s = document.getElementById('f-s').value, q = document.getElementById('f-q').value.trim().toLowerCase();
   const list = rows.filter((r) => (!p || r.p === p) && (!s || r.status === s) &&

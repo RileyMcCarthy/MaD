@@ -43,6 +43,9 @@ export default function Runs() {
   }, [folderReady, runsChangedAt]);
 
   const download = async (testName: string) => {
+    // A recording is decoded in this app's layout, which firmware the app
+    // cannot vouch for may not share; the operator is told why.
+    if (useStore.getState().refusalForFirmware('download') !== null) return;
     setDownloadingName(testName);
     setProgress({ fileName: testName, bytesDownloaded: 0, totalBytes: 0, status: 'downloading' });
     try {
@@ -57,8 +60,9 @@ export default function Runs() {
       }
       // A storage failure here (quota, permission revoked) must not strand the
       // run as "not downloaded" silently — surface it and keep it re-downloadable.
+      // How the run ended stays as it was recorded.
       const path = await dataStore.saveTestCsv(testName, outcome.csv);
-      const saved = await dataStore.updateTestRun(testName, { status: 'downloaded', dataFilePath: path, errorMessage: undefined });
+      const saved = await dataStore.updateTestRun(testName, { dataFilePath: path, downloadedAt: new Date().toISOString() });
       if (!saved) {
         useStore
           .getState()
@@ -87,8 +91,7 @@ export default function Runs() {
     if (csv === null) {
       // Without its data file the run is no longer downloaded; the data is
       // still on the machine, so the row offers Download data again.
-      const missing = 'Its data file is missing from the data folder; download it again.';
-      await dataStore.updateTestRun(testName, { status: 'completed', dataFilePath: undefined, errorMessage: missing });
+      await dataStore.updateTestRun(testName, { dataFilePath: undefined, downloadedAt: undefined });
       notify(NotificationType.ERROR, `Cannot export ${testName}: its data file is missing. Download it again.`);
       await loadRows();
       return;
@@ -188,9 +191,14 @@ export default function Runs() {
                     <td className="muted">{r.motionProfileName || '—'}</td>
                     <td className="muted">{new Date(r.startedAt).toLocaleString()}</td>
                     <td>
-                      <span className={`badge ${r.status}`} title={r.errorMessage}>
+                      <span className={`badge ${r.status}`} title={r.errorMessage} data-testid="run-ending">
                         {r.status}
                       </span>
+                      {r.downloaded && (
+                        <span className="badge downloaded" data-testid="run-downloaded">
+                          downloaded
+                        </span>
+                      )}
                       {r.errorMessage && (
                         <div className="run-error" data-testid="run-error">
                           {r.errorMessage}
@@ -198,7 +206,7 @@ export default function Runs() {
                       )}
                     </td>
                     <td className="row">
-                      {r.status === 'downloaded' ? (
+                      {r.downloaded ? (
                         <>
                           <button onClick={() => navigate(`/view/${r.testName}`)}>View</button>
                           <button onClick={() => exportCsv(r.testName)}>Export CSV</button>

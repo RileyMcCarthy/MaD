@@ -11,6 +11,7 @@ import {
 } from '@/domain';
 import { dataStore } from '@/storage/DataStore';
 import NumberField from '@/ui/components/NumberField';
+import Modal from '@/ui/components/Modal';
 import { useSavedFlash, useUnsavedWork } from '@/ui/useUnsavedWork';
 import { saveAskingBeforeReplace } from '@/ui/saveAskingBeforeReplace';
 
@@ -32,6 +33,9 @@ export default function Profiles() {
   const [saved, setSaved] = useState<SampleProfileEntry[]>([]);
   const [name, setName] = useState('');
   const [message, setMessage] = useState<{ text: string; tone: 'ok' | 'error' | 'muted' } | null>(null);
+  /** The saved profile Delete was pressed on, waiting for the operator to confirm. */
+  const [deleteTarget, setDeleteTarget] = useState<SampleProfileEntry | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const say = (text: string, tone: 'ok' | 'error' | 'muted' = 'muted') => setMessage({ text, tone });
   const notify = useStore((s) => s.notify);
   // What the editor held when last saved, loaded or imported; a blank editor
@@ -47,6 +51,21 @@ export default function Profiles() {
   useEffect(() => {
     void loadSaved();
   }, [folderReady]);
+
+  const confirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await dataStore.deleteSampleProfile(deleteTarget.id);
+      await loadSaved();
+      setDeleteTarget(null);
+    } catch (err) {
+      // The profile's name is the operator's own text, kept out of the log.
+      notify(NotificationType.ERROR, `Could not delete the sample profile: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const importSp = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -210,13 +229,7 @@ export default function Profiles() {
                     >
                       Load
                     </button>
-                    <button
-                      className="danger"
-                      onClick={async () => {
-                        await dataStore.deleteSampleProfile(p.id);
-                        await loadSaved();
-                      }}
-                    >
+                    <button className="danger" onClick={() => setDeleteTarget(p)}>
                       Delete
                     </button>
                   </td>
@@ -226,6 +239,28 @@ export default function Profiles() {
           </table>
         )}
       </div>
+
+      <Modal
+        open={deleteTarget !== null}
+        title="Delete sample profile?"
+        onClose={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+        width={420}
+      >
+        <p>
+          Permanently delete the sample profile <strong>{deleteTarget?.name}</strong>? This cannot be undone. Runs that
+          used it keep their own copy.
+        </p>
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <button onClick={() => setDeleteTarget(null)} disabled={deleting}>
+            Cancel
+          </button>
+          <button className="danger" onClick={() => void confirmDelete()} disabled={deleting} data-testid="confirm-delete">
+            Delete
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -60,6 +60,7 @@ import {
   startRunNow,
   awaitRunnerMessage as awaitRunnerSaid,
   rowStatus,
+  rowDownloaded,
   rowOf,
   motionOff,
   gotoControl,
@@ -326,11 +327,13 @@ function holdDataFolderGate() {
     return;
   }
   if (!on) return;
-  window.__gatePrompt = { requests: 0, blockedClicks: 0 };
-  FileSystemHandle.prototype.queryPermission = async () => 'prompt';
+  // `allow` (set by the scenario) stands for the operator granting the prompt.
+  window.__gatePrompt = { requests: 0, blockedClicks: 0, allow: false, granted: false };
+  FileSystemHandle.prototype.queryPermission = async () => (window.__gatePrompt.granted ? 'granted' : 'prompt');
   FileSystemHandle.prototype.requestPermission = async () => {
     window.__gatePrompt.requests += 1;
-    return 'denied';
+    window.__gatePrompt.granted = window.__gatePrompt.allow;
+    return window.__gatePrompt.granted ? 'granted' : 'denied';
   };
   window.addEventListener(
     'click',
@@ -557,6 +560,21 @@ async function gateCheck(H, page) {
     })
     .catch(() => null);
   const linked = tagged(await H.appLogEntries(page), 'store', 'connect').filter((e) => e.msg === 'link established');
+  // Then the operator allows the folder: the app opens and connects by itself.
+  await page.evaluate(() => {
+    window.__gatePrompt.allow = true;
+  });
+  const grantAt = await pageNow(page);
+  await press(gate.getByTestId('grant-data-folder'));
+  const afterGrant = await until(page, 'the auto-connect once the folder is open', async () => {
+    const st = await storeView(page);
+    return st.connection === 'connected' ? st : null;
+  }, { timeoutMs: 10_000 }).catch(() => null);
+  const connectedAfterGrantS = afterGrant ? ((await pageNow(page)) - grantAt) / 1000 : null;
+  const shellAfter = await page.evaluate(() => ({
+    estop: document.querySelectorAll('[data-testid="estop"]').length,
+    gate: document.querySelectorAll('[data-testid="data-folder-gate"]').length,
+  }));
   await page.evaluate(() => localStorage.removeItem('e2e.gatePrompt')).catch(() => {});
   const evidence =
     `after a reload with mad.serialPref saved and the remembered folder needing permission again: gate up ` +
@@ -567,13 +585,13 @@ async function gateCheck(H, page) {
         `firmware ${seen.firmware}, Responding ${seen.responding}, motion ${seen.motion}; port ${held} (opens ${JSON.stringify(seen.opens)}); ` +
         'the control port has no reset line, so the machine carried on with whatever it was doing)'
       : `stayed '${seen.connection}' for 10 s (socket readyState ${seen.socket})`) +
-    `; STOP buttons on screen: ${seen.estop}`;
-  H.assert(
-    !(seen.connection === 'connected' && seen.estop === 0),
-    `DQ-5 (design question): expected no connection until the gate is passed, or STOP on the gate; observed connected ` +
-      `while the data-folder gate hides STOP (App.tsx runs init(), and maybeAutoConnect (useStore.ts), outside ` +
-      `DataFolderGate, which replaces the shell): ${evidence}`,
-  );
+    `; STOP buttons on screen: ${seen.estop}; after 'Allow access' the gate ${shellAfter.gate ? 'stayed' : 'went'} and the app ` +
+    (afterGrant ? `connected ${fmt(connectedAfterGrantS, 1)} s later with ${shellAfter.estop} STOP` : 'did not connect within 10 s');
+  const problems = [];
+  if (seen.connection !== 'disconnected' || linked.length > 0) problems.push('the app connected while the data-folder gate hid STOP');
+  if (!afterGrant) problems.push('once the folder was allowed the app did not connect by itself');
+  else if (shellAfter.gate || shellAfter.estop === 0) problems.push('connected with STOP still off screen');
+  H.assert(problems.length === 0, `${problems.join('; ')}: ${evidence}`);
   return evidence;
 }
 
@@ -1225,7 +1243,7 @@ async function downloadProbe(H, page, name, completeAt, budgetMs = 120_000) {
   const attempts = [];
   const rel = (t) => (completeAt ? `+${((t - completeAt) / 1000).toFixed(1)} s` : '?');
   while ((await pageNow(page)) - t0 < budgetMs) {
-    if ((await rowStatus(page, name, { timeoutMs: 2000 })) === 'downloaded') break;
+    if (await rowDownloaded(page, name, { timeoutMs: 2000 })) break;
     const at = await pageNow(page);
     const btn = rowOf(page, name).getByRole('button', { name: /^Download data$/ });
     try {
@@ -1249,7 +1267,7 @@ async function downloadProbe(H, page, name, completeAt, budgetMs = 120_000) {
     if (end.tag === 'download-done') break;
     await sleep(page, 2000);
   }
-  const csv = (await rowStatus(page, name, { timeoutMs: 2000 })) === 'downloaded' ? await readRunCsv(page, name, 'HIL-EXTRAS-SAFETY-4_probe') : null;
+  const csv = (await rowDownloaded(page, name, { timeoutMs: 2000 })) ? await readRunCsv(page, name, 'HIL-EXTRAS-SAFETY-4_probe') : null;
   return `${attempts.join('; ')}; record ${csv ? csvText(csv) : 'not downloaded'}`;
 }
 
@@ -1279,9 +1297,8 @@ async function disconnectCheck(H, page, dialogs) {
     stalls.push(`test ${name}: SERVO_STALL ${fmt((st[0].t - t) / 1000, 1)} s after Run (${await clearBenchStall(page)})`);
     if (attempt >= 3) {
       throw new BenchFault(
-        `no test kept running to Disconnect from: ${BENCH_MOTOR}: ${stalls.join('; ')}. ${BENCH_MOTOR_FIX} — expected then ` +
-          '(safe expectation): Disconnect with a test running asks first or sends motion_enable(0) before the port closes, ' +
-          'and the History row is resolved',
+        `no test kept running to Disconnect from: ${BENCH_MOTOR}: ${stalls.join('; ')}. ${BENCH_MOTOR_FIX} — expected then: ` +
+          'Disconnect with a test running asks first, never stops the test, and after reconnecting the app follows the run again',
       );
     }
     await zeroAtOrigin(H, page);
@@ -1292,14 +1309,28 @@ async function disconnectCheck(H, page, dialogs) {
   await page.goto(`${APP_URL}#/connect`);
   const txMark = await page.evaluate(() => window.__rawTap.tx.length);
   const clickAt = await pageNow(page);
+  // Disconnect asks first while a test runs (DQ-4), in the app's own dialog; Cancel keeps the link.
+  const ask = page.getByRole('dialog', { name: 'Disconnect while a test is running?' });
   await press(page.getByRole('button', { name: 'Disconnect', exact: true }));
+  const asked = await ask.waitFor({ timeout: 5000 }).then(() => true, () => false);
+  const askText = asked ? ((await ask.innerText()) ?? '').replace(/\s+/g, ' ') : '';
+  const heldWhileAsking = (await page.locator('.dot.connected').count()) === 1;
+  let heldAfterCancel = null;
+  if (asked) {
+    await press(ask.getByRole('button', { name: 'Cancel' }));
+    await ask.waitFor({ state: 'detached', timeout: 5000 });
+    await sleep(page, 500);
+    heldAfterCancel = (await page.locator('.dot.connected').count()) === 1;
+    await press(page.getByRole('button', { name: 'Disconnect', exact: true }));
+    await press(ask.getByTestId('confirm-disconnect'));
+  }
+  const confirmAt = await pageNow(page);
   await page.locator('.dot.disconnected').waitFor({ timeout: 10_000 });
   await sleep(page, 800);
   const tap = await page.evaluate((m) => ({ tx: window.__rawTap.tx.slice(m), closes: window.__rawTap.closes.slice() }), txMark);
   const closeAt = tap.closes.filter((t) => t >= clickAt)[0] ?? null;
   const disableFrames = tap.tx.filter((f) => f.k === 'write' && f.cmd === 1 && f.d[0] === 0 && (closeAt === null || f.t <= closeAt));
   const wrote = [...new Set(tap.tx.filter((f) => f.k === 'write').map((f) => f.cmd))];
-  const loggedDisable = (await logSince(H, page, clickAt)).filter((e) => e.cat === 'proto' && e.tag === 'tx' && (e.msg ?? '').startsWith('WRITE_MOTION_ENABLE'));
   const ui = await page.evaluate(() => ({
     status: (document.querySelector('.statusbar > .muted')?.textContent ?? '').trim(),
     estop: document.querySelectorAll('[data-testid="estop"]').length,
@@ -1311,6 +1342,11 @@ async function disconnectCheck(H, page, dialogs) {
   const back = await until(page, 'the machine state after reconnecting', async () => (await storeView(page)).machineState, { timeoutMs: DEVICE_WAIT_MS });
   const posBack = await page.evaluate(() => globalThis.__madLive?.latest()?.machinePosition ?? null);
   const backAt = await pageNow(page);
+  // The app follows the run again once it hears the test still running.
+  const followed = await until(page, 'the app following the run again', async () => {
+    const run = await page.evaluate(async () => (await import('/src/store/useStore.ts')).useStore.getState().run);
+    return run?.testName === name && run.phase === 'running' ? run : null;
+  }, { timeoutMs: DEVICE_WAIT_MS }).catch(() => null);
   // Let the program end on the machine (+10 mm at 0.5 mm/s: 20 s).
   await until(page, 'the test ending on the machine', async () => {
     const st = (await storeView(page)).machineState;
@@ -1325,24 +1361,31 @@ async function disconnectCheck(H, page, dialogs) {
   } catch (e) {
     csv = { rows: 0, err: e.message };
   }
-  const offsetS = (clickAt - runAt) / 1000;
+  const offsetS = (confirmAt - runAt) / 1000;
   const kept = csv?.rows ? csv.durS > offsetS + 3 && csv.maxMm - csv.startMm > 9.5 : null;
   const evidence =
     `test ${name} (to +10 mm at 0.5 mm/s, 20 s) running at ${fmt(posBefore)} mm with motion enabled; Disconnect pressed ` +
-    `${fmt(offsetS, 1)} s after its start: dialogs ${JSON.stringify(dialogs)}; writes on the socket from the click to its close` +
-    `${closeAt ? ` (${closeAt - clickAt} ms later)` : ' (no close seen)'}: ${wrote.length ? wrote.map((c) => `cmd ${c}`).join(', ') : 'none'}, ` +
-    `motion_enable(0) ${disableFrames.length}x (app log: ${loggedDisable.length} tx WRITE_MOTION_ENABLE); the UI then read ` +
-    `'${ui.status}' with ${ui.estop} STOP; Connect again ${fmt((backAt - clickAt) / 1000, 1)} s after the Disconnect found ` +
-    `'Motion: ${back.motionEnabled ? 'enabled' : 'disabled'}', 'Test: ${back.testRunning ? 'running' : 'idle'}' at ${fmt(posBack)} mm ` +
-    `(${fmt((posBack ?? NaN) - (posBefore ?? NaN))} mm on from the Disconnect); the History row then read '${row}'; the run's record ${csvText(csv)}` +
-    `${kept === true ? ` — the machine kept running the test for ${fmt(csv.durS - offsetS, 1)} s after the Disconnect (the port close does not reset the P2)` : ''}` +
+    `${fmt((clickAt - runAt) / 1000, 1)} s after its start: ${asked ? `asked "${askText}"` : 'no question'} with the link ` +
+    `${heldWhileAsking ? 'held' : 'gone'}${heldAfterCancel === null ? '' : `, Cancel ${heldAfterCancel ? 'kept it' : 'dropped it'}`}; ` +
+    `native dialogs ${JSON.stringify(dialogs)}; confirmed ${fmt(offsetS, 1)} s in; writes on the socket from the click to its close` +
+    `${closeAt ? ` (${closeAt - confirmAt} ms after confirming)` : ' (no close seen)'}: ${wrote.length ? wrote.map((c) => `cmd ${c}`).join(', ') : 'none'}, ` +
+    `motion_enable(0) ${disableFrames.length}x; the UI then read '${ui.status}' with ${ui.estop} STOP; Connect again ` +
+    `${fmt((backAt - confirmAt) / 1000, 1)} s after found 'Motion: ${back.motionEnabled ? 'enabled' : 'disabled'}', ` +
+    `'Test: ${back.testRunning ? 'running' : 'idle'}' at ${fmt(posBack)} mm (${fmt((posBack ?? NaN) - (posBefore ?? NaN))} mm on), ` +
+    `the app ${followed ? 'followed the run again' : 'did not follow the run'}; the History row then read '${row}'; the run's record ${csvText(csv)}` +
+    `${kept === true ? ` — the machine kept running the test for ${fmt(csv.durS - offsetS, 1)} s after the Disconnect` : ''}` +
     `${kept === false ? ' — the record ends near the Disconnect' : ''}`;
-  H.assert(
-    dialogs.length > 0 || disableFrames.length > 0,
-    `DQ-4 (design question): expected Disconnect to ask or send motion_enable(0) before the port closes; observed neither ` +
-      `(useStore.ts disconnect → DeviceSession.worker.ts shutdown only tears the session down): ${evidence}`,
-  );
-  H.assert(!/running/.test(row), `the History row was left '${row}' (the docs say a run whose link is lost is marked error): ${evidence}`);
+  const problems = [];
+  if (!asked) problems.push('Disconnect closed the link without asking');
+  else if (!/keeps running on the machine/.test(askText) || !/follows the run again/.test(askText)) {
+    problems.push('the question does not say the test keeps running and is followed again after reconnecting');
+  }
+  if (asked && (!heldWhileAsking || heldAfterCancel === false)) problems.push('the link closed before the Disconnect was confirmed');
+  if (disableFrames.length > 0) problems.push(`Disconnect sent motion_enable(0) ${disableFrames.length}x: it must never stop the test`);
+  if (kept !== true) problems.push('the machine did not run the test on after the Disconnect');
+  if (!followed) problems.push('after reconnecting the app did not follow the run again');
+  if (/running/.test(row)) problems.push(`the History row was left '${row}' after the test ended`);
+  H.assert(problems.length === 0, `${problems.join('; ')}: ${evidence}`);
   return evidence;
 }
 

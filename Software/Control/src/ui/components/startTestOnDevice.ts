@@ -1,5 +1,5 @@
 import type { SampleProfile } from '@/domain';
-import type { RunTestParams } from '@/device/events';
+import type { CommandResult, RunTestParams } from '@/device/events';
 import type { DeviceClient } from '@/device/session';
 import type { DataStore } from '@/storage/DataStore';
 import { accepted } from '@/device/commandResult';
@@ -22,6 +22,9 @@ export const SAMPLE_PROFILE_WRITE_FAILED =
  * firmware, so when the machine does not accept it, or the write throws, the
  * test is NOT started:
  * it would otherwise run with the previous profile's limits still active.
+ *
+ * An enable the app withholds (firmware it cannot vouch for) ends the start
+ * there, so neither the sample profile nor the program is sent.
  *
  * A start that fails at any step leaves the machine as it found it: motion is
  * turned off again only when this start turned it on (it was off before,
@@ -58,13 +61,18 @@ async function sendStart(
 ): Promise<{ result: StartTestResult; motionTurnedOn: boolean }> {
   // Motion is gated by the firmware state machine: a test won't move the
   // gantry unless motion is enabled first.
-  let motionTurnedOn: boolean;
+  let enabled: CommandResult;
   try {
-    motionTurnedOn = accepted(await device.setMotionEnabled(true));
+    enabled = await device.setMotionEnabled(true);
   } catch (err) {
     return { result: { ok: false, error: `Test failed: ${why(err)}` }, motionTurnedOn: false };
   }
-  return { result: await sendProgram(device, sample, runArgs), motionTurnedOn };
+  // The app withheld the enable (firmware it cannot vouch for): nothing else
+  // of the start may be sent either.
+  if (enabled.outcome === 'withheld') {
+    return { result: { ok: false, error: `Test failed: ${enabled.why}` }, motionTurnedOn: false };
+  }
+  return { result: await sendProgram(device, sample, runArgs), motionTurnedOn: accepted(enabled) };
 }
 
 function why(err: unknown): string {

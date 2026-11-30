@@ -22,6 +22,11 @@ Forces are in **N**, positions in **mm**. The numbers refresh four times a
 second so they stay readable; the charts draw every sample. Hover a readout for
 its description.
 
+When the machine stops sending readings for 2 seconds (the status bar reads
+**Not responding**), the readouts keep their last values but turn grey, under
+a note saying they are not live. They return to normal as soon as readings
+resume.
+
 The machine reports positions from **-1,000 mm to +1,147.48 mm** and forces from
 **-1,000,000 N to +1,147,483 N**, more than any travel or load cell the machine
 takes. Past either end a reading holds at that end — a carriage at -1,005 mm

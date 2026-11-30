@@ -9,23 +9,26 @@ from the **New test** panel on the [Control](running-a-test.md) screen.
 ## The history table
 
 Each row shows the test name, the **sample** and **motion** profile names, the
-start time, and a **status** badge:
+start time, a **status** badge saying how the run ended, and a **downloaded**
+badge once its data is in your data folder:
 
 | Status | Meaning |
 |---|---|
 | `running` | The test is in progress |
-| `completed` | The program ran to its end, or the sample reached a limit of its sample profile; data is on the machine but not yet downloaded |
-| `downloaded` | The CSV has been pulled to your data folder and can be viewed |
+| `completed` | The program ran to its end, or the sample reached a limit of its sample profile |
 | `error` | The run failed to start, the machine ended it early (STOP, **Disable motion**, a fault, a waveform it couldn't deliver, or a program it couldn't open), it was marked failed, or it recorded no data. The reason shows under the badge. |
+
+Downloading keeps the status: a run stopped with **STOP** still reads *error*,
+with its reason, after its data is downloaded.
 
 Row actions:
 
 - **Download data** — pull the recorded CSV off the machine (a progress bar shows
-  transfer). Status becomes *downloaded*.
+  transfer). The row gains the *downloaded* badge.
 - **View** — open the run viewer (available once downloaded).
 - **Export CSV** — save the CSV (with a metadata header) to a file. If the
   run's data file has gone from the data folder, you get an error instead, and
-  the run goes back to *completed* so you can **Download data** again.
+  the run loses its *downloaded* badge so you can **Download data** again.
 - **Delete** — remove the run (with a confirmation dialog).
 - **Mark done / Mark failed** — resolve a run stuck in *running*.
 

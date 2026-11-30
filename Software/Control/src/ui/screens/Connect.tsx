@@ -3,6 +3,7 @@ import { useStore } from '@/store/useStore';
 import { deviceClient, DEFAULT_BAUD_RATE } from '@/device/session';
 import { CONTROL_PORT_HINT, portMatchesUsbId } from '@/device/controlPort';
 import { readFlashPortPref } from '@/firmware/portPref';
+import { runInProgress } from '@/domain/runTracking';
 import Modal from '@/ui/components/Modal';
 
 const BAUD_RATES = [9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600, 2000000];
@@ -17,11 +18,14 @@ export default function Connect() {
   const disconnect = useStore((s) => s.disconnect);
   const reconnect = useStore((s) => s.reconnect);
   const canReconnect = useStore((s) => s.canReconnect);
+  // Disconnecting never stops a test: the machine runs it from its SD card.
+  const testUnderWay = useStore((s) => Boolean(s.machineState?.testRunning) || runInProgress(s.run));
 
   const [baud, setBaud] = useState(DEFAULT_BAUD_RATE);
   const [grantedPorts, setGrantedPorts] = useState<SerialPort[]>([]);
   // The programming port Connect was pressed on, waiting for the operator to confirm.
   const [confirmPort, setConfirmPort] = useState<SerialPort | null>(null);
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
   const connected = connection === 'connected';
   const connecting = connection === 'connecting';
@@ -152,7 +156,14 @@ export default function Connect() {
           </>
         ) : (
           <div className="row">
-            <button className="danger" onClick={() => disconnect()}>
+            <button
+              className="danger"
+              data-testid="disconnect"
+              onClick={() => {
+                if (testUnderWay) setConfirmDisconnect(true);
+                else void disconnect();
+              }}
+            >
               Disconnect
             </button>
             <span
@@ -174,6 +185,30 @@ export default function Connect() {
           </p>
         )}
       </div>
+      <Modal
+        open={confirmDisconnect}
+        title="Disconnect while a test is running?"
+        onClose={() => setConfirmDisconnect(false)}
+        width={520}
+      >
+        <p data-testid="disconnect-test-warning">
+          The test keeps running on the machine: disconnecting does not stop it, and STOP is not available until you
+          connect again. After reconnecting, the app follows the run again and records how it ends.
+        </p>
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <button onClick={() => setConfirmDisconnect(false)}>Cancel</button>
+          <button
+            className="danger"
+            data-testid="confirm-disconnect"
+            onClick={() => {
+              setConfirmDisconnect(false);
+              void disconnect();
+            }}
+          >
+            Disconnect
+          </button>
+        </div>
+      </Modal>
       <Modal open={confirmPort !== null} title="Connect to the programming port?" onClose={() => setConfirmPort(null)} width={520}>
         <p data-testid="programming-port-warning">
           This is the Firmware page&apos;s programming port (header J1). Opening it restarts the machine, stopping

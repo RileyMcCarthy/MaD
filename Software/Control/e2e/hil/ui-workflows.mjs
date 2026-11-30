@@ -882,19 +882,29 @@ export default function scenarios(H) {
           const row = panelTitled(page, 'Saved sample profiles').locator('tbody tr', { has: page.locator('td:first-child', { hasText: /^HIL-AL-01$/ }) });
           await row.waitFor({ timeout: DEVICE_WAIT_MS });
           await clearToasts(page);
-          const d0 = dialogs.count;
+          // Delete asks first, in the app's own dialog (DQ-15); Cancel keeps the profile.
+          const dialog = page.getByRole('dialog', { name: 'Delete sample profile?' });
           await press(row.getByRole('button', { name: 'Delete' }));
+          const asked = await dialog.waitFor({ timeout: DEVICE_WAIT_MS }).then(() => true, () => false);
+          const askText = asked ? ((await dialog.innerText()) ?? '').replace(/\s+/g, ' ') : '';
+          p.expect(asked && /HIL-AL-01/.test(askText) && /cannot be undone/.test(askText), 'Delete asked first, naming the profile',
+            asked ? `the dialog reads "${askText}"` : 'Delete opened no confirmation');
+          p.expect((await row.count()) === 1 && (await sampleFiles()).includes('HIL-AL-01.json'), 'nothing deleted while asking', 'the profile went before the confirmation');
+          if (asked) {
+            await press(dialog.getByRole('button', { name: 'Cancel' }));
+            await dialog.waitFor({ state: 'detached', timeout: DEVICE_WAIT_MS });
+            p.expect((await row.count()) === 1 && (await sampleFiles()).includes('HIL-AL-01.json'), 'Cancel kept it', 'Cancel deleted the profile');
+            await press(row.getByRole('button', { name: 'Delete' }));
+            await press(dialog.getByTestId('confirm-delete'));
+          }
           await row.waitFor({ state: 'detached', timeout: DEVICE_WAIT_MS });
-          p.ok('the row went');
+          p.ok('the row went once confirmed');
           p.expect(!(await sampleFiles()).includes('HIL-AL-01.json'), 'sampleProfiles/HIL-AL-01.json removed', 'the file is still there');
           await remount(page, 'control');
           const sel2 = runnerPanel(page).locator('select').nth(0);
           await sel2.locator('option').nth(1).waitFor({ state: 'attached', timeout: 5000 }).catch(() => null);
           const after = await optionTexts(sel2);
           p.expect(!after.some((t) => t.startsWith('HIL-AL-01 ')), 'gone from the New test select', `still in the New test select: ${JSON.stringify(after)}`);
-          p.expect(dialogs.since(d0).length > 0, 'asked before deleting',
-            'DQ-15 (design question: deleting a sample profile asks no confirmation): Delete removed it on one click with no confirmation ' +
-              '(Profiles.tsx:196; History asks "Delete test run?" before deleting a run)');
         });
 
         // ── HIL-PROF-12: load and delete, plain and after a re-save ──
@@ -1248,7 +1258,7 @@ export default function scenarios(H) {
             ((await row.locator('.badge.downloaded').count()) ? 'downloaded' : (await failed()) ? 'failed' : null), { timeoutMs: RUN_WAIT_MS }).catch(() => 'timeout');
           if (done !== 'downloaded') {
             const log = await H.appLogEntries(page).catch(() => []);
-            trace.downloadFailure = { name, done, toast: (await failed())?.msg ?? null, badge: (await row.locator('.badge').textContent().catch(() => null))?.trim(), log: log.slice(-250) };
+            trace.downloadFailure = { name, done, toast: (await failed())?.msg ?? null, badge: (await row.locator('.badge').first().textContent().catch(() => null))?.trim(), log: log.slice(-250) };
             throw new Error(`download of ${name}: ${done === 'failed' ? `"${trace.downloadFailure.toast}"` : `not downloaded within ${RUN_WAIT_MS} ms (badge ${trace.downloadFailure.badge})`}`);
           }
         };
@@ -1528,7 +1538,7 @@ export default function scenarios(H) {
             const toast = await until(page, 'download failure toast', async () =>
               (await toastsSince(page, t0)).find((x) => x.type === 'ERROR' && x.msg.startsWith(`Download of ${runA.name} failed:`)), { timeoutMs: 60_000 }).catch(() => null);
             await sleepPage(page, 1000);
-            const badge = (await row.locator('.badge').textContent())?.trim();
+            const badge = (await row.locator('.badge').first().textContent())?.trim();
             const button = row.getByRole('button', { name: /Download data/ });
             const stays = (await button.count()) > 0 && (await button.isEnabled());
             p.expect(toast && toast.msg === `Download of ${runA.name} failed: ${INJECTED_STORAGE_ERROR}`, `Download shows "${toast?.msg}"`, `Download with a failing folder: toast ${JSON.stringify(toast)}`);

@@ -2651,8 +2651,11 @@ async function bug2Scenario(H) {
           const dl = await downloadRun(page, ok.name, 'HIL-MAIN-CONTROL-BUG2-ok');
           const rec = await runRecord(page, ok.name);
           const err = await rowOf(page, ok.name).first().getByTestId('run-error').count();
-          if (rec?.status !== 'downloaded' || rec?.errorMessage || err) throw new Error(`record ${JSON.stringify({ status: rec?.status, errorMessage: rec?.errorMessage })}, run-error ${err}`);
-          return `run ${ok.name}: ${dl.series.n} rows, 'downloaded', no error message`;
+          const downloaded = await rowOf(page, ok.name).first().locator('.badge.downloaded').count();
+          if (rec?.status !== 'completed' || !rec?.dataFilePath || !downloaded || rec?.errorMessage || err) {
+            throw new Error(`record ${JSON.stringify({ status: rec?.status, dataFilePath: rec?.dataFilePath, errorMessage: rec?.errorMessage })}, downloaded badge ${downloaded}, run-error ${err}`);
+          }
+          return `run ${ok.name}: ${dl.series.n} rows, still 'completed' and now downloaded, no error message`;
         });
 
         // ── CTRL-34: a run the machine accepts but never starts ──
@@ -2723,7 +2726,7 @@ async function bug2Scenario(H) {
           const WANT =
             `Download data should end with the row 'error', '${REASON}' as run-error and badge title, the ERROR toast, '<name>: no data recorded', ` +
             'no CSV, no View/Export, and Download data still offered';
-          if (badge === 'downloaded' && csv) {
+          if ((await row.locator('.badge.downloaded').count()) > 0 && csv) {
             const text = await page.evaluate(async ({ dir, name }) => {
               const root = await navigator.storage.getDirectory();
               const runs = await (await root.getDirectoryHandle(dir)).getDirectoryHandle('testRuns');

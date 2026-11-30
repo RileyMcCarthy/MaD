@@ -39,7 +39,13 @@
   "risk": "An operator may assume Disconnect stops the machine. The docs disagree: running-a-test.md:46-47 says a lost-link run is marked error. Fix that sentence either way.",
   "behaviour_ids": [
    "HIL-LINK-07"
-  ]
+  ],
+  "resolution": {
+   "status": "resolved",
+   "as": "changed",
+   "decided": "2026-11-29",
+   "what": "Disconnect during a test asks first (the test keeps running on the machine and is followed again after reconnecting) and never stops the test; running-a-test.md and connecting.md say so (Connect.tsx)."
+  }
  },
  {
   "id": "DQ-5",
@@ -49,7 +55,13 @@
   "risk": "The machine is reset and connected while the operator sees neither its state nor STOP. Option: defer auto-connect until the folder is granted, or show link state and STOP on the gate.",
   "behaviour_ids": [
    "HIL-SAFE-28"
-  ]
+  ],
+  "resolution": {
+   "status": "resolved",
+   "as": "changed",
+   "decided": "2026-11-29",
+   "what": "The startup auto-connect waits until the data folder is open, so nothing connects while the gate hides STOP and the machine state (useStore.ts autoConnectOnceFolderOpen)."
+  }
  },
  {
   "id": "DQ-6",
@@ -61,7 +73,13 @@
    "HIL-COMPAT-07",
    "HIL-COMPAT-10",
    "HIL-COMPAT-15"
-  ]
+  ],
+  "resolution": {
+   "status": "resolved",
+   "as": "changed",
+   "decided": "2026-11-29",
+   "what": "On firmware the app cannot vouch for, Run test (before its name check or the sample-profile write), Zero force/length and Download data are refused with the banner's reason as a warning; the device client withholds them too (session.ts, useStore.ts, TestRunner.tsx, Runs.tsx)."
+  }
  },
  {
   "id": "DQ-7",
@@ -71,7 +89,13 @@
   "risk": "One click from flashing a non-firmware file. A magic-byte deny-list (PNG/JPEG/ZIP/PDF/ELF) is cheap.",
   "behaviour_ids": [
    "HIL-FW-06"
-  ]
+  ],
+  "resolution": {
+   "status": "resolved",
+   "as": "changed",
+   "decided": "2026-11-29",
+   "what": "The firmware picker refuses a file whose first bytes say PNG, JPEG, GIF, ZIP, gzip, PDF or ELF, naming what it is; the extensionless PlatformIO program file stays pickable (portPref.ts validateFirmwareFile)."
+  }
  },
  {
   "id": "DQ-8",
@@ -81,7 +105,13 @@
   "risk": "The CSV and the captured start position include the jog. Option: gate Run on MotionState MOVING.",
   "behaviour_ids": [
    "HIL-TEST-18"
-  ]
+  ],
+  "resolution": {
+   "status": "resolved",
+   "as": "intended",
+   "decided": "2026-11-29",
+   "what": "Resolved as intended, no app change: the firmware queues the test behind the accepted jog, refuses jogs during a test and clears queued moves at its end."
+  }
  },
  {
   "id": "DQ-9",
@@ -121,7 +151,13 @@
   "risk": "An operator reading the number, not the badge, takes stale force/position as live. Option: grey out or blank readouts while not responding.",
   "behaviour_ids": [
    "HIL-LIVE-11"
-  ]
+  ],
+  "resolution": {
+   "status": "resolved",
+   "as": "changed",
+   "decided": "2026-11-29",
+   "what": "While 'Not responding' the Control readouts keep their last values, greyed, under a status note saying they are not live; they return to normal when samples resume (Control.tsx)."
+  }
  },
  {
   "id": "DQ-13",
@@ -131,7 +167,13 @@
   "risk": "Once BUG-20 records the real ending, download still overwrites it. Option: keep end reason separate from download state.",
   "behaviour_ids": [
    "HIL-TEST-07"
-  ]
+  ],
+  "resolution": {
+   "status": "resolved",
+   "as": "changed",
+   "decided": "2026-11-29",
+   "what": "A run record keeps how it ended (running/completed/error) apart from its download (dataFilePath + downloadedAt); History shows a 'downloaded' badge beside the status and the export keeps '# Status:' plus '# Downloaded:'; records stored as 'downloaded' read as completed and downloaded (DataStore.ts, Runs.tsx, exportCsv.ts)."
+  }
  },
  {
   "id": "DQ-14",
@@ -151,7 +193,13 @@
   "risk": "A misclick loses a profile with no undo.",
   "behaviour_ids": [
    "HIL-PROF-08"
-  ]
+  ],
+  "resolution": {
+   "status": "resolved",
+   "as": "changed",
+   "decided": "2026-11-29",
+   "what": "Deleting a sample profile asks for confirmation, naming it, like run deletes (Profiles.tsx)."
+  }
  },
  {
   "id": "DQ-16",

@@ -182,6 +182,13 @@ export default function TestRunner({ onChanged }: TestRunnerProps) {
     // reports one running.
     const store = useStore.getState();
     if (busy || runInProgress(store.run) || store.machineState?.testRunning) return;
+    // Firmware the app cannot vouch for is sent nothing of a run, not even
+    // the check for a free test name.
+    const refusal = store.refusalForFirmware('run-test');
+    if (refusal !== null) {
+      setMessage(refusal);
+      return;
+    }
     if (!dataStore.connected) {
       setMessage('Choose a data folder in Settings first.');
       return;

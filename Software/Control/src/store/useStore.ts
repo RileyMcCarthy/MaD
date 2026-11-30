@@ -173,6 +173,12 @@ interface AppState {
   homeAxis: () => Promise<CommandResult>;
   zeroForce: () => Promise<void>;
   zeroLength: () => Promise<void>;
+  /**
+   * While the connected firmware is not vouched for (the firmware banner),
+   * tell the operator why `what` (e.g. `run-test`) is refused and return the
+   * reason; null when it may go ahead.
+   */
+  refusalForFirmware: (what: string) => string | null;
   dismissNotification: (id: number) => void;
   /**
    * Append a notification (used by global error handlers and ad-hoc messages).
@@ -386,6 +392,28 @@ async function maybeAutoConnect(connect: AppState['connect']): Promise<void> {
   const match = await findGrantedPortForPref(pref);
   if (!match) return;
   await connect({ port: match, baud: pref.baud });
+}
+
+/** Ends the startup wait for the data folder; see autoConnectOnceFolderOpen. */
+let stopFolderWait: (() => void) | null = null;
+
+/**
+ * Auto-connect at startup once the data folder is open. Until then the data
+ * folder gate replaces the whole app, STOP and the machine's state included,
+ * so the machine is never connected while the operator can see neither.
+ */
+function autoConnectOnceFolderOpen(): void {
+  const start = (state: AppState): boolean => {
+    if (!state.dataFolderReady) return false;
+    void maybeAutoConnect(state.connect);
+    return true;
+  };
+  if (start(useStore.getState())) return;
+  stopFolderWait = useStore.subscribe((state) => {
+    if (!start(state)) return;
+    stopFolderWait?.();
+    stopFolderWait = null;
+  });
 }
 
 type SetState = (partial: Partial<AppState>) => void;
@@ -890,9 +918,9 @@ export const useStore = create<AppState>((set, getState) => ({
       }
     });
 
-    // Restore persisted session: data folder + last serial device.
+    // Restore persisted session: data folder, then the last serial device.
     void getState().restoreDataFolder();
-    void maybeAutoConnect(getState().connect);
+    autoConnectOnceFolderOpen();
   },
 
   connect: async (args = {}) => {
@@ -1109,11 +1137,17 @@ export const useStore = create<AppState>((set, getState) => ({
   },
   zeroForce: () => {
     logStore.info('zero-force');
+    if (refusedForFirmware(getState, 'zero-force')) return Promise.resolve();
     return deviceClient.zeroForce();
   },
   zeroLength: () => {
     logStore.info('zero-length');
+    if (refusedForFirmware(getState, 'zero-length')) return Promise.resolve();
     return deviceClient.zeroLength();
+  },
+  refusalForFirmware: (what) => {
+    const refused = refusedForFirmware(getState, what);
+    return refused?.outcome === 'withheld' ? refused.why : null;
   },
 
   dismissNotification: (id) =>
@@ -1157,6 +1191,8 @@ export const useStore = create<AppState>((set, getState) => ({
 export function __resetStoreForTests(): void {
   unsubscribe?.();
   unsubscribe = null;
+  stopFolderWait?.();
+  stopFolderWait = null;
   stopTimers();
   initialized = false;
   configWrittenSinceBoot = false;
