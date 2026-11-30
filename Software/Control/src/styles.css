@@ -219,6 +219,13 @@ h2 {
   padding: 12px 14px;
 }
 
+.readout.stale {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.readouts-stale-note:empty {
+  margin: 0;
+}
 .readout .label {
   color: var(--muted);
   font-size: 12px;

@@ -33,9 +33,18 @@ const READOUT_HINTS: Record<string, string> = {
   'Sample Position': 'Extension from gauge-zero: machine position minus length at "zero length".',
 };
 
-function Readout({ label, value, unit }: { label: string; value?: number; unit: string }) {
+/** Why the readouts are greyed: the machine has stopped sending readings. */
+const STALE_NOTE = 'Not responding: these are the last readings the machine sent, not live values.';
+const STALE_NOTE_ID = 'readouts-stale-note';
+
+function Readout({ label, value, unit, stale }: { label: string; value?: number; unit: string; stale: boolean }) {
   return (
-    <div className="readout" title={READOUT_HINTS[label]}>
+    <div
+      className={stale ? 'readout stale' : 'readout'}
+      title={READOUT_HINTS[label]}
+      data-stale={stale || undefined}
+      aria-describedby={stale ? STALE_NOTE_ID : undefined}
+    >
       <div className="label">{label}</div>
       <div className="value">
         {value !== undefined && Number.isFinite(value) ? value.toFixed(3) : '—'}
@@ -54,6 +63,8 @@ const noHistory = () => {};
 export default function Control() {
   const connected = useStore((s) => s.connection === 'connected');
   const sample = useStore((s) => s.latestSample);
+  // A reading that stopped arriving is still on screen; it must not pass for live.
+  const stale = useStore((s) => !s.responding) && sample !== null;
   const state = useStore((s) => s.machineState);
   const setMotionEnabled = useStore((s) => s.setMotionEnabled);
   const manualMove = useStore((s) => s.manualMove);
@@ -128,13 +139,17 @@ export default function Control() {
 
       <div className="panel">
         <h2>Readouts</h2>
+        {/* Always present, so assistive technology announces the note when it appears. */}
+        <p id={STALE_NOTE_ID} className="fault readouts-stale-note" role="status" data-testid="readouts-stale">
+          {stale ? STALE_NOTE : ''}
+        </p>
         <div className="grid cols-3">
-          <Readout label="Machine Force" value={sample?.['Machine Force (N)']} unit="N" />
-          <Readout label="Machine Position" value={sample?.['Machine Position (mm)']} unit="mm" />
-          <Readout label="Machine Setpoint" value={sample?.['Machine Commanded (mm)']} unit="mm" />
-          <Readout label="Machine Target" value={sample?.['Machine Setpoint (mm)']} unit="mm" />
-          <Readout label="Sample Force" value={sample?.['Sample Force (N)']} unit="N" />
-          <Readout label="Sample Position" value={sample?.['Sample Position (mm)']} unit="mm" />
+          <Readout label="Machine Force" value={sample?.['Machine Force (N)']} unit="N" stale={stale} />
+          <Readout label="Machine Position" value={sample?.['Machine Position (mm)']} unit="mm" stale={stale} />
+          <Readout label="Machine Setpoint" value={sample?.['Machine Commanded (mm)']} unit="mm" stale={stale} />
+          <Readout label="Machine Target" value={sample?.['Machine Setpoint (mm)']} unit="mm" stale={stale} />
+          <Readout label="Sample Force" value={sample?.['Sample Force (N)']} unit="N" stale={stale} />
+          <Readout label="Sample Position" value={sample?.['Sample Position (mm)']} unit="mm" stale={stale} />
         </div>
       </div>
 
