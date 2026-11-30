@@ -223,43 +223,6 @@ start_board() {
     return 1
   fi
   echo "board-route: Chrome is on the board's clock; DevTools at $cdp_url"
-  if [ "$mode" = e2e ] && [ "${E2E_BOARD:-}" != rom ]; then
-    # Pacing, not a check: the scenario starts once the firmware is up, as
-    # a person finds the machine powered, and its connect is what checks
-    # that the firmware answers (fixtures.mjs, connectToSil: samples and a
-    # published firmware version, in page time). Off the flash the module
-    # spends about 1.2 s of board time in its ROM and stage-1 (measured), and
-    # a page that connected then would spend its first opening read on a
-    # board with nothing to answer it, the rest queued behind it
-    # (src/device/DeviceSession.worker.ts, runOp): 2252 ms of board time
-    # until the response timeout, measured on a silent board. The hint is the
-    # firmware's first line on P62, its debug log (Firmware/MaDCore/src/Main/
-    # main.c), which the run prints as the core's console. Without it the
-    # scenario starts anyway once the bound passes (300 s of host time, a
-    # hang's bound only), and its connect decides. The line comes before the
-    # machine is ready: for the next ~130 ms of board time the state the
-    # firmware reports carries a fault while its cogs and the force gauge
-    # come up (measured), and the scenarios connect 105-260 ms after it, so
-    # a step waits for the state it needs (fixtures.mjs, enableMotion).
-    local booted=''
-    for _ in $(seq 1 600); do
-      if grep -qF 'P62 "Starting MaD Board' "$log"; then
-        booted=1
-        break
-      fi
-      kill -0 "$board_pid" 2>/dev/null || break
-      sleep 0.5
-    done
-    if [ -n "$booted" ]; then
-      echo "board-route: the firmware has printed its boot line"
-    elif kill -0 "$board_pid" 2>/dev/null; then
-      echo "board-route: no boot line from the firmware yet; the scenario's connect decides whether it answers" >&2
-    else
-      echo "board-route: the board's run ended before the firmware printed its boot line; its log:" >&2
-      tail -60 "$log" >&2
-      return 1
-    fi
-  fi
 }
 
 if [ "$mode" = playground ]; then
