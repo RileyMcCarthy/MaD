@@ -412,7 +412,7 @@ The rules are a table in `tools/printrules.py`; each is tested on one shape it a
 | 2 | `print_batch_2/` | grip jaw (2), upper grip, carriage plate, belt clamp | printed |
 | 3 | `print_batch_3/` | lower soft-limit bracket, lower ESD bracket, NavKey mask (no longer used: the machine has no NavKey) | printed |
 | 4 | `print_batch_4/` | DS2 Addon carrier, Wago holder, motor lead arm, cell lead clamp, motor lead grommet | printed |
-| 5 | `print_batch_5/` | rear-left lid, motor bracket, motor plate, saddle, upper ESD bracket, jack block, hood at the column's foot, drip tray (grey) | printing |
+| 5 | `print_batch_5/` | rear-left lid, motor bracket, motor plate, saddle, upper ESD bracket, jack block, hood at the column's foot, drip tray (grey) | printed |
 | 6 | `print_batch_6/` | lower soft-limit bracket (again: it replaces batch 3's), upper soft-limit bracket, top plate, module carrier | released |
 | 7 | `print_batch_7/` | upper grip, belt clamp, grip knob (2, grey): again, each replacing its first copy | released |
 | 8 | `print_batch_8/` | head cap, cable cover, idler bracket, idler guard, encoder plate, encoder clamp ring, front-left tray, rear-left tray, front-left lid, host-port block | released |

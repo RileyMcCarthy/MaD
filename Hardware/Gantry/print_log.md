@@ -25,14 +25,14 @@ Each line names the design state the file came from: if a part's design changes 
 | 2026-11-25 | motor_lead_arm | 1 | print_batch_4/motor_lead_arm.stl | round 10b tree (passes print + access checks) | printed (batch 4, done 2026-11-29) |
 | 2026-11-25 | lead_clamp | 1 | print_batch_4/lead_clamp.stl | round 10b tree (passes print + access checks) | printed (batch 4, done 2026-11-29) |
 | 2026-11-25 | lead_grommet | 1 | print_batch_4/lead_grommet.stl | round 10b tree (passes print + access checks) | printed (batch 4, done 2026-11-29) |
-| 2026-11-26 | lid_rl | 1 | print_batch_5/lid_rl.stl | round 10c tree; file refreshed 2026-11-29 (nut keeper ridges, either copy is fine) | printing (batch 5, started 2026-11-29) |
-| 2026-11-26 | motor_bracket | 1 | print_batch_5/motor_bracket.stl | round 10c tree (whole suite 0 failed) | printing (batch 5, started 2026-11-29) |
-| 2026-11-26 | motor_plate | 1 | print_batch_5/motor_plate.stl | round 10c tree (whole suite 0 failed) | printing (batch 5, started 2026-11-29) |
-| 2026-11-26 | cell_plate | 1 | print_batch_5/cell_plate.stl | round 10c tree; file refreshed 2026-11-27 (thin neck removed, either copy is fine) | printing (batch 5, started 2026-11-29) |
-| 2026-11-26 | endstop_esd_hi | 1 | print_batch_5/endstop_esd_hi.stl | round 10c tree (whole suite 0 failed) | printing (batch 5, started 2026-11-29) |
-| 2026-11-26 | jack_block | 1 | print_batch_5/jack_block.stl | round 10c tree (whole suite 0 failed) | printing (batch 5, started 2026-11-29) |
-| 2026-11-26 | foot_hood | 1 | print_batch_5/foot_hood.stl | round 10c tree (whole suite 0 failed) | printing (batch 5, started 2026-11-29) |
-| 2026-11-26 | drip_tray | 1 (light grey) | print_batch_5/drip_tray.stl | round 10c tree (whole suite 0 failed) | printing (batch 5, started 2026-11-29) |
+| 2026-11-26 | lid_rl | 1 | print_batch_5/lid_rl.stl | round 10c tree; file refreshed 2026-11-29 (nut keeper ridges, either copy is fine) | printed (batch 5, done 2026-11-30) |
+| 2026-11-26 | motor_bracket | 1 | print_batch_5/motor_bracket.stl | round 10c tree (whole suite 0 failed) | printed (batch 5, done 2026-11-30) |
+| 2026-11-26 | motor_plate | 1 | print_batch_5/motor_plate.stl | round 10c tree (whole suite 0 failed) | printed (batch 5, done 2026-11-30) |
+| 2026-11-26 | cell_plate | 1 | print_batch_5/cell_plate.stl | round 10c tree; file refreshed 2026-11-27 (thin neck removed, either copy is fine) | printed (batch 5, done 2026-11-30) |
+| 2026-11-26 | endstop_esd_hi | 1 | print_batch_5/endstop_esd_hi.stl | round 10c tree (whole suite 0 failed) | printed (batch 5, done 2026-11-30) |
+| 2026-11-26 | jack_block | 1 | print_batch_5/jack_block.stl | round 10c tree (whole suite 0 failed) | printed (batch 5, done 2026-11-30) |
+| 2026-11-26 | foot_hood | 1 | print_batch_5/foot_hood.stl | round 10c tree (whole suite 0 failed) | printed (batch 5, done 2026-11-30) |
+| 2026-11-26 | drip_tray | 1 (light grey) | print_batch_5/drip_tray.stl | round 10c tree (whole suite 0 failed) | printed (batch 5, done 2026-11-30) |
 | 2026-11-27 | endstop_soft_lo | 1 | print_batch_6/endstop_soft_lo.stl | round 10d tree (whole suite 0 failed) — REPRINT, replaces the batch 3 copy | released (batch 6) |
 | 2026-11-27 | endstop_soft_hi | 1 | print_batch_6/endstop_soft_hi.stl | round 10d tree (whole suite 0 failed) | released (batch 6) |
 | 2026-11-27 | top_plate_nx | 1 | print_batch_6/top_plate_nx.stl | round 10d tree (whole suite 0 failed) | released (batch 6) |
