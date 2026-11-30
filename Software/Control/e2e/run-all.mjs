@@ -1375,9 +1375,15 @@ async function flashTheBoard() {
   const { browser, page, errors } = await newSilPage();
   try {
     page.on('dialog', (d) => d.accept());
+    // The scenario starts as the board does, so first the firmware it boots
+    // off flash (the debug build) comes up and says so.
+    const boot = await pageClock(page);
+    while (!boardLog().includes('P62 "Starting MaD Board ') && (await boot.elapsed()) < DEVICE_WAIT_MS) {
+      await waitPageTime(page, 200);
+    }
     assert(
       boardLog().includes('P62 "Starting MaD Board '),
-      'the board has not printed its boot line: the firmware it booted is not up',
+      `the board has not printed its boot line within ${DEVICE_WAIT_MS} ms of board time: the firmware it booted is not up`,
     );
     assert(
       !boardLog().includes(bootLine(version)),
