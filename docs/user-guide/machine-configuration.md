@@ -71,7 +71,7 @@ In the order they appear.
 | **Homing Velocity (mm/s)** | 1 to 1000. Speed used when homing. |
 | **Homing Offset (mm)** | 0 to 1000. Offset applied after homing |
 | **Jaw Offset (mm)** | 0 to 1000. Distance from the home reference to the jaw |
-| **Restricted Velocity (mm/s)** | 0 to 1000. The speed cap on every move while a [restriction](../troubleshooting/restrictions.md) is active (an end stop, the door, a force or length limit). **0 means no motion while restricted**: a move under way brakes to rest and holds, and nothing else moves until the restriction clears, so the carriage can't be jogged off an end stop either. |
+| **Restricted Velocity (mm/s)** | 0 to 1000. The speed cap on every move while a [restriction](../troubleshooting/restrictions.md) is active (an end stop, the door, a force or length limit). Default **10**. **0 means no motion while restricted**: a move under way brakes to rest and holds, and nothing else moves until the restriction clears, so the carriage can't be jogged off an end stop either, and **Home** is refused with a warning, because homing ends by backing off the upper end stop. |
 | **Servo Kp (1/s)** | 0.001 to 1000. How hard the servo corrects a position error. The [motion calibration](motor-calibration.md) suggests a value. |
 | **Servo Ki (1/s²)** | 0 to 1000. Removes a steady position error under load. 0 switches it off. |
 | **In-Position Window (um)** | How close the axis must be to its target to count as arrived. The servo holds still once it is inside. 1 to 1000 µm; default **1**. |

@@ -195,6 +195,7 @@ static app_motion_failure_E app_motion_private_planLinear(const app_motion_move_
 static app_motion_failure_E app_motion_private_planWaveform(const app_motion_move_t *move, int32_t from,
                                                            dev_servo_waveform_S *wf, int32_t *farPeak);
 static int32_t app_motion_private_homingFeedrate(void);
+static app_motion_failure_E app_motion_private_planHoming(void);
 static void app_motion_private_refuseOutsideTravel(const char *what, int32_t to);
 static bool app_motion_private_moveManager_start(void);
 static bool app_motion_private_linear_start(void);
@@ -603,12 +604,21 @@ static app_motion_failure_E app_motion_private_planWaveform(const app_motion_mov
     return failure;
 }
 
-/* Homing's speed in counts/s. The driver refuses a speed that is not above
- * zero, which is the one thing the profile can make wrong with every homing
- * move. */
+/* Homing's speed in counts/s. */
 static int32_t app_motion_private_homingFeedrate(void)
 {
     return app_motion_data.homingVelocity * app_motion_data.stepsPerMM;
+}
+
+/* Whether G28 can finish on this profile, judged before it starts: it needs a
+ * Homing Velocity above zero, and a Restricted Velocity above zero, because
+ * it ends on the upper end stop -- a restriction -- and backs off it, which a
+ * Restricted Velocity of 0 holds still. Shared with the program check. */
+static app_motion_failure_E app_motion_private_planHoming(void)
+{
+    return ((app_motion_private_homingFeedrate() > 0) && (app_motion_data.restrictedFeedrate > 0))
+               ? APP_MOTION_FAILURE_NONE
+               : APP_MOTION_FAILURE_NO_SPEED;
 }
 
 /* G28: find the upper limit switch and define the position there.
@@ -629,7 +639,6 @@ static int32_t app_motion_private_homingFeedrate(void)
 static bool app_motion_private_homing_run(void)
 {
     bool complete = false;
-    bool accepted = false;
     const int32_t homingFeedrate = app_motion_private_homingFeedrate();
     const int32_t seekSteps = app_motion_data.stepsPerMM * app_motion_data.maxPosition;
     switch (app_motion_data.homeState)
@@ -643,25 +652,15 @@ static bool app_motion_private_homing_run(void)
                 releaseMM = APP_MOTION_HOMING_RELEASE_MIN_MM;
             }
             DEBUG_INFO("Homing: upper limit already active, releasing over %d mm\n", releaseMM);
-            accepted = actuator_move(app_motion_data.inputs.positionSteps + (app_motion_data.stepsPerMM * releaseMM),
-                                     homingFeedrate);
+            (void)actuator_move(app_motion_data.inputs.positionSteps + (app_motion_data.stepsPerMM * releaseMM),
+                                homingFeedrate);
             app_motion_data.homeState = APP_MOTION_HOME_RELEASE;
         }
         else
         {
             DEBUG_INFO("%s", "Homing Moving\n");
-            accepted = actuator_move(app_motion_data.inputs.positionSteps - seekSteps, homingFeedrate);
+            (void)actuator_move(app_motion_data.inputs.positionSteps - seekSteps, homingFeedrate);
             app_motion_data.homeState = APP_MOTION_HOME_MOVING;
-        }
-        if (accepted == false)
-        {
-            /* The driver refuses a speed that is not above zero, which is the
-             * one thing that can be wrong with either move. The homing moves
-             * after this one run at the same speed, so they are accepted. */
-            app_notification_send(APP_NOTIFICATION_TYPE_WARNING, "%s",
-                                  "Homing refused: Homing Velocity must be above 0");
-            app_motion_private_fail(APP_MOTION_FAILURE_NO_SPEED);
-            complete = true;
         }
         break;
     case APP_MOTION_HOME_RELEASE:
@@ -778,9 +777,24 @@ static bool app_motion_private_moveManager_start(void)
         app_motion_data.staged = false;
         break;
     case G28_HOME:
-        DEBUG_INFO("%s", "Homing\n");
-        app_motion_data.homeState = APP_MOTION_HOME_START;
-        app_motion_data.staged = false;
+        /* Refused before it starts rather than left to wait for ever: every
+         * homing move after it runs at the same speed, so the driver accepts
+         * them all. */
+        if (app_motion_private_planHoming() != APP_MOTION_FAILURE_NONE)
+        {
+            app_notification_send(APP_NOTIFICATION_TYPE_WARNING, "%s",
+                                  (app_motion_private_homingFeedrate() <= 0)
+                                      ? "Homing refused: Homing Velocity must be above 0"
+                                      : "Homing refused: Restricted Velocity is 0, so the machine cannot back off the end stop it homes to");
+            app_motion_private_fail(APP_MOTION_FAILURE_NO_SPEED);
+            started = false;
+        }
+        else
+        {
+            DEBUG_INFO("%s", "Homing\n");
+            app_motion_data.homeState = APP_MOTION_HOME_START;
+            app_motion_data.staged = false;
+        }
         break;
     case G90_ABSOLUTE:
         app_motion_data.absoluteMode = true;
@@ -1195,10 +1209,7 @@ app_motion_failure_E app_motion_checkMove(app_motion_programPoint_S *point, cons
         break;
     }
     case G28_HOME:
-        if (app_motion_private_homingFeedrate() <= 0)
-        {
-            failure = APP_MOTION_FAILURE_NO_SPEED;
-        }
+        failure = app_motion_private_planHoming();
         /* Homing ends backed off the switch, at Jaw Offset plus Homing
          * Offset. */
         point->position = app_motion_data.stepsPerMM * (app_motion_data.jawOffset + app_motion_data.homingOffset);

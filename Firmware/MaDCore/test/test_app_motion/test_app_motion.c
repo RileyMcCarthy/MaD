@@ -391,6 +391,7 @@ static void doubles_reset(void)
     d_machineProfile.homingVelocity = 5;    // mm/s
     d_machineProfile.homingOffset = 10;     // mm
     d_machineProfile.jawOffset = 3;         // mm
+    d_machineProfile.restrictedVelocity = 10; // mm/s, as the failsafe profile
 }
 
 /* Full init with the current doubles + a fresh lock id.
@@ -2624,6 +2625,34 @@ void test_a_program_starts_in_absolute_positioning(void)
     TEST_ASSERT_EQUAL_INT32(10 * 100, d_lastMoveTarget);
 }
 
+void test_homing_is_refused_when_restricted_velocity_is_zero(void)
+{
+    VIBES_TEST("motion.homing-refused-at-zero-restricted-velocity",
+               "src/APP/app_motion.c#app_motion_private_planHoming",
+               "a machine profile whose Restricted Velocity is 0, then a home command, and the same command judged by the program check");
+    VIBES_EXPECT_WHY("refused",
+                     "homing is refused before anything moves, and the operator is told Restricted Velocity is 0",
+                     "homing ends on the upper end stop, a restriction, and backs off it, which a Restricted Velocity of 0 holds still, so it could never finish");
+    VIBES_EXPECT("reported", "the refusal is reported as a move with no speed");
+    VIBES_EXPECT("check-names-it", "the program check names the home command as having no speed");
+    d_machineProfile.restrictedVelocity = 0;
+    motion_init();
+    motion_driveToWaiting();
+    const uint32_t moves = d_moveCount;
+    app_motion_move_t g28 = make_move((uint8_t)G28_HOME, 0, 0, 0);
+    TEST_ASSERT_TRUE(app_motion_addMove(&g28));
+    app_motion_run();
+    app_motion_run();
+    TEST_ASSERT_EQUAL_UINT32(moves, d_moveCount);
+    TEST_ASSERT_TRUE(app_motion_isIdle());
+    TEST_ASSERT_NOT_NULL(strstr(d_notify_lastText, "Restricted Velocity is 0"));
+    TEST_ASSERT_EQUAL_INT(APP_MOTION_FAILURE_NO_SPEED, app_motion_takeFailure());
+
+    app_motion_programPoint_S point;
+    app_motion_beginProgram(&point);
+    TEST_ASSERT_EQUAL_INT(APP_MOTION_FAILURE_NO_SPEED, app_motion_checkMove(&point, &g28));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -2708,6 +2737,7 @@ int main(void)
     RUN_TEST(test_a_program_within_the_rules_passes_the_check);
     RUN_TEST(test_the_program_check_names_the_first_record_that_breaks_a_rule);
     RUN_TEST(test_a_program_starts_in_absolute_positioning);
+    RUN_TEST(test_homing_is_refused_when_restricted_velocity_is_zero);
 
     return UNITY_END();
 }

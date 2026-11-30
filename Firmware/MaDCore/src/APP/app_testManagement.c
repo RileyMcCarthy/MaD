@@ -428,7 +428,7 @@ static void app_testManagement_private_refuseProgram(void)
     switch (app_testManagement_data.programCheck.fault)
     {
     case APP_MOTION_FAILURE_NO_SPEED:
-        why = "has a speed of 0";
+        why = "moves at speed 0 (G28: Homing or Restricted Velocity 0)";
         break;
     case APP_MOTION_FAILURE_OUTSIDE_TRAVEL:
         why = "would leave the travel, 0 to Position Max";

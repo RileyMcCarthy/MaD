@@ -1896,7 +1896,7 @@ fn profile(encoder_per_mm: i32, drive_per_mm: i32, capacity_mn: i32) -> Vec<u8> 
         10,             // homingVelocity, mm/s
         5,              // homingOffset, mm
         25,             // jawOffset, mm
-        0,              // restrictedVelocity: no cap
+        50,             // restrictedVelocity, mm/s: Velocity Max, so a restriction slows none of these moves
         8_000,          // servoKp
         0,              // servoKi
         0,              // servoEnableActiveLow

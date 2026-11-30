@@ -135,8 +135,9 @@ enums:
     description: "Why a stored test program was refused before the test moved"
     variants:
       - NONE
-      # A straight move (G0, G1, G124), or a G28 on a profile whose Homing
-      # Velocity is 0, with no speed.
+      # A straight move (G0, G1, G124) with no speed, or a G28 on a profile
+      # whose Homing Velocity or Restricted Velocity is 0 (homing ends backing
+      # off the upper end stop, a restriction).
       - NO_SPEED
       # A move or waveform that would leave the travel, 0 to Position Max.
       - OUTSIDE_TRAVEL

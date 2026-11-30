@@ -56,7 +56,7 @@ typedef enum
 typedef enum
 {
     APP_MOTION_FAILURE_NONE = 0,
-    APP_MOTION_FAILURE_NO_SPEED,  /* a straight move, or homing, with a speed of zero */
+    APP_MOTION_FAILURE_NO_SPEED,  /* a straight move with a speed of zero, or homing with a Homing or Restricted Velocity of zero */
     APP_MOTION_FAILURE_OUTSIDE_TRAVEL, /* a move or waveform that would leave 0 to Position Max */
     APP_MOTION_FAILURE_WAVEFORM,  /* a G123 too fast for the machine, the sample or Restricted Velocity */
     /* A move, or a waveform, heading into an active travel limit
@@ -162,8 +162,9 @@ app_motion_failure_E app_motion_takeFailure(void);
 void app_motion_beginProgram(app_motion_programPoint_S *point);
 
 // Judge one program record, from `point`, by the rules it is held to when it
-// runs, without moving anything: a straight move or homing needs a speed
-// above zero, a move or waveform must keep to the travel (0 to Position Max),
+// runs, without moving anything: a straight move needs a speed above zero,
+// homing a Homing Velocity and a Restricted Velocity above zero (it backs off
+// the end stop it homes to, a restriction), a move or waveform must keep to the travel (0 to Position Max),
 // and a waveform must be of a known shape and within the machine's Velocity
 // Max and Acceleration Max and its own speed limit (move.f). `point` moves on
 // to where the record leaves the carriage. Returns the rule it breaks, or

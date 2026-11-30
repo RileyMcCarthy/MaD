@@ -27,8 +27,10 @@ What a restriction does:
     target kept, and jogs and test moves wait in the queue. Everything carries
     on from where it stopped once the restriction clears; turning motion off
     drops the waiting moves. A test held this way waits until the restriction
-    clears or you stop it. With 0 you also can't jog off an end stop: set
-    Restricted Velocity to a speed you're comfortable backing off one at.
+    clears or you stop it. With 0 you also can't jog off an end stop, and
+    **Home** is refused, because homing ends by backing off the upper end
+    stop. Set Restricted Velocity (default 10 mm/s) to a speed you're
+    comfortable backing off one at.
 
 The two sample limits and the two end stops also **stop a running test**.
 
