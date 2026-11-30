@@ -145,9 +145,10 @@ typedef struct
      * stepsPerMM, so an unusable profile means motion is refused, not guessed. */
     bool profileValid;
     /* Speed cap applied while app_control reports the machine RESTRICTED,
-     * in actuator units per second. Zero means no cap. */
+     * in actuator units per second. Zero holds the machine still. */
     int32_t restrictedFeedrate;
-    /* The speed limit last handed to the actuator (0 = none). */
+    /* The speed limit last handed to the actuator: DEV_SERVO_SPEED_UNLIMITED
+     * for none, 0 while the machine is held still. */
     int32_t speedLimit;
     int32_t maxPosition;
     int32_t homingVelocity;
@@ -187,7 +188,13 @@ static void app_motion_private_applySpeedLimit(void);
 static void app_motion_private_processOutputs(void);
 static app_motion_state_E app_motion_private_getDesiredState(void);
 static void app_motion_private_fail(app_motion_failure_E failure);
+static bool app_motion_private_held(void);
 static bool app_motion_private_keepToTravel(int32_t from, int32_t *to);
+static app_motion_failure_E app_motion_private_planLinear(const app_motion_move_t *move, bool absolute, int32_t from,
+                                                         int32_t *steps, int32_t *feedrate);
+static app_motion_failure_E app_motion_private_planWaveform(const app_motion_move_t *move, int32_t from,
+                                                           dev_servo_waveform_S *wf, int32_t *farPeak);
+static int32_t app_motion_private_homingFeedrate(void);
 static void app_motion_private_refuseOutsideTravel(const char *what, int32_t to);
 static bool app_motion_private_moveManager_start(void);
 static bool app_motion_private_linear_start(void);
@@ -218,6 +225,13 @@ static void app_motion_private_fail(app_motion_failure_E failure)
     APP_MOTION_LOCK_REQ_BLOCK();
     app_motion_data.failure = failure;
     APP_MOTION_LOCK_REL();
+}
+
+/* The machine is restricted with a Restricted Velocity of 0: nothing may move
+ * (app_motion_private_applySpeedLimit). */
+static bool app_motion_private_held(void)
+{
+    return app_motion_data.speedLimit == 0;
 }
 
 /* Whether travel of `travel` counts -- only its sign matters -- heads into a
@@ -333,20 +347,25 @@ static void app_motion_private_processInputs(void)
     app_motion_data.inputs.inPositionWindowSteps = actuator_getInPositionWindow();
 }
 
-/* RESTRICTED is entered on an endstop, an open door, or a sample or frame over
- * its tension limit -- conditions where the machine may still be moved,
- * deliberately and slowly, to get out of them. Capped rather than refused,
- * because refusing motion in RESTRICTED is what would strand a specimen under
- * load with no way to back off. The cap is the actuator's speed limit, not a
- * lower feedrate on the moves this module sends: the limit holds whatever the
+/* RESTRICTED is entered on an endstop, an open door, or a sample or the frame
+ * past its force or length limit. While it lasts every move is capped at
+ * Restricted Velocity, so the operator decides how fast the machine may be
+ * moved to get out of it. The cap is the actuator's speed limit, not a lower
+ * feedrate on the moves this module sends: the limit holds whatever the
  * actuator is running when the restriction arrives -- the move under way, the
  * one staged behind it, homing, a waveform -- and lifts when it clears. A move
  * sent or staged while it is set, and the move staged when it is set, keep the
  * cap to their end: a force crossing its limit can restrict the machine for a
- * single millisecond, and the next move is the one heading back into it. */
+ * single millisecond, and the next move is the one heading back into it.
+ *
+ * A Restricted Velocity of 0 is no motion while restricted: the actuator holds
+ * whatever it is running at rest, its target kept, and no queued move starts
+ * (app_motion_private_held). Everything carries on from where it was held once
+ * the restriction clears; turning motion off drops the queue as ever. */
 static void app_motion_private_applySpeedLimit(void)
 {
-    const int32_t limit = app_motion_data.inputs.limitSpeed ? app_motion_data.restrictedFeedrate : 0;
+    const int32_t limit =
+        app_motion_data.inputs.limitSpeed ? app_motion_data.restrictedFeedrate : DEV_SERVO_SPEED_UNLIMITED;
     if (limit != app_motion_data.speedLimit)
     {
         DEBUG_INFO("RESTRICTED: speed limit %d steps/s\n", limit);
@@ -400,8 +419,9 @@ static app_motion_state_E app_motion_private_getDesiredState(void)
         case APP_MOTION_WAITING:
             /* A move that is refused as it starts never runs: the planner
              * stays waiting, and the refusal has already dropped the moves
-             * queued behind it. */
-            if (lib_staticQueue_pop(&app_motion_data.queue, &app_motion_data.currentMove) &&
+             * queued behind it. A held machine starts nothing. */
+            if ((app_motion_private_held() == false) &&
+                lib_staticQueue_pop(&app_motion_data.queue, &app_motion_data.currentMove) &&
                 app_motion_private_moveManager_start())
             {
                 desiredState = APP_MOTION_MOVING;
@@ -481,6 +501,116 @@ static void app_motion_private_refuseOutsideTravel(const char *what, int32_t to)
     app_motion_private_fail(APP_MOTION_FAILURE_OUTSIDE_TRAVEL);
 }
 
+/* The rules every straight move (G0, G1, G124) is judged by before it starts,
+ * wherever it starts from: a speed above zero, and an end inside the travel.
+ * Its target and feedrate in counts land in `*steps` and `*feedrate`; a target
+ * in the resting band past an end is moved onto that end (keepToTravel). The
+ * program check (app_motion_checkMove) applies the same rules to a whole
+ * program before it runs. */
+static app_motion_failure_E app_motion_private_planLinear(const app_motion_move_t *move, bool absolute, int32_t from,
+                                                         int32_t *steps, int32_t *feedrate)
+{
+    app_motion_failure_E failure = APP_MOTION_FAILURE_NONE;
+    if (!app_motion_private_linearMove(move, absolute, from, steps, feedrate))
+    {
+        failure = APP_MOTION_FAILURE_NO_SPEED;
+    }
+    else if (!app_motion_private_keepToTravel(from, steps))
+    {
+        failure = APP_MOTION_FAILURE_OUTSIDE_TRAVEL;
+    }
+    else
+    {
+        /* within the rules */
+    }
+    return failure;
+}
+
+/* The G123 `move`, started at rest at `from` counts, as the driver takes it,
+ * and the rules it is judged by before it starts: its far peak inside the
+ * travel, a traverse shape the driver knows, and a cycle the machine's
+ * envelope (Velocity Max, Acceleration Max) and the wave's own speed limit can
+ * deliver. The far peak lands in `*farPeak`. The speed limit of a restricted
+ * machine is not part of this: it is judged as the waveform starts. Shared
+ * with the program check (app_motion_checkMove). */
+static app_motion_failure_E app_motion_private_planWaveform(const app_motion_move_t *move, int32_t from,
+                                                           dev_servo_waveform_S *wf, int32_t *farPeak)
+{
+    /* A cosine from rest where the carriage is: that point is a peak of the
+     * wave and where it ends. A positive amplitude rises from it first, so the
+     * centre is above it; a negative one falls first. */
+    const app_motion_waveform_t *const req = &move->wave;
+    memset(wf, 0, sizeof(*wf));
+    /* 0.1 um units on the wire -> encoder counts. int64 intermediate: at
+     * 3000 mm and 8192 steps/mm this is 2.4e11 before the divide. */
+    const int32_t amplitude =
+        (int32_t)(((int64_t)req->amplitudeTenthUm * app_motion_data.stepsPerMM) / 10000LL);
+    wf->centreCounts = from + amplitude;
+    wf->amplitudeCounts = (amplitude < 0) ? -amplitude : amplitude;
+    wf->startHigh = (amplitude < 0);
+    wf->freqMicroHz = req->freqMicroHz;
+    wf->cycles = req->cycles;
+    wf->dwellHighUs = req->dwellHighMs * 1000U;
+    wf->dwellLowUs = req->dwellLowMs * 1000U;
+    wf->skewPerMille = req->skewPerMille;
+    wf->endFreqMicroHz = req->endFreqMicroHz;
+    /* The speed the wave may not exceed, um/s -> counts/s; zero or less leaves
+     * the machine's limits as its only ones. A limit too fast for a count rate
+     * to hold is past the machine's Velocity Max as well, so it is no limit,
+     * never a wrapped one. */
+    const int32_t ceiling = move->f;
+    wf->maxVelocityCounts = 0;
+    if ((ceiling > 0) && (app_motion_data.stepsPerMM > 0) &&
+        ((ceiling / 1000) < (INT32_MAX / app_motion_data.stepsPerMM)))
+    {
+        wf->maxVelocityCounts = (int32_t)(((int64_t)ceiling * app_motion_data.stepsPerMM) / 1000LL);
+    }
+
+    /* The wave runs between where the carriage is and its other peak, two
+     * amplitudes away in the direction of the amplitude's sign. A wave cannot
+     * be moved onto the end of the travel without changing its amplitude, so
+     * a far peak in the resting band past an end runs as it is. */
+    *farPeak = from + (2 * amplitude);
+    int32_t keptPeak = *farPeak;
+    app_motion_failure_E failure = APP_MOTION_FAILURE_NONE;
+    if (!app_motion_private_keepToTravel(from, &keptPeak))
+    {
+        failure = APP_MOTION_FAILURE_OUTSIDE_TRAVEL;
+    }
+    /* An unrecognised traverse profile is REFUSED, not defaulted. The wire
+     * carries a whole byte and only 0 and 1 are defined, so a newer host asking
+     * this firmware for a profile it has never heard of must fail loudly:
+     * mapping the unknown byte onto a sine would run a specimen through a
+     * loading nobody asked for and file the result under the shape that was
+     * requested. The driver owns the set of profiles that exist, so it owns the
+     * conversion too. */
+    else if (!dev_servo_waveShapeFromWire(req->shape, &wf->shape))
+    {
+        failure = APP_MOTION_FAILURE_WAVEFORM_SHAPE;
+    }
+    /* Refused, not approximated. The driver rejects a waveform whose peak
+     * velocity or acceleration the machine cannot deliver, or whose holds
+     * leave no time to move, because running a smaller one instead gives a
+     * specimen that never saw the loading the report claims it did. */
+    else if (!dev_servo_waveformFeasible(ACTUATOR_CH, wf))
+    {
+        failure = APP_MOTION_FAILURE_WAVEFORM;
+    }
+    else
+    {
+        /* within the rules */
+    }
+    return failure;
+}
+
+/* Homing's speed in counts/s. The driver refuses a speed that is not above
+ * zero, which is the one thing the profile can make wrong with every homing
+ * move. */
+static int32_t app_motion_private_homingFeedrate(void)
+{
+    return app_motion_data.homingVelocity * app_motion_data.stepsPerMM;
+}
+
 /* G28: find the upper limit switch and define the position there.
  *
  * The reference is the switch's EDGE -- the point where it goes active as the
@@ -500,7 +630,7 @@ static bool app_motion_private_homing_run(void)
 {
     bool complete = false;
     bool accepted = false;
-    const int32_t homingFeedrate = app_motion_data.homingVelocity * app_motion_data.stepsPerMM;
+    const int32_t homingFeedrate = app_motion_private_homingFeedrate();
     const int32_t seekSteps = app_motion_data.stepsPerMM * app_motion_data.maxPosition;
     switch (app_motion_data.homeState)
     {
@@ -684,15 +814,17 @@ static bool app_motion_private_linear_start(void)
     int32_t steps = 0;
     int32_t feedrate = 0;
     bool started = false;
-    if (!app_motion_private_linearMove(&app_motion_data.currentMove, app_motion_data.absoluteMode, from,
-                                       &steps, &feedrate))
+    const app_motion_failure_E failure =
+        app_motion_private_planLinear(&app_motion_data.currentMove, app_motion_data.absoluteMode, from, &steps,
+                                      &feedrate);
+    if (failure == APP_MOTION_FAILURE_NO_SPEED)
     {
         /* A move with no speed has nowhere to go in any time: refused, so the
          * program does not wait on an arrival that cannot come. */
         app_notification_send(APP_NOTIFICATION_TYPE_WARNING, "%s", "Move refused: its speed is 0");
         app_motion_private_fail(APP_MOTION_FAILURE_NO_SPEED);
     }
-    else if (!app_motion_private_keepToTravel(from, &steps))
+    else if (failure == APP_MOTION_FAILURE_OUTSIDE_TRAVEL)
     {
         /* Refused rather than stopped at the limit: a move cut short leaves a
          * program, or a jog, somewhere other than where it was written to go. */
@@ -724,54 +856,36 @@ static bool app_motion_private_linear_start(void)
 /* G123: hand the waveform to the driver. */
 static bool app_motion_private_waveform_start(void)
 {
-    /* A cosine from rest where the carriage is: that point is a peak of the
-     * wave and where it ends. A positive amplitude rises from it first, so the
-     * centre is above it; a negative one falls first. */
     const app_motion_waveform_t *const req = &app_motion_data.currentMove.wave;
     dev_servo_waveform_S wf;
-    memset(&wf, 0, sizeof(wf));
-    /* 0.1 um units on the wire -> encoder counts. int64 intermediate: at
-     * 3000 mm and 8192 steps/mm this is 2.4e11 before the divide. */
-    const int32_t amplitude =
-        (int32_t)(((int64_t)req->amplitudeTenthUm * app_motion_data.stepsPerMM) / 10000LL);
-    wf.centreCounts = app_motion_data.inputs.positionSteps + amplitude;
-    wf.amplitudeCounts = (amplitude < 0) ? -amplitude : amplitude;
-    wf.startHigh = (amplitude < 0);
-    wf.freqMicroHz = req->freqMicroHz;
-    wf.cycles = req->cycles;
-    wf.dwellHighUs = req->dwellHighMs * 1000U;
-    wf.dwellLowUs = req->dwellLowMs * 1000U;
-    wf.skewPerMille = req->skewPerMille;
-    wf.endFreqMicroHz = req->endFreqMicroHz;
-    /* The speed the wave may not exceed, um/s -> counts/s; zero or less leaves
-     * the machine's limits as its only ones. A limit too fast for a count rate
-     * to hold is past the machine's Velocity Max as well, so it is no limit,
-     * never a wrapped one. */
-    const int32_t ceiling = app_motion_data.currentMove.f;
-    wf.maxVelocityCounts = 0;
-    if ((ceiling > 0) && (app_motion_data.stepsPerMM > 0) &&
-        ((ceiling / 1000) < (INT32_MAX / app_motion_data.stepsPerMM)))
-    {
-        wf.maxVelocityCounts = (int32_t)(((int64_t)ceiling * app_motion_data.stepsPerMM) / 1000LL);
-    }
-
-    /* An unrecognised traverse profile is REFUSED, not defaulted. The wire
-     * carries a whole byte and only 0 and 1 are defined, so a newer host asking
-     * this firmware for a profile it has never heard of must fail loudly:
-     * mapping the unknown byte onto a sine would run a specimen through a
-     * loading nobody asked for and file the result under the shape that was
-     * requested. The driver owns the set of profiles that exist, so it owns the
-     * conversion too. */
-    /* The wave runs between where the carriage is and its other peak, two
-     * amplitudes away in the direction of the amplitude's sign. */
-    const int32_t farPeak = app_motion_data.inputs.positionSteps + (2 * amplitude);
-    /* A wave cannot be moved onto the end of the travel without changing its
-     * amplitude, so a far peak in the resting band past an end runs as it is. */
-    int32_t keptPeak = farPeak;
+    int32_t farPeak = 0;
+    const app_motion_failure_E failure = app_motion_private_planWaveform(
+        &app_motion_data.currentMove, app_motion_data.inputs.positionSteps, &wf, &farPeak);
     bool started = false;
-    if (!app_motion_private_keepToTravel(app_motion_data.inputs.positionSteps, &keptPeak))
+    if (failure == APP_MOTION_FAILURE_OUTSIDE_TRAVEL)
     {
         app_motion_private_refuseOutsideTravel("Waveform", farPeak);
+    }
+    else if (failure == APP_MOTION_FAILURE_WAVEFORM_SHAPE)
+    {
+        DEBUG_ERROR("G123 REFUSED: unknown shape=%u\n", (unsigned)req->shape);
+        app_notification_send(APP_NOTIFICATION_TYPE_WARNING, "%s",
+                              "Waveform refused: this firmware does not know its shape");
+        app_motion_private_fail(APP_MOTION_FAILURE_WAVEFORM_SHAPE);
+    }
+    else if (failure == APP_MOTION_FAILURE_WAVEFORM)
+    {
+        DEBUG_ERROR("G123 REFUSED: amp=%d steps freq=%u uHz dwell=%u/%u ms skew=%u limit=%d steps/s\n",
+                    wf.amplitudeCounts, wf.freqMicroHz, req->dwellHighMs,
+                    req->dwellLowMs, (unsigned)req->skewPerMille, wf.maxVelocityCounts);
+        /* Under a sample's Max velocity, that is the likelier reason. */
+        const char *reason = "Waveform refused: too fast for the machine's speed or acceleration";
+        if (wf.maxVelocityCounts > 0)
+        {
+            reason = "Waveform refused: too fast for the sample's Max velocity, or for the machine's speed or acceleration";
+        }
+        app_notification_send(APP_NOTIFICATION_TYPE_WARNING, "%s", reason);
+        app_motion_private_fail(APP_MOTION_FAILURE_WAVEFORM);
     }
     else if (app_motion_data.inputs.endstopUpperActive || app_motion_data.inputs.endstopLowerActive)
     {
@@ -780,34 +894,13 @@ static bool app_motion_private_waveform_start(void)
          * limit for as long as it runs. It is not started. */
         app_motion_private_limitFail(app_motion_data.inputs.endstopUpperActive);
     }
-    else if (!dev_servo_waveShapeFromWire(req->shape, &wf.shape))
-    {
-        DEBUG_ERROR("G123 REFUSED: unknown shape=%u\n", (unsigned)req->shape);
-        app_notification_send(APP_NOTIFICATION_TYPE_WARNING, "%s",
-                              "Waveform refused: this firmware does not know its shape");
-        app_motion_private_fail(APP_MOTION_FAILURE_WAVEFORM);
-    }
     else if (!actuator_startWaveform(&wf))
     {
-        /* Refused, not approximated. The driver rejects a waveform whose peak
-         * velocity or acceleration the machine cannot deliver, or whose holds
-         * leave no time to move, because running a smaller one instead gives a
-         * specimen that never saw the loading the report claims it did. */
-        DEBUG_ERROR("G123 REFUSED: amp=%d steps freq=%u uHz dwell=%u/%u ms skew=%u limit=%d steps/s\n",
-                    wf.amplitudeCounts, wf.freqMicroHz, req->dwellHighMs,
-                    req->dwellLowMs, (unsigned)req->skewPerMille, wf.maxVelocityCounts);
-        /* While restricted, or under a sample's Max velocity, the driver judges
-         * it against that speed limit too, which is then the likelier reason. */
-        const char *reason = "Waveform refused: too fast for the machine's speed or acceleration";
-        if (app_motion_data.speedLimit > 0)
-        {
-            reason = "Waveform refused: too fast for Restricted Velocity, or for the machine's speed or acceleration";
-        }
-        else if (wf.maxVelocityCounts > 0)
-        {
-            reason = "Waveform refused: too fast for the sample's Max velocity, or for the machine's speed or acceleration";
-        }
-        app_notification_send(APP_NOTIFICATION_TYPE_WARNING, "%s", reason);
+        /* The machine can run it, so the driver refused it for the speed
+         * limit of the restricted machine. */
+        DEBUG_ERROR("G123 REFUSED under the speed limit of %d steps/s\n", app_motion_data.speedLimit);
+        app_notification_send(APP_NOTIFICATION_TYPE_WARNING, "%s",
+                              "Waveform refused: too fast for Restricted Velocity");
         app_motion_private_fail(APP_MOTION_FAILURE_WAVEFORM);
     }
     else
@@ -890,9 +983,8 @@ static void app_motion_private_stageNext(void)
          * an active travel limit -- is not staged: it is refused when it
          * becomes the running one, after this one has settled. */
         if (((next.g == G0_RAPID_MOVE) || (next.g == G1_LINEAR_MOVE)) &&
-            app_motion_private_linearMove(&next, absolute, app_motion_data.inputs.gaugeSetpointSteps, &steps,
-                                          &feedrate) &&
-            app_motion_private_keepToTravel(app_motion_data.inputs.gaugeSetpointSteps, &steps) &&
+            (app_motion_private_planLinear(&next, absolute, app_motion_data.inputs.gaugeSetpointSteps, &steps,
+                                           &feedrate) == APP_MOTION_FAILURE_NONE) &&
             (app_motion_private_limitBlocks(steps - app_motion_data.inputs.gaugeSetpointSteps) == false) &&
             actuator_stageNext(steps, feedrate))
         {
@@ -984,6 +1076,7 @@ void app_motion_init(int lock)
     app_motion_data.lock = lock;
     app_motion_data.absoluteMode = true; // Default absolute cordinates
     app_motion_data.staged = false;
+    app_motion_data.speedLimit = DEV_SERVO_SPEED_UNLIMITED;
     MachineProfile machineProfile;
     memset(&machineProfile, 0, sizeof(machineProfile));
     const bool profileRead =
@@ -1020,8 +1113,7 @@ void app_motion_init(int lock)
     app_motion_data.homingOffset = machineProfile.homingOffset;
     app_motion_data.jawOffset = machineProfile.jawOffset;
     /* In the drive's own units, as the actuator's speed limit takes it. Zero
-     * (an older profile, or a profile that does not set it) lifts the cap
-     * rather than pinning the machine to a standstill. */
+     * holds the machine still while it is restricted. */
     app_motion_data.restrictedFeedrate =
         (int32_t)(((int64_t)machineProfile.restrictedVelocity * actuatorStepsPerMM));
     /* The move queue needs no locking: it is touched ONLY by the CONTROL cog
@@ -1078,6 +1170,59 @@ bool app_motion_isIdle(void)
      * called from app_testManagement's run loop on that same cog. */
     return (state == APP_MOTION_WAITING) &&
            lib_staticQueue_isempty(&app_motion_data.queue);
+}
+
+void app_motion_beginProgram(app_motion_programPoint_S *point)
+{
+    app_motion_data.absoluteMode = true;
+    point->position = app_motion_data.inputs.positionSteps;
+    point->absolute = true;
+}
+
+app_motion_failure_E app_motion_checkMove(app_motion_programPoint_S *point, const app_motion_move_t *move)
+{
+    app_motion_failure_E failure = APP_MOTION_FAILURE_NONE;
+    switch (move->g)
+    {
+    case G0_RAPID_MOVE:
+    case G1_LINEAR_MOVE:
+    case G124_OPEN_LOOP_MOVE:
+    {
+        int32_t steps = 0;
+        int32_t feedrate = 0;
+        failure = app_motion_private_planLinear(move, point->absolute, point->position, &steps, &feedrate);
+        point->position = steps;
+        break;
+    }
+    case G28_HOME:
+        if (app_motion_private_homingFeedrate() <= 0)
+        {
+            failure = APP_MOTION_FAILURE_NO_SPEED;
+        }
+        /* Homing ends backed off the switch, at Jaw Offset plus Homing
+         * Offset. */
+        point->position = app_motion_data.stepsPerMM * (app_motion_data.jawOffset + app_motion_data.homingOffset);
+        break;
+    case G90_ABSOLUTE:
+        point->absolute = true;
+        break;
+    case G91_INCREMENTAL:
+        point->absolute = false;
+        break;
+    case G123_WAVEFORM:
+    {
+        /* Whole cycles end at rest where the wave started. */
+        dev_servo_waveform_S wf;
+        int32_t farPeak = 0;
+        failure = app_motion_private_planWaveform(move, point->position, &wf, &farPeak);
+        break;
+    }
+    default:
+        /* A dwell (and G2/G3, run as one) or the end of the program: no
+         * travel. */
+        break;
+    }
+    return failure;
 }
 
 app_motion_failure_E app_motion_takeFailure(void)
