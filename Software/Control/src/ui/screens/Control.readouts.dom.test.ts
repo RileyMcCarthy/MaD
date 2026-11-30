@@ -58,12 +58,12 @@ behaviour(
     covers: 'src/ui/screens/Control.tsx#Control',
     given: 'the Control screen showing readings, then the machine stopping its readings long enough to read as Not responding, then resuming',
     expect: {
-      'greyed-and-explained':
-        'while it is not responding every readout is greyed, keeps its last value, and points to a note, announced to assistive technology, saying these are the last readings and not live',
+      greyed: 'while it is not responding every readout is greyed and keeps its last value',
+      explained: 'each greyed readout points to a note, announced to assistive technology, saying these are the last readings and not live',
       'normal-on-resume': 'once readings resume the readouts look normal again and the note is empty',
     },
     why: {
-      'greyed-and-explained': 'an operator reading a number, not the status badge, would take a stale force or position for a live one',
+      greyed: 'an operator reads the number more often than the status badge, and would take a stale force or position for a live one',
     },
   },
   () => {
