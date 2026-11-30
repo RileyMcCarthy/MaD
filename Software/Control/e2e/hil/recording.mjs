@@ -457,11 +457,11 @@ async function busyDownloads(H, page, book, ctx) {
   }
   await awaitCompleted(page, b.name, b.t0, 70_000);
   const trail = await badgeTrail(page, b.name);
-  const iDl = trail.indexOf('downloaded');
+  const downloadedEarly = (await rowHistory(page, b.name)).some((h) => h.downloaded && h.badge !== 'completed');
   p08.expect(
-    iDl === -1 && trail[trail.length - 1] === 'completed',
+    !downloadedEarly && trail[trail.length - 1] === 'completed',
     `the running row went ${trail.join(' → ')}`,
-    `the running row went ${trail.join(' → ')} (it must never read 'downloaded' before the run completed)`,
+    `the running row went ${trail.join(' → ')}${downloadedEarly ? ', downloaded before it completed' : ''} (it must never read downloaded before the run completed)`,
   );
   ctx.a = a;
   ctx.b = b;

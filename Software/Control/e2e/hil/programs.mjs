@@ -453,6 +453,12 @@ export default function scenarios(H) {
     await selectProfiles(page, SAMPLE.serial, P.afterJog.name);
     await H.prepareManualControl(page);
     const p0 = await livePosition(page);
+    // Where the 20 mm jog ends, in the recording's coordinates (from Zero length):
+    // 20 mm from the target the machine holds.
+    const jogEnd = await page.evaluate(() => {
+      const s = globalThis.__madLive?.latest();
+      return s ? s.machineSetpoint + 20 - (s.machinePosition - s.samplePosition) : null;
+    });
     const read = await logMark(page, 'HIL-PROGRAMS TEST-18');
     const tJog = await pageNow(page);
     await pressJog(page, H, 20, 2);
@@ -467,7 +473,7 @@ export default function scenarios(H) {
     const accepted = /started\.|finished\./.test(message);
     if (!accepted) {
       await H.awaitRest(page);
-      return `Run refused while the jog moved: ${c.facts().join('; ')}`;
+      return { status: 'FAIL', note: `Run was refused while the jog moved (expected: accepted, the test queued behind the jog): ${c.facts().join('; ')}` };
     }
     const done = await awaitCompleted(page, name, 45_000);
     c.expect(done, `the run never completed within 45 s: ${await stuck(page, read, name)}`);
@@ -488,14 +494,16 @@ export default function scenarios(H) {
     const risen = iProg >= 0 ? hi - s.sp[0] : NaN;
     const facts = `${c.facts().join('; ')}; the recording (${s.n} rows) opens moving at ${firstSlope.toFixed(2)} mm/s ` +
       `(rows 0.05-0.55 s), its setpoint rises ${mm(risen)} more, and the program's first move starts ${tProg.toFixed(2)} s in`;
-    if (Math.abs(firstSlope) > 1 && Number.isFinite(tProg) && tProg > 1) {
+    // As designed (DQ-8): the firmware queues the test behind the accepted jog, so the jog
+    // finishes its 20 mm (the setpoint peaks at the jog's end) before the program's
+    // first move; the recording starts with the jog's tail.
+    if (!(Number.isFinite(hi) && jogEnd !== null && Math.abs(hi - jogEnd) <= 0.01)) {
       return {
         status: 'FAIL',
-        note: 'Run was accepted while the jog was still moving and the test began mid-jog (expected: Run waits for the jog or refuses): ' +
-          `${facts}. DQ-8 (as designed: the firmware queues the test behind accepted manual moves); the Run button is not gated on motion`,
+        note: `the jog did not finish before the program's first move (the setpoint peaked at ${mm(hi)}, the jog ends at ${mm(jogEnd)}): ${facts}`,
       };
     }
-    return `Run waited for the jog: ${facts}`;
+    return `Run accepted mid-jog, the test queued behind it: ${facts}`;
   }
 
   /**

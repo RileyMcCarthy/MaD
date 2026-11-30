@@ -137,6 +137,7 @@ export async function installProbe(page) {
         const dl = buttons.find((b) => /^(Download data|Downloading…)$/.test((b.textContent ?? '').trim()));
         const st = {
           badge: (tr.querySelector('.badge')?.textContent ?? '').trim(),
+          downloaded: tr.querySelector('.badge.downloaded') !== null,
           dl: dl ? (dl.textContent ?? '').trim() : null,
           disabled: dl ? dl.disabled : null,
         };
@@ -195,7 +196,7 @@ export const rowOf = (page, name) =>
     .filter({ has: page.locator('td:first-child', { hasText: new RegExp(`^\\s*${esc(name)}\\s*$`) }) })
     .first();
 
-/** Every History row now: name → { badge, dl (Download button label or null), disabled }. */
+/** Every History row now: name → { badge (how the run ended), downloaded, dl (Download button label or null), disabled }. */
 export const rowStates = (page) =>
   page.evaluate(() => {
     const out = {};
@@ -209,6 +210,7 @@ export const rowStates = (page) =>
       const dl = buttons.find((b) => /^(Download data|Downloading…)$/.test((b.textContent ?? '').trim()));
       out[name] = {
         badge: (tr.querySelector('.badge')?.textContent ?? '').trim(),
+        downloaded: tr.querySelector('.badge.downloaded') !== null,
         dl: dl ? (dl.textContent ?? '').trim() : null,
         disabled: dl ? dl.disabled : null,
       };
@@ -356,7 +358,7 @@ export async function attemptDownload(page, H, name, opts = {}) {
     const bad = notes.find((n) => n.msg.startsWith(`Download of ${name} failed`));
     if (bad) {
       outcome = { ok: false, msg: bad.msg, ms: bad.t - t0 };
-    } else if ((await rowBadge(page, name)) === 'downloaded') {
+    } else if ((await rowStates(page))[name]?.downloaded) {
       outcome = { ok: true, msg: '', ms: (await pageNow(page)) - t0 };
     } else if (el > timeoutMs) {
       outcome = { ok: false, msg: `(no outcome within ${timeoutMs} ms)`, ms: el, timedOut: true };

@@ -321,10 +321,18 @@ function readoutsView(page) {
         cls: `${r.className}|${value?.className ?? ''}`,
         style: cs ? `${cs.opacity}|${cs.color}|${getComputedStyle(r).opacity}|${cs.textDecorationLine}` : '',
         title: r.getAttribute('title') ?? '',
+        stale: r.classList.contains('stale'),
+        opacity: Number(getComputedStyle(r).opacity),
+        describedBy: r.getAttribute('aria-describedby'),
       };
     }
     const panel = [...document.querySelectorAll('.panel')].find((p) => /Readouts/.test(p.querySelector('h2')?.textContent ?? ''));
-    return { readouts: out, panelText: (panel?.innerText ?? '').replace(/\s+/g, ' ').trim() };
+    const note = document.querySelector('[data-testid="readouts-stale"]');
+    return {
+      readouts: out,
+      panelText: (panel?.innerText ?? '').replace(/\s+/g, ' ').trim(),
+      note: note ? { id: note.id, role: note.getAttribute('role'), text: (note.textContent ?? '').trim() } : null,
+    };
   }, READOUTS);
 }
 const readoutMm = (view, label) => Number.parseFloat(view.readouts[label]?.text ?? '');
@@ -837,36 +845,48 @@ export default function scenarios(H) {
           await H.clickReconnect(page);
           await awaitResponding(page);
         }
-        const changed = (f) =>
+        // The readouts refresh four times a second: give the first fresh reading one refresh to show.
+        await waitPageTime(page, 500);
+        const liveAfter = await readoutsView(page);
+        /** Readouts drawn as stale: greyed (class and opacity), pointing at the note. */
+        const greyed = (f) =>
           READOUTS.filter((l) => {
-            const a = liveBefore.readouts[l];
-            const z = f.readouts[l];
-            return !a || !z || z.text.includes('—') || z.cls !== a.cls || z.style !== a.style || z.title !== a.title;
+            const r = f.readouts[l];
+            return r && r.stale && r.opacity < 1 && f.note && r.describedBy === f.note.id;
           });
+        const STALE_NOTE = /^Not responding: these are the last readings the machine sent, not live values\.$/;
         const marked = frames.map((f) => ({
-          changed: changed(f),
-          panelSays: /stale|not responding|no data|last reading|frozen/i.test(f.panelText),
+          greyed: greyed(f).length,
+          kept: READOUTS.filter((l) => f.readouts[l]?.text === frames[0].readouts[l]?.text).length,
+          note: f.note?.role === 'status' && STALE_NOTE.test(f.note.text),
           texts: READOUTS.map((l) => f.readouts[l]?.text),
         }));
-        trace.live11 = { notRespondingAfterMs: notResponding, before: liveBefore, marked, recovered };
-        console.log(`    [LIVE-11] Not responding after ${notResponding} ms; ${JSON.stringify(marked[marked.length - 1])}; before ${JSON.stringify(READOUTS.map((l) => liveBefore.readouts[l]?.text))}; ${recovered}`);
-        const gauge =
-          'a person must unplug the load-cell (ADS122U04) cable while connected, read Machine Force on #/control for 5 s with Fault: FORCE_GAUGE_COMMUNICATION shown, then plug it back — expected: the force readouts show — or a stale marker, not the last computed force';
-        const allMarked = marked.length > 0 && marked.every((m) => m.panelSays || m.changed.length === READOUTS.length);
-        if (allMarked) {
-          b.blocked('HIL-LIVE-11', `the 'Not responding' half passes (every readout marked for ${marked.length * 0.5} s); the gauge half needs ${gauge}`);
-        } else {
-          await b.check('HIL-LIVE-11', async () => {
-            const last = marked[marked.length - 1];
-            assert(
-              false,
-              `DQ-12 (design question: the readouts keep the last values while 'Not responding'): 'Not responding' showed ${notResponding} ms after the board's bytes stopped, ` +
-                `and for the next 5 s the Control readouts kept ${READOUTS.map((l, i) => `${l} ${last?.texts[i]}`).join(', ')} — the last values, drawn exactly as live ` +
-                `(unchanged class/opacity/colour: ${READOUTS.filter((l) => !last?.changed.includes(l)).length}/${READOUTS.length} readouts, no '—', no stale text; Control.tsx:37-49 renders the last sample whatever 'responding' says). ` +
-                `Gauge half not run: ${gauge}`,
-            );
-          });
-        }
+        const resumed = {
+          normal: READOUTS.filter((l) => {
+            const r = liveAfter.readouts[l];
+            return r && !r.stale && r.opacity === 1 && !r.describedBy && r.cls === liveBefore.readouts[l]?.cls;
+          }).length,
+          noteEmpty: liveAfter.note?.text === '',
+        };
+        trace.live11 = { notRespondingAfterMs: notResponding, before: liveBefore, marked, after: liveAfter, resumed, recovered };
+        console.log(`    [LIVE-11] Not responding after ${notResponding} ms; ${JSON.stringify(marked[marked.length - 1])}; resumed ${JSON.stringify(resumed)}; ${recovered}`);
+        await b.check('HIL-LIVE-11', async () => {
+          const n = READOUTS.length;
+          const problems = [];
+          const notGreyed = marked.filter((m) => m.greyed !== n);
+          if (notGreyed.length) problems.push(`${notGreyed.length}/${marked.length} frames had only ${Math.min(...notGreyed.map((m) => m.greyed))}/${n} readouts greyed and pointing at the note`);
+          if (marked.some((m) => m.kept !== n)) problems.push('a readout changed its value while no reading arrived');
+          if (marked.some((m) => !m.note)) problems.push(`the status note read ${JSON.stringify(frames.find((f) => !STALE_NOTE.test(f.note?.text ?? ''))?.note ?? null)}`);
+          if (resumed.normal !== n) problems.push(`after readings resumed only ${resumed.normal}/${n} readouts looked as before`);
+          if (!resumed.noteEmpty) problems.push(`after readings resumed the note still read '${liveAfter.note?.text}'`);
+          const last = marked[marked.length - 1];
+          const what =
+            `'Not responding' showed ${notResponding} ms after the board's bytes stopped; for the next 5 s (${marked.length} frames) ` +
+            `${last?.greyed}/${n} readouts greyed with their last values (${READOUTS.map((l, i) => `${l} ${last?.texts[i]}`).join(', ')}) under the status note; ` +
+            `after the bytes resumed (${recovered}) ${resumed.normal}/${n} readouts normal, note ${resumed.noteEmpty ? 'empty' : 'still shown'}`;
+          assert(problems.length === 0, `${problems.join('; ')} — ${what}`);
+          return what;
+        });
 
         // ── HIL-CAL-10: both calibration routines left behind, and the check cut off ──
         /** After leaving Settings at `t`: the move commands sent, what Control said, and the axis, for `watchMs`. */
@@ -1252,9 +1272,9 @@ export default function scenarios(H) {
         const tDl = await pageNow(pageA);
         if (dlEnabled) await press(dl);
         const outcome = await until(async () => {
-          const badge = ((await runRow.locator('.badge').first().textContent()) ?? '').trim();
+          const downloaded = (await runRow.locator('.badge.downloaded').count()) > 0;
           const toasts = (await storeView(pageA)).notifications.filter((n) => n.t >= tDl);
-          return badge === 'downloaded' || toasts.length ? { badge, toasts: toasts.map((n) => `${n.Type}:${n.Message}`) } : null;
+          return downloaded || toasts.length ? { downloaded, toasts: toasts.map((n) => `${n.Type}:${n.Message}`) } : null;
         }, 45_000, 'the download to finish or be refused').catch(() => null);
         await waitPageTime(pageA, 1000);
         const csv = await pageA.evaluate(async ({ dir, name }) => {
@@ -1275,6 +1295,7 @@ export default function scenarios(H) {
           dlEnabled,
           outcome,
           statusAfter: ((await runRow.locator('.badge').first().textContent()) ?? '').trim(),
+          downloadedAfter: (await runRow.locator('.badge.downloaded').count()) > 0,
           csv,
           downloadOps: opStarts(dlLog, ['downloadTestFile']).length,
           refusedLog: dlLog.filter((e) => /refused/.test(e.tag)).map((e) => `${e.cat}/${e.tag} ${e.msg ?? ''}`),
@@ -1282,17 +1303,18 @@ export default function scenarios(H) {
         trace.compat = compat;
         console.log(`    [COMPAT-15] ${JSON.stringify(compat)}`);
         await b.check('HIL-COMPAT-15', async () => {
-          const refusedWithReason = (outcome?.toasts ?? []).some((t) => /too old|protocol/i.test(t));
-          const saved = compat.statusAfter === 'downloaded' || compat.csv.rows > 0;
+          // The refusal is the banner's own sentence, as a warning (DQ-6).
+          const refusedWithReason = (outcome?.toasts ?? []).some((t) => t.startsWith('WARN:') && /too old/.test(t) && reason.includes(t.slice('WARN:'.length)));
+          const saved = compat.downloadedAfter || compat.csv.rows > 0;
           assert(
-            refusedWithReason && !saved,
-            `DQ-6 (design question: the firmware-compat block covers only motion and configuration): with the 'firmware too old' verdict up ('${reason.slice(0, 90)}…', motion refused), ` +
-              `Download data on ${testName} was ${dlEnabled ? 'offered and pressed' : 'disabled'}: ${compat.downloadOps} download op(s) ran, the row went ${statusBefore} → ${compat.statusAfter}, ` +
-              `${compat.csv.rows} CSV rows were saved (${compat.csv.header ?? compat.csv.error}) decoded with this app's StoredSample layout, ` +
-              `toasts ${JSON.stringify(outcome?.toasts ?? [])}; nothing said the firmware's data layout cannot be trusted (Runs.tsx:47 downloadTestFile is not behind the motion block) ` +
+            refusedWithReason && !saved && compat.downloadOps === 0 && compat.statusAfter === statusBefore,
+            `with the 'firmware too old' verdict up ('${reason.slice(0, 90)}…'), ` +
+              `Download data on ${testName} was ${dlEnabled ? 'offered and pressed' : 'disabled'}: ${compat.downloadOps} download op(s) ran, the row went ${statusBefore} → ${compat.statusAfter}` +
+              `${compat.downloadedAfter ? ' and downloaded' : ''}, ${compat.csv.rows} CSV rows were saved (${compat.csv.header ?? compat.csv.error}), ` +
+              `toasts ${JSON.stringify(outcome?.toasts ?? [])}; want the banner's reason as a warning and nothing asked of the machine ` +
               "(verdict simulated as v0.14's NACK of device_info: the guard under test is the app's own)",
           );
-          return `refused: ${JSON.stringify(outcome?.toasts)}; row stays ${compat.statusAfter}`;
+          return `refused with the banner's reason: ${JSON.stringify(outcome?.toasts)}; no download op; row stays ${compat.statusAfter}, not downloaded`;
         });
       } catch (e) {
         if (!(e instanceof BenchStallError)) {

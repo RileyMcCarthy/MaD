@@ -439,8 +439,9 @@ function runScenario(H) {
           motionProfile: { name: `Mot-${testName}`, description: '', sets: [] },
           gcode: ['G90', 'G1 X1 F1', 'G122'],
           startedAt: older(60),
-          status: 'downloaded',
+          status: 'completed',
           dataFilePath: `testRuns/${testName}.csv`,
+          downloadedAt: older(59),
           ...extra,
         });
         const zeroCsv = ['time_us,force_mN,position_nm,setpoint_nm'];
@@ -523,7 +524,8 @@ function runScenario(H) {
           view: await row.getByRole('button', { name: 'View', exact: true }).count(),
           exportCsv: await row.getByRole('button', { name: 'Export CSV', exact: true }).count(),
           download: await row.getByRole('button', { name: 'Download data', exact: true }).count(),
-          badge: ((await row.locator('.badge').textContent()) ?? '').trim(),
+          badge: ((await row.locator('.badge').first().textContent()) ?? '').trim(),
+          downloaded: await row.locator('.badge.downloaded').count(),
         });
         const before = await buttons();
 
@@ -585,9 +587,11 @@ function runScenario(H) {
           assert(iGone > iDone, `the panel never hid (${trail})`);
           const shownMs = dl[iGone].t - dl[iDone].t;
           assert(shownMs >= 2400 && shownMs <= 4000, `the complete text stayed ${shownMs} ms (2.5 s after the save)`);
-          assert(after.badge === 'downloaded' && after.view === 1 && after.exportCsv === 1 && after.download === 0, `after the download the row is ${JSON.stringify(after)}`);
-          assert(runJson?.status === 'downloaded' && runJson?.dataFilePath === `testRuns/${name}.csv`,
-            `${name}.json has status ${runJson?.status}, dataFilePath ${runJson?.dataFilePath}`);
+          // Downloading keeps how the run ended (DQ-13): still completed, now also downloaded.
+          assert(after.badge === 'completed' && after.downloaded === 1 && after.view === 1 && after.exportCsv === 1 && after.download === 0,
+            `after the download the row is ${JSON.stringify(after)}`);
+          assert(runJson?.status === 'completed' && runJson?.dataFilePath === `testRuns/${name}.csv` && /^\d{4}-\d\d-\d\dT/.test(runJson?.downloadedAt ?? ''),
+            `${name}.json has status ${runJson?.status}, dataFilePath ${runJson?.dataFilePath}, downloadedAt ${runJson?.downloadedAt}`);
           assert(done, 'the worker never logged download-done');
           const d = done.data ?? {};
           assert(d.bytes === bytes, `download-done says ${d.bytes} bytes; the CSV has ${rows} rows (${bytes} bytes)`);
@@ -596,7 +600,7 @@ function runScenario(H) {
             `${d.requests} requests for ${rows} samples at ${SAMPLES_PER_REQUEST} a request (+${d.nackRetries} retries): every chunk but the last full, EOF on a short one, wanted ${wantRequests}`);
           const failed = notes.filter((x) => /^Download of/.test(x.msg));
           assert(failed.length === 0, `download notifications: ${JSON.stringify(failed)}`);
-          return `before: completed, no View/Export CSV; ${progress.length} progress states 'Downloading ${name}… 0..${kbSeen.at(-1)} KB' with the bar, then '${dl[iDone].label}' for ${shownMs} ms, then hidden; row downloaded with View + Export CSV; testRuns/${name}.csv (${rows} rows), ${name}.json status downloaded; ${d.requests} requests of ${SAMPLES_PER_REQUEST} (${d.nackRetries} NACK retries), ${d.bytes} bytes, EOF on the short last chunk, ${d.durMs} ms`;
+          return `before: completed, no View/Export CSV; ${progress.length} progress states 'Downloading ${name}… 0..${kbSeen.at(-1)} KB' with the bar, then '${dl[iDone].label}' for ${shownMs} ms, then hidden; row still completed, now downloaded, with View + Export CSV; testRuns/${name}.csv (${rows} rows), ${name}.json status completed, downloaded at ${runJson.downloadedAt}; ${d.requests} requests of ${SAMPLES_PER_REQUEST} (${d.nackRetries} NACK retries), ${d.bytes} bytes, EOF on the short last chunk, ${d.durMs} ms`;
         });
 
         // ── HIL-REC-02 ──
@@ -652,7 +656,8 @@ function runScenario(H) {
           const sp = LIFE_SAMPLE;
           const header = [
             `# Test: ${name}`,
-            '# Status: downloaded',
+            '# Status: completed',
+            `# Downloaded: ${runJson.downloadedAt}`,
             `# Started: ${runJson.startedAt}`,
             `# Completed: ${runJson.completedAt}`,
             '# Motion profile: Life-Motion',
@@ -672,7 +677,8 @@ function runScenario(H) {
           const expJson = JSON.parse(await readFolder(page, 'testRuns/E2EEXP.json'));
           const expWant = [
             '# Test: E2EEXP',
-            '# Status: downloaded',
+            '# Status: completed',
+            `# Downloaded: ${expJson.downloadedAt}`,
             `# Started: ${expJson.startedAt}`,
             '# Motion profile: Mot-E2EEXP',
             '# Sample profile: Smp-E2EEXP (maxForce=100N, maxDisp=10mm, w×t=2×1mm)',
@@ -683,7 +689,7 @@ function runScenario(H) {
           ].join('\n');
           assert(exp.file === 'E2EEXP_export.csv', `the seeded export is named ${exp.file}`);
           assert(exp.text === expWant, `the seeded export (no completedAt, no gauge length) reads ${JSON.stringify(exp.text)}`);
-          return `${real.file}: '# Test', '# Status: downloaded', '# Started', '# Completed', '# Motion profile: Life-Motion', '# Sample profile: Life-Sample (maxForce=500N, maxDisp=100mm, w×t=4×1.5mm)', '# Gauge length (mm): ${runJson.gaugeLengthMm}', a blank line, then the ${csv.length}-char CSV byte for byte; E2EEXP_export.csv (no completedAt / gauge length) has 5 header lines, no Completed or Gauge length`;
+          return `${real.file}: '# Test', '# Status: completed', '# Downloaded: ${runJson.downloadedAt}', '# Started', '# Completed', '# Motion profile: Life-Motion', '# Sample profile: Life-Sample (maxForce=500N, maxDisp=100mm, w×t=4×1.5mm)', '# Gauge length (mm): ${runJson.gaugeLengthMm}', a blank line, then the ${csv.length}-char CSV byte for byte; E2EEXP_export.csv (no completedAt / gauge length) has 6 header lines, no Completed or Gauge length`;
         });
 
         // ── HIL-VIEW-01 ──
@@ -737,7 +743,7 @@ function runScenario(H) {
             'Gauge length': `${Number(runJson.gaugeLengthMm).toFixed(3)} mm`,
           };
           const off = Object.entries(want).filter(([k, v]) => seen.cells[k] !== v).map(([k, v]) => `${k} ${JSON.stringify(seen.cells[k])} (wanted ${JSON.stringify(v)})`);
-          assert(seen.badge && /\bdownloaded\b/.test(seen.badge.cls) && seen.badge.text === 'downloaded', `the status badge is ${JSON.stringify(seen.badge)}`);
+          assert(seen.badge && /\bcompleted\b/.test(seen.badge.cls) && seen.badge.text === 'completed', `the status badge is ${JSON.stringify(seen.badge)}`);
           assert(off.length === 0, `the cards: ${off.join('; ')}`);
           assert(seen.legends.force.includes('Force'), `the force chart's legend reads ${JSON.stringify(seen.legends.force)}`);
           for (const s of ['Actual', 'Setpoint', 'Expected (G-code)']) assert(seen.legends.position.includes(s), `the position chart's legend has no ${s}: ${JSON.stringify(seen.legends.position)}`);
@@ -775,7 +781,7 @@ function runScenario(H) {
           await press(page.getByRole('button', { name: '← Back' }));
           await urlEndsWith(page, '#/runs');
           assert(!zoomProblem, `${zoomProblem} [held: the cards, the three charts and their legends, the limit lines only where the data reach them (REACH), ← Back]`);
-          return `View → #/view/${name}: heading, badge 'downloaded'; Max Force 500 N, Max Displacement 100 mm, W×T 4 × 1.5 mm; Motion Life-Motion, Started/Completed local, Data points ${series.n}, Gauge length ${want['Gauge length']}; ` +
+          return `View → #/view/${name}: heading, badge 'completed'; Max Force 500 N, Max Displacement 100 mm, W×T 4 × 1.5 mm; Motion Life-Motion, Started/Completed local, Data points ${series.n}, Gauge length ${want['Gauge length']}; ` +
             `Force, Actual / Setpoint / Expected (G-code) and Stress–Strain charts, each under a zoom strip with 'Reset zoom'; no Max Force / Max Displacement line ` +
             `(the data never reach 500 N or 100 mm), while REACH's data reach its 4 N / 0.1 mm and both lines are drawn; ← Back → #/runs`;
         });
@@ -1432,7 +1438,7 @@ function uiScenario(H) {
             sampleProfile: { maxForce: 10, maxVelocity: 0, maxDisplacement: 5, sampleWidth: 1, sampleThickness: 1, serial: `Smp-${testName}` },
             motionProfile: { name: `Mot-${testName}`, description: '', sets: [] },
             gcode: ['G90', 'G122'], startedAt: new Date(Date.now() - min * 60_000).toISOString(),
-            status: 'downloaded', dataFilePath: `testRuns/${testName}.csv`,
+            status: 'completed', dataFilePath: `testRuns/${testName}.csv`,
           });
           const csv0 = 'time_us,force_mN,position_nm,setpoint_nm\n0,0,0,0\n';
           await writeFolder(page, {
