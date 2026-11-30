@@ -59,9 +59,38 @@ export interface TestRunIndexRow {
   startedAt: string;
   completedAt?: string;
   status: TestRunEntry['status'];
+  /** The run's recorded data is in the data folder. */
+  downloaded: boolean;
   sampleProfileName?: string;
   motionProfileName?: string;
   errorMessage?: string;
+}
+
+/**
+ * How an earlier version of the app may have stored a run status: one status
+ * covered both how the run ended and whether its data was downloaded, and a
+ * download set it to `downloaded`.
+ */
+type StoredStatus = TestRunEntry['status'] | 'downloaded';
+
+type StoredRun = Omit<TestRunEntry, 'status'> & { status: StoredStatus };
+
+type StoredRow = Omit<TestRunIndexRow, 'status' | 'downloaded'> & { status: StoredStatus; downloaded?: boolean };
+
+/**
+ * A stored run record in the current layout. One stored as `downloaded` has
+ * its data in the folder and finished without an ending the app recorded, so
+ * it reads as completed.
+ */
+function currentRun(stored: StoredRun): TestRunEntry {
+  return { ...stored, status: stored.status === 'downloaded' ? 'completed' : stored.status };
+}
+
+/** A stored index row in the current layout (see currentRun). */
+function currentRow(stored: StoredRow): TestRunIndexRow {
+  return stored.status === 'downloaded'
+    ? { ...stored, status: 'completed', downloaded: true }
+    : { ...stored, status: stored.status, downloaded: stored.downloaded ?? false };
 }
 
 
@@ -282,7 +311,7 @@ export class DataStore {
   async getTestRunIndex(): Promise<TestRunIndexRow[]> {
     if (!this.root) return [];
     const dir = await this.subdir(TEST_RUNS_DIR);
-    const rows = await readJsonFile<TestRunIndexRow[]>(dir, TEST_INDEX_FILE);
+    const rows = (await readJsonFile<StoredRow[]>(dir, TEST_INDEX_FILE))?.map(currentRow) ?? null;
     if (rows && rows.length > 0) return rows;
     // Index missing/empty/corrupt: if run files exist on disk, rebuild from them
     // so runs (e.g. copied in by hand, or after a half-written index)
@@ -299,8 +328,8 @@ export class DataStore {
       const rows: TestRunIndexRow[] = [];
       for await (const [name, handle] of dir.entries()) {
         if (handle.kind !== 'file' || !name.endsWith('.json') || name === TEST_INDEX_FILE) continue;
-        const entry = await readJsonFile<TestRunEntry>(dir, name);
-        if (entry?.id && entry.testName) rows.push(indexRow(entry));
+        const entry = await readJsonFile<StoredRun>(dir, name);
+        if (entry?.id && entry.testName) rows.push(indexRow(currentRun(entry)));
       }
       rows.sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1)); // newest first
       await writeJsonFile(dir, TEST_INDEX_FILE, rows);
@@ -317,7 +346,8 @@ export class DataStore {
 
   async getTestRun(testName: string): Promise<TestRunEntry | null> {
     const dir = await this.subdir(TEST_RUNS_DIR);
-    return readJsonFile<TestRunEntry>(dir, `${profileFileStem(testName)}.json`);
+    const stored = await readJsonFile<StoredRun>(dir, `${profileFileStem(testName)}.json`);
+    return stored === null ? null : currentRun(stored);
   }
 
   async createTestRun(entry: TestRunEntry): Promise<void> {
@@ -434,8 +464,8 @@ export class DataStore {
     mutate: (rows: TestRunIndexRow[]) => TestRunIndexRow[],
   ): Promise<void> {
     const dir = await this.subdir(TEST_RUNS_DIR);
-    const rows = (await readJsonFile<TestRunIndexRow[]>(dir, TEST_INDEX_FILE)) ?? [];
-    await writeJsonFile(dir, TEST_INDEX_FILE, mutate(rows));
+    const rows = (await readJsonFile<StoredRow[]>(dir, TEST_INDEX_FILE)) ?? [];
+    await writeJsonFile(dir, TEST_INDEX_FILE, mutate(rows.map(currentRow)));
   }
 }
 
@@ -446,6 +476,7 @@ function indexRow(entry: TestRunEntry): TestRunIndexRow {
     startedAt: entry.startedAt,
     completedAt: entry.completedAt,
     status: entry.status,
+    downloaded: entry.dataFilePath !== undefined,
     sampleProfileName: entry.sampleProfile?.serial || undefined,
     motionProfileName: entry.motionProfile?.name || undefined,
     errorMessage: entry.errorMessage,

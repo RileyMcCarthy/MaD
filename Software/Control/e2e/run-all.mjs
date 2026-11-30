@@ -1750,7 +1750,7 @@ const scenarios = [
           gaugeLengthMm: 10,
           startedAt: new Date().toISOString(),
           completedAt: new Date().toISOString(),
-          status: 'downloaded',
+          status: 'completed',
           dataFilePath: 'testRuns/E2EVIEW.csv',
         };
         await page.evaluate(
@@ -1814,15 +1814,15 @@ const scenarios = [
           });
           const index = [];
           // one downloaded run (export/view), then 11 completed (pagination).
-          const exp = mkRun('E2EEXP', 'downloaded');
+          const exp = { ...mkRun('E2EEXP', 'completed'), dataFilePath: 'testRuns/E2EEXP.csv' };
           await write('E2EEXP.json', JSON.stringify(exp));
           await write('E2EEXP.csv', 'time_us,force_mN,position_nm,setpoint_nm\n0,0,0,0\n');
-          index.push({ id: exp.id, testName: exp.testName, startedAt: exp.startedAt, status: 'downloaded', sampleProfileName: exp.sampleProfile.serial, motionProfileName: exp.motionProfile.name, dataFilePath: 'testRuns/E2EEXP.csv' });
+          index.push({ id: exp.id, testName: exp.testName, startedAt: exp.startedAt, status: 'completed', downloaded: true, sampleProfileName: exp.sampleProfile.serial, motionProfileName: exp.motionProfile.name });
           for (let i = 1; i <= 11; i++) {
             const name = `RUN${String(i).padStart(2, '0')}`;
             const r = mkRun(name, 'completed');
             await write(`${name}.json`, JSON.stringify(r));
-            index.push({ id: r.id, testName: name, startedAt: r.startedAt, status: 'completed', sampleProfileName: r.sampleProfile.serial, motionProfileName: r.motionProfile.name });
+            index.push({ id: r.id, testName: name, startedAt: r.startedAt, status: 'completed', downloaded: false, sampleProfileName: r.sampleProfile.serial, motionProfileName: r.motionProfile.name });
           }
           await write('index.json', JSON.stringify(index));
         });

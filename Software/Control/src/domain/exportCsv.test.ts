@@ -23,7 +23,9 @@ function run(over: Partial<TestRunEntry> = {}): TestRunEntry {
     gcode: ['G1 X1 F1', 'G122'],
     startedAt: '2026-01-15T12:00:00.000Z',
     completedAt: '2026-01-15T12:01:00.000Z',
-    status: 'downloaded',
+    status: 'completed',
+    dataFilePath: 'testRuns/000042.csv',
+    downloadedAt: '2026-01-15T12:05:00.000Z',
     gaugeLengthMm: 25.4,
     ...over,
   };
@@ -37,7 +39,7 @@ describe('buildExportCsv', () => {
       given: 'a downloaded run with sample, motion, and gauge length, plus the raw sample CSV',
       expect: {
         'header-names-the-run':
-          'the exported CSV opens with comment lines naming the test, status, start, completion, motion profile, sample profile and gauge length',
+          'the exported CSV opens with comment lines naming the test, how it ended, when it was downloaded, start, completion, motion profile, sample profile and gauge length',
         'blank-line-before-rows': 'a blank line separates the comments from the sample rows',
         'rows-unchanged': 'the raw sample rows follow unchanged at the end',
       },
@@ -45,7 +47,8 @@ describe('buildExportCsv', () => {
     () => {
       const out = buildExportCsv(run(), csv);
       expect(out).toContain('# Test: 000042');
-      expect(out).toContain('# Status: downloaded');
+      expect(out).toContain('# Status: completed');
+      expect(out).toContain('# Downloaded: 2026-01-15T12:05:00.000Z');
       expect(out).toContain('# Started: 2026-01-15T12:00:00.000Z');
       expect(out).toContain('# Completed: 2026-01-15T12:01:00.000Z');
       expect(out).toContain('# Motion profile: Cyclic');
@@ -83,6 +86,23 @@ describe('buildExportCsv', () => {
       expect(out).not.toContain('# Gauge length');
       expect(out).toContain('# Motion profile: ');
       expect(out.endsWith(csv)).toBe(true);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'export.csv-keeps-the-ending-after-download',
+      covers: 'src/domain/exportCsv.ts#buildExportCsv',
+      given: 'a run the machine ended early with a reason, whose data was then downloaded',
+      expect: {
+        'ending-kept': 'the status comment line says the run ended in error',
+        'download-marked': 'a separate comment line says its data was downloaded',
+      },
+    },
+    () => {
+      const out = buildExportCsv(run({ status: 'error', errorMessage: 'Test aborted: motion disabled' }), csv);
+      expect(out).toContain('# Status: error');
+      expect(out).toContain('# Downloaded: 2026-01-15T12:05:00.000Z');
     },
   );
 });
