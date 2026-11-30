@@ -36,6 +36,8 @@ export const FAULT_HINTS: Record<FaultedReason, string> = {
     'The force passed 120% of the load cell\'s rated capacity. Relieve the load by hand, then disable and re-enable motion.',
   [FaultedReason.SERVO_SETTLING_TIMEOUT]:
     'The axis did not settle inside the In-Position Window within the Settling Time after a move. Check for a load or obstruction at the target, or widen the window or lengthen the settling time in Machine configuration, then disable and re-enable motion.',
+  [FaultedReason.SERVO_NOT_READY]:
+    'The motor drive reports it is not ready: it is off, or in alarm. Check its power and its alarm display, then disable and re-enable motion.',
   [FaultedReason.USER_REQUEST]: 'User requested to disable the machine.',
 };
 

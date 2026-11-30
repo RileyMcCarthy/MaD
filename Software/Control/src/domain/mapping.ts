@@ -18,6 +18,7 @@ import {
   FaultedReason,
   RestrictedReason,
   MachineConfiguration,
+  DriveReadyInput,
   SampleProfile,
   Notification,
   NotificationType,
@@ -67,6 +68,7 @@ export function configToShared(
     'Drive Enable Active Low': config.servoEnableActiveLow !== 0,
     'In-Position Window (um)': config.servoInPositionWindow,
     'Settling Time (ms)': config.servoSettlingTime,
+    'Drive Ready Input': config.servoReadyInput as unknown as DriveReadyInput,
   };
 }
 
@@ -93,6 +95,7 @@ export function configFromShared(
     servoEnableActiveLow: config['Drive Enable Active Low'] ? 1 : 0,
     servoInPositionWindow: config['In-Position Window (um)'],
     servoSettlingTime: config['Settling Time (ms)'],
+    servoReadyInput: config['Drive Ready Input'] as unknown as ProtoMachineConfiguration['servoReadyInput'],
   };
 }
 
