@@ -450,87 +450,96 @@ One row per bought part, written by `viewer_export.py --readme` from the records
 
 **Order these first:** the Harwin M20-1060500 housings (back-ordered at Digi-Key), the 80/20 parts (about 4 weeks from the maker), the rail (about 20 days, shipped by a Digi-Key Marketplace seller) and the Mean Well brick (due in at Digi-Key mid-December).
 
+**Budget options**, optional and per part: some of the dearer parts have a cheaper one (the Budget column) for a builder who does not need what the reference part gives. The reference part stays what the model is drawn and checked against; a budget part is held to its checks and its own. Budget parts come from McMaster-Carr, Digi-Key or two other shops (Zyltech, AutomationDirect), each with a backup seller, and RESET's keeps its UL listing. The 'Budget build' at the end of [docs/where_to_buy.md](docs/where_to_buy.md) says what each gives up and lists the orders shop by shop. The totals, at the prices the sellers' pages showed:
+
+<!-- totals:begin -->
+- **Reference build, the priced lines:** $1,733.87
+- **Budget build, the priced lines with every budget option taken:** $1,418.98 ($314.89 less)
+
+Neither is the whole cost of a machine. Not in either: shipping and tax, and the lines with no price to add (MaD Edge v0.3 board; DS2 Addon board: the project boards are quoted by the PCB house that builds them). Priced at one of the seller's units, because the model does not count them and the record names no quantity (the harness's terminations: order what the wiring takes): Molex Micro-Fit 3.0 receptacle housing, 2 x 2, 43025-0400; Molex Micro-Fit 3.0 receptacle housing, 2 x 3, 43025-0600; Molex Micro-Fit 3.0 receptacle housing, 2 x 5, 43025-1000; Molex Micro-Fit 3.0 receptacle housing, 1 x 3, 43645-0300; Molex SL housing 50-57-9402 (DS2 Addon J2); 2.54 mm crimp housing 1 x 3; 2.54 mm crimp housing 1 x 4; 2.54 mm crimp housing 1 x 5; Quick-connect receptacle 0.187 x 0.032 in, fully insulated, 22-18 AWG, red; Butt splice 22-16 AWG, red; Ferrule DIN 46228-4, 0.14 mm2, grey; Ferrule DIN 46228-4, 0.34 mm2; Ferrule DIN 46228-4, 0.75 mm2 (18 AWG); Ferrule DIN 46228-4, 1.0 mm2 (18 AWG if needed); Ring terminal #10 / M5, 22-18 AWG, red; Cable tie nylon 6.6, 290 x 3.6 mm.
+<!-- totals:end -->
+
 **Check sources** before ordering: re-read each seller's page (stock, price, the part number) and update its record's `last_read`. A seller that has gone counts for nothing until another is found and recorded.
 
 <!-- buy:begin -->
-| | What | Qty | Defined by | Buy from | Note |
-|---|---|---|---|---|---|
-| Frame | 40 x 40 slot-8 light profile, one centred slot per face, 80/20 40-4040-LITE | 5; 2 x 1 m bars: cut 800 from one; 340 + 150 + 150 + 140 from the other (four kerfs, under 1000) | 80/20 40-4040-LITE (40 series light, 8 mm slot; 1.78 kg/m) | Digi-Key 4876-40-4040-LITE-1M-ND / Amazon search | The printed parts are drawn for the section measured (docs/extrusion.md); 80/20's light 40 passes its bands. Saw the bars square and deburr the ends. |
-|  | T-nut, slot 8, 40 series, M5, hammer-head, 3 mm boss | 34; 40 | 80/20 13116 (16.0 x 7.9 head, 4.7 under the lip, 3.0 boss, 7.7 overall) | Digi-Key 4876-13116-ND / McMaster-Carr 6000N212 | Fit one in the slot before buying the rest. |
-|  | T-nut, slot 8, M5, short roll-in with spring leaf | 17; 20 | 80/20 13091 (16.0 x 11.8, body 4.8, 9.3 with the leaf) | Digi-Key 4876-13091-ND / Amazon search | 13 placed blind, 4 under the limit-switch brackets. |
-|  | Drop-in T-nut, slot 8, 15 and 40 series, M3, die-cast zinc | 24; 30 | 80/20 13179 (20.0 long, 8.0 neck, 5.7 under the shoulder, 8.7 overall; lies along the slot, its neck in the mouth) | Digi-Key 4876-13179-ND / Amazon search |  |
-|  | Inside corner bracket, 40 series, 2 hole, black | 5 | 80/20 40-4302-BLACK (40 x 40 legs, 36 wide, 6.0 thick, 8.3 holes at 20 from the heel) | Digi-Key 4876-40-4302-BLACK-ND / McMaster-Carr 5537T233 | Four at the column's foot, one under the arm. Cut one leg of the foot's rear one to 26 mm from the heel (hacksaw, then file the cut square and break its edges): the force and encoder cables pass over it. |
-|  | 1018 cold-finished steel flat 5/8 x 1-1/2 in, 2 ft | 1; 1 bar of 2 ft, cut 330 + 100 | ASTM A108 1018 CF flat 15.875 x 38.1 mm | McMaster-Carr 8910K728 / Amazon search | Drill 5.5 and countersink 10.6 for M5; degrease, matte black paint. |
-|  | Bumper pad, 3M Bumpon SJ5744 black, 19.05 x 4.1 mm (on the printed feet) | 4; one sheet of 40 | 3M Bumpon SJ5744 Black (polyurethane, 72 Shore M) | Digi-Key SJ5744-0-ND / Amazon search |  |
-|  | T-slot cover strip, black, push-in, for the 40 mm 8 mm slot | 6; 2 x 6 ft, cut into the model's pieces | McMaster-Carr 5537T25 dust cover for 30/40 mm single rail, 8 mm slot, black, 6 ft (its drawing: cap 8.8 wide, 3.8 overall) | McMaster-Carr 5537T25 / Amazon search | Rigid, and stands about 0.5 proud of the face. |
-| Motion | MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600 | 1; 1 block, 1 rail of 635 mm | HIWIN MGN12H block (27 x 13 x 45.4, 4 x M3 on 20 x 20) + MGNR12 rail (M3 on a 25 pitch, counterbore 6 x 4.5) | Digi-Key 4433-MGN-12-H-Z1-HM-ND + 4433-MGN-R12-R635-HM-ND / Amazon search | Set the rail's top end 725 mm above the column's foot, whichever length it is. |
-|  | NEMA 17 stepper LDO-42STH40-1684AC (1.8 deg, 40 mm, 1.68 A, 0.45 N.m, 5 mm shaft) | 1 | LDO Motors LDO-42STH40-1684AC (drawing Rev A, 8/10/20) | Filastruder / West3D (bought elsewhere) | Fit socket down; leads leave one side at the rear. |
-|  | GT2 (2GT) open belt, 2 mm pitch, 6 mm wide, fibreglass cord, 2,000 mm | 1; 1 x 2,000 mm length | McMaster-Carr 3682N1 cut-to-length GT belt, trade number LL2MR06 (2MGT, 6 mm, neoprene, fibreglass cord, nylon-faced teeth) | McMaster-Carr 3682N1 / Amazon search |  |
-|  | GT2 (2GT) pulley, 20 teeth, 5 mm bore, 6 mm belt, two flanges, hub with set screws | 2 | GT2 20T 5 mm bore 6 mm belt, two flanges | Digi-Key 1188-GT2-5T20-6MM-ND / Amazon search |  |
-|  | 625ZZ bearing (5 x 16 x 5, two metal shields) | 2 | ISO 15 625-2Z | Digi-Key 1188-BEARING-625ZZ-ND / McMaster-Carr 4481N33 |  |
-|  | 5 mm ground shaft, slip fit in a 625 bearing, 50 mm, cut to 43 mm | 1 | 5 mm round shaft g6..h8 | McMaster-Carr 1327K509 / Amazon search | Oil it: plain carbon steel. |
-|  | Aluminium beam coupling 5 x 6 mm, set screws, 16-26 mm diameter, 20-28 mm long | 1 | McMaster-Carr 4147N156 spiral-cut beam coupling, 6 x 5 mm, 19.1 x 25.4 | McMaster-Carr 4147N156 / Digi-Key 3188-PSMR19-6-5-A-ND | Centre it between the shaft ends. |
-|  | 38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V | 1 | trade model E38S6G5-600B-G24N; catalogue part RobotShop RB-Smh-06 (ShangHai Mujie) | RobotShop / Amazon (bought elsewhere) |  |
-|  | Omron SS-01GL2 roller-lever microswitch, SPDT, solder terminals | 4 | Omron (Aratas) SS-01GL2 | Digi-Key 39-SS-01GL2-ND / Amazon search |  |
-| Force | Bar load cell HT Sensor TAL220, 10 kg, 80 x 12.7 x 12.7 | 1 | HT Sensor TAL220 10 kg (sold as SparkFun SEN-13329) | Digi-Key 1568-13329-ND / Amazon search |  |
-|  | Medium threadlocker, Loctite 243, 10 ml |  | Henkel Loctite 243, item 1329837 | McMaster-Carr 91458A115 / Digi-Key 2275-1329837-ND | Steel on steel only: it cracks PETG. |
-| Electronics | MaD Edge v0.3 board | 1 | project board: KiCad files on origin/main (models/mad_edge_v03) | a PCB house / another PCB house (bought elsewhere) |  |
-|  | DS2 Addon board | 1 | project board: Hardware/DS2Addon | a PCB house / another PCB house (bought elsewhere) |  |
-|  | Parallax P2 Edge module P2-EC (plain; NOT the P2-EC32MB) | 1 | Parallax P2-EC | Digi-Key 149-P2-EC-ND / Amazon search | One maker: if Parallax stops, the P2 has no second maker and the firmware cannot move. |
-|  | TB6600 stepper driver module, DFRobot DRI0043 | 1 | DFRobot DRI0043 (TB67S109AFTG; 96 x 71 x 37 over terminals) | Digi-Key DRI0043-ND / Amazon search | Never set above the 1.0 A row. |
-| Power | Mean Well GST60A24-P1J, 24 V 60 W brick, LPS, 5.5 x 2.1 barrel plug |  | Mean Well GST60A24-P1J | Digi-Key 1866-2152-ND / McMaster-Carr 3824N129 |  |
-|  | IEC C13 to NEMA 5-15P mains cord, 18 AWG, UL |  | IEC 60320 C13 / NEMA 5-15P cord set, 18 AWG | Digi-Key Q102-ND / McMaster-Carr 71535K54 | The brick has a C14 inlet and comes without a cord. |
-|  | Panel DC jack Same Sky PJ-005A, 2.0 mm pin, 5/16-32 bushing, with nut and washer | 1 | Same Sky PJ-005A (rev 1.09 drawing) | Digi-Key CP-5-ND / Amazon search | Hold the lugs while tightening the nut. |
-|  | Schneider XB5AS8445 E-stop, 40 mm red, turn to release, 1 NO + 1 NC | 1 | Schneider Electric XB5AS8445 | Digi-Key 4008-XB5AS8445-ND / Amazon search |  |
-|  | Schneider ZBY9101 yellow 60 mm legend | 1 | Schneider Electric ZBY9101 | Digi-Key 4008-ZBY9101-ND / Amazon search | Without one: print the disc in yellow. |
-|  | Schneider XB5AA61 blue push button, 1 NO (RESET) | 1 | Schneider Electric XB5AA61 | Digi-Key 4008-XB5AA61-ND / Amazon search |  |
-|  | E-Switch RA1113112R rocker switch (power) | 1 | E-Switch RA1113112R | Digi-Key EG5619-ND / Amazon search | 4.8 mm tabs. |
-|  | Finder 38.52.7.024.0050 relay (K1) | 1 | Finder 38.52.7.024.0050 | Digi-Key 2066-38.52.7.024.0050-ND / Amazon search |  |
-|  | TS35 x 7.5 slotted DIN rail, 45 mm | 1; cut 45 mm from a 250 mm length | IEC / EN 60715 TH 35-7.5, slotted, 1 mm steel | Digi-Key 277-1207639-ND / McMaster-Carr 8961K84 |  |
-|  | Fuse terminal 5 x 20 for DIN rail, Phoenix UT 4-HESI (5X20), not LED | 2 | Phoenix Contact 3046032 | Digi-Key 277-2034-ND / Amazon search |  |
-|  | Fuse 5 x 20 mm T3.15A 250 V (F1) | 1 | IEC 60127-2/3 time-lag T3.15A | Digi-Key F1754-ND / McMaster-Carr 6978K757 |  |
-|  | Fuse 5 x 20 mm T2A 250 V (F2) | 1 | IEC 60127-2/3 time-lag T2A | Digi-Key F1746-ND / McMaster-Carr 6978K749 |  |
-|  | Resistor 2.2 ohm 3 W wirewound, non-flammable (inrush) | 1 | Vishay AC03000002208JAC00 | Digi-Key 749-AC03000002208JAC00CT-ND / Amazon search |  |
-|  | Resistor 2.2 kohm 0.6 W metal film |  | Vishay MRS25000C2201FCT00 | Digi-Key BC4060CT-ND / Amazon search |  |
-|  | DC-DC 24 to 5 V isolated regulated, 3 W SIP8 | 1 | Mean Well SPBW03F-05 | Digi-Key 1866-4802-ND / Amazon search |  |
-|  | DC-DC 24 to 12 V isolated, 3 W SIP8 | 1 | Mean Well SPBW03F-12 | Digi-Key 1866-4803-ND / Amazon search |  |
-|  | WAGO 221-413 lever connector | 8 | WAGO 221-413 | Digi-Key 2946-221-413-ND / McMaster-Carr 8904T12 |  |
-| Host link | Adafruit 5335 CP2102N Friend, USB-C (CTRL) | 1 | Adafruit product 5335 | Digi-Key 1528-5335-ND / Amazon search |  |
-|  | Parallax Prop Plug 32201 Rev E (Micro-B) (PROG) | 1 | Parallax 32201 | Digi-Key 32201-ND / Amazon search |  |
-|  | Male/male jumper ribbon, 2.54 mm, 28 AWG, 300 mm (W12d: 4 ways) |  | Adafruit 1955 | Digi-Key 1528-1965-ND / Amazon search | Any 2.54 mm M/M jumper ribbon 200 mm or longer will do. |
-|  | USB A to USB-C data cable (CTRL) |  | USB 2.0 A to C data cable | Digi-Key 1528-4474-ND / McMaster-Carr 4974T45 |  |
-|  | USB A to Micro-B data cable, not charge-only (PROG) |  | USB 2.0 A to Micro-B data cable | McMaster-Carr 4974T171 / Digi-Key 1528-592-ND |  |
-| Wiring | Shielded cable 6 x 28 AWG foil + drain, 3.25 mm (the force cable) | 1.5 m (1.1 m cut); 10 ft, by the foot | Alpha Wire 78106 (EcoCable Mini) | Digi-Key 216-78106SL199-DS-ND / Amazon search |  |
-|  | Hook-up wire UL1007 26 AWG 7/34 stranded, six colours or more | 27 m (21.5 m cut); 1 rack (8 x 25 ft, 7.6 m of a colour at the most) | UL style 1007 26 AWG | McMaster-Carr 6616N41 / Digi-Key A3049B-100-ND |  |
-|  | Hook-up wire UL1007 22 AWG stranded, red and black | 4 m (2.8 m cut); 1 rack (5 x 25 ft) | UL style 1007 22 AWG | McMaster-Carr 9948T25 / Digi-Key A2016R-100-ND |  |
-|  | Hook-up wire UL1007 18 AWG stranded, red, black, green | 3.5 m (2.5 m cut); 1 rack (5 x 25 ft) | UL style 1007 18 AWG | McMaster-Carr 9948T27 / Digi-Key A2064B-100-ND | Green-yellow is not required. |
-|  | Molex Micro-Fit 3.0 receptacle housing, 2 x 2, 43025-0400 |  | Molex 43025-0400 | Digi-Key WM1784-ND / Amazon search | Edge field connectors. |
-|  | Molex Micro-Fit 3.0 receptacle housing, 2 x 3, 43025-0600 |  | Molex 43025-0600 | Digi-Key WM1785-ND / Amazon search | Edge field connectors, the J4 lead among them. |
-|  | Molex Micro-Fit 3.0 receptacle housing, 2 x 5, 43025-1000 |  | Molex 43025-1000 | Digi-Key WM1787-ND / Amazon search |  |
-|  | Molex Micro-Fit 3.0 receptacle housing, 1 x 3, 43645-0300 |  | Molex 43645-0300 | Digi-Key WM1846-ND / Amazon search |  |
-|  | Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG | 100 | Molex 43030-0010 | Digi-Key WM1838-ND / Amazon search |  |
-|  | Molex SL housing 50-57-9402 (DS2 Addon J2) |  | Molex 50-57-9402 | Digi-Key WM2900-ND / Amazon search |  |
-|  | Molex SL crimp contact 16-02-0103 (DS2 Addon J2) | 10 | Molex 16-02-0103 | Digi-Key WM2512-ND / Amazon search |  |
-|  | 2.54 mm crimp housing 1 x 3 |  | Harwin M20-1060300 | Digi-Key 952-2228-ND / Amazon search | Do not mix a kit's contacts with Harwin housings. |
-|  | 2.54 mm crimp housing 1 x 4 |  | Harwin M20-1060400 | Digi-Key 952-2229-ND / Amazon search | Do not mix a kit's contacts with Harwin housings. |
-|  | 2.54 mm crimp housing 1 x 5 |  | Harwin M20-1060500 | Digi-Key 952-2230-ND / Amazon search | Do not mix a kit's contacts with Harwin housings. Order it first: back-ordered. |
-|  | 2.54 mm crimp contact, female | 25 | Harwin M20-1160042 | Digi-Key 952-M20-1160042CT-ND / Amazon search | Sleeve 28 AWG cores. |
-|  | Quick-connect receptacle 0.187 x 0.032 in, fully insulated, 22-18 AWG, red |  | TE 2-520193-2 | Digi-Key A27806CT-ND / Amazon search |  |
-|  | Butt splice 22-16 AWG, red |  | TE 320559 | Digi-Key A1069-ND / McMaster-Carr 7227K22 |  |
-|  | Ferrule DIN 46228-4, 0.14 mm2, grey |  | DIN 46228-4 insulated, 0.14 mm2 | Digi-Key 277-7433-ND / McMaster-Carr 7950K151 | Pull-test every 0.14. |
-|  | Ferrule DIN 46228-4, 0.34 mm2 |  | DIN 46228-4 insulated, 0.34 mm2 | Digi-Key 277-2160-ND / McMaster-Carr 7950K15 |  |
-|  | Ferrule DIN 46228-4, 0.75 mm2 (18 AWG) |  | DIN 46228-4 insulated, 0.75 mm2 | Digi-Key 277-2186-ND / McMaster-Carr 7950K72 |  |
-|  | Ferrule DIN 46228-4, 1.0 mm2 (18 AWG if needed) |  | DIN 46228-4 insulated, 1.0 mm2 | Digi-Key 277-2188-ND / McMaster-Carr 7950K72 |  |
-|  | Heat-shrink 2:1 polyolefin assortment 1.5-6.5 mm |  | UL 224 polyolefin 2:1 | McMaster-Carr 7496K21 / Digi-Key Q2F15-KIT-ND |  |
-|  | Heat-shrink 2:1 polyolefin, white, 3/16 in (labels) | 1 x 4 ft | SAE AMS-DTL-23053/5 class 1 polyolefin 2:1, 3/16 in, white | McMaster-Carr 7856K142 / Digi-Key F2213/16WH103-ND |  |
-|  | Ring terminal #10 / M5, 22-18 AWG, red |  | Panduit PV18-10R | Digi-Key 298-10080-ND / McMaster-Carr 7113K98 |  |
-|  | Cable tie nylon 6.6, 100 x 2.5 mm | 90 (59 tie points) | Panduit PLT1M-C0 | Digi-Key 298-1040-ND / McMaster-Carr 7130K52 |  |
-|  | Cable tie nylon 6.6, 290 x 3.6 mm |  | Panduit PLT3I-C0 | Digi-Key 298-1052-ND / McMaster-Carr 7130K727 |  |
-| Consumables | PETG 1.75 mm, charcoal, one maker and colour | 3 x 1 kg in one order | PETG 1.75 mm filament | Prusa Research shop / Amazon search (bought elsewhere) | One order: shades differ between batches. |
-|  | PETG 1.75 mm, light grey | 1 x 1 kg | PETG 1.75 mm filament | Prusa Research shop / Amazon search (bought elsewhere) |  |
-|  | Matte black spray enamel |  | matte black alkyd enamel, aerosol | McMaster-Carr 7719T11 / Amazon search | Cold blue (Birchwood Casey Perma Blue) in its place works only on bare steel. |
-| Tools | 3.1 mm HSS jobber drill |  | DIN 338 HSS 3.1 mm | McMaster-Carr 2958A62 / Amazon search | Turn by hand in PETG. |
-|  | 3.0 mm HSS jobber drill |  | DIN 338 HSS 3.0 mm | McMaster-Carr 2951A129 / Amazon search | Turn by hand in PETG. |
+| | What | Qty | Defined by | Buy from | Budget | Note |
+|---|---|---|---|---|---|---|
+| Frame | 40 x 40 slot-8 light profile, one centred slot per face, 80/20 40-4040-LITE | 5; 2 x 1 m bars: cut 800 from one; 340 + 150 + 150 + 140 from the other (four kerfs, under 1000) | 80/20 40-4040-LITE (40 series light, 8 mm slot; 1.78 kg/m) | Digi-Key 4876-40-4040-LITE-1M-ND / Amazon search |  | The printed parts are drawn for the section measured (docs/extrusion.md); 80/20's light 40 passes its bands. Saw the bars square and deburr the ends. |
+|  | T-nut, slot 8, 40 series, M5, hammer-head, 3 mm boss | 34; 40 | 80/20 13116 (16.0 x 7.9 head, 4.7 under the lip, 3.0 boss, 7.7 overall) | Digi-Key 4876-13116-ND / McMaster-Carr 6000N212 |  | Fit one in the slot before buying the rest. |
+|  | T-nut, slot 8, M5, short roll-in with spring leaf | 17; 20 | 80/20 13091 (16.0 x 11.8, body 4.8, 9.3 with the leaf) | Digi-Key 4876-13091-ND / Amazon search |  | 13 placed blind, 4 under the limit-switch brackets. |
+|  | Drop-in T-nut, slot 8, 15 and 40 series, M3, die-cast zinc | 24; 30 | 80/20 13179 (20.0 long, 8.0 neck, 5.7 under the shoulder, 8.7 overall; lies along the slot, its neck in the mouth) | Digi-Key 4876-13179-ND / Amazon search |  |  |
+|  | Inside corner bracket, 40 series, 2 hole, black | 5 | 80/20 40-4302-BLACK (40 x 40 legs, 36 wide, 6.0 thick, 8.3 holes at 20 from the heel) | Digi-Key 4876-40-4302-BLACK-ND / McMaster-Carr 5537T233 | Digi-Key 4876-40-4302-ND | Four at the column's foot, one under the arm. Cut one leg of the foot's rear one to 26 mm from the heel (hacksaw, then file the cut square and break its edges): the force and encoder cables pass over it. |
+|  | 1018 cold-finished steel flat 5/8 x 1-1/2 in, 2 ft | 1; 1 bar of 2 ft, cut 330 + 100 | ASTM A108 1018 CF flat 15.875 x 38.1 mm | McMaster-Carr 8910K728 / Amazon search |  | Drill 5.5 and countersink 10.6 for M5; degrease, matte black paint. |
+|  | Bumper pad, 3M Bumpon SJ5744 black, 19.05 x 4.1 mm (on the printed feet) | 4; one sheet of 40 | 3M Bumpon SJ5744 Black (polyurethane, 72 Shore M) | Digi-Key SJ5744-0-ND / Amazon search |  |  |
+|  | T-slot cover strip, black, push-in, for the 40 mm 8 mm slot | 6; 2 x 6 ft, cut into the model's pieces | McMaster-Carr 5537T25 dust cover for 30/40 mm single rail, 8 mm slot, black, 6 ft (its drawing: cap 8.8 wide, 3.8 overall) | McMaster-Carr 5537T25 / Amazon search |  | Rigid, and stands about 0.5 proud of the face. |
+| Motion | MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600 | 1; 1 block, 1 rail of 635 mm | HIWIN MGN12H block (27 x 13 x 45.4, 4 x M3 on 20 x 20) + MGNR12 rail (M3 on a 25 pitch, counterbore 6 x 4.5) | Digi-Key 4433-MGN-12-H-Z1-HM-ND + 4433-MGN-R12-R635-HM-ND / Amazon search | Zyltech HW-MGN12 | Set the rail's top end 725 mm above the column's foot, whichever length it is. |
+|  | NEMA 17 stepper LDO-42STH40-1684AC (1.8 deg, 40 mm, 1.68 A, 0.45 N.m, 5 mm shaft) | 1 | LDO Motors LDO-42STH40-1684AC (drawing Rev A, 8/10/20) | Filastruder / West3D (bought elsewhere) |  | Fit socket down; leads leave one side at the rear. |
+|  | GT2 (2GT) open belt, 2 mm pitch, 6 mm wide, fibreglass cord, 2,000 mm | 1; 1 x 2,000 mm length | McMaster-Carr 3682N1 cut-to-length GT belt, trade number LL2MR06 (2MGT, 6 mm, neoprene, fibreglass cord, nylon-faced teeth) | McMaster-Carr 3682N1 / Amazon search |  |  |
+|  | GT2 (2GT) pulley, 20 teeth, 5 mm bore, 6 mm belt, two flanges, hub with set screws | 2 | GT2 20T 5 mm bore 6 mm belt, two flanges | Digi-Key 1188-GT2-5T20-6MM-ND / Amazon search |  |  |
+|  | 625ZZ bearing (5 x 16 x 5, two metal shields) | 2 | ISO 15 625-2Z | Digi-Key 1188-BEARING-625ZZ-ND / McMaster-Carr 4481N33 |  |  |
+|  | 5 mm ground shaft, slip fit in a 625 bearing, 50 mm, cut to 43 mm | 1 | 5 mm round shaft g6..h8 | McMaster-Carr 1327K509 / Amazon search |  | Oil it: plain carbon steel. |
+|  | Aluminium beam coupling 5 x 6 mm, set screws, 16-26 mm diameter, 20-28 mm long | 1 | McMaster-Carr 4147N156 spiral-cut beam coupling, 6 x 5 mm, 19.1 x 25.4 | McMaster-Carr 4147N156 / Digi-Key 3188-PSMR19-6-5-A-ND |  | Centre it between the shaft ends. |
+|  | 38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V | 1 | trade model E38S6G5-600B-G24N; catalogue part RobotShop RB-Smh-06 (ShangHai Mujie) | RobotShop / Amazon (bought elsewhere) |  |  |
+|  | Omron SS-01GL2 roller-lever microswitch, SPDT, solder terminals | 4 | Omron (Aratas) SS-01GL2 | Digi-Key 39-SS-01GL2-ND / Amazon search |  |  |
+| Force | Bar load cell HT Sensor TAL220, 10 kg, 80 x 12.7 x 12.7 | 1 | HT Sensor TAL220 10 kg (sold as SparkFun SEN-13329) | Digi-Key 1568-13329-ND / Amazon search |  |  |
+|  | Medium threadlocker, Loctite 243, 10 ml | 1 | Henkel Loctite 243, item 1329837 | McMaster-Carr 91458A115 / Digi-Key 2275-1329837-ND |  | Steel on steel only: it cracks PETG. |
+| Electronics | MaD Edge v0.3 board | 1 | project board: KiCad files on origin/main (models/mad_edge_v03) | a PCB house / another PCB house (bought elsewhere) |  |  |
+|  | DS2 Addon board | 1 | project board: Hardware/DS2Addon | a PCB house / another PCB house (bought elsewhere) |  |  |
+|  | Parallax P2 Edge module P2-EC (plain; NOT the P2-EC32MB) | 1 | Parallax P2-EC | Digi-Key 149-P2-EC-ND / Amazon search |  | One maker: if Parallax stops, the P2 has no second maker and the firmware cannot move. |
+|  | TB6600 stepper driver module, DFRobot DRI0043 | 1 | DFRobot DRI0043 (TB67S109AFTG; 96 x 71 x 37 over terminals) | Digi-Key DRI0043-ND / Amazon search |  | Never set above the 1.0 A row. |
+| Power | Mean Well GST60A24-P1J, 24 V 60 W brick, LPS, 5.5 x 2.1 barrel plug | 1 | Mean Well GST60A24-P1J | Digi-Key 1866-2152-ND / McMaster-Carr 3824N129 |  |  |
+|  | IEC C13 to NEMA 5-15P mains cord, 18 AWG, UL | 1 | IEC 60320 C13 / NEMA 5-15P cord set, 18 AWG | Digi-Key Q102-ND / McMaster-Carr 71535K54 |  | The brick has a C14 inlet and comes without a cord. |
+|  | Panel DC jack Same Sky PJ-005A, 2.0 mm pin, 5/16-32 bushing, with nut and washer | 1 | Same Sky PJ-005A (rev 1.09 drawing) | Digi-Key CP-5-ND / Amazon search |  | Hold the lugs while tightening the nut. |
+|  | Schneider XB5AS8445 E-stop, 40 mm red, turn to release, 1 NO + 1 NC | 1 | Schneider Electric XB5AS8445 | Digi-Key 4008-XB5AS8445-ND / Amazon search |  |  |
+|  | Schneider ZBY9101 yellow 60 mm legend | 1 | Schneider Electric ZBY9101 | Digi-Key 4008-ZBY9101-ND / Amazon search |  | Without one: print the disc in yellow. |
+|  | Schneider XB5AA61 blue push button, 1 NO (RESET) | 1 | Schneider Electric XB5AA61 | Digi-Key 4008-XB5AA61-ND / Amazon search | AutomationDirect AR22F0R-10SZA |  |
+|  | E-Switch RA1113112R rocker switch (power) | 1 | E-Switch RA1113112R | Digi-Key EG5619-ND / Amazon search |  | 4.8 mm tabs. |
+|  | Finder 38.52.7.024.0050 relay (K1) | 1 | Finder 38.52.7.024.0050 | Digi-Key 2066-38.52.7.024.0050-ND / Amazon search |  |  |
+|  | TS35 x 7.5 slotted DIN rail, 45 mm | 1; cut 45 mm from a 250 mm length | IEC / EN 60715 TH 35-7.5, slotted, 1 mm steel | Digi-Key 277-1207639-ND / McMaster-Carr 8961K84 |  |  |
+|  | Fuse terminal 5 x 20 for DIN rail, Phoenix UT 4-HESI (5X20), not LED | 2 | Phoenix Contact 3046032 | Digi-Key 277-2034-ND / Amazon search |  |  |
+|  | Fuse 5 x 20 mm T3.15A 250 V (F1) | 1 | IEC 60127-2/3 time-lag T3.15A | Digi-Key F1754-ND / McMaster-Carr 6978K757 |  |  |
+|  | Fuse 5 x 20 mm T2A 250 V (F2) | 1 | IEC 60127-2/3 time-lag T2A | Digi-Key F1746-ND / McMaster-Carr 6978K749 |  |  |
+|  | Resistor 2.2 ohm 3 W wirewound, non-flammable (inrush) | 1 | Vishay AC03000002208JAC00 | Digi-Key 749-AC03000002208JAC00CT-ND / Amazon search |  |  |
+|  | Resistor 2.2 kohm 0.6 W metal film | 1 | Vishay MRS25000C2201FCT00 | Digi-Key BC4060CT-ND / Amazon search |  |  |
+|  | DC-DC 24 to 5 V isolated regulated, 3 W SIP8 | 1 | Mean Well SPBW03F-05 | Digi-Key 1866-4802-ND / Amazon search |  |  |
+|  | DC-DC 24 to 12 V isolated, 3 W SIP8 | 1 | Mean Well SPBW03F-12 | Digi-Key 1866-4803-ND / Amazon search |  |  |
+|  | WAGO 221-413 lever connector | 8 | WAGO 221-413 | Digi-Key 2946-221-413-ND / McMaster-Carr 8904T12 |  |  |
+| Host link | Adafruit 5335 CP2102N Friend, USB-C (CTRL) | 1 | Adafruit product 5335 | Digi-Key 1528-5335-ND / Amazon search |  |  |
+|  | Parallax Prop Plug 32201 Rev E (Micro-B) (PROG) | 1 | Parallax 32201 | Digi-Key 32201-ND / Amazon search |  |  |
+|  | Male/male jumper ribbon, 2.54 mm, 28 AWG, 300 mm (W12d: 4 ways) | 1 | Adafruit 1955 | Digi-Key 1528-1965-ND / McMaster-Carr 3104N34 |  | Any 2.54 mm M/M jumper ribbon 200 mm or longer will do. |
+|  | USB A to USB-C data cable (CTRL) | 1 | USB 2.0 A to C data cable | Digi-Key 1528-4474-ND / McMaster-Carr 4974T45 |  |  |
+|  | USB A to Micro-B data cable, not charge-only (PROG) | 1 | USB 2.0 A to Micro-B data cable | McMaster-Carr 4974T171 / Digi-Key 1528-592-ND |  |  |
+| Wiring | Shielded cable 6 x 28 AWG foil + drain, 3.25 mm (the force cable) | 1.5 m (1.1 m cut); 5 ft, by the foot | Alpha Wire 78106 (EcoCable Mini) | Digi-Key 216-78106SL199-DS-ND / Amazon search |  |  |
+|  | Hook-up wire UL1007 26 AWG 7/34 stranded, six colours or more | 27 m (21.5 m cut); 6 x 25 ft spools, one of each of six colours (7.6 m of a colour at the most) | UL style 1007 26 AWG | McMaster-Carr 8054T11 / Digi-Key A3049B-100-ND |  |  |
+|  | Hook-up wire UL1007 22 AWG stranded, red and black | 4 m (2.8 m cut); 2 x 25 ft spools, one red and one black | UL style 1007 22 AWG | McMaster-Carr 8054T13 / Digi-Key 1528-3068-ND + 1528-1753-ND |  |  |
+|  | Hook-up wire UL1007 18 AWG stranded, red, black, green | 3.5 m (2.5 m cut); 3 x 25 ft spools, one each of red, black and green | UL style 1007 18 AWG | McMaster-Carr 8054T15 / Digi-Key A2064B-100-ND |  | Green-yellow is not required. |
+|  | Molex Micro-Fit 3.0 receptacle housing, 2 x 2, 43025-0400 |  | Molex 43025-0400 | Digi-Key WM1784-ND / Amazon search |  | Edge field connectors. |
+|  | Molex Micro-Fit 3.0 receptacle housing, 2 x 3, 43025-0600 |  | Molex 43025-0600 | Digi-Key WM1785-ND / Amazon search |  | Edge field connectors, the J4 lead among them. |
+|  | Molex Micro-Fit 3.0 receptacle housing, 2 x 5, 43025-1000 |  | Molex 43025-1000 | Digi-Key WM1787-ND / Amazon search |  |  |
+|  | Molex Micro-Fit 3.0 receptacle housing, 1 x 3, 43645-0300 |  | Molex 43645-0300 | Digi-Key WM1846-ND / Amazon search |  |  |
+|  | Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG | 100 | Molex 43030-0010 | Digi-Key WM1838-ND / Amazon search |  |  |
+|  | Molex SL housing 50-57-9402 (DS2 Addon J2) |  | Molex 50-57-9402 | Digi-Key WM2900-ND / Amazon search |  |  |
+|  | Molex SL crimp contact 16-02-0103 (DS2 Addon J2) | 10 | Molex 16-02-0103 | Digi-Key WM2512-ND / Amazon search |  |  |
+|  | 2.54 mm crimp housing 1 x 3 |  | Harwin M20-1060300 | Digi-Key 952-2228-ND / Amazon search |  | Do not mix a kit's contacts with Harwin housings. |
+|  | 2.54 mm crimp housing 1 x 4 |  | Harwin M20-1060400 | Digi-Key 952-2229-ND / Amazon search |  | Do not mix a kit's contacts with Harwin housings. |
+|  | 2.54 mm crimp housing 1 x 5 |  | Harwin M20-1060500 | Digi-Key 952-2230-ND / Amazon search |  | Do not mix a kit's contacts with Harwin housings. Order it first: back-ordered. |
+|  | 2.54 mm crimp contact, female | 25 | Harwin M20-1160042 | Digi-Key 952-M20-1160042CT-ND / Amazon search |  | Sleeve 28 AWG cores. |
+|  | Quick-connect receptacle 0.187 x 0.032 in, fully insulated, 22-18 AWG, red |  | TE 2-520193-2 | Digi-Key A27806CT-ND / Amazon search |  |  |
+|  | Butt splice 22-16 AWG, red |  | TE 320559 | Digi-Key A1069-ND / McMaster-Carr 7227K22 |  |  |
+|  | Ferrule DIN 46228-4, 0.14 mm2, grey |  | DIN 46228-4 insulated, 0.14 mm2 | Digi-Key 277-7433-ND / McMaster-Carr 7950K151 |  | Pull-test every 0.14. |
+|  | Ferrule DIN 46228-4, 0.34 mm2 |  | DIN 46228-4 insulated, 0.34 mm2 | Digi-Key 277-2160-ND / McMaster-Carr 7950K15 |  |  |
+|  | Ferrule DIN 46228-4, 0.75 mm2 (18 AWG) |  | DIN 46228-4 insulated, 0.75 mm2 | Digi-Key 277-2186-ND / Amazon search |  |  |
+|  | Ferrule DIN 46228-4, 1.0 mm2 (18 AWG if needed) |  | DIN 46228-4 insulated, 1.0 mm2 | Digi-Key 277-2188-ND / McMaster-Carr 7950K72 |  |  |
+|  | Heat-shrink 2:1 polyolefin assortment 1.5-6.5 mm | 1 | UL 224 polyolefin 2:1 | McMaster-Carr 7496K21 / Digi-Key Q2F15-KIT-ND |  |  |
+|  | Heat-shrink 2:1 polyolefin, white, 3/16 in (labels) | 1 x 4 ft | SAE AMS-DTL-23053/5 class 1 polyolefin 2:1, 3/16 in, white | McMaster-Carr 7856K142 / Digi-Key F2213/16WH103-ND |  |  |
+|  | Ring terminal #10 / M5, 22-18 AWG, red |  | Panduit PV18-10R | Digi-Key 298-10080-ND / McMaster-Carr 7113K98 |  |  |
+|  | Cable tie nylon, 4 in (102 mm) x 0.10 in (2.5 mm), 18 lbf, black | 90 (59 tie points); 1 x pack of 100 | MS3367-4 (SAE AS33671) nylon cable tie, 4 in x 0.10 in x 0.04 in, 18 lbf | McMaster-Carr 7130K52 / Digi-Key 298-1040-ND |  |  |
+|  | Cable tie nylon 6.6, 290 x 3.6 mm |  | Panduit PLT3I-C0 | Digi-Key 298-1052-ND / McMaster-Carr 7130K727 |  |  |
+| Consumables | PETG 1.75 mm, charcoal, one maker and colour | 3 x 1 kg in one order | PETG 1.75 mm filament | Prusa Research shop / Amazon search (bought elsewhere) | Zyltech FMT-PETG-HF-GRY | One order: shades differ between batches. |
+|  | PETG 1.75 mm, light grey | 1 x 1 kg | PETG 1.75 mm filament | Prusa Research shop / Amazon search (bought elsewhere) |  |  |
+|  | Matte black spray enamel | 1 | matte black alkyd enamel, aerosol | McMaster-Carr 7719T11 / Amazon search |  | Cold blue (Birchwood Casey Perma Blue) in its place works only on bare steel. |
+| Tools | 3.1 mm HSS jobber drill | 1 | DIN 338 HSS 3.1 mm | McMaster-Carr 2958A62 / Digi-Key 5308-1141503,1-ND |  | Turn by hand in PETG. |
+|  | 3.0 mm HSS jobber drill | 1 | DIN 338 HSS 3.0 mm | McMaster-Carr 2951A129 / Digi-Key 5308-1140043-ND |  | Turn by hand in PETG. |
 <!-- buy:end -->
 
 ### Fasteners
@@ -780,9 +789,13 @@ Each bought part's checks on arrival, from its record in [sourcing.py](sourcing.
 - **MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600**: hole pitch (HIWIN's MGNR12: 25) (one of 25). Tape along ten holes. Outside it: Another pitch does not meet the rail jig's holes: return it.
 - **MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600**: rail length as cut, its end holes the same distance from each end (one of 595, 600). Measure the 635 rail's end holes first (HIWIN's MG catalogue, table 2-4-15: MGNR12 pitch 25, standard end 10; 635 is not a standard length); keep 24 holes and mark each cut 12.5 past the last hole kept at that end (17.5 ends: 5 off one end, 30 off the other; 5 ends: 17.5 off each); cut with an abrasive disc, the block off and the rail cooled, and stone the cut ends. Outside it: A factory 10 end (the rail cut from longer stock): keep that end and cut the other 10 past its 24th hole, to 595 with 10 at each end.
 - **MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600**: rail counterbore depth, at least RAIL_CBORE_MIN (else M3 x 14 on the rail) (at least 4; modelled as RAIL_CBORE[1]). Depth gauge. Outside it: Shallower: use M3 x 14 on the rail (the M3 x 12 row's check says the same).
-- **MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600**: block length (45.4; modelled as CAR_L). Calipers; 4 x M3 on 20 x 20. Outside it: A shorter block (MGN12C) does not carry the plate: return it.
+- **MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600**: block length over its end seals (HIWIN draws 45.4; generic MGN12H blocks are sold as 45) (44 to 52; modelled as CAR_L). Calipers; 4 x M3 on 20 x 20. Outside it: A shorter block (MGN12C, 34.7) does not carry the plate's lip land: return it.
 - **MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600**: rock on a dial indicator (at most 0.01). Dial indicator on the block. Outside it: More rock: return it, or fit the next size of balls; the alignment figures assume this.
 - **MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600**: an M3 x 8 through the plate does not bottom in the block (one of clears). Try one. Outside it: It bottoms: put an M3 washer under each of the four heads.
+- **MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600, budget option**: rail width (no seller states it; the rail jig's channel is 12.05) (11.95 to 12.05; modelled as RAIL_W). Calipers at three places along the rail. Outside it: Narrower it rattles in the jig, wider it binds: return it.
+- **MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600, budget option**: rail length as cut from the 1000 mm rail, its end holes the same distance from each end (one of 595, 600). Keep 24 holes and mark each cut 12.5 past the last hole kept at that end (not the 635 rail's marks); cut with an abrasive disc, the block off and the rail cooled, and stone the cut ends. Outside it: A cut off its mark: cut again at 10 past the end holes, to 595.
+- **MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600, budget option**: the block's steel body between its plastic end caps (the plate's 30 mm lip land bears on it, 1 mm in from each end) (at least 32). Calipers along the block's side. Outside it: Shorter: the land meets an end cap, not steel: return it.
+- **MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600, budget option**: the block runs the whole rail by hand with no gritty spot, and no ball falls out (one of smooth). Slide it end to end; keep it on the rail. Outside it: Gritty or losing balls: return it.
 - **NEMA 17 stepper LDO-42STH40-1684AC (1.8 deg, 40 mm, 1.68 A, 0.45 N.m, 5 mm shaft)**: each lead's diameter over its insulation (at most 1.6; modelled as MOTOR_LEAD_D). Calipers. Outside it: A fatter lead: open the grommet's slit with a knife.
 - **NEMA 17 stepper LDO-42STH40-1684AC (1.8 deg, 40 mm, 1.68 A, 0.45 N.m, 5 mm shaft)**: the leads' length as they come (at least 380). Tape measure. Outside it: Shorter: butt-splice 22 AWG hook-up wire to each lead inside the rear-right bay (the splices are on the buy list).
 - **GT2 (2GT) open belt, 2 mm pitch, 6 mm wide, fibreglass cord, 2,000 mm**: a piece meshes in the carriage clamp's teeth and the clamp closes on it (McMaster gives no thickness; the clamp is drawn to Gates' 1.38) (one of closes). Lay a 60 mm piece in the clamp and draw its screws down. Outside it: It rides on the teeth or the clamp will not close: use the Gates LL-2GT-6.
@@ -822,6 +835,10 @@ Each bought part's checks on arrival, from its record in [sourcing.py](sourcing.
 - **Schneider ZBY9101 yellow 60 mm legend**: bore (it hangs on the E-stop's thread under the collar) (22 to 26; modelled as ESTOP_LEGEND_BORE). Calipers. Outside it: Smaller: ream it to 22.5; larger: it still hangs under the collar, centre it by eye.
 - **Schneider XB5AA61 blue push button, 1 NO (RESET)**: depth behind the panel's rear face, contact block on (at most 55; modelled as XB5_BEHIND). Calipers. Outside it: Deeper: it does not fit the bay; use one contact block.
 - **Schneider XB5AA61 blue push button, 1 NO (RESET)**: bezel diameter on the panel (Schneider's sheet: 28.5) (at least 27.5; modelled as XB5_BEZEL_D). Calipers. Outside it: Smaller: the hole's flat roof corners show; print a trim ring.
+- **Schneider XB5AA61 blue push button, 1 NO (RESET), budget option**: bezel diameter on the panel (the re-arm label begins 16.25 from the button's axis) (at most 32). Calipers. Outside it: Larger: it covers the debossed re-arm label; return it, or use the XB5AA61.
+- **Schneider XB5AA61 blue push button, 1 NO (RESET), budget option**: body behind the panel, across its terminal screws (Fuji's drawing: 32) (at most 32). Calipers. Outside it: Wider: it meets the bay's wall; return it, or use the XB5AA61.
+- **Schneider XB5AA61 blue push button, 1 NO (RESET), budget option**: body behind the panel, along its terminal row (Fuji's drawing: 44) (at most 44). Calipers. Outside it: Longer: it meets the bay's floor; return it, or use the XB5AA61.
+- **Schneider XB5AA61 blue push button, 1 NO (RESET), budget option**: the UL mark on the body or the contact block (one of UL). Look. Outside it: No mark: return it.
 - **TS35 x 7.5 slotted DIN rail, 45 mm**: slots 6.3 x 18 on a 25 mm pitch, else drill two holes 25 apart (one of 25). Calipers. Outside it: Another pitch: drill two 3.4 mm holes 25 apart in the rail's web.
 - **Fuse 5 x 20 mm T3.15A 250 V (F1)**: end cap reads T, not F (one of T). Read the cap. Outside it: A fast (F) fuse blows on the driver's inrush: get the T.
 - **Fuse 5 x 20 mm T2A 250 V (F2)**: end cap reads T, not F (one of T). Read the cap. Outside it: A fast (F) fuse blows on the DC-DCs' inrush: get the T.
@@ -855,6 +872,7 @@ Each bought part's checks on arrival, from its record in [sourcing.py](sourcing.
 - **M6 thin square nut 10 x 3.2**: across flats (9.64 to 10; modelled as KNOB_NUT_AF). Calipers. Outside it: Larger: file two flats; smaller: it turns in its trap, use a DIN 562 nut.
 - **M6 thin square nut 10 x 3.2**: thickness (2.9 to 3.2; modelled as KNOB_NUT_H). Calipers. Outside it: Thicker: it does not enter the knob's slit; use a DIN 562 nut.
 - **M3 washer 9 x 0.8 (DIN rail screws)**: thickness (0.7 to 0.9). Calipers. Outside it: Thinner: add a second; thicker: the screw's tip is 0.1 short per 0.1 over, still inside its nut up to 1.2.
+- **PETG 1.75 mm, charcoal, one maker and colour, budget option**: the rail jig printed first, against its drawn sizes (-0.2 to 0.2). Dry the spool, print the rail jig and measure its channel with calipers. Outside it: Out by more: recalibrate flow and shrinkage for this filament and print the jig again.
 <!-- checks:end -->
 
 What no record holds, because it is an assumption about a part rather than a check on it:

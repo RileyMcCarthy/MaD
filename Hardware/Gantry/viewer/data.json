@@ -2665,6 +2665,7 @@
    "qty": "5; 2 x 1 m bars: cut 800 from one; 340 + 150 + 150 + 140 from the other (four kerfs, under 1000)",
    "defined": "80/20 40-4040-LITE (40 series light, 8 mm slot; 1.78 kg/m)",
    "from": "Digi-Key 4876-40-4040-LITE-1M-ND / Amazon search",
+   "budget": "",
    "note": "The printed parts are drawn for the section measured (docs/extrusion.md); 80/20's light 40 passes its bands. Saw the bars square and deburr the ends."
   },
   {
@@ -2673,6 +2674,7 @@
    "qty": "34; 40",
    "defined": "80/20 13116 (16.0 x 7.9 head, 4.7 under the lip, 3.0 boss, 7.7 overall)",
    "from": "Digi-Key 4876-13116-ND / McMaster-Carr 6000N212",
+   "budget": "",
    "note": "8 corner brackets, 5 top plate, 4 motor bracket, 4 ballast, 3 cable cover, 2 idler bracket, 2 arm bracket, 2 load-cell saddle, 2 head cap, 2 DS2 Addon carrier"
   },
   {
@@ -2681,6 +2683,7 @@
    "qty": "17; 20",
    "defined": "80/20 13091 (16.0 x 11.8, body 4.8, 9.3 with the leaf)",
    "from": "Digi-Key 4876-13091-ND / Amazon search",
+   "budget": "",
    "note": "13 trays, 4 limit-switch brackets"
   },
   {
@@ -2689,6 +2692,7 @@
    "qty": "24; 30",
    "defined": "80/20 13179 (20.0 long, 8.0 neck, 5.7 under the shoulder, 8.7 overall; lies along the slot, its neck in the mouth)",
    "from": "Digi-Key 4876-13179-ND / Amazon search",
+   "budget": "",
    "note": "24 MGN12 rail"
   },
   {
@@ -2697,6 +2701,7 @@
    "qty": "5",
    "defined": "80/20 40-4302-BLACK (40 x 40 legs, 36 wide, 6.0 thick, 8.3 holes at 20 from the heel)",
    "from": "Digi-Key 4876-40-4302-BLACK-ND / McMaster-Carr 5537T233",
+   "budget": "Digi-Key 4876-40-4302-ND",
    "note": "Four at the column's foot, one under the arm. Cut one leg of the foot's rear one to 26 mm from the heel (hacksaw, then file the cut square and break its edges): the force and encoder cables pass over it."
   },
   {
@@ -2705,6 +2710,7 @@
    "qty": "1; 1 bar of 2 ft, cut 330 + 100",
    "defined": "ASTM A108 1018 CF flat 15.875 x 38.1 mm",
    "from": "McMaster-Carr 8910K728 / Amazon search",
+   "budget": "",
    "note": "Drill 5.5 and countersink 10.6 for M5; degrease, matte black paint."
   },
   {
@@ -2713,6 +2719,7 @@
    "qty": "4; one sheet of 40",
    "defined": "3M Bumpon SJ5744 Black (polyurethane, 72 Shore M)",
    "from": "Digi-Key SJ5744-0-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -2721,6 +2728,7 @@
    "qty": "6; 2 x 6 ft, cut into the model's pieces",
    "defined": "McMaster-Carr 5537T25 dust cover for 30/40 mm single rail, 8 mm slot, black, 6 ft (its drawing: cap 8.8 wide, 3.8 overall)",
    "from": "McMaster-Carr 5537T25 / Amazon search",
+   "budget": "",
    "note": "Rigid, and stands about 0.5 proud of the face."
   },
   {
@@ -2729,6 +2737,7 @@
    "qty": "1; 1 block, 1 rail of 635 mm",
    "defined": "HIWIN MGN12H block (27 x 13 x 45.4, 4 x M3 on 20 x 20) + MGNR12 rail (M3 on a 25 pitch, counterbore 6 x 4.5)",
    "from": "Digi-Key 4433-MGN-12-H-Z1-HM-ND + 4433-MGN-R12-R635-HM-ND / Amazon search",
+   "budget": "Zyltech HW-MGN12",
    "note": "Set the rail's top end 725 mm above the column's foot, whichever length it is."
   },
   {
@@ -2737,6 +2746,7 @@
    "qty": "1",
    "defined": "LDO Motors LDO-42STH40-1684AC (drawing Rev A, 8/10/20)",
    "from": "Filastruder / West3D (bought elsewhere)",
+   "budget": "",
    "note": "Fit socket down; leads leave one side at the rear."
   },
   {
@@ -2745,6 +2755,7 @@
    "qty": "1; 1 x 2,000 mm length",
    "defined": "McMaster-Carr 3682N1 cut-to-length GT belt, trade number LL2MR06 (2MGT, 6 mm, neoprene, fibreglass cord, nylon-faced teeth)",
    "from": "McMaster-Carr 3682N1 / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -2753,6 +2764,7 @@
    "qty": "2",
    "defined": "GT2 20T 5 mm bore 6 mm belt, two flanges",
    "from": "Digi-Key 1188-GT2-5T20-6MM-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -2761,6 +2773,7 @@
    "qty": "2",
    "defined": "ISO 15 625-2Z",
    "from": "Digi-Key 1188-BEARING-625ZZ-ND / McMaster-Carr 4481N33",
+   "budget": "",
    "note": ""
   },
   {
@@ -2769,6 +2782,7 @@
    "qty": "1",
    "defined": "5 mm round shaft g6..h8",
    "from": "McMaster-Carr 1327K509 / Amazon search",
+   "budget": "",
    "note": "Oil it: plain carbon steel."
   },
   {
@@ -2777,6 +2791,7 @@
    "qty": "1",
    "defined": "McMaster-Carr 4147N156 spiral-cut beam coupling, 6 x 5 mm, 19.1 x 25.4",
    "from": "McMaster-Carr 4147N156 / Digi-Key 3188-PSMR19-6-5-A-ND",
+   "budget": "",
    "note": "Centre it between the shaft ends."
   },
   {
@@ -2785,6 +2800,7 @@
    "qty": "1",
    "defined": "trade model E38S6G5-600B-G24N; catalogue part RobotShop RB-Smh-06 (ShangHai Mujie)",
    "from": "RobotShop / Amazon (bought elsewhere)",
+   "budget": "",
    "note": ""
   },
   {
@@ -2793,6 +2809,7 @@
    "qty": "4",
    "defined": "Omron (Aratas) SS-01GL2",
    "from": "Digi-Key 39-SS-01GL2-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -2801,14 +2818,16 @@
    "qty": "1",
    "defined": "HT Sensor TAL220 10 kg (sold as SparkFun SEN-13329)",
    "from": "Digi-Key 1568-13329-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
    "group": "Force",
    "what": "Medium threadlocker, Loctite 243, 10 ml",
-   "qty": "",
+   "qty": "1",
    "defined": "Henkel Loctite 243, item 1329837",
    "from": "McMaster-Carr 91458A115 / Digi-Key 2275-1329837-ND",
+   "budget": "",
    "note": "Steel on steel only: it cracks PETG."
   },
   {
@@ -2817,6 +2836,7 @@
    "qty": "1",
    "defined": "project board: KiCad files on origin/main (models/mad_edge_v03)",
    "from": "a PCB house / another PCB house (bought elsewhere)",
+   "budget": "",
    "note": ""
   },
   {
@@ -2825,6 +2845,7 @@
    "qty": "1",
    "defined": "project board: Hardware/DS2Addon",
    "from": "a PCB house / another PCB house (bought elsewhere)",
+   "budget": "",
    "note": ""
   },
   {
@@ -2833,6 +2854,7 @@
    "qty": "1",
    "defined": "Parallax P2-EC",
    "from": "Digi-Key 149-P2-EC-ND / Amazon search",
+   "budget": "",
    "note": "One maker: if Parallax stops, the P2 has no second maker and the firmware cannot move."
   },
   {
@@ -2841,22 +2863,25 @@
    "qty": "1",
    "defined": "DFRobot DRI0043 (TB67S109AFTG; 96 x 71 x 37 over terminals)",
    "from": "Digi-Key DRI0043-ND / Amazon search",
+   "budget": "",
    "note": "Never set above the 1.0 A row."
   },
   {
    "group": "Power",
    "what": "Mean Well GST60A24-P1J, 24 V 60 W brick, LPS, 5.5 x 2.1 barrel plug",
-   "qty": "",
+   "qty": "1",
    "defined": "Mean Well GST60A24-P1J",
    "from": "Digi-Key 1866-2152-ND / McMaster-Carr 3824N129",
+   "budget": "",
    "note": ""
   },
   {
    "group": "Power",
    "what": "IEC C13 to NEMA 5-15P mains cord, 18 AWG, UL",
-   "qty": "",
+   "qty": "1",
    "defined": "IEC 60320 C13 / NEMA 5-15P cord set, 18 AWG",
    "from": "Digi-Key Q102-ND / McMaster-Carr 71535K54",
+   "budget": "",
    "note": "The brick has a C14 inlet and comes without a cord."
   },
   {
@@ -2865,6 +2890,7 @@
    "qty": "1",
    "defined": "Same Sky PJ-005A (rev 1.09 drawing)",
    "from": "Digi-Key CP-5-ND / Amazon search",
+   "budget": "",
    "note": "Hold the lugs while tightening the nut."
   },
   {
@@ -2873,6 +2899,7 @@
    "qty": "1",
    "defined": "Schneider Electric XB5AS8445",
    "from": "Digi-Key 4008-XB5AS8445-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -2881,6 +2908,7 @@
    "qty": "1",
    "defined": "Schneider Electric ZBY9101",
    "from": "Digi-Key 4008-ZBY9101-ND / Amazon search",
+   "budget": "",
    "note": "Without one: print the disc in yellow."
   },
   {
@@ -2889,6 +2917,7 @@
    "qty": "1",
    "defined": "Schneider Electric XB5AA61",
    "from": "Digi-Key 4008-XB5AA61-ND / Amazon search",
+   "budget": "AutomationDirect AR22F0R-10SZA",
    "note": ""
   },
   {
@@ -2897,6 +2926,7 @@
    "qty": "1",
    "defined": "E-Switch RA1113112R",
    "from": "Digi-Key EG5619-ND / Amazon search",
+   "budget": "",
    "note": "4.8 mm tabs."
   },
   {
@@ -2905,6 +2935,7 @@
    "qty": "1",
    "defined": "Finder 38.52.7.024.0050",
    "from": "Digi-Key 2066-38.52.7.024.0050-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -2913,6 +2944,7 @@
    "qty": "1; cut 45 mm from a 250 mm length",
    "defined": "IEC / EN 60715 TH 35-7.5, slotted, 1 mm steel",
    "from": "Digi-Key 277-1207639-ND / McMaster-Carr 8961K84",
+   "budget": "",
    "note": ""
   },
   {
@@ -2921,6 +2953,7 @@
    "qty": "2",
    "defined": "Phoenix Contact 3046032",
    "from": "Digi-Key 277-2034-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -2929,6 +2962,7 @@
    "qty": "1",
    "defined": "IEC 60127-2/3 time-lag T3.15A",
    "from": "Digi-Key F1754-ND / McMaster-Carr 6978K757",
+   "budget": "",
    "note": ""
   },
   {
@@ -2937,6 +2971,7 @@
    "qty": "1",
    "defined": "IEC 60127-2/3 time-lag T2A",
    "from": "Digi-Key F1746-ND / McMaster-Carr 6978K749",
+   "budget": "",
    "note": ""
   },
   {
@@ -2945,14 +2980,16 @@
    "qty": "1",
    "defined": "Vishay AC03000002208JAC00",
    "from": "Digi-Key 749-AC03000002208JAC00CT-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
    "group": "Power",
    "what": "Resistor 2.2 kohm 0.6 W metal film",
-   "qty": "",
+   "qty": "1",
    "defined": "Vishay MRS25000C2201FCT00",
    "from": "Digi-Key BC4060CT-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -2961,6 +2998,7 @@
    "qty": "1",
    "defined": "Mean Well SPBW03F-05",
    "from": "Digi-Key 1866-4802-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -2969,6 +3007,7 @@
    "qty": "1",
    "defined": "Mean Well SPBW03F-12",
    "from": "Digi-Key 1866-4803-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -2977,6 +3016,7 @@
    "qty": "8",
    "defined": "WAGO 221-413",
    "from": "Digi-Key 2946-221-413-ND / McMaster-Carr 8904T12",
+   "budget": "",
    "note": ""
   },
   {
@@ -2985,6 +3025,7 @@
    "qty": "1",
    "defined": "Adafruit product 5335",
    "from": "Digi-Key 1528-5335-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -2993,62 +3034,70 @@
    "qty": "1",
    "defined": "Parallax 32201",
    "from": "Digi-Key 32201-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
    "group": "Host link",
    "what": "Male/male jumper ribbon, 2.54 mm, 28 AWG, 300 mm (W12d: 4 ways)",
-   "qty": "",
+   "qty": "1",
    "defined": "Adafruit 1955",
-   "from": "Digi-Key 1528-1965-ND / Amazon search",
+   "from": "Digi-Key 1528-1965-ND / McMaster-Carr 3104N34",
+   "budget": "",
    "note": "Any 2.54 mm M/M jumper ribbon 200 mm or longer will do."
   },
   {
    "group": "Host link",
    "what": "USB A to USB-C data cable (CTRL)",
-   "qty": "",
+   "qty": "1",
    "defined": "USB 2.0 A to C data cable",
    "from": "Digi-Key 1528-4474-ND / McMaster-Carr 4974T45",
+   "budget": "",
    "note": ""
   },
   {
    "group": "Host link",
    "what": "USB A to Micro-B data cable, not charge-only (PROG)",
-   "qty": "",
+   "qty": "1",
    "defined": "USB 2.0 A to Micro-B data cable",
    "from": "McMaster-Carr 4974T171 / Digi-Key 1528-592-ND",
+   "budget": "",
    "note": ""
   },
   {
    "group": "Wiring",
    "what": "Shielded cable 6 x 28 AWG foil + drain, 3.25 mm (the force cable)",
-   "qty": "1.5 m (1.1 m cut); 10 ft, by the foot",
+   "qty": "1.5 m (1.1 m cut); 5 ft, by the foot",
    "defined": "Alpha Wire 78106 (EcoCable Mini)",
    "from": "Digi-Key 216-78106SL199-DS-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
    "group": "Wiring",
    "what": "Hook-up wire UL1007 26 AWG 7/34 stranded, six colours or more",
-   "qty": "27 m (21.5 m cut); 1 rack (8 x 25 ft, 7.6 m of a colour at the most)",
+   "qty": "27 m (21.5 m cut); 6 x 25 ft spools, one of each of six colours (7.6 m of a colour at the most)",
    "defined": "UL style 1007 26 AWG",
-   "from": "McMaster-Carr 6616N41 / Digi-Key A3049B-100-ND",
+   "from": "McMaster-Carr 8054T11 / Digi-Key A3049B-100-ND",
+   "budget": "",
    "note": ""
   },
   {
    "group": "Wiring",
    "what": "Hook-up wire UL1007 22 AWG stranded, red and black",
-   "qty": "4 m (2.8 m cut); 1 rack (5 x 25 ft)",
+   "qty": "4 m (2.8 m cut); 2 x 25 ft spools, one red and one black",
    "defined": "UL style 1007 22 AWG",
-   "from": "McMaster-Carr 9948T25 / Digi-Key A2016R-100-ND",
+   "from": "McMaster-Carr 8054T13 / Digi-Key 1528-3068-ND + 1528-1753-ND",
+   "budget": "",
    "note": ""
   },
   {
    "group": "Wiring",
    "what": "Hook-up wire UL1007 18 AWG stranded, red, black, green",
-   "qty": "3.5 m (2.5 m cut); 1 rack (5 x 25 ft)",
+   "qty": "3.5 m (2.5 m cut); 3 x 25 ft spools, one each of red, black and green",
    "defined": "UL style 1007 18 AWG",
-   "from": "McMaster-Carr 9948T27 / Digi-Key A2064B-100-ND",
+   "from": "McMaster-Carr 8054T15 / Digi-Key A2064B-100-ND",
+   "budget": "",
    "note": "Green-yellow is not required."
   },
   {
@@ -3057,6 +3106,7 @@
    "qty": "",
    "defined": "Molex 43025-0400",
    "from": "Digi-Key WM1784-ND / Amazon search",
+   "budget": "",
    "note": "Edge field connectors."
   },
   {
@@ -3065,6 +3115,7 @@
    "qty": "",
    "defined": "Molex 43025-0600",
    "from": "Digi-Key WM1785-ND / Amazon search",
+   "budget": "",
    "note": "Edge field connectors, the J4 lead among them."
   },
   {
@@ -3073,6 +3124,7 @@
    "qty": "",
    "defined": "Molex 43025-1000",
    "from": "Digi-Key WM1787-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -3081,6 +3133,7 @@
    "qty": "",
    "defined": "Molex 43645-0300",
    "from": "Digi-Key WM1846-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -3089,6 +3142,7 @@
    "qty": "100",
    "defined": "Molex 43030-0010",
    "from": "Digi-Key WM1838-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -3097,6 +3151,7 @@
    "qty": "",
    "defined": "Molex 50-57-9402",
    "from": "Digi-Key WM2900-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -3105,6 +3160,7 @@
    "qty": "10",
    "defined": "Molex 16-02-0103",
    "from": "Digi-Key WM2512-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -3113,6 +3169,7 @@
    "qty": "",
    "defined": "Harwin M20-1060300",
    "from": "Digi-Key 952-2228-ND / Amazon search",
+   "budget": "",
    "note": "Do not mix a kit's contacts with Harwin housings."
   },
   {
@@ -3121,6 +3178,7 @@
    "qty": "",
    "defined": "Harwin M20-1060400",
    "from": "Digi-Key 952-2229-ND / Amazon search",
+   "budget": "",
    "note": "Do not mix a kit's contacts with Harwin housings."
   },
   {
@@ -3129,6 +3187,7 @@
    "qty": "",
    "defined": "Harwin M20-1060500",
    "from": "Digi-Key 952-2230-ND / Amazon search",
+   "budget": "",
    "note": "Do not mix a kit's contacts with Harwin housings. Order it first: back-ordered."
   },
   {
@@ -3137,6 +3196,7 @@
    "qty": "25",
    "defined": "Harwin M20-1160042",
    "from": "Digi-Key 952-M20-1160042CT-ND / Amazon search",
+   "budget": "",
    "note": "Sleeve 28 AWG cores."
   },
   {
@@ -3145,6 +3205,7 @@
    "qty": "",
    "defined": "TE 2-520193-2",
    "from": "Digi-Key A27806CT-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -3153,6 +3214,7 @@
    "qty": "",
    "defined": "TE 320559",
    "from": "Digi-Key A1069-ND / McMaster-Carr 7227K22",
+   "budget": "",
    "note": ""
   },
   {
@@ -3161,6 +3223,7 @@
    "qty": "",
    "defined": "DIN 46228-4 insulated, 0.14 mm2",
    "from": "Digi-Key 277-7433-ND / McMaster-Carr 7950K151",
+   "budget": "",
    "note": "Pull-test every 0.14."
   },
   {
@@ -3169,6 +3232,7 @@
    "qty": "",
    "defined": "DIN 46228-4 insulated, 0.34 mm2",
    "from": "Digi-Key 277-2160-ND / McMaster-Carr 7950K15",
+   "budget": "",
    "note": ""
   },
   {
@@ -3176,7 +3240,8 @@
    "what": "Ferrule DIN 46228-4, 0.75 mm2 (18 AWG)",
    "qty": "",
    "defined": "DIN 46228-4 insulated, 0.75 mm2",
-   "from": "Digi-Key 277-2186-ND / McMaster-Carr 7950K72",
+   "from": "Digi-Key 277-2186-ND / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -3185,14 +3250,16 @@
    "qty": "",
    "defined": "DIN 46228-4 insulated, 1.0 mm2",
    "from": "Digi-Key 277-2188-ND / McMaster-Carr 7950K72",
+   "budget": "",
    "note": ""
   },
   {
    "group": "Wiring",
    "what": "Heat-shrink 2:1 polyolefin assortment 1.5-6.5 mm",
-   "qty": "",
+   "qty": "1",
    "defined": "UL 224 polyolefin 2:1",
    "from": "McMaster-Carr 7496K21 / Digi-Key Q2F15-KIT-ND",
+   "budget": "",
    "note": ""
   },
   {
@@ -3201,6 +3268,7 @@
    "qty": "1 x 4 ft",
    "defined": "SAE AMS-DTL-23053/5 class 1 polyolefin 2:1, 3/16 in, white",
    "from": "McMaster-Carr 7856K142 / Digi-Key F2213/16WH103-ND",
+   "budget": "",
    "note": ""
   },
   {
@@ -3209,14 +3277,16 @@
    "qty": "",
    "defined": "Panduit PV18-10R",
    "from": "Digi-Key 298-10080-ND / McMaster-Carr 7113K98",
+   "budget": "",
    "note": ""
   },
   {
    "group": "Wiring",
-   "what": "Cable tie nylon 6.6, 100 x 2.5 mm",
-   "qty": "90 (59 tie points)",
-   "defined": "Panduit PLT1M-C0",
-   "from": "Digi-Key 298-1040-ND / McMaster-Carr 7130K52",
+   "what": "Cable tie nylon, 4 in (102 mm) x 0.10 in (2.5 mm), 18 lbf, black",
+   "qty": "90 (59 tie points); 1 x pack of 100",
+   "defined": "MS3367-4 (SAE AS33671) nylon cable tie, 4 in x 0.10 in x 0.04 in, 18 lbf",
+   "from": "McMaster-Carr 7130K52 / Digi-Key 298-1040-ND",
+   "budget": "",
    "note": ""
   },
   {
@@ -3225,6 +3295,7 @@
    "qty": "",
    "defined": "Panduit PLT3I-C0",
    "from": "Digi-Key 298-1052-ND / McMaster-Carr 7130K727",
+   "budget": "",
    "note": ""
   },
   {
@@ -3233,6 +3304,7 @@
    "qty": "8; 1 x pack of 100",
    "defined": "ISO 4762 M2 x 16",
    "from": "McMaster-Carr 91290A047 / Amazon search",
+   "budget": "",
    "note": "8 limit-switch brackets"
   },
   {
@@ -3241,6 +3313,7 @@
    "qty": "4; 1 x pack of 100",
    "defined": "ISO 4762 M3 x 6",
    "from": "McMaster-Carr 91290A111 / Amazon search",
+   "budget": "",
    "note": "4 trays"
   },
   {
@@ -3249,6 +3322,7 @@
    "qty": "16; 1 x pack of 100",
    "defined": "ISO 4762 M3 x 8",
    "from": "McMaster-Carr 91290A400 / Amazon search",
+   "budget": "",
    "note": "8 trays, 4 carriage plate + lower grip, 2 DS2 Addon carrier, 2 host-port socket plate"
   },
   {
@@ -3257,6 +3331,7 @@
    "qty": "19; 1 x pack of 100",
    "defined": "ISO 4762 M3 x 10",
    "from": "McMaster-Carr 91290A115 / Amazon search",
+   "budget": "",
    "note": "6 lids, 4 motor plate, 4 trays, 3 encoder clamp ring, 1 motor turret, 1 encoder pod"
   },
   {
@@ -3265,6 +3340,7 @@
    "qty": "29; 1 x pack of 100",
    "defined": "ISO 4762 M3 x 12",
    "from": "McMaster-Carr 91290A500 / Amazon search",
+   "budget": "",
    "note": "24 MGN12 rail, 4 encoder plate, 1 cell lead clamp"
   },
   {
@@ -3273,6 +3349,7 @@
    "qty": "4; 1 x pack of 100",
    "defined": "ISO 4762 M3 x 16",
    "from": "McMaster-Carr 91290A120 / Amazon search",
+   "budget": "",
    "note": "4 carriage plate + lower grip"
   },
   {
@@ -3281,6 +3358,7 @@
    "qty": "1; 1 x pack of 100",
    "defined": "ISO 4762 M3 x 25",
    "from": "McMaster-Carr 91290A125 / Amazon search",
+   "budget": "",
    "note": "1 motor plate"
   },
   {
@@ -3289,6 +3367,7 @@
    "qty": "4; 1 x pack of 25",
    "defined": "ISO 4762 M3 x 45",
    "from": "McMaster-Carr 91290A079 / Amazon search",
+   "budget": "",
    "note": "2 upper grip, 2 carriage plate + lower grip"
   },
   {
@@ -3297,6 +3376,7 @@
    "qty": "4; 1 x pack of 25",
    "defined": "DIN 6325 / ISO 8734 3 m6 x 32, black oxide",
    "from": "McMaster-Carr 91595A138 / Amazon search",
+   "budget": "",
    "note": "McMaster lists no black-oxide 3 x 32 (2026-11-29): buy the bright ones and blacken them."
   },
   {
@@ -3305,6 +3385,7 @@
    "qty": "6; 1 x pack of 100",
    "defined": "ISO 4762 M4 x 16",
    "from": "McMaster-Carr 91290A154 / Amazon search",
+   "budget": "",
    "note": "4 motor plate, 2 upper grip"
   },
   {
@@ -3313,6 +3394,7 @@
    "qty": "10; 1 x pack of 25",
    "defined": "ISO 7380-2 M5 x 16",
    "from": "McMaster-Carr 92137A420 / Amazon search",
+   "budget": "",
    "note": "8 corner brackets, 2 arm bracket"
   },
   {
@@ -3321,6 +3403,7 @@
    "qty": "29; 1 x pack of 100",
    "defined": "ISO 4762 M5 x 16",
    "from": "McMaster-Carr 91290A232 / Amazon search",
+   "budget": "",
    "note": "13 trays, 4 motor bracket, 4 limit-switch brackets, 2 idler bracket, 2 load-cell saddle, 2 head cap, 2 DS2 Addon carrier"
   },
   {
@@ -3329,6 +3412,7 @@
    "qty": "10; 1 x pack of 100",
    "defined": "ISO 10642 M5 x 16",
    "from": "McMaster-Carr 91294A212 / Amazon search",
+   "budget": "",
    "note": "5 top plate, 3 cable cover, 2 load-cell saddle"
   },
   {
@@ -3337,6 +3421,7 @@
    "qty": "8; 1 x pack of 100",
    "defined": "ISO 10642 M5 x 25",
    "from": "McMaster-Carr 91294A216 / Amazon search",
+   "budget": "",
    "note": "4 ballast, 4 feet"
   },
   {
@@ -3345,6 +3430,7 @@
    "qty": "2; 1 x pack of 50",
    "defined": "ISO 4017 M6 x 30",
    "from": "McMaster-Carr 91280A338 / Amazon search",
+   "budget": "",
    "note": "1 upper grip, 1 carriage plate + lower grip"
   },
   {
@@ -3353,6 +3439,7 @@
    "qty": "8; 1 x pack of 50",
    "defined": "ISO 4032 / DIN 934 M2",
    "from": "McMaster-Carr 90593A024 / Digi-Key H761-ND",
+   "budget": "",
    "note": "8 limit-switch brackets"
   },
   {
@@ -3361,6 +3448,7 @@
    "qty": "42; 1 x pack of 100",
    "defined": "ISO 4032 M3",
    "from": "McMaster-Carr 90591A250 / Digi-Key 36-4708-ND",
+   "budget": "",
    "note": "16 trays, 6 lids, 6 carriage plate + lower grip, 4 encoder plate, 2 DS2 Addon carrier, 2 upper grip, 2 host-port socket plate, 1 motor plate, 1 motor turret, 1 encoder pod, 1 cell lead clamp"
   },
   {
@@ -3369,6 +3457,7 @@
    "qty": "4; 1 x pack of 100",
    "defined": "ISO 4032 M4",
    "from": "McMaster-Carr 90591A255 / Digi-Key H763-ND",
+   "budget": "",
    "note": "4 motor plate"
   },
   {
@@ -3377,6 +3466,7 @@
    "qty": "4; 1 x pack of 100",
    "defined": "ISO 4032 / DIN 934 M5",
    "from": "McMaster-Carr 90591A260 / Digi-Key H764-ND",
+   "budget": "",
    "note": "4 feet"
   },
   {
@@ -3385,6 +3475,7 @@
    "qty": "2; 1 x pack of 100",
    "defined": "ISO 4032 / DIN 934 M6",
    "from": "McMaster-Carr 90591A151 / Digi-Key H765-ND",
+   "budget": "",
    "note": "1 upper grip, 1 carriage plate + lower grip"
   },
   {
@@ -3393,6 +3484,7 @@
    "qty": "2; 1 x pack of 100",
    "defined": "DIN 562 M6",
    "from": "McMaster-Carr 97259A104 / Amazon search",
+   "budget": "",
    "note": "1 upper grip, 1 carriage plate + lower grip"
   },
   {
@@ -3401,6 +3493,7 @@
    "qty": "12; 1 x pack of 100",
    "defined": "ISO 7089 M5",
    "from": "McMaster-Carr 91166A240 / Digi-Key H769-ND",
+   "budget": "",
    "note": "12 trays"
   },
   {
@@ -3409,6 +3502,7 @@
    "qty": "10; 1 x pack of 100",
    "defined": "ISO 7089 M3",
    "from": "McMaster-Carr 91166A210 / Digi-Key H767-ND",
+   "budget": "",
    "note": ""
   },
   {
@@ -3417,6 +3511,7 @@
    "qty": "2; 1 x pack of 100",
    "defined": "ISO 7093-1 M3",
    "from": "McMaster-Carr 91116A120 / Amazon search",
+   "budget": "",
    "note": ""
   },
   {
@@ -3425,6 +3520,7 @@
    "qty": "1; 1 x pack of 100",
    "defined": "DIN 6797 J M5",
    "from": "McMaster-Carr 93925A420 / Amazon search",
+   "budget": "",
    "note": "1 frame bond"
   },
   {
@@ -3433,6 +3529,7 @@
    "qty": "3 x 1 kg in one order",
    "defined": "PETG 1.75 mm filament",
    "from": "Prusa Research shop / Amazon search (bought elsewhere)",
+   "budget": "Zyltech FMT-PETG-HF-GRY",
    "note": "One order: shades differ between batches."
   },
   {
@@ -3441,30 +3538,34 @@
    "qty": "1 x 1 kg",
    "defined": "PETG 1.75 mm filament",
    "from": "Prusa Research shop / Amazon search (bought elsewhere)",
+   "budget": "",
    "note": ""
   },
   {
    "group": "Consumables",
    "what": "Matte black spray enamel",
-   "qty": "",
+   "qty": "1",
    "defined": "matte black alkyd enamel, aerosol",
    "from": "McMaster-Carr 7719T11 / Amazon search",
+   "budget": "",
    "note": "Cold blue (Birchwood Casey Perma Blue) in its place works only on bare steel."
   },
   {
    "group": "Tools",
    "what": "3.1 mm HSS jobber drill",
-   "qty": "",
+   "qty": "1",
    "defined": "DIN 338 HSS 3.1 mm",
-   "from": "McMaster-Carr 2958A62 / Amazon search",
+   "from": "McMaster-Carr 2958A62 / Digi-Key 5308-1141503,1-ND",
+   "budget": "",
    "note": "Turn by hand in PETG."
   },
   {
    "group": "Tools",
    "what": "3.0 mm HSS jobber drill",
-   "qty": "",
+   "qty": "1",
    "defined": "DIN 338 HSS 3.0 mm",
-   "from": "McMaster-Carr 2951A129 / Amazon search",
+   "from": "McMaster-Carr 2951A129 / Digi-Key 5308-1140043-ND",
+   "budget": "",
    "note": "Turn by hand in PETG."
   }
  ],

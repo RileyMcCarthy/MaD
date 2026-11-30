@@ -75,12 +75,12 @@ def estop() -> Part:
     return on_bevel(P.ESTOP_X, estop_local())
 
 
-def xb5_block_local(behind: float = P.XB5_BEHIND) -> Part:
+def xb5_block_local(behind: float = P.XB5_BEHIND, body: tuple[float, float] = P.XB5_BODY) -> Part:
     """An XB5's fixing collar and contact blocks behind the panel, after Schneider's sheets:
-    XB5_BODY across, `behind` deep from the panel's rear face (one row of blocks: 43). The
-    E-stop's two blocks stand side by side on the collar, so 1 NO + 1 NC is no deeper than
+    `body` across (XB5_BODY), `behind` deep from the panel's rear face (one row of blocks: 43).
+    The E-stop's two blocks stand side by side on the collar, so 1 NO + 1 NC is no deeper than
     the RESET's one."""
-    bu, bv = P.XB5_BODY
+    bu, bv = body
     return lbox(-bu / 2, bu / 2, -bv / 2, bv / 2, -WALL - behind, -WALL)
 
 

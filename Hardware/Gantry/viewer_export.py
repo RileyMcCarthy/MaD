@@ -1,7 +1,7 @@
 """Export the assembly for the web viewer: one GLB node per part, plus the numbers, the part
 metadata and the buy list the page shows. The README carries the same buy list and fastener
-table, and docs/where_to_buy.md every source, all generated from sourcing.py's records with the
-quantities the model counts.
+table, and docs/where_to_buy.md every source and the budget build, all generated from sourcing.py's
+records with the quantities the model counts.
 
     .venv/bin/python viewer_export.py          # -> viewer/machine.glb, viewer/data.json
     .venv/bin/python viewer_export.py --bom    # the fastener table as Markdown (README, "Fasteners")
@@ -11,6 +11,7 @@ quantities the model counts.
 
 import json
 import math
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -362,6 +363,11 @@ def _sellers(r) -> str:
     return f"{_seller(r.primary)} / {_seller(r.alternative)}" + (" (bought elsewhere)" if r.exception else "")
 
 
+def _budget_seller(r) -> str:
+    """A record's budget option as the tables name it: its primary seller and part number, or nothing."""
+    return f"{r.budget.primary.seller} {r.budget.primary.seller_pn}" if r.budget else ""
+
+
 def _md(text: str) -> str:
     return text.replace("|", "/")
 
@@ -369,13 +375,13 @@ def _md(text: str) -> str:
 def buy_markdown(counts: Counter) -> str:
     """The README's buy list: one row per record outside the fastener table, in the records'
     order, quantities from the model."""
-    out = ["| | What | Qty | Defined by | Buy from | Note |", "|---|---|---|---|---|---|"]
+    out = ["| | What | Qty | Defined by | Buy from | Budget | Note |", "|---|---|---|---|---|---|---|"]
     last = None
     for r in S.RECORDS:
         if r.group in TABLED:
             continue
         out.append(f"| {r.group if r.group != last else ''} | {_md(r.name)} | {_md(_qty(r.id, counts))} | "
-                   f"{_md(r.defined_by)} | {_md(_sellers(r))} | {_md(r.note)} |")
+                   f"{_md(r.defined_by)} | {_md(_sellers(r))} | {_md(_budget_seller(r))} | {_md(r.note)} |")
         last = r.group
     return "\n".join(out)
 
@@ -397,9 +403,10 @@ def checks_markdown() -> str:
     with a part outside it."""
     out = []
     for r in S.RECORDS:
-        for c in r.checks:
+        own = [(r.name, c) for c in r.checks] + [(f"{r.name}, budget option", c) for c in (r.budget.checks if r.budget else ())]
+        for name, c in own:
             if c.when.startswith("on arrival"):
-                out.append(f"- **{r.name}**: {c.what} ({_accepted(c)}). {_sentence(c.how)} Outside it: {_sentence(c.outside)}")
+                out.append(f"- **{name}**: {c.what} ({_accepted(c)}). {_sentence(c.how)} Outside it: {_sentence(c.outside)}")
     return "\n".join(out)
 
 
@@ -430,7 +437,9 @@ def where_to_buy(counts: Counter) -> str:
            "alternative: the other of the two where it sells the part, else an Amazon search for the part as defined "
            "(a search phrase: read the listing against the definition). The named exceptions are bought elsewhere, "
            "each from two sellers, and say why. **Order** is the seller's units for the model's count. **Last read** "
-           "is the date a seller's page was read; re-read every source before ordering (README, 'Check sources').", ""]
+           "is the date a seller's page was read; re-read every source before ordering (README, 'Check sources'). "
+           "Some parts also have a budget option, optional and per part: 'Budget build', at the end, lists them with "
+           "what each gives up, the order list per shop and both totals.", ""]
     last = None
     for r in S.RECORDS:
         if r.group != last:
@@ -448,9 +457,14 @@ def where_to_buy(counts: Counter) -> str:
             out += [f"- **The other seller:** {r.not_sold_by}"]
         if r.note:
             out += [f"- **Note:** {r.note}"]
+        if r.budget:
+            out += [f"- **Budget option** (optional, see 'Budget build'): {r.budget.definition}"]
         out += ["", "| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |",
                 "|---|---|---|---|---|---|---|---|---|"]
-        for role, s in (("primary", r.primary), ("alternative", r.alternative)):
+        roles = (("primary", r.primary), ("alternative", r.alternative))
+        if r.budget:
+            roles += (("budget", r.budget.primary), ("budget backup", r.budget.backup))
+        for role, s in roles:
             seller = f"[{s.seller}]({s.url})" if s.url else s.seller
             pn = f'search "{s.search}"' if s.search else s.seller_pn
             out.append(f"| {role} | {seller} | {_md(pn)} | {_md(s.unit)} | {_order(r, s, counts)} | {s.last_read} | "
@@ -460,19 +474,161 @@ def where_to_buy(counts: Counter) -> str:
         if r.not_this:
             out += ["", "Not this: " + "; ".join(r.not_this) + "."]
         out.append("")
-    return "\n".join(out)
+    return "\n".join(out + budget_build(counts))
+
+
+# --- what a build costs, at the prices the sellers' pages showed ------------------------------
+_DOLLARS = re.compile(r"\$([\d,]+(?:\.\d+)?)")
+_TIER = re.compile(r"(?:\bat|each for) ([\d,]+)$")
+ELSEWHERE = "Bought elsewhere"
+
+
+def _unit_price(s, units: int) -> float | None:
+    """The price of one of the seller's units in an order of `units`, from the price its page showed:
+    notes in brackets aside, parts sold together ('$a block + $b rail') add, and of the price breaks
+    ('$p at N', '$p each for N') the order takes the largest it reaches."""
+    breaks = []
+    for clause in re.sub(r"\([^)]*\)", "", s.price_seen).split(", "):
+        found = _DOLLARS.findall(clause)
+        if found:
+            at = _TIER.search(clause.strip())
+            breaks.append((int(at.group(1).replace(",", "")) if at else 1, sum(float(x.replace(",", "")) for x in found)))
+    reached = [(n, p) for n, p in breaks if n <= units]
+    return max(reached)[1] if reached else None
+
+
+def _at_one(r, qty_buy: str, counts: Counter) -> bool:
+    """Whether an order is priced at one of the seller's units for want of a quantity: the model
+    does not count the part and the order names no number."""
+    return not re.match(r"\d+\b", qty_buy) and _pieces(r.id, counts) is None and r.id not in WIRE_RECORDS.values()
+
+
+def _units(r, s, qty_buy: str, counts: Counter) -> int | None:
+    """How many of the seller's units an order takes: the number the order (qty_buy) starts with,
+    else the model's count by the piece, else one of a part the model does not count. None for
+    wire whose order names no number."""
+    if m := re.match(r"(\d+)\b", qty_buy):
+        return math.ceil(int(m.group(1)) / s.pack)
+    if (n := _pieces(r.id, counts)) is not None:
+        return math.ceil(n / s.pack)
+    return 1 if _at_one(r, qty_buy, counts) else None
+
+
+def line_cost(r, s, qty_buy: str, counts: Counter) -> float | None:
+    """What a record's order from `s` costs at the price seen, or None where the price or the
+    number of units is not known."""
+    units = _units(r, s, qty_buy, counts)
+    price = None if units is None else _unit_price(s, units)
+    return None if price is None else round(units * price, 2)
+
+
+def _order_text(r, s, qty_buy: str, counts: Counter) -> str:
+    units = _units(r, s, qty_buy, counts)
+    if units is None:
+        return qty_buy
+    return f"{units}" if s.unit == "each" else f"{units} x {s.unit}"
+
+
+def build_costs(counts: Counter) -> tuple[float, float, list[str]]:
+    """(reference build, budget build, the records priced in neither): every record's order from its
+    primary seller, and in the budget build each budget option's in its place. A record is left
+    out of both totals where either of its lines has no price."""
+    reference = budget = 0.0
+    unpriced = []
+    for r in S.RECORDS:
+        a = line_cost(r, r.primary, r.qty_buy, counts)
+        b = line_cost(r, r.budget.primary, r.budget.qty_buy, counts) if r.budget else a
+        if a is None or b is None:
+            unpriced.append(r.name)
+            continue
+        reference, budget = reference + a, budget + b
+    return round(reference, 2), round(budget, 2), unpriced
+
+
+def _shop(s) -> str:
+    """The order list a source goes in: McMaster-Carr, Digi-Key, a budget shop, or bought elsewhere."""
+    return s.company if s.company in S.PRIMARY + S.BUDGET_SHOPS else ELSEWHERE
+
+
+def _money(x: float | None) -> str:
+    return "" if x is None else f"${x:,.2f}"
+
+
+def budget_build(counts: Counter) -> list[str]:
+    """where_to_buy.md's 'Budget build': the budget options against the reference parts, what each
+    gives up and its own checks, the order list per shop with every budget option taken, and the
+    two totals."""
+    budgeted = [r for r in S.RECORDS if r.budget]
+    reference, budget, unpriced = build_costs(counts)
+    out = ["## Budget build", "",
+           "Optional, part by part. The reference part above is what the model is drawn and checked against; a budget "
+           "option is a cheaper part for a builder who does not need what the reference part gives, held to the "
+           "reference part's checks and its own. Take any of them, all or none. Each is bought from McMaster-Carr, "
+           f"Digi-Key or one of the other shops in the budget list ({', '.join(S.BUDGET_SHOPS)}), with a backup "
+           "seller from another company; the safety-path parts keep their listing.", "",
+           "| Part | Reference | Budget | Saves | Backup |", "|---|---|---|---|---|"]
+    for r in budgeted:
+        a = line_cost(r, r.primary, r.qty_buy, counts)
+        b = line_cost(r, r.budget.primary, r.budget.qty_buy, counts)
+        saves = _money(a - b) if a is not None and b is not None else ""
+        out.append(f"| {_md(r.name)} | {_md(_seller(r.primary))} {_money(a)} | {_md(_budget_seller(r))} {_money(b)} | "
+                   f"{saves} | {_md(r.budget.backup.seller)} |")
+    for r in budgeted:
+        b = r.budget
+        out += ["", f"### {r.name}", "", f"- **Budget part:** {b.definition}", f"- **Gives up:** {_sentence(b.gives_up)}"]
+        if b.not_for:
+            out += [f"- **Not for:** {_sentence(b.not_for)}"]
+        if b.listing:
+            out += [f"- **Listing it keeps:** {b.listing}"]
+        out += ["", "Its own checks, besides the reference part's:"]
+        out += [f"- {c.what} ({_accepted(c)}): {c.when}. {_sentence(c.how)} Outside it: {_sentence(c.outside)}" for c in b.checks]
+    lists: dict[str, list[tuple]] = defaultdict(list)
+    for r in S.RECORDS:
+        s, qty_buy = (r.budget.primary, r.budget.qty_buy) if r.budget else (r.primary, r.qty_buy)
+        lists[_shop(s)].append((r, s, qty_buy))
+    out += ["", "### Order lists, every budget option taken", "",
+            "Grouped by shop; a budget part is marked. Without a budget option its line moves back to the reference "
+            "part's seller."]
+    for shop in S.PRIMARY + S.BUDGET_SHOPS + (ELSEWHERE,):
+        rows = lists[shop]
+        costs = [line_cost(r, s, q, counts) for r, s, q in rows]
+        out += ["", f"#### {shop}: {len(rows)} line{'s' if len(rows) != 1 else ''}, {_money(sum(c for c in costs if c is not None))} priced", "",
+                "| What | Seller | Part number | Order | Line |", "|---|---|---|---|---|"]
+        for (r, s, q), cost in zip(rows, costs):
+            what = f"Budget option for: {r.name}" if r.budget else r.name
+            out.append(f"| {_md(what)} | {_md(s.seller)} | {_md(s.seller_pn)} | {_md(_order_text(r, s, q, counts))} | "
+                       f"{_money(cost)} |")
+    out += ["", "### Totals", ""] + totals_markdown(counts).split("\n") + [
+            "", "Each line is its order (the record's, else the model's count in the seller's units, else one of a part "
+            "the model does not count) at the price its primary seller's page showed, at the price break the order "
+            "reaches.", ""]
+    return out
+
+
+def totals_markdown(counts: Counter) -> str:
+    """The two totals, saying what neither holds: the README's and where_to_buy.md's."""
+    reference, budget, unpriced = build_costs(counts)
+    at_one = [r.name for r in S.RECORDS if _at_one(r, r.qty_buy, counts)]
+    return "\n".join([
+        f"- **Reference build, the priced lines:** {_money(reference)}",
+        f"- **Budget build, the priced lines with every budget option taken:** {_money(budget)} "
+        f"({_money(reference - budget)} less)", "",
+        "Neither is the whole cost of a machine. Not in either: shipping and tax, and the lines with no price to add "
+        f"({'; '.join(unpriced)}: the project boards are quoted by the PCB house that builds them). Priced at one of "
+        "the seller's units, because the model does not count them and the record names no quantity (the harness's "
+        f"terminations: order what the wiring takes): {'; '.join(at_one)}."])
 
 
 def buy_rows(L, counts: Counter) -> list[dict]:
     """The buy list as the viewer shows it: every record, with where the hardware goes."""
     where = hardware_counts(L)
     return [{"group": r.group, "what": r.name, "qty": _qty(r.id, counts), "defined": r.defined_by, "from": _sellers(r),
-             "note": ", ".join(f"{n} {w}" for w, n in where[r.id].most_common()) if r.id in where else r.note}
+             "budget": _budget_seller(r), "note": ", ".join(f"{n} {w}" for w, n in where[r.id].most_common()) if r.id in where else r.note}
             for r in S.RECORDS]
 
 
 def write_readme_tables(L=None) -> None:
-    """Replace the README's fastener table, buy list, arrival checks and harness table (between
+    """Replace the README's fastener table, buy list, arrival checks, build totals and harness table (between
     the `<!-- tag:begin -->` / `<!-- tag:end -->` markers) with the model's, and write
     docs/where_to_buy.md."""
     L = L or A.layout()
@@ -481,7 +637,7 @@ def write_readme_tables(L=None) -> None:
     text = readme.read_text()
     import harness
     for tag, body in (("fasteners", bom_markdown(L, counts)), ("buy", buy_markdown(counts)), ("checks", checks_markdown()),
-                      ("harness", harness.table(L))):
+                      ("totals", totals_markdown(counts)), ("harness", harness.table(L))):
         a, b = f"<!-- {tag}:begin -->", f"<!-- {tag}:end -->"
         i, j = text.index(a) + len(a), text.index(b)
         text = text[:i] + "\n" + body + "\n" + text[j:]

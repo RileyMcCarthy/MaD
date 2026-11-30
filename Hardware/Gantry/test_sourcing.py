@@ -7,9 +7,13 @@ it, else an Amazon search for the part as defined), unless it is one of the name
 which says why and has two current sellers; every check names a parameter that exists and
 accepts its modelled value, and the printed parts take the whole band; and the README's buy list
 and fastener table and docs/where_to_buy.md are what the records and the model's counts generate.
+A budget option is bought from McMaster-Carr, Digi-Key or one of at most three other shops, never
+a marketplace, with a backup from another company; its checks accept the modelled values as the
+record's do, and a safety-path part has one only if it keeps a stated listing.
 """
 
 import math
+import re
 
 import pytest
 from build123d import Location, extrude
@@ -87,6 +91,91 @@ def test_only_mcmaster_digikey_and_amazon_searches_sell_anything_but_the_named_e
             assert not any(k in (s.seller + s.url).lower() for k in ("8020.net", "kb-3d", "belmetric", "zoro")), (r.id, s)
             if s.company == "Amazon" and r.id not in S.EXCEPTIONS:
                 assert s.search and s.url == f"https://www.amazon.com/s?k={S.quote_plus(s.search)}" and not s.seller_pn, r.id
+
+
+# --- budget options -------------------------------------------------------------------------
+BUDGETED = {"rail_mgn12", "petg_charcoal", "reset_button", "corner_bracket"}
+
+
+def test_budget_options_are_bought_from_mcmaster_digikey_or_at_most_three_other_shops():
+    """Riley, 2026-11-29/30: a budget option is an addition to the record, from as few shops as
+    will do: McMaster-Carr or Digi-Key first, else one of at most three shops for the whole list,
+    each of them used."""
+    assert {r.id for r in S.RECORDS if r.budget} == BUDGETED
+    assert len(S.BUDGET_SHOPS) == len(set(S.BUDGET_SHOPS)) <= S.BUDGET_SHOPS_MAX == 3
+    primaries = {r.budget.primary.company for r in S.RECORDS if r.budget}
+    assert primaries <= set(S.PRIMARY) | set(S.BUDGET_SHOPS)
+    assert set(S.BUDGET_SHOPS) <= primaries                                       # no shop named for nothing
+    assert S.BUDGET_SHOPS == ("Zyltech", "AutomationDirect")
+    assert S.record("corner_bracket").budget.primary.company == "Digi-Key"
+
+
+def test_no_budget_option_is_bought_from_a_marketplace():
+    for r in S.RECORDS:
+        if r.budget:
+            for s in (r.budget.primary, r.budget.backup):
+                assert s.seller_kind != "marketplace", (r.id, s.seller)
+                assert not any(m in (s.seller + s.company + s.url).lower() for m in ("amazon", "aliexpress", "ebay")), r.id
+
+
+def test_every_budget_option_has_a_backup_from_another_company_and_says_what_it_gives_up():
+    for r in S.RECORDS:
+        if r.budget:
+            assert r.budget.backup.company != r.budget.primary.company, r.id
+            assert r.budget.gives_up and r.budget.definition, r.id
+
+
+def test_the_rule_names_each_way_a_budget_option_can_break_it():
+    dk, mc = S.digikey("1"), S.mcmaster("2")
+    shop = S.shop("Air Inc", "x", "https://example.com/x")
+    ok = S.Budget("x", "maker_pn", dk, shop, "y")
+    rec = S.Record("x", "Wiring", "x", "maker_pn", "x", maker="m", maker_pn="p", primary=dk, alternative=mc, budget=ok)
+    assert S.problems(rec) == []
+    cases = {
+        "budget primary not McMaster-Carr, Digi-Key or a budget shop": dict(primary=S.shop("BelMetric", "b", "")),
+        "budget backup from the primary's company": dict(backup=S.digikey("3")),
+        "Amazon: a marketplace sells a budget option": dict(backup=S.amazon_search("x")),
+        "AliExpress: a marketplace sells a budget option": dict(backup=S.shop("AliExpress", "1", "https://www.aliexpress.us/item/1")),
+        "a budget option that does not say what it gives up": dict(gives_up=""),
+        "check without a pass band": dict(checks=(S.Check("x", "", (None, None), "on arrival", "calipers", "return it"),)),
+    }
+    for why, change in cases.items():
+        bad = S.Record(**(rec.__dict__ | dict(budget=S.Budget(**(ok.__dict__ | change)))))
+        assert S.problems(bad) == [why], why
+    estop = S.Record(**(rec.__dict__ | dict(id="estop")))
+    assert S.problems(estop) == ["a safety part's budget option without the listing it keeps"]
+    listed = S.Record(**(estop.__dict__ | dict(budget=S.Budget(**(ok.__dict__ | dict(listing="UL 508"))))))
+    assert S.problems(listed) == []
+
+
+def test_every_budget_check_accepts_its_modelled_value_and_the_records_checks_still_apply():
+    outside = []
+    for r in S.RECORDS:
+        if r.budget:
+            assert r.budget_checks[:len(r.checks)] == r.checks, r.id
+            for c in r.budget.checks:
+                assert c.when in S.WHENS and c.outside, (r.id, c.what)
+                assert not any(w in (c.what + c.how).lower() for w in ("then print", "before printing")), (r.id, c.what)
+                if c.param and not S.accepts(c, S.modelled(c.param, P)):
+                    outside.append((r.id, c.param))
+    assert outside == []
+    rail = S.record("rail_mgn12").budget
+    (width,) = [c for c in rail.checks if c.param == "RAIL_W"]
+    assert width.accepted == (11.95, 12.05)
+    (cut,) = [c for c in rail.checks if c.param == "RAIL_LEN"]
+    assert "12.5 past the last hole kept" in cut.how and set(cut.accepted) == set(P.RAIL_LENGTHS)
+
+
+def test_a_safety_part_carries_a_budget_option_only_with_the_listing_it_keeps():
+    """RESET's budget option keeps a UL listing and is proved after assembly not to defeat K1's
+    latch. No other safety part has a budget option."""
+    for rid in S.SAFETY:
+        b = S.record(rid).budget
+        if b is not None:
+            assert re.search(r"\b(UL|CSA|IEC)\b", b.listing), rid
+    assert [rid for rid in S.SAFETY if S.record(rid).budget] == ["reset_button"]
+    assert "UL Listed" in S.record("reset_button").budget.listing
+    assert any("K1's latch" in c.what and c.when == "after assembly" for c in S.record("reset_button").budget.checks)
 
 
 def test_the_exceptions_say_why_and_name_their_two_current_sellers():
@@ -227,6 +316,7 @@ def test_each_arrival_band_is_the_range_the_printed_parts_are_built_for(L):
         ("extrusion_4040", "SLOT_LIP"): SLOT_LIP_TAKEN,
         ("extrusion_4040", "EXT_WALL"): EXT_WALL_TAKEN,
         ("extrusion_4040", "CORNER_CAVITY"): (CORNER_CAVITY_TAKEN, None),
+        ("rail_mgn12", "CAR_L"): P.CAR_L_RANGE,
     }
     for (rid, param), want in lo_hi.items():
         got = _band(rid, param)
@@ -270,6 +360,25 @@ def test_every_screw_into_a_slot_holds_at_both_ends_of_the_lip_band_and_the_band
         assert all(f.length - math.dist(f.head, f.entry) < P.SLOT_DEPTH for _, f in into)
     assert min(_spare_thread(f, hi) for _, f in into) == pytest.approx(0.0, abs=1e-6)
     assert min(_spare_thread(f, hi + 0.1) for _, f in into) < 0.0
+
+
+def test_no_screw_tip_reaches_the_shallowest_slot_the_extrusion_check_accepts(L):
+    """The SLOT_DEPTH check accepts a profile an M5 goes 10.5 into: every screw's tip past the face
+    stops short of that, so a profile at the shallow end of the band bottoms no screw."""
+    lo, hi = _band("extrusion_4040", "SLOT_DEPTH")
+    assert hi is None and lo <= P.SLOT_DEPTH
+    deepest = max(f.length - math.dist(f.head, f.entry) for _, f in _into_slots(L))
+    assert deepest < lo, deepest
+
+
+def test_the_force_cable_is_ordered_in_the_fewest_feet_that_cover_the_models_length(counts):
+    """Digi-Key cuts the Alpha Wire 78106 by the foot: the order is the fewest whole feet that
+    cover what the model says to buy, at that break's price."""
+    r = S.record("shielded_6x28")
+    buy = math.ceil(counts["shielded_6x28"] * VE.WIRE_SPARE / VE.WIRE_STEP) * VE.WIRE_STEP
+    feet = int(re.match(r"(\d+) ft", r.qty_buy).group(1))
+    assert feet == math.ceil(buy / 0.3048) and feet * 0.3048 >= buy, (feet, buy)
+    assert f"at {feet} (" in r.primary.price_seen
 
 
 def test_the_printed_keys_and_the_t_nuts_necks_fit_the_shallowest_lip():
@@ -407,4 +516,62 @@ def test_the_readme_and_where_to_buy_are_what_the_records_generate(L, counts):
     assert between("buy") == VE.buy_markdown(counts)
     assert between("fasteners") == VE.bom_markdown(L, counts)
     assert between("checks") == VE.checks_markdown()
+    assert between("totals") == VE.totals_markdown(counts)
     assert VE.WHERE_TO_BUY.read_text() == VE.where_to_buy(counts)
+
+
+def test_the_budget_builds_lines_are_priced_at_the_price_break_and_parts_sold_together(counts):
+    """where_to_buy.md's totals price each line at the price break its order reaches (the force
+    cable's 5 ft at the 5-ft price, the contacts' 100 at the 100 price) and add parts sold together
+    (the rail and its block), and the budget build is the reference build less each option's saving."""
+    assert VE.line_cost(S.record("shielded_6x28"), S.record("shielded_6x28").primary, "5 ft, by the foot", counts) == 33.77
+    assert VE.line_cost(S.record("microfit_female"), S.record("microfit_female").primary, "100", counts) == 14.56
+    rail = S.record("rail_mgn12")
+    assert VE.line_cost(rail, rail.primary, rail.qty_buy, counts) == 324.0
+    wires = {"wire_26awg": 6 * 3.22, "wire_22awg": 2 * 3.91, "wire_18awg": 3 * 6.24}
+    for rid, cost in wires.items():
+        r = S.record(rid)
+        assert VE.line_cost(r, r.primary, r.qty_buy, counts) == pytest.approx(cost), rid
+    petg = S.record("petg_charcoal")
+    assert VE.line_cost(petg, petg.primary, petg.qty_buy, counts) == pytest.approx(3 * 23.99)
+    assert VE.line_cost(petg, petg.budget.primary, petg.budget.qty_buy, counts) == pytest.approx(3 * 16.41)
+    reference, budget, unpriced = VE.build_costs(counts)
+    assert unpriced == [S.record("edge_board").name, S.record("ds2_addon").name]   # the project boards only
+    saved = sum(VE.line_cost(r, r.primary, r.qty_buy, counts) - VE.line_cost(r, r.budget.primary, r.budget.qty_buy, counts)
+                for r in S.RECORDS if r.budget and r.name not in unpriced)
+    assert reference - budget == pytest.approx(saved) and saved > 0
+
+
+def test_the_block_length_band_is_what_the_carriage_takes_and_no_more(L):
+    """The rail's CAR_L check accepts HIWIN's 45.4 and a generic MGN12H's 45. At both ends of the
+    band the block runs the travel clear of everything, stays on either rail length at both hard
+    stops, and the carriage plate's 30 mm lip land ends 7 or more inside its ends (test_grips);
+    a block shorter than the band leaves the land that near its end caps, and a longer one runs
+    off the rail's top at the upper hard stop."""
+    from parts import carriage as C
+    import vitamins as V
+    lo, hi = _band("rail_mgn12", "CAR_L")
+    assert (lo, hi) == P.CAR_L_RANGE and lo <= 45.0 and 45.4 <= hi
+
+    def land_margin(car_l):
+        return car_l / 2 - C.LIP_LAND / 2
+
+    def rail_top_margin(car_l):
+        return P.RAIL_TOP_Z - (L.hard_hi + car_l / 2)
+
+    assert land_margin(lo) >= 7.0 > land_margin(lo - 0.1)
+    assert rail_top_margin(hi) >= 0.0 > rail_top_margin(hi + 0.25)
+    others = A.static_parts(L)
+    stops = (L.hard_lo, L.soft_lo, (L.hard_lo + L.hard_hi) / 2, L.soft_hi, L.hard_hi)
+    saved = P.CAR_L
+    try:
+        for car_l in (lo, hi):
+            P.CAR_L = car_l
+            for length in P.RAIL_LENGTHS:
+                assert L.hard_lo - car_l / 2 >= P.RAIL_TOP_Z - length, (car_l, length)
+            for cz in stops:
+                moving = {k: v for k, v in A.moving_parts(cz).items() if k != "mgn_carriage"}
+                world = moving | {k: v for k, v in others.items() if k != "rail"}
+                assert A.clashes({"mgn_carriage": V.mgn_carriage(cz)}, world) == [], (car_l, cz)
+    finally:
+        P.CAR_L = saved

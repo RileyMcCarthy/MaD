@@ -2125,6 +2125,18 @@ def test_each_xb5_hole_reads_round_under_what_is_clamped_on_it():
         assert (mouth - Pos(0.0, 0.0, -0.5) * cover).volume < 1e-9, bore_d
 
 
+def test_the_reset_budget_buttons_bezel_leaves_the_re_arm_label_uncovered():
+    """RESET's budget option (Fuji AR22F0R-10SZA) is sold as a 30 mm head and drawn with 32.0. Its
+    check passes a bezel up to 32: a 32 bezel on the bevel face covers no part of the debossed
+    re-arm label, which begins 16.25 from the button's axis; a larger one would."""
+    (bezel,) = [c for c in sourcing.record("reset_button").budget.checks if c.what.startswith("bezel diameter")]
+    lo, hi = bezel.accepted
+    assert lo is None and hi == 32.0
+    label = C._label_reset(P.XB5_BEZEL_D / 2 + 2.0 + P.LABEL_CAP_H / 2)
+    assert (label & VC.lcyl(hi, -1.0, 1.0)).volume < 1e-9
+    assert (label & VC.lcyl(P.XB5_BEZEL_D + 4.0 + 0.2, -1.0, 1.0)).volume > 1e-3
+
+
 def test_each_front_bay_takes_an_xb5_from_one_row_of_blocks_to_the_deepest_22_mm_unit(trays, vit):
     """Schneider's sheets: 43 behind the panel's rear face with one row of contact blocks,
     the collar 30 wide and 43 high at most. The bays take any 22 mm unit of that body up to
@@ -2140,6 +2152,24 @@ def test_each_front_bay_takes_an_xb5_from_one_row_of_blocks_to_the_deepest_22_mm
             assert body.bounding_box().min.Z >= FLOOR_TOP + 5.0, (q, behind)     # its cores turn off its end above the floor
             assert A.clashes({"xb5": body}, world) == [], (q, behind)
         assert A.clashes({"xb5": VC.on_bevel(x, VC.xb5_block_local(P.XB5_BEHIND + 23.6))}, world) != [], q
+
+
+def test_the_front_left_bay_takes_the_reset_budget_buttons_body_either_way_round(trays, vit):
+    """RESET's budget option (Fuji AR22F0R-10SZA) is 32 across its terminal screws and 44 along
+    them on Fuji's drawing, 40 behind the panel. Its checks pass a body up to that size; the
+    front-left bay takes it either way round, from 40 deep to XB5_BEHIND_MAX, clear of the floor."""
+    checks = sourcing.record("reset_button").budget.checks
+    (across,) = [c.accepted[1] for c in checks if c.what.startswith("body behind the panel, across")]
+    (along,) = [c.accepted[1] for c in checks if c.what.startswith("body behind the panel, along")]
+    assert (across, along) == (32.0, 44.0)
+    world = {"tray_fl": trays["tray_fl"], "lid_fl": PL.lid(*PL.QUADS["fl"])} | {
+        k: v for k, v in vit.items() if k not in ("reset_block", "reset_button")}
+    for body in ((across, along), (along, across)):
+        for behind in (40.0, P.XB5_BEHIND_MAX):
+            block = VC.on_bevel(P.RESET_X, VC.xb5_block_local(behind, body))
+            assert block.bounding_box().min.Z >= FLOOR_TOP + 5.0, (body, behind)
+            assert A.clashes({"reset": block}, world) == [], (body, behind)
+    assert A.clashes({"reset": VC.on_bevel(P.RESET_X, VC.xb5_block_local(P.XB5_BEHIND + 23.6, (across, along)))}, world) != []
 
 
 def test_the_reset_arrows_head_is_cut_into_the_bevel_face(trays):

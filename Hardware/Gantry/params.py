@@ -60,6 +60,10 @@ RAIL_CBORE = (6.0, 4.5)     # the M3 counterbore: diameter, depth (HIWIN MGNR12)
 RAIL_CBORE_MIN = 4.0        # the shallowest that still takes the M3 x 12: check on arrival
 CAR_W = 27.0
 CAR_L = 45.4
+# The block lengths the printed parts take (HIWIN draws 45.4; generic MGN12H blocks are sold as 45): the carriage
+# plate's 30 mm lip land ends 7 or more inside the block's ends from 44.0, and up to 52.0 the block stays on the
+# rail at the upper hard stop. No printed part is drawn from it (test_sourcing builds both ends).
+CAR_L_RANGE = (44.0, 52.0)
 CAR_H = 13.0                # rail bottom to carriage top
 CAR_H1 = 3.0                # rail bottom to carriage underside
 CAR_HOLE_B = 20.0           # 4x M3, across

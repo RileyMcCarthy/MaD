@@ -1,6 +1,6 @@
 # Where to buy the parts
 
-Written by `viewer_export.py --readme` from `sourcing.py`, one record per bought part, with the quantity the model uses (requirement 71). Every part is defined by a published standard, a maker's part number or a McMaster-Carr catalogue number with its drawing. It is bought from McMaster-Carr or Digi-Key, and has one alternative: the other of the two where it sells the part, else an Amazon search for the part as defined (a search phrase: read the listing against the definition). The named exceptions are bought elsewhere, each from two sellers, and say why. **Order** is the seller's units for the model's count. **Last read** is the date a seller's page was read; re-read every source before ordering (README, 'Check sources').
+Written by `viewer_export.py --readme` from `sourcing.py`, one record per bought part, with the quantity the model uses (requirement 71). Every part is defined by a published standard, a maker's part number or a McMaster-Carr catalogue number with its drawing. It is bought from McMaster-Carr or Digi-Key, and has one alternative: the other of the two where it sells the part, else an Amazon search for the part as defined (a search phrase: read the listing against the definition). The named exceptions are bought elsewhere, each from two sellers, and say why. **Order** is the seller's units for the model's count. **Last read** is the date a seller's page was read; re-read every source before ordering (README, 'Check sources'). Some parts also have a budget option, optional and per part: 'Budget build', at the end, lists them with what each gives up, the order list per shop and both totals.
 
 ## Frame
 
@@ -89,11 +89,14 @@ Not this: 20-series M3 T-nut (10 x 6); spring-ball T-nut.
 - **Quantity:** 5
 - **Also accepted:** McMaster-Carr 5537T233: black powder coat, 40 legs, 36 wide, hole 20 from the heel; its M8 hole is larger (about 8.5-9), which the flanged M5 head still spans; leg about 6.1
 - **Note:** Four at the column's foot, one under the arm. Cut one leg of the foot's rear one to 26 mm from the heel (hacksaw, then file the cut square and break its edges): the force and encoder cables pass over it.
+- **Budget option** (optional, see 'Budget build'): 80/20 40-4302, the standard finish: the same drawing as 40-4302-BLACK
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
 | primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=40-4302-BLACK) | 4876-40-4302-BLACK-ND | each |  | 2026-11-29 | $8.69 each | not stocked; maker lead time 4 weeks |  |
 | alternative | [McMaster-Carr](https://www.mcmaster.com/5537T233) | 5537T233 | each |  | 2026-11-29 | $9.36 each | not confirmed | comes with two M8 screw sets: use the model's M5 |
+| budget | [Digi-Key](https://www.digikey.com/en/products/detail/80-20-llc/40-4302/27383220) | 4876-40-4302-ND | each |  | 2026-11-30 | $5.73 each | not stocked; maker lead time 4 weeks |  |
+| budget backup | [Air Inc](https://airinc.net/product/2-hole-inside-corner-bracket-40-4302/) | 40-4302 | each |  | 2026-11-30 | $5.14 each | in stock | an 80/20 distributor; finish not stated, the part number has no -BLACK |
 
 Check:
 - leg thickness (a 4-5 mm cast bracket needs a washer and another screw length) (6; modelled as BRACKET_T): on arrival. Calipers. Outside it: A thinner leg: an M5 washer under each head, and check the screw still takes 5 mm of thread in its T-nut.
@@ -107,7 +110,7 @@ Check:
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [McMaster-Carr](https://www.mcmaster.com/8910K728) | 8910K728 | each |  | 2026-11-29 |  | not confirmed | choose the 2 ft length (1 ft is too short); its price shows once chosen |
+| primary | [McMaster-Carr](https://www.mcmaster.com/8910K728) | 8910K728 | 2 ft bar |  | 2026-11-30 | $38.32 each | not confirmed | choose the 2 ft length (1 ft is too short): it is 8910K728-9143K492 once chosen |
 | alternative | [Amazon](https://www.amazon.com/s?k=1018+cold+finished+steel+flat+bar+5%2F8+x+1-1%2F2+x+24) | search "1018 cold finished steel flat bar 5/8 x 1-1/2 x 24" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
@@ -153,19 +156,22 @@ Check:
 
 - **Defined by:** HIWIN MGN12H block (27 x 13 x 45.4, 4 x M3 on 20 x 20) + MGNR12 rail (M3 on a 25 pitch, counterbore 6 x 4.5) (HIWIN MGN-12-H-Z1-HM + MGN-R12-R635-HM)
 - **Quantity:** 1; 1 block, 1 rail of 635 mm
-- **The other seller:** McMaster-Carr: 6725K603 + 6725K94 is a 44 mm clean-room block that runs only on its own rail (CAR_L is 45.4), $674.60 (2026-11-29)
+- **The other seller:** McMaster-Carr: 6725K603 + 6725K94 is a 44 mm clean-room block that runs only on its own rail, $674.60 (2026-11-29)
 - **Note:** Set the rail's top end 725 mm above the column's foot, whichever length it is.
+- **Budget option** (optional, see 'Budget build'): MGN12 rail and one MGN12H long block built to HIWIN's MGN12 catalogue dimensions (rail 12 x 8, M3 on a 25 pitch, counterbore 6 x 4.5; block 27 wide, 13 high, 4 x M3 on 20 x 20, 45 long as Zyltech states it, within the record's 44.0 to 52.0); no maker's drawing
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
 | primary | [Digi-Key](https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-12-H-Z1-HM/16622980) | 4433-MGN-12-H-Z1-HM-ND + 4433-MGN-R12-R635-HM-ND | block and 635 mm rail |  | 2026-11-29 | $59.00 block + $265 rail | block 96; about 20 days | Digi-Key Marketplace, ships from Midwest Machine Tool Supply; the proposer's read; the verifier's re-read was refused (403). Rail: https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-R12-R635-HM/16623239 |
 | alternative | [Amazon](https://www.amazon.com/s?k=HIWIN+MGN12H+block+MGNR12+rail) | search "HIWIN MGN12H block MGNR12 rail" | each |  | a search, not opened |  | not confirmed |  |
+| budget | [Zyltech](https://www.zyltech.com/zyltech-mgn12-h-type-linear-rail-with-single-or-double-carriage-block/) | HW-MGN12 | 1000 mm rail and one MGN12H block |  | 2026-11-30 | $62.45 for 1000 mm and one block | 7 | 'grade C', H and N +/- 40 microns, hole spacing 25, block '27x45mm', M3 on 20 x 20 |
+| budget backup | [RobotDigg](https://www.robotdigg.com/product/766/Quality-440C-SUS-MGN12-linear-rail-with-carriage) | 766 | each |  | 2026-11-30 | $32 for a 600 mm rail and carriage | not confirmed | 440C; '1 piece long body MGN12 carriage'; no dimensions stated; ships from China |
 
 Check:
 - hole pitch (HIWIN's MGNR12: 25) (one of 25): on arrival. Tape along ten holes. Outside it: Another pitch does not meet the rail jig's holes: return it.
 - rail length as cut, its end holes the same distance from each end (one of 595, 600): on arrival, after the cut. Measure the 635 rail's end holes first (HIWIN's MG catalogue, table 2-4-15: MGNR12 pitch 25, standard end 10; 635 is not a standard length); keep 24 holes and mark each cut 12.5 past the last hole kept at that end (17.5 ends: 5 off one end, 30 off the other; 5 ends: 17.5 off each); cut with an abrasive disc, the block off and the rail cooled, and stone the cut ends. Outside it: A factory 10 end (the rail cut from longer stock): keep that end and cut the other 10 past its 24th hole, to 595 with 10 at each end.
 - rail counterbore depth, at least RAIL_CBORE_MIN (else M3 x 14 on the rail) (at least 4; modelled as RAIL_CBORE[1]): on arrival. Depth gauge. Outside it: Shallower: use M3 x 14 on the rail (the M3 x 12 row's check says the same).
-- block length (45.4; modelled as CAR_L): on arrival. Calipers; 4 x M3 on 20 x 20. Outside it: A shorter block (MGN12C) does not carry the plate: return it.
+- block length over its end seals (HIWIN draws 45.4; generic MGN12H blocks are sold as 45) (44 to 52; modelled as CAR_L): on arrival. Calipers; 4 x M3 on 20 x 20. Outside it: A shorter block (MGN12C, 34.7) does not carry the plate's lip land: return it.
 - rock on a dial indicator (at most 0.01): on arrival. Dial indicator on the block. Outside it: More rock: return it, or fit the next size of balls; the alignment figures assume this.
 - an M3 x 8 through the plate does not bottom in the block (one of clears): on arrival. Try one. Outside it: It bottoms: put an M3 washer under each of the four heads.
 
@@ -344,7 +350,7 @@ Not this: 75 mm bars; TAL220B.
 ### Medium threadlocker, Loctite 243, 10 ml
 
 - **Defined by:** Henkel Loctite 243, item 1329837 (Henkel 1329837)
-- **Quantity:** see note
+- **Quantity:** 1
 - **Note:** Steel on steel only: it cracks PETG.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
@@ -417,7 +423,7 @@ Check:
 ### Mean Well GST60A24-P1J, 24 V 60 W brick, LPS, 5.5 x 2.1 barrel plug
 
 - **Defined by:** Mean Well GST60A24-P1J (Mean Well GST60A24-P1J)
-- **Quantity:** see note
+- **Quantity:** 1
 - **Also accepted:** McMaster-Carr 3824N129: 24 V 2.71 A, IEC C14, 5.5 x 2.1 centre positive, LPS; its lead and plug body are not published: hold them to the checks
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
@@ -436,7 +442,7 @@ Not this: GST60A24-P1JR (right-angled plug).
 ### IEC C13 to NEMA 5-15P mains cord, 18 AWG, UL
 
 - **Defined by:** IEC 60320 C13 / NEMA 5-15P cord set, 18 AWG (Qualtek 312007-01)
-- **Quantity:** see note
+- **Quantity:** 1
 - **Note:** The brick has a C14 inlet and comes without a cord.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
@@ -494,12 +500,15 @@ Check:
 
 - **Defined by:** Schneider Electric XB5AA61 (Schneider Electric XB5AA61)
 - **Quantity:** 1
-- **The other seller:** McMaster-Carr: its 22 mm push buttons were not searched for an XB5AA61 (2026-11-29)
+- **The other seller:** McMaster-Carr: no Schneider; its one flush 1 NO metal 22 mm button, 8382K21 ($28.20, blue among its colours, 1-3/16 in bezel), names no maker and does not publish its depth behind the panel (2026-11-30)
+- **Budget option** (optional, see 'Budget build'): Fuji Electric AR22F0R-10SZA (22 mm flush momentary push button, 1 NO, blue, metal bezel: AutomationDirect titles it '30mm head' and its drawing reads 32.0; fixing hole 22.3 +0.4/0, panel 1-6 mm)
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
 | primary | [Digi-Key](https://www.digikey.com/en/products/detail/schneider-electric/XB5AA61/16612475) | 4008-XB5AA61-ND | each |  | 2026-11-29 | $28.30 each | 4 |  |
 | alternative | [Amazon](https://www.amazon.com/s?k=Schneider+XB5AA61) | search "Schneider XB5AA61" | each |  | a search, not opened |  | not confirmed |  |
+| budget | [AutomationDirect](https://www.automationdirect.com/adc/shopping/catalog/pushbuttons_-z-_switches_-z-_indicators/pushbuttons/ar22f0r-10sza) | AR22F0R-10SZA | each |  | 2026-11-30 | $12.50 each | backordered | made in Japan; UL Listed E44592, CSA LR20479 |
+| budget backup | [Twittlebit](https://www.twittlebit.com/22mm-momentary-flush-round-head-pushbuttons) | AR22F0R-10S | each |  | 2026-11-30 | $9.00 each | 8 | 'Sky-Blue'; the page names no maker or certification, and no seller of the UL Listed AR22F0R-10SZA besides AutomationDirect was found (2026-11-30): read the UL mark on the body |
 
 Check:
 - depth behind the panel's rear face, contact block on (at most 55; modelled as XB5_BEHIND): on arrival. Calipers. Outside it: Deeper: it does not fit the bay; use one contact block.
@@ -526,7 +535,7 @@ Check:
 
 - **Defined by:** Finder 38.52.7.024.0050 (Finder 38.52.7.024.0050)
 - **Quantity:** 1
-- **The other seller:** McMaster-Carr: not checked for the Finder (2026-11-29)
+- **The other seller:** McMaster-Carr: names no Finder; of its DIN-rail interface relays the one 8-terminal one has a 24 V AC coil (7098K44), and the 24 V DC ones are 5-terminal or 11-terminal and 1.1 in wide (4144N115), against K1's 2 CO in 14 mm (2026-11-30)
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -604,7 +613,7 @@ Check:
 ### Resistor 2.2 kohm 0.6 W metal film
 
 - **Defined by:** Vishay MRS25000C2201FCT00 (Vishay MRS25000C2201FCT00)
-- **Quantity:** see note
+- **Quantity:** 1
 - **Also accepted:** TE LR1F2K2: another maker
 - **The other seller:** McMaster-Carr: not sold (2026-11-29)
 
@@ -710,19 +719,19 @@ Check:
 ### Male/male jumper ribbon, 2.54 mm, 28 AWG, 300 mm (W12d: 4 ways)
 
 - **Defined by:** Adafruit 1955 (Adafruit 1955)
-- **Quantity:** see note
-- **The other seller:** McMaster-Carr: not checked (2026-11-29)
+- **Quantity:** 1
+- **Also accepted:** McMaster-Carr 3104N34: ten loose 24 AWG male/male cords with 0.025 in machine pins, 30 cm, mixed colours: four of them make the run
 - **Note:** Any 2.54 mm M/M jumper ribbon 200 mm or longer will do.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
 | primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1528-1965-ND) | 1528-1965-ND | each |  | 2026-11-29 | $3.95 each | 1,369 | the proposer's read |
-| alternative | [Amazon](https://www.amazon.com/s?k=Adafruit+1955+male+male+jumper+wires+300mm) | search "Adafruit 1955 male male jumper wires 300mm" | each |  | a search, not opened |  | not confirmed |  |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/3104N34) | 3104N34 | pack of 10 |  | 2026-11-30 | $11.04 per pack of 10 | not confirmed |  |
 
 ### USB A to USB-C data cable (CTRL)
 
 - **Defined by:** USB 2.0 A to C data cable (Adafruit 4474)
-- **Quantity:** see note
+- **Quantity:** 1
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -736,7 +745,7 @@ Check:
 ### USB A to Micro-B data cable, not charge-only (PROG)
 
 - **Defined by:** USB 2.0 A to Micro-B data cable (Lynn USB-AMB-MM-03)
-- **Quantity:** see note
+- **Quantity:** 1
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -754,12 +763,12 @@ Not this: charge-only Micro-B cable.
 ### Shielded cable 6 x 28 AWG foil + drain, 3.25 mm (the force cable)
 
 - **Defined by:** Alpha Wire 78106 (EcoCable Mini) (Alpha Wire 78106 SL199)
-- **Quantity:** 1.5 m (1.1 m cut); 10 ft, by the foot
+- **Quantity:** 1.5 m (1.1 m cut); 5 ft, by the foot
 - **The other seller:** McMaster-Carr: its 3890N25 (5 x 28 AWG) has a braid and no drain wire (2026-11-29)
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/detail/alpha-wire/78106-SL199/4989270) | 216-78106SL199-DS-ND | foot |  | 2026-11-29 | $7.56/ft at 1, $6.431/ft at 10 | 4,842 ft |  |
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/alpha-wire/78106-SL199/4989270) | 216-78106SL199-DS-ND | foot |  | 2026-11-30 | $7.56/ft at 1, $6.754/ft at 5 ($33.77) | 4,842 ft |  |
 | alternative | [Amazon](https://www.amazon.com/s?k=Alpha+Wire+78106+SL199+shielded+cable) | search "Alpha Wire 78106 SL199 shielded cable" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
@@ -768,11 +777,11 @@ Check:
 ### Hook-up wire UL1007 26 AWG 7/34 stranded, six colours or more
 
 - **Defined by:** UL style 1007 26 AWG
-- **Quantity:** 27 m (21.5 m cut); 1 rack (8 x 25 ft, 7.6 m of a colour at the most)
+- **Quantity:** 27 m (21.5 m cut); 6 x 25 ft spools, one of each of six colours (7.6 m of a colour at the most)
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [McMaster-Carr](https://www.mcmaster.com/6616N41) | 6616N41 | rack of eight 25 ft spools |  | 2026-11-29 | $36.53 each | not confirmed | Consolidated 815, UL AWM 1007/1569, 1.27 OD |
+| primary | [McMaster-Carr](https://www.mcmaster.com/8054T11) | 8054T11 | 25 ft spool |  | 2026-11-30 | $3.22 per 25 ft spool | not confirmed | 7/34, AWM 1007/1569, 0.05 in OD; choose the colour on the page |
 | alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=A3049B-100-ND) | A3049B-100-ND | 100 ft spool |  | 2026-11-29 | $73.19 per 100 ft | 324 | Alpha Wire 3049 BK005; one spool per colour |
 
 Check:
@@ -783,23 +792,29 @@ Not this: silicone wire.
 ### Hook-up wire UL1007 22 AWG stranded, red and black
 
 - **Defined by:** UL style 1007 22 AWG
-- **Quantity:** 4 m (2.8 m cut); 1 rack (5 x 25 ft)
+- **Quantity:** 4 m (2.8 m cut); 2 x 25 ft spools, one red and one black
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [McMaster-Carr](https://www.mcmaster.com/9948T25) | 9948T25 | rack of five 25 ft spools |  | 2026-11-29 | $35.10 each | not confirmed | Consolidated 818, 1.52 OD |
-| alternative | [Digi-Key](https://www.digikey.com/en/products/detail/alpha-wire/3051-RD005/204372) | A2016R-100-ND | 100 ft spool |  | 2026-11-29 | $89.20 per 100 ft | 1,640 | Alpha Wire 3051 RD005; black is 3051 BK005 |
+| primary | [McMaster-Carr](https://www.mcmaster.com/8054T13) | 8054T13 | 25 ft spool |  | 2026-11-30 | $3.91 per 25 ft spool | not confirmed | 7/30, AWM 1007/1569, 0.06 in OD; choose the colour on the page |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1528-3068-ND+%2B+1528-1753-ND) | 1528-3068-ND + 1528-1753-ND | 25 ft spool |  | 2026-11-30 | $2.95 each | red 6, black 48 | Adafruit 3068 red and 2976 black: UL AWM 1007, 300 V, 80 C, 1.6 OD (Adafruit's page) |
+
+Check:
+- insulation diameter (at most 1.6; modelled as HOOKUP_D[0.34]): before ordering. The listing. Outside it: Buy the part by another listing.
 
 ### Hook-up wire UL1007 18 AWG stranded, red, black, green
 
 - **Defined by:** UL style 1007 18 AWG
-- **Quantity:** 3.5 m (2.5 m cut); 1 rack (5 x 25 ft)
+- **Quantity:** 3.5 m (2.5 m cut); 3 x 25 ft spools, one each of red, black and green
 - **Note:** Green-yellow is not required.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [McMaster-Carr](https://www.mcmaster.com/9948T27) | 9948T27 | rack of five 25 ft spools |  | 2026-11-29 | $45.39 each | not confirmed | Consolidated 822, 2.03 OD |
+| primary | [McMaster-Carr](https://www.mcmaster.com/8054T15) | 8054T15 | 25 ft spool |  | 2026-11-30 | $6.24 per 25 ft spool | not confirmed | 16/30, AWM 1007/1569, 0.08 in OD; choose the colour on the page |
 | alternative | [Digi-Key](https://www.digikey.com/en/products/detail/alpha-wire/3055-BK005/204410) | A2064B-100-ND | 100 ft spool |  | 2026-11-29 | $116.74 per 100 ft | 275 | Alpha Wire 3055 BK005 |
+
+Check:
+- insulation diameter (at most 2.3; modelled as HOOKUP_D[0.75]): before ordering. The listing. Outside it: Buy the part by another listing.
 
 ### Molex Micro-Fit 3.0 receptacle housing, 2 x 2, 43025-0400
 
@@ -979,11 +994,12 @@ Not this: 0.020 in tab quick-connect; barrel-insulated quick-connect.
 
 - **Defined by:** DIN 46228-4 insulated, 0.75 mm2 (Phoenix Contact 3200519)
 - **Quantity:** see note
+- **The other seller:** McMaster-Carr: sizes its DIN 46228-4 ferrules by AWG and names no mm2; its 18 AWG ones (7950K71-74 red, 7950K154-155 yellow) are what the 1.0 mm2 record buys; none is offered as 0.75 mm2 (2026-11-30)
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
 | primary | [Digi-Key](https://www.digikey.com/en/products/detail/phoenix-contact/3200519/349935) | 277-2186-ND | each |  | 2026-11-29 | $0.18 each | 74,657 |  |
-| alternative | [McMaster-Carr](https://www.mcmaster.com/7950K72) | 7950K72 | pack of 100 |  | 2026-11-29 | $7.52 per pack of 100 | not confirmed | 18 AWG, red; it suits the 18 AWG UL1007 (0.81 mm2) |
+| alternative | [Amazon](https://www.amazon.com/s?k=DIN+46228-4+insulated+wire+ferrule+0.75+mm2) | search "DIN 46228-4 insulated wire ferrule 0.75 mm2" | each |  | a search, not opened |  | not confirmed |  |
 
 ### Ferrule DIN 46228-4, 1.0 mm2 (18 AWG if needed)
 
@@ -993,12 +1009,12 @@ Not this: 0.020 in tab quick-connect; barrel-insulated quick-connect.
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
 | primary | [Digi-Key](https://www.digikey.com/en/products/detail/phoenix-contact/3200030/349907) | 277-2188-ND | each |  | 2026-11-29 | $0.18 each | 328,850 |  |
-| alternative | [McMaster-Carr](https://www.mcmaster.com/7950K72) | 7950K72 | pack of 100 |  | 2026-11-29 | $7.52 per pack of 100 | not confirmed | the same pack as the 0.75's |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/7950K72) | 7950K72 | pack of 100 |  | 2026-11-30 | $7.52 per pack of 100 | not confirmed | for one 18 AWG wire, red, 0.31 in pin, UL Listed |
 
 ### Heat-shrink 2:1 polyolefin assortment 1.5-6.5 mm
 
 - **Defined by:** UL 224 polyolefin 2:1
-- **Quantity:** see note
+- **Quantity:** 1
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -1026,16 +1042,16 @@ Not this: 0.020 in tab quick-connect; barrel-insulated quick-connect.
 | primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=298-10080-ND) | 298-10080-ND | each |  | 2026-11-29 | $0.79 at 1 | 15,518 | PV18-10R-CY: -CY is the packaging |
 | alternative | [McMaster-Carr](https://www.mcmaster.com/7113K98) | 7113K98 | pack of 100 |  | 2026-11-29 | $29.94 per pack of 100 | not confirmed |  |
 
-### Cable tie nylon 6.6, 100 x 2.5 mm
+### Cable tie nylon, 4 in (102 mm) x 0.10 in (2.5 mm), 18 lbf, black
 
-- **Defined by:** Panduit PLT1M-C0 (Panduit PLT1M-C0)
-- **Quantity:** 90 (59 tie points)
-- **Also accepted:** McMaster-Carr 7130K52: 102 x 2.54 x 1.0, black, 18 lbf
+- **Defined by:** MS3367-4 (SAE AS33671) nylon cable tie, 4 in x 0.10 in x 0.04 in, 18 lbf
+- **Quantity:** 90 (59 tie points); 1 x pack of 100
+- **Also accepted:** Panduit PLT1M-C0: 100 x 2.5, 18 lb, the tie the saddles' slots are drawn round
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=298-1040-ND) | 298-1040-ND | each |  | 2026-11-29 | $0.31 at 1, $0.2677 at 100 | 90,407 |  |
-| alternative | [McMaster-Carr](https://www.mcmaster.com/7130K52) | 7130K52 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $3.59 per pack of 100 | not confirmed |  |
+| primary | [McMaster-Carr](https://www.mcmaster.com/7130K52) | 7130K52 | pack of 100 | 1 x pack of 100 | 2026-11-30 | $3.59 per pack of 100 | not confirmed | UV resistant, UL 62275 Type 21 |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=298-1040-ND) | 298-1040-ND | each |  | 2026-11-29 | $0.31 at 1, $0.2677 at 100 | 90,407 |  |
 
 ### Cable tie nylon 6.6, 290 x 3.6 mm
 
@@ -1365,11 +1381,14 @@ Check:
 - **Quantity:** 3 x 1 kg in one order
 - **Bought elsewhere.** McMaster sells no grey PETG (static-dissipative black 3667N11, carbon-filled 3462N1 and clear); Digi-Key's Fabru PUREFIL anthracite (4301-100899-ND) shows 0 stock and takes no backorders (2026-11-29). The builder prints the parts: any charcoal PETG will do, no model dimension depends on it.
 - **Note:** One order: shades differ between batches.
+- **Budget option** (optional, see 'Budget build'): PETG 1.75 mm, 1 kg spools, grey, all three from one maker, colour and order: Zyltech High Speed High Flow PETG, Gray
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Prusa Research shop](https://www.prusa3d.com/) | Prusament PETG Anthracite Grey | each |  | not re-read |  | not confirmed | $23.99 a kilo when an earlier agent read it, not dated |
+| primary | [Prusa Research shop](https://www.prusa3d.com/product/prusament-petg-anthracite-grey-1kg/) | Prusament PETG Anthracite Grey 1kg | 1 kg spool |  | 2026-11-30 | $23.99 each (a sale; regular $29.99) | in stock | US shipping; preparation 4-7 business days |
 | alternative | [Amazon](https://www.amazon.com/s?k=Prusament+PETG+Anthracite+Grey+1kg) | search "Prusament PETG Anthracite Grey 1kg" | each |  | a search, not opened |  | not confirmed |  |
+| budget | [Zyltech](https://www.zyltech.com/high-speed-high-flow-petg-3d-printer-filament-1-75mm-1-kg-2-2-lbs/) | FMT-PETG-HF-GRY | 1 kg spool |  | 2026-11-30 | $16.95 each, $16.41 each for 3 | in stock | choose Gray; Zyltech does not say how dark its grey is |
+| budget backup | [SUNLU](https://store.sunlu.com/products/petg-v2-3d-printer-filament-1kg) | PETG 2.0 Grey | 1 kg spool |  | 2026-11-30 | $13.99 each (a sale), shipped to the USA | available | 1.75 +/- 0.02; free shipping over $40 |
 
 ### PETG 1.75 mm, light grey
 
@@ -1379,14 +1398,14 @@ Check:
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Prusa Research shop](https://www.prusa3d.com/) | Prusament PETG Urban Grey | each |  | not re-read |  | not confirmed | $23.99 a kilo when an earlier agent read it, not dated |
+| primary | [Prusa Research shop](https://www.prusa3d.com/product/prusament-petg-urban-grey-1kg/) | Prusament PETG Urban Grey 1kg | 1 kg spool |  | 2026-11-30 | $23.99 each (a sale; regular $29.99) | in stock | US shipping; preparation 4-7 business days |
 | alternative | [Amazon](https://www.amazon.com/s?k=Prusament+PETG+Urban+Grey+1kg) | search "Prusament PETG Urban Grey 1kg" | each |  | a search, not opened |  | not confirmed |  |
 
 ### Matte black spray enamel
 
 - **Defined by:** matte black alkyd enamel, aerosol
-- **Quantity:** see note
-- **The other seller:** Digi-Key: not checked (2026-11-29)
+- **Quantity:** 1
+- **The other seller:** Digi-Key: a search for flat black spray paint returns nothing, and its Paint Supplies are tack cloths, markers and edge trim (2026-11-30)
 - **Note:** Cold blue (Birchwood Casey Perma Blue) in its place works only on bare steel.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
@@ -1399,23 +1418,217 @@ Check:
 ### 3.1 mm HSS jobber drill
 
 - **Defined by:** DIN 338 HSS 3.1 mm
-- **Quantity:** see note
-- **The other seller:** Digi-Key: not checked (2026-11-29)
+- **Quantity:** 1
+- **Also accepted:** Hoffmann Group 114150 3,1: HSS jobber drill 3.10 mm; the listing does not name DIN 338
 - **Note:** Turn by hand in PETG.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
 | primary | [McMaster-Carr](https://www.mcmaster.com/2958A62) | 2958A62 | each |  | 2026-11-29 | $2.87 each | not confirmed | black oxide, 65 long |
-| alternative | [Amazon](https://www.amazon.com/s?k=3.1+mm+HSS+jobber+drill+DIN+338) | search "3.1 mm HSS jobber drill DIN 338" | each |  | a search, not opened |  | not confirmed |  |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=5308-1141503%2C1-ND) | 5308-1141503,1-ND | each |  | 2026-11-30 | $2.93 each | 1,122 | Digi-Key Marketplace, ships from Hoffmann Group; about 20 days, a separate $6.99 shipping fee |
 
 ### 3.0 mm HSS jobber drill
 
 - **Defined by:** DIN 338 HSS 3.0 mm
-- **Quantity:** see note
-- **The other seller:** Digi-Key: not checked (2026-11-29)
+- **Quantity:** 1
+- **Also accepted:** Hoffmann Group 114004 3: HSS jobber drill 3.00 mm; the listing does not name DIN 338
 - **Note:** Turn by hand in PETG.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
 | primary | [McMaster-Carr](https://www.mcmaster.com/2951A129) | 2951A129 | each |  | 2026-11-29 | $1.76 each | not confirmed | uncoated, 70 long |
-| alternative | [Amazon](https://www.amazon.com/s?k=3.0+mm+HSS+jobber+drill+DIN+338) | search "3.0 mm HSS jobber drill DIN 338" | each |  | a search, not opened |  | not confirmed |  |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/detail/hoffmann-group/114004-3/22484702) | 5308-1140043-ND | each |  | 2026-11-30 | $3.29 each | 179 | Digi-Key Marketplace, ships from Hoffmann Group; about 20 days, a separate $6.99 shipping fee |
+
+## Budget build
+
+Optional, part by part. The reference part above is what the model is drawn and checked against; a budget option is a cheaper part for a builder who does not need what the reference part gives, held to the reference part's checks and its own. Take any of them, all or none. Each is bought from McMaster-Carr, Digi-Key or one of the other shops in the budget list (Zyltech, AutomationDirect), with a backup seller from another company; the safety-path parts keep their listing.
+
+| Part | Reference | Budget | Saves | Backup |
+|---|---|---|---|---|
+| Inside corner bracket, 40 series, 2 hole, black | Digi-Key 4876-40-4302-BLACK-ND $43.45 | Digi-Key 4876-40-4302-ND $28.65 | $14.80 | Air Inc |
+| MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600 | Digi-Key 4433-MGN-12-H-Z1-HM-ND + 4433-MGN-R12-R635-HM-ND $324.00 | Zyltech HW-MGN12 $62.45 | $261.55 | RobotDigg |
+| Schneider XB5AA61 blue push button, 1 NO (RESET) | Digi-Key 4008-XB5AA61-ND $28.30 | AutomationDirect AR22F0R-10SZA $12.50 | $15.80 | Twittlebit |
+| PETG 1.75 mm, charcoal, one maker and colour | Prusa Research shop $71.97 | Zyltech FMT-PETG-HF-GRY $49.23 | $22.74 | SUNLU |
+
+### Inside corner bracket, 40 series, 2 hole, black
+
+- **Budget part:** 80/20 40-4302, the standard finish: the same drawing as 40-4302-BLACK
+- **Gives up:** The black finish on the two brackets that show down the lids' cut-outs.
+- **Not for:** A builder who will not paint the two brackets that show.
+
+Its own checks, besides the reference part's:
+- the two brackets that show down the lids' cut-outs are black (one of black): after assembly. Look down the lids' cut-outs. Outside it: A bright one shows: take it off, degrease it and spray it with the matte black enamel (paint_black).
+
+### MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600
+
+- **Budget part:** MGN12 rail and one MGN12H long block built to HIWIN's MGN12 catalogue dimensions (rail 12 x 8, M3 on a 25 pitch, counterbore 6 x 4.5; block 27 wide, 13 high, 4 x M3 on 20 x 20, 45 long as Zyltech states it, within the record's 44.0 to 52.0); no maker's drawing
+- **Gives up:** The preload and accuracy class, published load and life ratings, a maker's traceable drawing, and blocks that rock alike: a generic block can fail the 0.010 rock check.
+- **Not for:** A builder who wants the stated alignment and stiffness without sorting parts, or who has no dial indicator.
+
+Its own checks, besides the reference part's:
+- rail width (no seller states it; the rail jig's channel is 12.05) (11.95 to 12.05; modelled as RAIL_W): on arrival. Calipers at three places along the rail. Outside it: Narrower it rattles in the jig, wider it binds: return it.
+- rail length as cut from the 1000 mm rail, its end holes the same distance from each end (one of 595, 600): on arrival, after the cut. Keep 24 holes and mark each cut 12.5 past the last hole kept at that end (not the 635 rail's marks); cut with an abrasive disc, the block off and the rail cooled, and stone the cut ends. Outside it: A cut off its mark: cut again at 10 past the end holes, to 595.
+- the block's steel body between its plastic end caps (the plate's 30 mm lip land bears on it, 1 mm in from each end) (at least 32): on arrival. Calipers along the block's side. Outside it: Shorter: the land meets an end cap, not steel: return it.
+- the block runs the whole rail by hand with no gritty spot, and no ball falls out (one of smooth): on arrival. Slide it end to end; keep it on the rail. Outside it: Gritty or losing balls: return it.
+
+### Schneider XB5AA61 blue push button, 1 NO (RESET)
+
+- **Budget part:** Fuji Electric AR22F0R-10SZA (22 mm flush momentary push button, 1 NO, blue, metal bezel: AutomationDirect titles it '30mm head' and its drawing reads 32.0; fixing hole 22.3 +0.4/0, panel 1-6 mm)
+- **Gives up:** Schneider's XB5 build and look beside the E-stop; the Fuji's blue is lighter, and its head stands 12 proud of the panel (the XB5's 9).
+- **Not for:** A builder wiring RESET into a certified safety-relay reset circuit that names its device.
+- **Listing it keeps:** UL Listed E44592, CSA LR20479; UL 508, CSA C22.2 No 14, EN 60947-5-1 (AutomationDirect's Fuji sheet)
+
+Its own checks, besides the reference part's:
+- bezel diameter on the panel (the re-arm label begins 16.25 from the button's axis) (at most 32): on arrival. Calipers. Outside it: Larger: it covers the debossed re-arm label; return it, or use the XB5AA61.
+- body behind the panel, across its terminal screws (Fuji's drawing: 32) (at most 32): on arrival. Calipers. Outside it: Wider: it meets the bay's wall; return it, or use the XB5AA61.
+- body behind the panel, along its terminal row (Fuji's drawing: 44) (at most 44): on arrival. Calipers. Outside it: Longer: it meets the bay's floor; return it, or use the XB5AA61.
+- the UL mark on the body or the contact block (one of UL): on arrival. Look. Outside it: No mark: return it.
+- after the E-stop is pressed and released, the motor stays unpowered until RESET is pressed (a RESET stuck closed would defeat K1's latch) (one of stays off): after assembly. Press and release the E-stop; try to jog; press RESET; jog again. Outside it: The motor runs before RESET: switch off at the rocker and replace the button.
+
+### PETG 1.75 mm, charcoal, one maker and colour
+
+- **Budget part:** PETG 1.75 mm, 1 kg spools, grey, all three from one maker, colour and order: Zyltech High Speed High Flow PETG, Gray
+- **Gives up:** The charcoal of the reference print (Zyltech's grey is not stated as dark) and Prusament's published tolerances and batch traceability.
+- **Not for:** A builder reprinting single parts to match a frame printed in Prusament Anthracite Grey.
+
+Its own checks, besides the reference part's:
+- the rail jig printed first, against its drawn sizes (-0.2 to 0.2): on arrival. Dry the spool, print the rail jig and measure its channel with calipers. Outside it: Out by more: recalibrate flow and shrinkage for this filament and print the jig again.
+
+### Order lists, every budget option taken
+
+Grouped by shop; a budget part is marked. Without a budget option its line moves back to the reference part's seller.
+
+#### McMaster-Carr: 41 lines, $486.54 priced
+
+| What | Seller | Part number | Order | Line |
+|---|---|---|---|---|
+| 1018 cold-finished steel flat 5/8 x 1-1/2 in, 2 ft | McMaster-Carr | 8910K728 | 1 x 2 ft bar | $38.32 |
+| T-slot cover strip, black, push-in, for the 40 mm 8 mm slot | McMaster-Carr | 5537T25 | 2 x 6 ft strip | $7.60 |
+| GT2 (2GT) open belt, 2 mm pitch, 6 mm wide, fibreglass cord, 2,000 mm | McMaster-Carr | 3682N1 | 1 x 2,000 mm length | $15.08 |
+| 5 mm ground shaft, slip fit in a 625 bearing, 50 mm, cut to 43 mm | McMaster-Carr | 1327K509 | 1 | $4.72 |
+| Aluminium beam coupling 5 x 6 mm, set screws, 16-26 mm diameter, 20-28 mm long | McMaster-Carr | 4147N156 | 1 | $61.47 |
+| Medium threadlocker, Loctite 243, 10 ml | McMaster-Carr | 91458A115 | 1 x 10 ml bottle | $18.42 |
+| USB A to Micro-B data cable, not charge-only (PROG) | McMaster-Carr | 4974T171 | 1 | $2.54 |
+| Hook-up wire UL1007 26 AWG 7/34 stranded, six colours or more | McMaster-Carr | 8054T11 | 6 x 25 ft spool | $19.32 |
+| Hook-up wire UL1007 22 AWG stranded, red and black | McMaster-Carr | 8054T13 | 2 x 25 ft spool | $7.82 |
+| Hook-up wire UL1007 18 AWG stranded, red, black, green | McMaster-Carr | 8054T15 | 3 x 25 ft spool | $18.72 |
+| Heat-shrink 2:1 polyolefin assortment 1.5-6.5 mm | McMaster-Carr | 7496K21 | 1 x 45-piece assortment | $43.36 |
+| Heat-shrink 2:1 polyolefin, white, 3/16 in (labels) | McMaster-Carr | 7856K142 | 1 x 4 ft length | $4.19 |
+| Cable tie nylon, 4 in (102 mm) x 0.10 in (2.5 mm), 18 lbf, black | McMaster-Carr | 7130K52 | 1 x pack of 100 | $3.59 |
+| M2 x 16 socket head, 12.9 black | McMaster-Carr | 91290A047 | 1 x pack of 100 | $14.20 |
+| M3 x 6 socket head, 12.9 black | McMaster-Carr | 91290A111 | 1 x pack of 100 | $11.59 |
+| M3 x 8 socket head, 12.9 black | McMaster-Carr | 91290A400 | 1 x pack of 100 | $6.48 |
+| M3 x 10 socket head, 12.9 black | McMaster-Carr | 91290A115 | 1 x pack of 100 | $13.23 |
+| M3 x 12 socket head, 12.9 black | McMaster-Carr | 91290A500 | 1 x pack of 100 | $5.87 |
+| M3 x 16 socket head, 12.9 black | McMaster-Carr | 91290A120 | 1 x pack of 100 | $12.22 |
+| M3 x 25 socket head, 12.9 black | McMaster-Carr | 91290A125 | 1 x pack of 100 | $17.78 |
+| M3 x 45 socket head, 12.9 black | McMaster-Carr | 91290A079 | 1 x pack of 25 | $3.96 |
+| Dowel pin 3 m6 x 32, hardened, black | McMaster-Carr | 91595A138 | 1 x pack of 25 | $12.05 |
+| M4 x 16 socket head, 12.9 black | McMaster-Carr | 91290A154 | 1 x pack of 100 | $13.72 |
+| M5 x 16 flanged button head, black | McMaster-Carr | 92137A420 | 1 x pack of 25 | $10.24 |
+| M5 x 16 socket head, 12.9 black | McMaster-Carr | 91290A232 | 1 x pack of 100 | $17.27 |
+| M5 x 16 countersunk, 10.9 black | McMaster-Carr | 91294A212 | 1 x pack of 100 | $10.56 |
+| M5 x 25 countersunk, 10.9 black | McMaster-Carr | 91294A216 | 1 x pack of 100 | $12.47 |
+| M6 x 30 hex head, fully threaded, 8.8 | McMaster-Carr | 91280A338 | 1 x pack of 50 | $10.87 |
+| M2 hex nut, black | McMaster-Carr | 90593A024 | 1 x pack of 50 | $7.35 |
+| M3 hex nut | McMaster-Carr | 90591A250 | 1 x pack of 100 | $3.06 |
+| M4 hex nut | McMaster-Carr | 90591A255 | 1 x pack of 100 | $3.39 |
+| M5 hex nut (the foot screws) | McMaster-Carr | 90591A260 | 1 x pack of 100 | $3.88 |
+| M6 hex nut | McMaster-Carr | 90591A151 | 1 x pack of 100 | $3.42 |
+| M6 thin square nut 10 x 3.2 | McMaster-Carr | 97259A104 | 1 x pack of 100 | $18.40 |
+| M5 washer 5.3 x 10 x 1.0 | McMaster-Carr | 91166A240 | 1 x pack of 100 | $3.09 |
+| M3 washer 3.2 x 7 x 0.5 | McMaster-Carr | 91166A210 | 1 x pack of 100 | $2.97 |
+| M3 washer 9 x 0.8 (DIN rail screws) | McMaster-Carr | 91116A120 | 1 x pack of 100 | $4.81 |
+| M5 serrated washer | McMaster-Carr | 93925A420 | 1 x pack of 100 | $4.38 |
+| Matte black spray enamel | McMaster-Carr | 7719T11 | 1 x 12 oz can | $9.50 |
+| 3.1 mm HSS jobber drill | McMaster-Carr | 2958A62 | 1 | $2.87 |
+| 3.0 mm HSS jobber drill | McMaster-Carr | 2951A129 | 1 | $1.76 |
+
+#### Digi-Key: 52 lines, $746.64 priced
+
+| What | Seller | Part number | Order | Line |
+|---|---|---|---|---|
+| 40 x 40 slot-8 light profile, one centred slot per face, 80/20 40-4040-LITE | Digi-Key | 4876-40-4040-LITE-1M-ND | 2 x 1 m bar | $87.00 |
+| T-nut, slot 8, 40 series, M5, hammer-head, 3 mm boss | Digi-Key | 4876-13116-ND | 40 | $51.20 |
+| T-nut, slot 8, M5, short roll-in with spring leaf | Digi-Key | 4876-13091-ND | 20 | $55.80 |
+| Drop-in T-nut, slot 8, 15 and 40 series, M3, die-cast zinc | Digi-Key | 4876-13179-ND | 30 | $54.60 |
+| Budget option for: Inside corner bracket, 40 series, 2 hole, black | Digi-Key | 4876-40-4302-ND | 5 | $28.65 |
+| Bumper pad, 3M Bumpon SJ5744 black, 19.05 x 4.1 mm (on the printed feet) | Digi-Key | SJ5744-0-ND | 1 x sheet of 40 | $14.03 |
+| GT2 (2GT) pulley, 20 teeth, 5 mm bore, 6 mm belt, two flanges, hub with set screws | Digi-Key | 1188-GT2-5T20-6MM-ND | 2 | $1.86 |
+| 625ZZ bearing (5 x 16 x 5, two metal shields) | Digi-Key | 1188-BEARING-625ZZ-ND | 2 | $1.62 |
+| Omron SS-01GL2 roller-lever microswitch, SPDT, solder terminals | Digi-Key | 39-SS-01GL2-ND | 4 | $18.88 |
+| Bar load cell HT Sensor TAL220, 10 kg, 80 x 12.7 x 12.7 | Digi-Key | 1568-13329-ND | 1 | $15.10 |
+| Parallax P2 Edge module P2-EC (plain; NOT the P2-EC32MB) | Digi-Key | 149-P2-EC-ND | 1 | $79.16 |
+| TB6600 stepper driver module, DFRobot DRI0043 | Digi-Key | DRI0043-ND | 1 | $20.00 |
+| Mean Well GST60A24-P1J, 24 V 60 W brick, LPS, 5.5 x 2.1 barrel plug | Digi-Key | 1866-2152-ND | 1 | $19.40 |
+| IEC C13 to NEMA 5-15P mains cord, 18 AWG, UL | Digi-Key | Q102-ND | 1 | $7.14 |
+| Panel DC jack Same Sky PJ-005A, 2.0 mm pin, 5/16-32 bushing, with nut and washer | Digi-Key | CP-5-ND | 1 | $3.13 |
+| Schneider XB5AS8445 E-stop, 40 mm red, turn to release, 1 NO + 1 NC | Digi-Key | 4008-XB5AS8445-ND | 1 | $121.28 |
+| Schneider ZBY9101 yellow 60 mm legend | Digi-Key | 4008-ZBY9101-ND | 1 | $3.00 |
+| E-Switch RA1113112R rocker switch (power) | Digi-Key | EG5619-ND | 1 | $0.64 |
+| Finder 38.52.7.024.0050 relay (K1) | Digi-Key | 2066-38.52.7.024.0050-ND | 1 | $24.69 |
+| TS35 x 7.5 slotted DIN rail, 45 mm | Digi-Key | 277-1207639-ND | 1 x 250 mm length | $4.79 |
+| Fuse terminal 5 x 20 for DIN rail, Phoenix UT 4-HESI (5X20), not LED | Digi-Key | 277-2034-ND | 2 | $11.66 |
+| Fuse 5 x 20 mm T3.15A 250 V (F1) | Digi-Key | F1754-ND | 1 | $1.56 |
+| Fuse 5 x 20 mm T2A 250 V (F2) | Digi-Key | F1746-ND | 1 | $1.56 |
+| Resistor 2.2 ohm 3 W wirewound, non-flammable (inrush) | Digi-Key | 749-AC03000002208JAC00CT-ND | 1 | $1.02 |
+| Resistor 2.2 kohm 0.6 W metal film | Digi-Key | BC4060CT-ND | 1 | $0.25 |
+| DC-DC 24 to 5 V isolated regulated, 3 W SIP8 | Digi-Key | 1866-4802-ND | 1 | $8.25 |
+| DC-DC 24 to 12 V isolated, 3 W SIP8 | Digi-Key | 1866-4803-ND | 1 | $8.25 |
+| WAGO 221-413 lever connector | Digi-Key | 2946-221-413-ND | 8 | $6.08 |
+| Adafruit 5335 CP2102N Friend, USB-C (CTRL) | Digi-Key | 1528-5335-ND | 1 | $5.95 |
+| Parallax Prop Plug 32201 Rev E (Micro-B) (PROG) | Digi-Key | 32201-ND | 1 | $21.58 |
+| Male/male jumper ribbon, 2.54 mm, 28 AWG, 300 mm (W12d: 4 ways) | Digi-Key | 1528-1965-ND | 1 | $3.95 |
+| USB A to USB-C data cable (CTRL) | Digi-Key | 1528-4474-ND | 1 | $4.95 |
+| Shielded cable 6 x 28 AWG foil + drain, 3.25 mm (the force cable) | Digi-Key | 216-78106SL199-DS-ND | 5 x foot | $33.77 |
+| Molex Micro-Fit 3.0 receptacle housing, 2 x 2, 43025-0400 | Digi-Key | WM1784-ND | 1 | $0.42 |
+| Molex Micro-Fit 3.0 receptacle housing, 2 x 3, 43025-0600 | Digi-Key | WM1785-ND | 1 | $0.51 |
+| Molex Micro-Fit 3.0 receptacle housing, 2 x 5, 43025-1000 | Digi-Key | WM1787-ND | 1 | $0.75 |
+| Molex Micro-Fit 3.0 receptacle housing, 1 x 3, 43645-0300 | Digi-Key | WM1846-ND | 1 | $0.42 |
+| Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG | Digi-Key | WM1838-ND | 100 | $14.56 |
+| Molex SL housing 50-57-9402 (DS2 Addon J2) | Digi-Key | WM2900-ND | 1 | $0.32 |
+| Molex SL crimp contact 16-02-0103 (DS2 Addon J2) | Digi-Key | WM2512-ND | 10 | $2.12 |
+| 2.54 mm crimp housing 1 x 3 | Digi-Key | 952-2228-ND | 1 | $0.15 |
+| 2.54 mm crimp housing 1 x 4 | Digi-Key | 952-2229-ND | 1 | $0.22 |
+| 2.54 mm crimp housing 1 x 5 | Digi-Key | 952-2230-ND | 1 | $0.24 |
+| 2.54 mm crimp contact, female | Digi-Key | 952-M20-1160042CT-ND | 25 | $2.00 |
+| Quick-connect receptacle 0.187 x 0.032 in, fully insulated, 22-18 AWG, red | Digi-Key | A27806CT-ND | 1 | $0.31 |
+| Butt splice 22-16 AWG, red | Digi-Key | A1069-ND | 1 | $1.31 |
+| Ferrule DIN 46228-4, 0.14 mm2, grey | Digi-Key | 277-7433-ND | 1 | $0.38 |
+| Ferrule DIN 46228-4, 0.34 mm2 | Digi-Key | 277-2160-ND | 1 | $0.32 |
+| Ferrule DIN 46228-4, 0.75 mm2 (18 AWG) | Digi-Key | 277-2186-ND | 1 | $0.18 |
+| Ferrule DIN 46228-4, 1.0 mm2 (18 AWG if needed) | Digi-Key | 277-2188-ND | 1 | $0.18 |
+| Ring terminal #10 / M5, 22-18 AWG, red | Digi-Key | 298-10080-ND | 1 | $0.79 |
+| Cable tie nylon 6.6, 290 x 3.6 mm | Digi-Key | 298-1052-ND | 1 | $0.66 |
+
+#### Zyltech: 2 lines, $111.68 priced
+
+| What | Seller | Part number | Order | Line |
+|---|---|---|---|---|
+| Budget option for: MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600 | Zyltech | HW-MGN12 | 1 x 1000 mm rail and one MGN12H block | $62.45 |
+| Budget option for: PETG 1.75 mm, charcoal, one maker and colour | Zyltech | FMT-PETG-HF-GRY | 3 x 1 kg spool | $49.23 |
+
+#### AutomationDirect: 1 line, $12.50 priced
+
+| What | Seller | Part number | Order | Line |
+|---|---|---|---|---|
+| Budget option for: Schneider XB5AA61 blue push button, 1 NO (RESET) | AutomationDirect | AR22F0R-10SZA | 1 | $12.50 |
+
+#### Bought elsewhere: 5 lines, $61.62 priced
+
+| What | Seller | Part number | Order | Line |
+|---|---|---|---|---|
+| NEMA 17 stepper LDO-42STH40-1684AC (1.8 deg, 40 mm, 1.68 A, 0.45 N.m, 5 mm shaft) | Filastruder | LDO stepper motors (NEMA17), model 42STH40-1684AC | 1 | $16.99 |
+| 38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V | RobotShop | RB-Smh-06 | 1 | $20.64 |
+| MaD Edge v0.3 board | a PCB house |  | 1 |  |
+| DS2 Addon board | a PCB house |  | 1 |  |
+| PETG 1.75 mm, light grey | Prusa Research shop | Prusament PETG Urban Grey 1kg | 1 x 1 kg spool | $23.99 |
+
+### Totals
+
+- **Reference build, the priced lines:** $1,733.87
+- **Budget build, the priced lines with every budget option taken:** $1,418.98 ($314.89 less)
+
+Neither is the whole cost of a machine. Not in either: shipping and tax, and the lines with no price to add (MaD Edge v0.3 board; DS2 Addon board: the project boards are quoted by the PCB house that builds them). Priced at one of the seller's units, because the model does not count them and the record names no quantity (the harness's terminations: order what the wiring takes): Molex Micro-Fit 3.0 receptacle housing, 2 x 2, 43025-0400; Molex Micro-Fit 3.0 receptacle housing, 2 x 3, 43025-0600; Molex Micro-Fit 3.0 receptacle housing, 2 x 5, 43025-1000; Molex Micro-Fit 3.0 receptacle housing, 1 x 3, 43645-0300; Molex SL housing 50-57-9402 (DS2 Addon J2); 2.54 mm crimp housing 1 x 3; 2.54 mm crimp housing 1 x 4; 2.54 mm crimp housing 1 x 5; Quick-connect receptacle 0.187 x 0.032 in, fully insulated, 22-18 AWG, red; Butt splice 22-16 AWG, red; Ferrule DIN 46228-4, 0.14 mm2, grey; Ferrule DIN 46228-4, 0.34 mm2; Ferrule DIN 46228-4, 0.75 mm2 (18 AWG); Ferrule DIN 46228-4, 1.0 mm2 (18 AWG if needed); Ring terminal #10 / M5, 22-18 AWG, red; Cable tie nylon 6.6, 290 x 3.6 mm.
+
+Each line is its order (the record's, else the model's count in the seller's units, else one of a part the model does not count) at the price its primary seller's page showed, at the price break the order reaches.

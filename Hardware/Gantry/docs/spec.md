@@ -2,7 +2,7 @@
 
 This is the spec the Cross Plinth was built to (2026-11-07). It was chosen from three concepts by a judge step.
 Later rounds amend it: see `requirements.md` for the current numbered requirements and `review_2026-11-08_findings.json` for the verified review.
-Where they differ, `requirements.md` and the README win. Three sections here are superseded: 5 (the lids' drops, legs, tongues and motions), 11 (the wiring: wrong for the Edge v0.3 board) and 12 (the BOM). The NavKey it names is not on the machine: the front-right bevel carries the E-stop alone, and nothing replaces the NavKey's status light.
+Where they differ, `requirements.md` and the README win. Three sections here are superseded: 5 (the lids' drops, legs, tongues and motions), 11 (the wiring: wrong for the Edge v0.3 board) and 12 (the BOM).
 
 ## Why this concept
 
@@ -12,7 +12,7 @@ Base concept B (Quad-tray plinth), rebuilt as the "Cross Plinth". B is the only 
 - The 45 deg front bevel becomes the control face. It is printed into the two front trays, so B's separate pod and its 30 deg overhang problem go away.
 - The 41 mm channel over the front spoke, with a slide-out light-grey drip tray directly under the load line.
 - Controls fixed to the trays, not the lids, so no wires run through a lid.
-- Ballast, the NavKey RGB as the status light, and one mirrored parametric function per part.
+- Ballast and one mirrored parametric function per part.
 
 **Grafted from C**
 - Pulley nip guards on motor_bracket and idler_bracket.
@@ -29,7 +29,7 @@ Base concept B (Quad-tray plinth), rebuilt as the "Cross Plinth". B is the only 
 
 **Net effect**
 - Prints go from 22 to 26 and part designs from 19 to 18.
-- A complete control box with E-stop, latching relay, RESET, NavKey, power entry, USB and a drip tray.
+- A complete control box with E-stop, latching relay, RESET, power entry, USB and a drip tray.
 - About 2.7x today's tip force.
 
 ## Requirements (as numbered at stage 2)
@@ -127,7 +127,7 @@ The 300 mm Y base, foot x2, base_plate_px/nx and driver_cradle are replaced by a
 - Lids: four lids, printed deck-down.
 - Front trays: each carries a 45 deg bevel with the controls.
   - FL: power rocker and blue RESET.
-  - FR: NavKey and E-stop on a yellow ring.
+  - FR: E-stop on a yellow ring.
 - Rear trays hold the electronics.
   - RL: MaD Edge board.
   - RR: TB6600, latching relay K1, fuse and DC inlet.
@@ -195,7 +195,6 @@ REAR_LID_SCREW_X = (60.0, 140.0)     # M3 through the rear wall, z 35
 FRONT_LID_TONGUE_X = (60.0, 140.0)   # into pockets under the bevel land
 FRONT_LID_SCREW_Y = -60.0            # M3 through the outer side wall, z 35
 # controls (x on the bevel at CTRL_YZ)
-NAVKEY_X, NAVKEY_CUT_D, NAVKEY_SQ, NAVKEY_BOSS = 70.0, 36.0, 34.0, (8.0, 2.0)
 ESTOP_X, ESTOP_CUT_D, ESTOP_KEY_W, ESTOP_KEY_FLAT = 140.0, 22.5, 3.2, 24.1
 ESTOP_RING_D, ESTOP_RING_T, ESTOP_BEHIND = 55.0, 2.0, 43.0
 RESET_X, RESET_CUT_D = -70.0, 22.5
@@ -286,18 +285,14 @@ FL:
 - IEC labels debossed 0.4 above each: power I/O on the rocker side, a reset glyph at RESET.
 
 FR:
-- NavKey: Ø36 cut-out at x 70, C0.5 outside.
-  - Four bosses Ø8 x 2 on the inner face, on a 34 x 34 square centred on the axis.
-  - Each boss has an M2 side-entry nut slot, 4.3 AF x 1.8, centred 1.2 into the wall, opening outboard.
-  - DuPPa I2C NavKey held with M2 x 6 from the PCB side. Dial sits 1 mm proud (6 dial − 3 wall − 2 boss).
 - E-stop: the same through-notch cut-out at x 140, under the Ø60 ZBY9101 legend (taken 0.5 to 3.0 thick, bore 22 to 26); panel plus legend inside Schneider's 1-6 mm range. The bay takes a body from 43 to 55 behind the panel.
-- NavKey cut-out edge to ring edge is 24.5 mm. E-stop to load line is 140 mm. The mushroom top sits at about (140, -180, 50), proud of the front face for an easy palm strike.
+- E-stop to load line is 140 mm. The mushroom top sits at about (140, -180, 50), proud of the front face for an easy palm strike.
 
 RL (MaD Edge):
 - Board placement: Pos(-236.96, 27.905, -34) * Rot(0, 0, 90) applied to models/mad_edge/mad_edge.step. Equivalently, from KiCad coordinates measured from the board's min corner: X = -118.85 + ky, Y = 26 + kx, components up.
   - Board spans X -118.85..-25.5, Y 26..170.14, underside z -34.
   - The field-connector row (KiCad bottom edge: J11-J18, J20, J21) lies along the spoke-side wall, where the frame cables arrive.
-  - J19 (NavKey), J9 (force) and J23 face the front wall; J2 and J1 sit at the front-outer corner; GPO/GPI, J10 and J4 face the rear.
+  - J19 (unplugged), J9 (force) and J23 face the front wall; J2 and J1 sit at the front-outer corner; GPO/GPI, J10 and J4 face the rear.
 - Bosses Ø8 x 6 (tops at z -34) at (-31.86, 32.73), (-111.23, 45.05), (-31.86, 163.80) and (-112.50, 163.80), each with an M3 side-entry nut slot. Board held with M3 x 8 ISO 4762.
 - P2-EC32MB envelope (until measured): card 51.8 along Y x 7 thick along X x 36.8 tall, in the J3 socket at (-83.9, 92.1). Bottom at the PCB top +5 (z -27.4), top at about z +9.4, so 32 mm under the lid.
 - USB-C, Adafruit 4056:
@@ -407,7 +402,6 @@ Real models:
 - MaD Edge: models/mad_edge/mad_edge.step (in the repo; it includes the card-edge socket but not the P2 module). Pose as in RL.
 - TB6600: models/tb6600/tb6600.step, at TB6600_BOX.
 - NEMA17 and the other existing parts: unchanged.
-- DuPPa I2C NavKey: https://raw.githubusercontent.com/DuPPadotnet/I2CNavKey/master/Hardware/STEP/I2CNavKey.step. Panel side up, on the FR bevel axis at x 70; PCB 5 mm behind the outer bevel surface.
 - Schneider XB5AS8444 E-stop (Ø40, 2 NC): https://download.se.com/files?p_Doc_Ref=XB5AS8444_3D-CAD (zip). FR bevel at x 140.
 - Schneider XB5AA61 blue flush momentary (1 NO): https://download.se.com/files?p_Doc_Ref=XB5AA61_3D-CAD (same URL pattern; not yet checked). FL bevel at x -70.
 - Adafruit 4056 panel USB-C to micro-B: https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/main/4056%20USBC-to-microB-cable/4056-USB-C-to-micro-B.step
@@ -444,7 +438,6 @@ Envelopes:
   - Motor: down through the RR lid slot, along the XBEAM top, into RR through the notch at x 120.
   - FR and FL control leads: through their X-beam-side notches, across the XBEAM top, into RR and RL.
   - J21 (step/dir/enable): from RL across the trough to RR.
-  - NavKey: JST-PH5 to Micro-Fit lead, 0.5 m.
   - Shielded encoder and force cables, with each shield on pin 3 at the board end only.
   - Slot-8 cover strips: back slot from z 42 to c-42; -X slot from z 42 to below endstop_lower, and between the endstop brackets.
 
@@ -461,7 +454,7 @@ M3:
 - M3 x 8: 4 (Edge) + 2 (USB) + 2 (rail) + 2 (DS2 Addon).
 - M3 nuts in side slots.
 M2:
-- M2 x 6: 4 (NavKey). M2 x 10: 2 (inlet). M2 nuts.
+- M2 x 10: 2 (inlet). M2 nuts.
 Visible heads on the plinth:
 - 4 on the rear face (rear lids);
 - 1 on each side face (front lids);
@@ -513,7 +506,7 @@ Keys: 1.5, 2.5, 3, 4 (unchanged).
   - every new screw is reachable with the before-lists above;
   - every rprism radius in new parts is in {0, 1, 4, 12}.
 - Controls:
-  - the E-stop ring edge is ≥ 20 from the NavKey cut-out edge, and the E-stop axis is ≥ 100 from the load line;
+  - the E-stop axis is ≥ 100 from the load line;
   - no fastener head lies on a plinth top, front or bevel face.
 - Clearances:
   - P2 envelope top + 15 ≤ 42;
@@ -528,7 +521,6 @@ Keys: 1.5, 2.5, 3, 4 (unchanged).
 - One tray function and one lid function for all four bays.
 - Controls live on the trays, so the lids are passive covers.
 - The fuse is inside on the DIN rail, so there is no panel fuse holder.
-- The status light is the NavKey's RGB, so there is no extra part.
 - The SD card is reached by lifting the RL lid.
 - The old base extrusion is reused as both spokes.
 - top_plate_px and board_plate are gone; the head cap absorbs board_plate and the arm end caps.
@@ -603,7 +595,6 @@ Net prints go from 22 to 26, and part designs from 19 to 18.
 **Added electrical parts**
 - Schneider XB5AS8444 E-stop (Ø40, 2 NC)
 - Schneider XB5AA61 blue flush RESET (1 NO)
-- DuPPa I2C NavKey, plus a JST-PH5 to Micro-Fit 5 lead, 0.5 m
 - E-Switch RA1113112R rocker
 - Finder 38.52.7.024.0050 relay (2 CO, 24 VDC coil, DC1 8 A at 24 V)
 - TS35 x 7.5 DIN rail, 46 mm
@@ -623,7 +614,6 @@ Net prints go from 22 to 26, and part designs from 19 to 18.
 **Unchanged and reused:** TB6600 (moved into the RR bay), MaD Edge board, DS2 Addon (moved under the head cap), KW12 switches, NEMA17, encoder, rail, belt, load cell.
 
 **Models to download into models/**
-- navkey: DuPPa STEP
 - estop: XB5AS8444 zip
 - reset: XB5AA61 zip
 - usb_panel: Adafruit 4056 STEP
