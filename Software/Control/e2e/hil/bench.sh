@@ -28,7 +28,8 @@
 #                           every run on this bench, by hand or CI, takes it
 #   MAD_HIL_LOCK_WAIT       seconds to wait for the lock (default 600)
 #
-# Exit 75: the bench stayed busy for MAD_HIL_LOCK_WAIT seconds.
+# Exit 75: the bench stayed busy for MAD_HIL_LOCK_WAIT seconds. Exit 3: an
+# adapter is not connected.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -36,10 +37,13 @@ APP=$(cd "$HERE/../.." && pwd)
 LOCK=${MAD_HIL_LOCK:-$HOME/.mad-hil/bench.lock}
 WAIT=${MAD_HIL_LOCK_WAIT:-600}
 
+say() { echo "bench.sh $(date +%H:%M:%S): $*"; }
+
 # Take the bench lock and run the rest of this script under it.
 if [ -z "${MAD_HIL_LOCKED:-}" ]; then
   mkdir -p "$(dirname "$LOCK")"
   touch "$LOCK"
+  say "waiting up to ${WAIT}s for the bench lock $LOCK"
   export MAD_HIL_LOCKED=1
   if command -v lockf >/dev/null; then
     exec lockf -t "$WAIT" -k "$LOCK" "$0" "$@"
@@ -62,6 +66,10 @@ done
 : "${MAD_HIL_FW_DIR:?the bench firmware directory}"
 [ -n "$NAME" ] || { echo 'bench.sh: no firmware version: pass --image and --name, or set MAD_HIL_FIRMWARE' >&2; exit 2; }
 [ -z "$IMAGE" ] || [ -f "$IMAGE" ] || { echo "bench.sh: no image at $IMAGE" >&2; exit 2; }
+say 'holding the bench lock'
+for adapter in "$MAD_HIL_CONTROL_SERIAL" "$MAD_HIL_PROG_SERIAL"; do
+  [ -e "$adapter" ] || { echo "bench.sh: $adapter is not connected: check the bench's USB cables" >&2; exit 3; }
+done
 OUT=${OUT:-$APP/e2e/artifacts/hil-$(date +%Y%m%d-%H%M%S)}
 mkdir -p "$OUT" "$MAD_HIL_FW_DIR"
 OUT=$(cd "$OUT" && pwd)
@@ -98,6 +106,7 @@ PIDS+=($!)
 wait_port "$CONTROL_PORT" 'control bridge'
 wait_port "$PROG_PORT" 'programming bridge'
 wait_port "$APP_PORT" 'Vite'
+say "bridges on $CONTROL_PORT (control) and $PROG_PORT (programming), the app on $APP_PORT"
 
 export APP_URL=http://127.0.0.1:$APP_PORT/
 export BRIDGE_URL=ws://127.0.0.1:$CONTROL_PORT
@@ -113,7 +122,7 @@ export E2E_HIL_RESULTS=$OUT/hil-results.jsonl
 
 if [ -n "$IMAGE" ]; then
   cp "$IMAGE" "$MAD_HIL_FW_DIR/$NAME.bin"
-  echo "bench.sh: flashing $NAME over the programming port"
+  say "flashing $NAME over the programming port"
   BRIDGE_URL=$E2E_PROG_BRIDGE_URL MAD_FIRMWARE=$MAD_HIL_FW_DIR/$NAME.bin MAD_LOG_OUT=$OUT/flash-app-log.json \
     node e2e/hw-flash.mjs 2>&1 | tee "$OUT/flash.log"
 fi
@@ -122,11 +131,12 @@ fi
 KEEP_AWAKE=()
 command -v caffeinate >/dev/null && KEEP_AWAKE=(caffeinate -i)
 STATUS=0
+say "running ${SCENARIOS:-every scenario} on firmware $NAME"
 E2E_ROUTE=hil ${KEEP_AWAKE[@]+"${KEEP_AWAKE[@]}"} node e2e/run-all.mjs 2>&1 | tee "$OUT/run.log" || STATUS=$?
 
 if [ -s "$E2E_HIL_RESULTS" ]; then
   node e2e/hil/report.mjs "$E2E_HIL_RESULTS" >"$OUT/REPORT.md" || true
   node e2e/hil/report-html.mjs "$E2E_HIL_RESULTS" >"$OUT/hil-report.html" || true
 fi
-echo "bench.sh: results in $OUT"
+say "results in $OUT"
 exit "$STATUS"
