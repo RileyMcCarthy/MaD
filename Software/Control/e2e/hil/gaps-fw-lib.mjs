@@ -78,18 +78,15 @@ export function appProtocol() {
 }
 
 /**
- * The bench's own firmware image: E2E_HIL_IMAGE, else <dir of
- * E2E_HIL_RESULTS>/fw/<E2E_HIL_FIRMWARE>.bin (the bench runner's layout).
+ * The bench's own firmware image: E2E_HIL_IMAGE, else <E2E_HIL_FW_DIR>/<E2E_HIL_FIRMWARE>.bin,
+ * the bench's image folder that the other flashing scenarios read too.
  */
 export function benchImage(firmware) {
-  const fromEnv = process.env.E2E_HIL_IMAGE;
-  const derived =
-    process.env.E2E_HIL_RESULTS && (process.env.E2E_HIL_FIRMWARE || firmware)
-      ? join(dirname(process.env.E2E_HIL_RESULTS), 'fw', `${process.env.E2E_HIL_FIRMWARE || firmware}.bin`)
-      : '';
-  const path = fromEnv || derived;
+  const name = process.env.E2E_HIL_FIRMWARE || firmware;
+  const derived = process.env.E2E_HIL_FW_DIR && name ? join(process.env.E2E_HIL_FW_DIR, `${name}.bin`) : '';
+  const path = process.env.E2E_HIL_IMAGE || derived;
   if (!path || !existsSync(path)) {
-    throw new Error(`the bench's firmware image was not found (E2E_HIL_IMAGE, or ${derived || '<E2E_HIL_RESULTS dir>/fw/<E2E_HIL_FIRMWARE>.bin'})`);
+    throw new Error(`the bench's firmware image was not found (E2E_HIL_IMAGE, or ${derived || '<E2E_HIL_FW_DIR>/<E2E_HIL_FIRMWARE>.bin'})`);
   }
   const bytes = readFileSync(path);
   return { path, name: path.split('/').pop(), bytes, sha256: createHash('sha256').update(bytes).digest('hex') };
