@@ -63,6 +63,7 @@ DEV_NVRAM_CHANNEL_DATA_CREATE(MachineProfile) = {
      * Kp of 8 /s, ordinary moves come inside the 1 um window 150-650 ms after
      * their trajectory arrives, so the limit sits above that. */
     1000,       // servoSettlingTime - 1 s
+    0,          // servoReadyInput - not wired: the drive-ready input is ignored
 };
 
 // should rename to have prefix like lib or app or io etc

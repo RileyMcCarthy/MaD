@@ -12,6 +12,8 @@
 #include <unity.h>
 #include "vibes_behaviour.h"
 #include <string.h>
+#include <stdarg.h>
+#include <stdio.h>
 #include "../../src/APP/app_messageSlave.c"
 
 extern void HAL_lock_mock_reset(void);
@@ -63,6 +65,8 @@ bool app_testManagement_triggerTestStart(const char *id)
 }
 static int d_addMoveCount;
 bool app_testManagement_addManualMove(const app_motion_move_t *m) { d_addMoveCount++; d_lastManualMove = *m; return d_addMoveRet; }
+static app_testManagement_programCheck_S d_programCheck;
+void app_testManagement_getProgramCheck(app_testManagement_programCheck_S *out) { *out = d_programCheck; }
 
 /* ---- app_monitor ---- */
 static app_monitor_sampleProfile_S d_getProfile, d_setProfile;
@@ -75,7 +79,16 @@ void app_monitor_setTestName(const char *n) { strncpy(d_testName, n, sizeof(d_te
 
 /* ---- app_notification ---- */
 static int d_notifyCount;
-void app_notification_send(app_notification_type_E t, const char *f, ...) { (void)t; (void)f; d_notifyCount++; }
+static char d_notifyText[128];
+void app_notification_send(app_notification_type_E t, const char *f, ...)
+{
+    (void)t;
+    va_list args;
+    va_start(args, f);
+    (void)vsnprintf(d_notifyText, sizeof(d_notifyText), f, args);
+    va_end(args);
+    d_notifyCount++;
+}
 
 /* ---- dev_nvram ---- */
 static MachineProfile d_nvramProfile;
@@ -172,6 +185,8 @@ void setUp(void)
     d_setProfileRet = false; d_setProfileCount = 0;
     memset(d_testName, 0, sizeof(d_testName));
     d_notifyCount = 0;
+    d_notifyText[0] = '\0';
+    memset(&d_programCheck, 0, sizeof(d_programCheck));
     memset(&d_nvramProfile, 0, sizeof(d_nvramProfile));
     d_updateCount = 0;
     d_nvramSaving = false;
@@ -188,6 +203,28 @@ void setUp(void)
     app_messageSlave_init(s_lock);
 }
 void tearDown(void) {}
+
+/* A machine configuration every field of which the machine accepts. */
+static void valid_configuration(ProtoEmb_MachineConfiguration_t *in)
+{
+    memset(in, 0, sizeof(*in));
+    strncpy(in->name, "RIG-A", sizeof(in->name) - 1);
+    in->encoderStepsPerMM = 2400;
+    in->servoStepsPerMM = 6400;
+    in->loadCellCapacity = 100000;
+    in->loadCellSensitivity = -4868009;
+    in->maxPosition = 100;
+    in->maxVelocity = 30;
+    in->maxAcceleration = 200;
+    in->maxForceTensile = 5000;
+    in->homingVelocity = 10;
+    in->homingOffset = 5;
+    in->jawOffset = 25;
+    in->restrictedVelocity = 2;
+    in->servoKp = 10000;
+    in->servoInPositionWindow = 1;
+    in->servoSettlingTime = 1000;
+}
 
 /* A batch of program moves as the app uploads it: the program position of its
  * first move (little-endian uint32), then each move, a linear move to x um. */
@@ -696,7 +733,7 @@ void test_servo_gains_round_trip_through_bridge(void)
     VIBES_EXPECT("in-position-read-back",
                  "an in-position window of 0.005 mm and a settling time of 250 ms written with them read back unchanged");
     ProtoEmb_MachineConfiguration_t in;
-    memset(&in, 0, sizeof(in));
+    valid_configuration(&in);
     in.servoStepsPerMM = 200;
     in.servoKp = 12500;
     in.servoKi = 40000;
@@ -742,9 +779,9 @@ void test_machine_configuration_round_trips_through_bridge(void)
                  "reading the profile back returns the same steps per millimetre, travel, sensitivity and name");
     VIBES_EXPECT("write-acknowledged", "the write is acknowledged");
     ProtoEmb_MachineConfiguration_t in;
-    memset(&in, 0, sizeof(in));
-    in.servoStepsPerMM = 200; in.maxPosition = 150000; in.maxVelocity = 30000;
-    in.loadCellSensitivity = -2000000; strncpy(in.name, "RIG-A", sizeof(in.name) - 1);
+    valid_configuration(&in);
+    in.servoStepsPerMM = 200; in.maxPosition = 150;
+    in.loadCellSensitivity = -2000000;
     TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_ACK, ProtoEmb_onWrite_machine_configuration_write(&in));
     TEST_ASSERT_EQUAL_INT(1, d_updateCount);   /* persisted to nvram */
     TEST_ASSERT_TRUE(d_notifyCount >= 1);       /* user notified */
@@ -752,9 +789,118 @@ void test_machine_configuration_round_trips_through_bridge(void)
     ProtoEmb_MachineConfiguration_t out;
     TEST_ASSERT_TRUE(ProtoEmb_onRead_machine_configuration(&out));
     TEST_ASSERT_EQUAL_INT32(200, out.servoStepsPerMM);
-    TEST_ASSERT_EQUAL_INT32(150000, out.maxPosition);
+    TEST_ASSERT_EQUAL_INT32(150, out.maxPosition);
     TEST_ASSERT_EQUAL_INT32(-2000000, out.loadCellSensitivity);
     TEST_ASSERT_EQUAL_STRING("RIG-A", out.name);
+}
+
+void test_machine_configuration_out_of_range_is_refused(void)
+{
+    VIBES_TEST("bridge.machine-config-out-of-range-refused",
+               "src/APP/app_messageSlave.c#ProtoEmb_onWrite_machine_configuration_write",
+               "machine configuration writes each with one value the machine cannot use: Velocity Max of -5 and of 0, an encoder of 0 steps per millimetre, a Servo Kp of 0, a Position Max of -1, an In-Position Window of 2000 um, a load cell sensitivity of 0");
+    VIBES_EXPECT_WHY("refused-out-of-range",
+                     "each write is refused as a value out of range",
+                     "the machine reads its configuration only at boot, so a value it cannot use, once saved, leaves it unable to move, home or hold position until someone notices and rewrites it");
+    VIBES_EXPECT("nothing-saved", "nothing is saved for any of them");
+    VIBES_EXPECT_WHY("field-and-range-named",
+                     "the operator is warned with the field's name and the range it accepts, in the units the app shows it in",
+                     "a refusal that does not say which value is wrong leaves the operator guessing across eighteen fields");
+    static const struct { uint32_t offset; int32_t value; const char *text; } cases[] = {
+        { offsetof(ProtoEmb_MachineConfiguration_t, maxVelocity), -5, "Velocity Max must be 1 to 1000 mm/s" },
+        { offsetof(ProtoEmb_MachineConfiguration_t, maxVelocity), 0, "Velocity Max must be 1 to 1000 mm/s" },
+        { offsetof(ProtoEmb_MachineConfiguration_t, encoderStepsPerMM), 0, "Encoder must be 1 to 100000 step/mm" },
+        { offsetof(ProtoEmb_MachineConfiguration_t, servoKp), 0, "Servo Kp must be 0.001 to 1000 1/s" },
+        { offsetof(ProtoEmb_MachineConfiguration_t, maxPosition), -1, "Position Max must be 1 to 1000 mm" },
+        { offsetof(ProtoEmb_MachineConfiguration_t, servoInPositionWindow), 2000, "In-Position Window must be 1 to 1000 um" },
+        { offsetof(ProtoEmb_MachineConfiguration_t, loadCellSensitivity), 0, "Load Cell Sensitivity must not be 0" },
+    };
+    for (uint32_t i = 0U; i < (sizeof(cases) / sizeof(cases[0])); i++)
+    {
+        ProtoEmb_MachineConfiguration_t in;
+        valid_configuration(&in);
+        memcpy(&((uint8_t *)&in)[cases[i].offset], &cases[i].value, sizeof(int32_t));
+        d_notifyText[0] = '\0';
+        TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_CONFIG_OUT_OF_RANGE,
+                              ProtoEmb_onWrite_machine_configuration_write(&in));
+        TEST_ASSERT_NOT_NULL_MESSAGE(strstr(d_notifyText, cases[i].text), d_notifyText);
+    }
+    TEST_ASSERT_EQUAL_INT(0, d_updateCount);
+}
+
+void test_machine_configuration_at_its_bounds_is_saved(void)
+{
+    VIBES_TEST("bridge.machine-config-bounds-accepted",
+               "src/APP/app_messageSlave.c#ProtoEmb_onWrite_machine_configuration_write",
+               "a machine configuration with every field at the bottom of its range, then one with every field at the top");
+    VIBES_EXPECT_WHY("both-saved",
+                     "both are saved",
+                     "the ranges are inclusive: a Restricted Velocity of 0 and a Load Cell Capacity of 0 are settings with a meaning, not mistakes");
+    ProtoEmb_MachineConfiguration_t in;
+    valid_configuration(&in);
+    in.encoderStepsPerMM = 1; in.servoStepsPerMM = 1; in.loadCellCapacity = 0; in.loadCellSensitivity = -100000000;
+    in.loadCellZeroBalance = -100000000; in.maxPosition = 1; in.maxVelocity = 1; in.maxAcceleration = 1;
+    in.maxForceTensile = 1; in.homingVelocity = 1; in.homingOffset = 0; in.jawOffset = 0; in.restrictedVelocity = 0;
+    in.servoKp = 1; in.servoKi = 0; in.servoEnableActiveLow = 0; in.servoInPositionWindow = 1; in.servoSettlingTime = 10;
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_ACK, ProtoEmb_onWrite_machine_configuration_write(&in));
+    in.encoderStepsPerMM = 100000; in.servoStepsPerMM = 100000; in.loadCellCapacity = 1000000000;
+    in.loadCellSensitivity = 100000000; in.loadCellZeroBalance = 100000000; in.maxPosition = 1000;
+    in.maxVelocity = 1000; in.maxAcceleration = 10000; in.maxForceTensile = 1000000000; in.homingVelocity = 1000;
+    in.homingOffset = 1000; in.jawOffset = 1000; in.restrictedVelocity = 1000; in.servoKp = 1000000;
+    in.servoKi = 1000000; in.servoEnableActiveLow = 1; in.servoInPositionWindow = 1000; in.servoSettlingTime = 5000;
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_ACK, ProtoEmb_onWrite_machine_configuration_write(&in));
+    TEST_ASSERT_EQUAL_INT(2, d_updateCount);
+}
+
+void test_machine_configuration_refused_while_a_test_is_busy(void)
+{
+    VIBES_TEST("bridge.machine-config-refused-during-test",
+               "src/APP/app_messageSlave.c#ProtoEmb_onWrite_machine_configuration_write",
+               "a valid machine configuration written while a test is starting, running or ending");
+    VIBES_EXPECT_WHY("refused-busy",
+                     "the write is refused as busy and nothing is saved",
+                     "a save that fails part-way leaves the card's profile channel in error for the rest of the boot, and a test is the worst time to find out");
+    d_isBusy = true;
+    ProtoEmb_MachineConfiguration_t in;
+    valid_configuration(&in);
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_BUSY, ProtoEmb_onWrite_machine_configuration_write(&in));
+    TEST_ASSERT_EQUAL_INT(0, d_updateCount);
+}
+
+void test_drive_ready_input_round_trips_through_bridge(void)
+{
+    VIBES_TEST("bridge.drive-ready-input-saved-and-read-back",
+               "src/APP/app_messageSlave.c#ProtoEmb_onRead_machine_configuration",
+               "a machine configuration written with the drive-ready input set to ready when low");
+    VIBES_EXPECT("read-back", "reading the profile back returns ready when low");
+    ProtoEmb_MachineConfiguration_t in;
+    valid_configuration(&in);
+    in.servoReadyInput = PROTOEMB_DRIVEREADYINPUT_READY_WHEN_LOW;
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_ACK, ProtoEmb_onWrite_machine_configuration_write(&in));
+    ProtoEmb_MachineConfiguration_t out;
+    TEST_ASSERT_TRUE(ProtoEmb_onRead_machine_configuration(&out));
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_DRIVEREADYINPUT_READY_WHEN_LOW, out.servoReadyInput);
+}
+
+void test_program_check_reads_back_the_refused_record(void)
+{
+    VIBES_TEST("bridge.program-check-read",
+               "src/APP/app_messageSlave.c#ProtoEmb_onRead_program_check",
+               "a test start refused because record 12 of its program was a waveform of a shape the firmware does not know, then a program that passed");
+    VIBES_EXPECT("refusal-read", "the program check reads record 12 and an unknown waveform shape");
+    VIBES_EXPECT("pass-read", "after the program that passed it reads no fault, at record 0");
+    d_programCheck.fault = APP_MOTION_FAILURE_WAVEFORM_SHAPE;
+    d_programCheck.record = 12U;
+    ProtoEmb_ProgramCheck_t out;
+    TEST_ASSERT_TRUE(ProtoEmb_onRead_program_check(&out));
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_PROGRAMFAULT_WAVEFORM_SHAPE, out.fault);
+    TEST_ASSERT_EQUAL_UINT32(12U, out.record);
+
+    d_programCheck.fault = APP_MOTION_FAILURE_NONE;
+    d_programCheck.record = 0U;
+    TEST_ASSERT_TRUE(ProtoEmb_onRead_program_check(&out));
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_PROGRAMFAULT_NONE, out.fault);
+    TEST_ASSERT_EQUAL_UINT32(0U, out.record);
 }
 
 /* A download request: a 16-byte test name, then the first sample and how many. */
@@ -1089,6 +1235,11 @@ int main(void)
     RUN_TEST(test_program_upload_refused_while_a_test_is_busy);
     RUN_TEST(test_m5_onWrite_manual_move_nacks_when_busy);
     RUN_TEST(test_machine_configuration_round_trips_through_bridge);
+    RUN_TEST(test_machine_configuration_out_of_range_is_refused);
+    RUN_TEST(test_machine_configuration_at_its_bounds_is_saved);
+    RUN_TEST(test_machine_configuration_refused_while_a_test_is_busy);
+    RUN_TEST(test_drive_ready_input_round_trips_through_bridge);
+    RUN_TEST(test_program_check_reads_back_the_refused_record);
     RUN_TEST(test_servo_gains_round_trip_through_bridge);
     RUN_TEST(test_sample_carries_the_commanded_position);
     RUN_TEST(test_onWrite_reboot_acks_then_reboots);

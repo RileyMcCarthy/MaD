@@ -30,7 +30,13 @@ _Static_assert(APP_CONTROL_FAULT_FORCE_GAUGE_COMMUNICATION == PROTOEMB_FAULTEDRE
 _Static_assert(APP_CONTROL_FAULT_SERVO_STALL               == PROTOEMB_FAULTEDREASON_SERVO_STALL,               "fault mismatch: SERVO_STALL");
 _Static_assert(APP_CONTROL_FAULT_FORCE_OVERLOAD            == PROTOEMB_FAULTEDREASON_FORCE_OVERLOAD,            "fault mismatch: FORCE_OVERLOAD");
 _Static_assert(APP_CONTROL_FAULT_SERVO_SETTLING_TIMEOUT    == PROTOEMB_FAULTEDREASON_SERVO_SETTLING_TIMEOUT,    "fault mismatch: SERVO_SETTLING_TIMEOUT");
+_Static_assert(APP_CONTROL_FAULT_SERVO_NOT_READY           == PROTOEMB_FAULTEDREASON_SERVO_NOT_READY,           "fault mismatch: SERVO_NOT_READY");
 _Static_assert(APP_CONTROL_FAULT_COUNT                     == PROTOEMB_FAULTEDREASON_COUNT,                     "fault mismatch: COUNT");
+/* Drive-ready input: app_messageSlave copies the wire value into the profile. */
+_Static_assert(APP_CONTROL_SERVO_READY_NOT_WIRED  == PROTOEMB_DRIVEREADYINPUT_NOT_WIRED,       "drive ready mismatch: NOT_WIRED");
+_Static_assert(APP_CONTROL_SERVO_READY_WHEN_HIGH  == PROTOEMB_DRIVEREADYINPUT_READY_WHEN_HIGH, "drive ready mismatch: WHEN_HIGH");
+_Static_assert(APP_CONTROL_SERVO_READY_WHEN_LOW   == PROTOEMB_DRIVEREADYINPUT_READY_WHEN_LOW,  "drive ready mismatch: WHEN_LOW");
+_Static_assert(APP_CONTROL_SERVO_READY_COUNT      == PROTOEMB_DRIVEREADYINPUT_COUNT,           "drive ready mismatch: COUNT");
 
 /* Restriction codes -------------------------------------------------- */
 _Static_assert(APP_CONTROL_RESTRICTION_NONE            == PROTOEMB_RESTRICTEDREASON_NONE,            "restriction mismatch: NONE");
@@ -72,7 +78,7 @@ void test_enum_compat_fault_codes(void)
                "src/APP/app_messageSlave.c#ProtoEmb_onRead_state",
                "the machine fault codes and the fault codes on the wire");
     VIBES_EXPECT_WHY("numbers-match",
-                     "every fault carries the same number on both sides — none, stopped core, stalled watchdog, emergency-stop inputs, drive, and load cell",
+                     "every fault carries the same number on both sides — none, stopped core, stalled watchdog, emergency-stop inputs, drive, load cell, and a drive that is not ready",
                      "the UI shows the machine's own fault number, so those numbers must match");
     VIBES_EXPECT("same-count", "both sides list the same number of faults");
     TEST_ASSERT_EQUAL_INT(PROTOEMB_FAULTEDREASON_NONE,                      APP_CONTROL_FAULT_NONE);
@@ -87,6 +93,7 @@ void test_enum_compat_fault_codes(void)
     TEST_ASSERT_EQUAL_INT(PROTOEMB_FAULTEDREASON_SERVO_STALL,               APP_CONTROL_FAULT_SERVO_STALL);
     TEST_ASSERT_EQUAL_INT(PROTOEMB_FAULTEDREASON_FORCE_OVERLOAD,            APP_CONTROL_FAULT_FORCE_OVERLOAD);
     TEST_ASSERT_EQUAL_INT(PROTOEMB_FAULTEDREASON_SERVO_SETTLING_TIMEOUT,    APP_CONTROL_FAULT_SERVO_SETTLING_TIMEOUT);
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_FAULTEDREASON_SERVO_NOT_READY,           APP_CONTROL_FAULT_SERVO_NOT_READY);
     TEST_ASSERT_EQUAL_INT(PROTOEMB_FAULTEDREASON_COUNT,                     APP_CONTROL_FAULT_COUNT);
 }
 
