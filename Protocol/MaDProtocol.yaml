@@ -164,6 +164,16 @@ enums:
       - RUNNING
       - STOPPING
 
+  # Where the erase of the SD card's runs (sd_card_erase) stands. IDLE: none
+  # since start-up. DONE and FAILED stay until the next erase or restart.
+  SdCardEraseState:
+    description: "The erase of the SD card's test runs: none yet, under way, finished, or stopped by a file or folder the card would not remove"
+    variants:
+      - IDLE
+      - ERASING
+      - DONE
+      - FAILED
+
 # ============================================================
 # Structs
 # ============================================================
@@ -606,6 +616,18 @@ structs:
       - name: record
         type: uint32
 
+  SdCardEraseStatus:
+    encoding: aligned
+    description: "The erase of the SD card's test runs and how many files it has removed"
+    fields:
+      - name: state
+        type: SdCardEraseState
+      # Files removed so far: recordings and programs. While ERASING it
+      # counts up; DONE and FAILED keep the final count.
+      - name: filesRemoved
+        type: uint32
+        unit: count
+
   Notification:
     encoding: aligned
     description: "Firmware notification message"
@@ -644,6 +666,10 @@ nack_reasons:
     description: "The upload starts past the end of the program so far. Send the program again from the first record the machine does not hold."
   - name: CONFIG_OUT_OF_RANGE
     description: "A machine configuration value is outside the range the machine accepts. Nothing was saved; the notification names the field and its range."
+  - name: MOTION_ENABLED
+    description: "Motion is on. Turn motion off first."
+  - name: SD_ERASING
+    description: "The SD card is being erased. Try again once the erase has finished."
 
 # ============================================================
 # Messages — routing table with timing
@@ -702,6 +728,13 @@ messages:
     command_id: 6
     priority: high
     response: ProgramCheck
+
+  # Where the erase of the SD card's runs stands (SdCardEraseStatus).
+  sd_card_erase_status:
+    tx_node: ui
+    command_id: 7
+    priority: high
+    response: SdCardEraseStatus
 
   # ── Commands (UI transmits; ACK/NACK unless response provided) ──
   # Refused BUSY while a test starts, runs or ends, and CONFIG_OUT_OF_RANGE
@@ -788,6 +821,24 @@ messages:
   reboot:
     tx_node: ui
     command_id: 10
+    priority: high
+    request: none
+
+  # Erase every test run on the SD card: the recordings (/sd/test) and the
+  # programs (/sd/gcode), folders inside them included. Everything else on the
+  # card is kept, the machine configuration (profile.bin) above all. The ACK
+  # means the erase has started; it runs on the card's own core in steps, and
+  # sd_card_erase_status follows it. A notification gives the outcome: INFO
+  # with the count when done, ERROR naming what the card would not remove when
+  # it stopped. NACKed MOTION_ENABLED while motion is on, BUSY while a test
+  # starts, runs or ends or a program upload is under way, and SD_ERASING
+  # while an erase is under way. While it runs, test_run, test_move,
+  # test_waveform, file_download, machine_configuration_write and reboot are
+  # NACKed SD_ERASING. Firmware without it NACKs the request
+  # (UNKNOWN_COMMAND).
+  sd_card_erase:
+    tx_node: ui
+    command_id: 11
     priority: high
     request: none
 

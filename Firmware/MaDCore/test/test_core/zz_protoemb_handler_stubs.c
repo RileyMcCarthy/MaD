@@ -18,6 +18,7 @@ bool ProtoEmb_onRead_firmware_version(ProtoEmb_FirmwareVersion_t *out) { (void)o
 bool ProtoEmb_onRead_sample_profile(ProtoEmb_SampleProfile_t *out) { (void)out; return false; }
 bool ProtoEmb_onRead_device_info(ProtoEmb_DeviceInfo_t *out) { (void)out; return false; }
 bool ProtoEmb_onRead_program_check(ProtoEmb_ProgramCheck_t *out) { (void)out; return false; }
+bool ProtoEmb_onRead_sd_card_erase_status(ProtoEmb_SdCardEraseStatus_t *out) { (void)out; return false; }
 
 /* onWrite / onWriteRaw: reject */
 ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_machine_configuration_write(const ProtoEmb_MachineConfiguration_t *in) { (void)in; return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
@@ -33,6 +34,7 @@ ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWriteRaw_sample_profile_write(cons
 ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_gauge_length(void) { return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
 ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_gauge_force(void) { return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
 ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_reboot(void) { return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
+ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_sd_card_erase(void) { return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
 ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_test_waveform(const uint8_t *payload, uint16_t payloadSize) { (void)payload; (void)payloadSize; return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK; }
 
 /* onQuery: reject */
