@@ -50,6 +50,10 @@ typedef enum
     /* A move's trajectory reached its target and the axis was not in position
      * (inside the In-Position Window) within the Settling Time. */
     APP_CONTROL_FAULT_SERVO_SETTLING_TIMEOUT,
+    /* The drive's ready output (SERVO_RDY) reads not ready while the drive is
+     * powered, past the time it is given to come up. Only when the machine
+     * profile says the input is wired (servoReadyInput). */
+    APP_CONTROL_FAULT_SERVO_NOT_READY,
     APP_CONTROL_FAULT_COUNT,
 } app_control_fault_E;
 
@@ -65,8 +69,14 @@ typedef enum
  * emergency-stop circuit that has no power yet at start-up, or a gauge that
  * has not answered yet, needs no acknowledgement once it has. SERVO_STALL and
  * SERVO_SETTLING_TIMEOUT describe the axis being driven, so with motion off
- * they are never raised. */
+ * they are never raised; nor is SERVO_NOT_READY, because the drive is only
+ * powered (through the charge pump's contactor) while motion is allowed. */
 
+/* The first active one, in this order, is the reason given. MACHINE_TENSION is
+ * the machine's Tensile Force Max passed in either direction: tension past
+ * +max or compression past -max. SAMPLE_LENGTH and SAMPLE_TENSION are the
+ * sample profile's limits (app_monitor), from the moment one is written, in
+ * and out of a test. */
 typedef enum
 {
     APP_CONTROL_RESTRICTION_NONE,
@@ -78,6 +88,17 @@ typedef enum
     APP_CONTROL_RESTRICTION_DOOR,
     APP_CONTROL_RESTRICTION_COUNT,
 } app_control_restriction_E;
+
+/* How the drive's ready output (SERVO_RDY) is wired, from the machine profile
+ * (servoReadyInput). The values are the wire's (MaDProtocol.yaml,
+ * DriveReadyInput). */
+typedef enum
+{
+    APP_CONTROL_SERVO_READY_NOT_WIRED,   /* ignored: never a fault */
+    APP_CONTROL_SERVO_READY_WHEN_HIGH,
+    APP_CONTROL_SERVO_READY_WHEN_LOW,
+    APP_CONTROL_SERVO_READY_COUNT,
+} app_control_servoReadyInput_E;
 
 /**********************************************************************
  * Public Function Definitions

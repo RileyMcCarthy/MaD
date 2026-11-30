@@ -89,6 +89,26 @@ The DC supply for the emergency stop chain is off, and none of the three inputs 
 
 **What to do:** Press **ON** ([power-up sequence](../how-it-works/the-machine.md#power-up-sequence)). If it stays, check the supply and wiring of the emergency stop chain. If it stopped a machine that had motion enabled, click **Disable motion** to acknowledge it, then **Enable motion**.
 
+## SERVO_NOT_READY
+
+**The motor drive reports it is not ready.**
+
+The drive's ready output (SERVO_RDY, input P5) reads not ready while motion
+is on. The drive is powered through the charge pump's contactor, so it is
+only judged while motion is allowed, and only once it has had 2 s to come up
+after motion is enabled. It is only checked when **Drive ready input** in the
+[machine configuration](../user-guide/machine-configuration.md) says how the
+input is wired; **Not wired**, the default, ignores it.
+
+Typical causes: the drive is off or has no mains power, it is in alarm (see
+its display), or **Drive ready input** names the wrong level for this drive
+and board.
+
+**What to do:** Check the drive's power and alarm display and clear the
+alarm. Click **Disable motion** to acknowledge the fault, then **Enable
+motion**. If the drive is healthy and the fault still shows, set **Drive
+ready input** to the other level, or to **Not wired**.
+
 ## SERVO_COMMUNICATION
 
 ![Fault: SERVO_COMMUNICATION](../assets/screenshots/fault-servo-communication.png)

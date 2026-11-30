@@ -4,6 +4,7 @@
 /**********************************************************************
  * Includes
  **********************************************************************/
+#include <stdio.h>
 #include <string.h>
 
 #include "app_messageSlave.h"
@@ -56,6 +57,18 @@ static const char *APP_MESSAGE_SLAVE_VERSION = "0.0.0";
  * little-endian uint32, the index of its first record counted from the open. */
 #define APP_MESSAGESLAVE_PROGRAM_POSITION_SIZE (4U)
 
+/* The range the firmware accepts for one field of a machine configuration
+ * write (MaDProtocol.yaml, MachineConfiguration min/max). Shown to the
+ * operator in the field's own units: stored units / scale. */
+typedef struct
+{
+    const char *name;  /* as MaD Control labels the field */
+    const char *unit;
+    int32_t min;       /* stored units */
+    int32_t max;
+    int32_t scale;     /* stored units per shown unit: 1, 1000 or 1000000 */
+} app_message_slave_profileRange_S;
+
 typedef struct
 {
     MachineProfile machineProfile;
@@ -75,6 +88,36 @@ typedef struct
 } app_message_slave_data_S;
 
 static app_message_slave_data_S app_message_slave_data;
+
+/* Every machine configuration field a write is checked against, in the order
+ * app_message_slave_profileFault lists their values. The bounds
+ * keep each value where the firmware can use it: steps/mm, travel, speeds,
+ * acceleration, homing speed and Kp above zero (the firmware cannot move, or
+ * home, or hold a position without them), and every product the firmware
+ * forms from them inside int32 counts (Acceleration Max x Encoder is at most
+ * 10^9). The rest mirror the schema's own min/max. Load Cell Sensitivity is
+ * also refused at 0 (app_message_slave_profileFault). */
+#define APP_MESSAGESLAVE_PROFILE_RANGE_COUNT (18U)
+static const app_message_slave_profileRange_S app_message_slave_profileRanges[APP_MESSAGESLAVE_PROFILE_RANGE_COUNT] = {
+    {"Encoder", "step/mm", 1, 100000, 1},
+    {"Servo", "step/mm", 1, 100000, 1},
+    {"Load Cell Capacity", "N", 0, 1000000000, 1000},
+    {"Load Cell Sensitivity", "mV/V", -100000000, 100000000, 1000000},
+    {"Load Cell Zero Balance", "mV/V", -100000000, 100000000, 1000000},
+    {"Position Max", "mm", 1, 1000, 1},
+    {"Velocity Max", "mm/s", 1, 1000, 1},
+    {"Acceleration Max", "mm/s2", 1, 10000, 1},
+    {"Tensile Force Max", "N", 1, 1000000000, 1000},
+    {"Homing Velocity", "mm/s", 1, 1000, 1},
+    {"Homing Offset", "mm", 0, 1000, 1},
+    {"Jaw Offset", "mm", 0, 1000, 1},
+    {"Restricted Velocity", "mm/s", 0, 1000, 1},
+    {"Servo Kp", "1/s", 1, 1000000, 1000},
+    {"Servo Ki", "1/s2", 0, 1000000, 1000},
+    {"Drive enable", "", 0, 1, 1},
+    {"In-Position Window", "um", 1, 1000, 1},
+    {"Settling Time", "ms", 10, 5000, 1},
+};
 
 /* ProtoEmb runtime transport/time hooks — direct linkage (the runtime calls
  * these by name; FlexC mis-dispatches indirect function pointers from inside
@@ -158,6 +201,11 @@ bool ProtoEmb_onRead_machine_configuration(ProtoEmb_MachineConfiguration_t *out)
     out->servoEnableActiveLow = profile.servoEnableActiveLow;
     out->servoInPositionWindow = profile.servoInPositionWindow;
     out->servoSettlingTime = profile.servoSettlingTime;
+    out->servoReadyInput = PROTOEMB_DRIVEREADYINPUT_NOT_WIRED;
+    if ((profile.servoReadyInput > 0) && (profile.servoReadyInput < (int)PROTOEMB_DRIVEREADYINPUT_COUNT))
+    {
+        out->servoReadyInput = (ProtoEmb_DriveReadyInput_E)profile.servoReadyInput;
+    }
     memcpy(out->name, profile.name, DEV_NVRAM_MAX_MACHINE_PROFILE_NAME);
     DEBUG_INFO("%s", "responding with machine profile\n");
     return true;
@@ -192,8 +240,105 @@ bool ProtoEmb_onRead_sample_profile(ProtoEmb_SampleProfile_t *out)
     return true;
 }
 
+/* `value` (stored units) in the units the operator reads: whole, or with as
+ * many decimals as the scale has. The table's bounds are well inside int32, so
+ * so is their magnitude. */
+static void app_message_slave_formatScaled(char *buf, uint32_t size, int32_t value, int32_t scale)
+{
+    const int32_t magnitude = (value < 0) ? -value : value;
+    const char *sign = (value < 0) ? "-" : "";
+    if ((magnitude % scale) == 0)
+    {
+        (void)snprintf(buf, size, "%s%ld", sign, (long)(magnitude / scale));
+    }
+    else if (scale == 1000000)
+    {
+        (void)snprintf(buf, size, "%s%ld.%06ld", sign, (long)(magnitude / scale), (long)(magnitude % scale));
+    }
+    else
+    {
+        (void)snprintf(buf, size, "%s%ld.%03ld", sign, (long)(magnitude / scale), (long)(magnitude % scale));
+    }
+}
+
+/* The first field of `profile` outside the range the firmware accepts, told to
+ * the operator with its range. False when every field is in range. */
+static bool app_message_slave_profileFault(const MachineProfile *profile)
+{
+    /* In the order of app_message_slave_profileRanges. */
+    const int32_t values[APP_MESSAGESLAVE_PROFILE_RANGE_COUNT] = {
+        profile->encoderStepsPerMM,   profile->servoStepsPerMM,       profile->loadCellCapacity,
+        profile->loadCellSensitivity, profile->loadCellZeroBalance,   profile->maxPosition,
+        profile->maxVelocity,         profile->maxAcceleration,       profile->maxForceTensile,
+        profile->homingVelocity,      profile->homingOffset,          profile->jawOffset,
+        profile->restrictedVelocity,  profile->servoKp,               profile->servoKi,
+        profile->servoEnableActiveLow, profile->servoInPositionWindow, profile->servoSettlingTime,
+    };
+    bool fault = false;
+    for (uint32_t i = 0U; (i < APP_MESSAGESLAVE_PROFILE_RANGE_COUNT) && (fault == false); i++)
+    {
+        const app_message_slave_profileRange_S *const range = &app_message_slave_profileRanges[i];
+        if ((values[i] < range->min) || (values[i] > range->max))
+        {
+            char low[16];
+            char high[16];
+            app_message_slave_formatScaled(low, sizeof(low), range->min, range->scale);
+            app_message_slave_formatScaled(high, sizeof(high), range->max, range->scale);
+            app_notification_send(APP_NOTIFICATION_TYPE_WARNING, "Machine configuration refused: %s must be %s to %s %s",
+                                  range->name, low, high, range->unit);
+            fault = true;
+        }
+    }
+    if ((fault == false) && (profile->loadCellSensitivity == 0))
+    {
+        /* Force is the bridge signal times capacity over sensitivity. */
+        app_notification_send(APP_NOTIFICATION_TYPE_WARNING, "%s",
+                              "Machine configuration refused: Load Cell Sensitivity must not be 0");
+        fault = true;
+    }
+    return fault;
+}
+
+bool ProtoEmb_onRead_program_check(ProtoEmb_ProgramCheck_t *out)
+{
+    app_testManagement_programCheck_S check;
+    app_testManagement_getProgramCheck(&check);
+    (void)memset(out, 0, sizeof(*out));
+    switch (check.fault)
+    {
+    case APP_MOTION_FAILURE_NO_SPEED:
+        out->fault = PROTOEMB_PROGRAMFAULT_NO_SPEED;
+        break;
+    case APP_MOTION_FAILURE_OUTSIDE_TRAVEL:
+        out->fault = PROTOEMB_PROGRAMFAULT_OUTSIDE_TRAVEL;
+        break;
+    case APP_MOTION_FAILURE_WAVEFORM:
+        out->fault = PROTOEMB_PROGRAMFAULT_WAVEFORM;
+        break;
+    case APP_MOTION_FAILURE_WAVEFORM_SHAPE:
+        out->fault = PROTOEMB_PROGRAMFAULT_WAVEFORM_SHAPE;
+        break;
+    case APP_MOTION_FAILURE_NONE:
+    case APP_MOTION_FAILURE_TRAVEL_LIMIT:
+    case APP_MOTION_FAILURE_HOMING_FAILED:
+    case APP_MOTION_FAILURE_COUNT:
+    default:
+        out->fault = PROTOEMB_PROGRAMFAULT_NONE;
+        break;
+    }
+    out->record = (out->fault == PROTOEMB_PROGRAMFAULT_NONE) ? 0U : check.record;
+    return true;
+}
+
+/* Refused while a test starts, runs or ends: a save that fails mid-test
+ * leaves the SD card's profile channel in error for the rest of the boot.
+ * Refused whole, nothing saved, when any value is out of range. */
 ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_machine_configuration_write(const ProtoEmb_MachineConfiguration_t *in)
 {
+    if (app_testManagement_isBusy())
+    {
+        return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_BUSY;
+    }
     MachineProfile newProfile;
     memset(&newProfile, 0, sizeof(newProfile));
     memcpy(newProfile.name, in->name, DEV_NVRAM_MAX_MACHINE_PROFILE_NAME);
@@ -215,6 +360,12 @@ ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_machine_configuration_write(
     newProfile.servoEnableActiveLow = in->servoEnableActiveLow;
     newProfile.servoInPositionWindow = in->servoInPositionWindow;
     newProfile.servoSettlingTime = in->servoSettlingTime;
+    newProfile.servoReadyInput = (int)in->servoReadyInput;
+
+    if (app_message_slave_profileFault(&newProfile))
+    {
+        return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_CONFIG_OUT_OF_RANGE;
+    }
 
     dev_nvram_updateChannelData(DEV_NVRAM_CHANNEL_MACHINE_PROFILE, &newProfile, sizeof(MachineProfile));
     app_message_slave_setMachineProfile(&newProfile);

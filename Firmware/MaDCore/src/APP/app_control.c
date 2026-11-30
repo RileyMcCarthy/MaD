@@ -20,6 +20,7 @@
 #include "HAL_GPIO.h"
 #include "HAL_chargePump.h"
 #include "HAL_lock.h"
+#include "HAL_time.h"
 #include <string.h>
 /**********************************************************************
  * Constants
@@ -33,6 +34,11 @@
  * legitimately runs the cell to its full scale, and with margin left for the
  * distance the carriage takes to stop. */
 #define APP_CONTROL_OVERLOAD_PERCENT 120
+
+/* How long after the charge pump starts -- and with it the contactor that
+ * powers the drive -- the drive is given to report ready before a not-ready
+ * input is a fault. A placeholder until a drive's start-up is measured. */
+#define APP_CONTROL_SERVO_READY_TIME_MS (2000U)
 
 /*********************************************************************
  * Macros
@@ -62,10 +68,13 @@ typedef struct
 
 typedef struct
 {
+    /* mN: |machine force| past this is the MACHINE_TENSION restriction. */
     int32_t maxMachineTension;
     /* mN: |machine force| past this is FORCE_OVERLOAD. Zero when the profile
      * gives no capacity to judge against, which switches the check off. */
     int32_t overloadForce;
+    /* How the drive's ready output is wired (servoReadyInput). */
+    app_control_servoReadyInput_E servoReadyInput;
 } app_control_nvram_S;
 
 typedef struct
@@ -87,6 +96,10 @@ typedef struct
 
     app_control_state_E state;
     app_control_nvram_S nvram;
+    /* When the charge pump last started feeding, powering the drive; held
+     * only while it feeds (drivePowered). */
+    uint32_t drivePoweredMs;
+    bool drivePowered;
 
 
     int32_t lock;
@@ -112,6 +125,9 @@ static app_control_data_S app_control_data;
  * it. Here the three inputs come first and ESD_POWER is what is left when
  * none of them explains the lost power.
  *
+ * A drive that is not ready comes after the emergency-stop chain, which takes
+ * its power, and before the stall it causes.
+ *
  * An overloaded cell comes before the stall it may also cause, and after the
  * gauge's own link: a gauge that has stopped answering has no reading to be
  * overloaded by. A settling timeout comes last: an axis that has stalled does
@@ -123,6 +139,7 @@ static const app_control_fault_E app_control_faultPriority[] = {
     APP_CONTROL_FAULT_ESD_UPPER,
     APP_CONTROL_FAULT_ESD_LOWER,
     APP_CONTROL_FAULT_ESD_POWER,
+    APP_CONTROL_FAULT_SERVO_NOT_READY,
     APP_CONTROL_FAULT_SERVO_COMMUNICATION,
     APP_CONTROL_FAULT_FORCE_GAUGE_COMMUNICATION,
     APP_CONTROL_FAULT_FORCE_OVERLOAD,
@@ -140,6 +157,7 @@ static app_control_restriction_E app_control_private_processRestrictions(void);
 static app_control_state_E app_control_private_getDesiredState(void);
 static void app_control_private_driveChargePump(void);
 static bool app_control_private_latching(app_control_fault_E fault, bool live);
+static bool app_control_private_servoNotReady(void);
 
 /**********************************************************************
  * Private Function Definitions
@@ -192,6 +210,24 @@ static bool app_control_private_latching(app_control_fault_E fault, bool live)
 }
 
 
+/* The drive's ready output reads not ready, judged only where it means
+ * something: the input is wired, and the drive has been powered for its
+ * start-up time. */
+static bool app_control_private_servoNotReady(void)
+{
+    bool notReady = false;
+    if ((app_control_data.nvram.servoReadyInput != APP_CONTROL_SERVO_READY_NOT_WIRED) &&
+        app_control_data.drivePowered &&
+        ((HAL_time_getMs() - app_control_data.drivePoweredMs) >= APP_CONTROL_SERVO_READY_TIME_MS))
+    {
+        const bool high = HAL_GPIO_getActive(HAL_GPIO_SERVO_RDY);
+        const bool ready = (app_control_data.nvram.servoReadyInput == APP_CONTROL_SERVO_READY_WHEN_HIGH) ? high
+                                                                                                         : (high == false);
+        notReady = (ready == false);
+    }
+    return notReady;
+}
+
 static app_control_fault_E app_control_private_processFaults(void)
 {
     bool live[APP_CONTROL_FAULT_COUNT] = {false};
@@ -227,6 +263,9 @@ static app_control_fault_E app_control_private_processFaults(void)
     live[APP_CONTROL_FAULT_SERVO_STALL] = app_control_data.motionEnabled && dev_servo_isStalled(DEV_SERVO_CHANNEL_MAIN);
     live[APP_CONTROL_FAULT_SERVO_SETTLING_TIMEOUT] =
         app_control_data.motionEnabled && dev_servo_isSettlingTimedOut(DEV_SERVO_CHANNEL_MAIN);
+    /* The drive is powered through the charge pump's contactor, so it can only
+     * be ready while motion is allowed, and it takes a moment to come up. */
+    live[APP_CONTROL_FAULT_SERVO_NOT_READY] = app_control_private_servoNotReady();
 
     /* Every fault latches (app_control.h). The request for motion outlives a
      * fault, so a fault that went away by itself would switch the drive back
@@ -251,25 +290,19 @@ static app_control_fault_E app_control_private_processFaults(void)
 
 static app_control_restriction_E app_control_private_processRestrictions(void)
 {
-    if (app_control_data.testRunning)
-    {
-        /* Sample limits live on app_monitor (maxForce mN, maxDisplacement nm).
-         * Mirror its exceeded flags into control restrictions so the state
-         * machine can drop into RESTRICTED and limit speed. */
-        app_control_data.restriction[APP_CONTROL_RESTRICTION_SAMPLE_TENSION] =
-            app_monitor_isForceExceeded();
-        app_control_data.restriction[APP_CONTROL_RESTRICTION_SAMPLE_LENGTH] =
-            app_monitor_isDisplacementExceeded();
-    }
-    else
-    {
-        // Do not check sample conditions unless test is running
-        app_control_data.restriction[APP_CONTROL_RESTRICTION_SAMPLE_LENGTH] = false;
-        app_control_data.restriction[APP_CONTROL_RESTRICTION_SAMPLE_TENSION] = false;
-    }
+    /* The sample profile on the machine is the active one from the moment it
+     * is written: app_monitor checks its limits (maxForce mN, maxDisplacement
+     * nm) continuously, and a limit passed restricts jogs as surely as a
+     * test's moves. A test past one also ends (app_testManagement). */
+    app_control_data.restriction[APP_CONTROL_RESTRICTION_SAMPLE_TENSION] = app_monitor_isForceExceeded();
+    app_control_data.restriction[APP_CONTROL_RESTRICTION_SAMPLE_LENGTH] = app_monitor_isDisplacementExceeded();
 
+    /* Tensile Force Max bounds the force's magnitude: compression past -max
+     * restricts as tension past +max does. */
+    const int32_t machineForce = app_gauge_getForce(APP_GAUGE_COORD_MACHINE);
     app_control_data.restriction[APP_CONTROL_RESTRICTION_MACHINE_TENSION] =
-        (app_gauge_getForce(APP_GAUGE_COORD_MACHINE) > app_control_data.nvram.maxMachineTension);
+        (machineForce > app_control_data.nvram.maxMachineTension) ||
+        (machineForce < -app_control_data.nvram.maxMachineTension);
     app_control_data.restriction[APP_CONTROL_RESTRICTION_UPPER_ENDSTOP] = HAL_GPIO_getActive(HAL_GPIO_ENDSTOP_UPPER);
     app_control_data.restriction[APP_CONTROL_RESTRICTION_LOWER_ENDSTOP] = HAL_GPIO_getActive(HAL_GPIO_ENDSTOP_LOWER);
     app_control_data.restriction[APP_CONTROL_RESTRICTION_DOOR] = HAL_GPIO_getActive(HAL_GPIO_ENDSTOP_DOOR);
@@ -351,10 +384,16 @@ static void app_control_private_driveChargePump(void)
     if (app_control_data.state == APP_CONTROL_STATE_DISABLED)
     {
         HAL_chargePump_stop();
+        app_control_data.drivePowered = false;
     }
     else
     {
         HAL_chargePump_feed();
+        if (app_control_data.drivePowered == false)
+        {
+            app_control_data.drivePowered = true;
+            app_control_data.drivePoweredMs = HAL_time_getMs();
+        }
     }
 }
 /**********************************************************************
@@ -368,6 +407,16 @@ void app_control_init(int lock)
     MachineProfile machineProfile;
     (void)dev_nvram_getChannelData(DEV_NVRAM_CHANNEL_MACHINE_PROFILE, &machineProfile, sizeof(MachineProfile));
     app_control_data.nvram.maxMachineTension = machineProfile.maxForceTensile;
+    /* Anything but the two wired settings is the input ignored, as a profile
+     * from before the setting existed reads (0). */
+    app_control_data.nvram.servoReadyInput = APP_CONTROL_SERVO_READY_NOT_WIRED;
+    if ((machineProfile.servoReadyInput == (int)APP_CONTROL_SERVO_READY_WHEN_HIGH) ||
+        (machineProfile.servoReadyInput == (int)APP_CONTROL_SERVO_READY_WHEN_LOW))
+    {
+        app_control_data.nvram.servoReadyInput = (app_control_servoReadyInput_E)machineProfile.servoReadyInput;
+    }
+    app_control_data.drivePowered = false;
+    app_control_data.drivePoweredMs = 0U;
     /* int64 intermediate: a 20 kN cell is 20,000,000 mN, and that times 120
      * is past int32. One expression and no ternary around it, which is the
      * 64-bit form flexcc compiles. */
