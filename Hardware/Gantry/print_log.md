@@ -55,6 +55,8 @@ Each line names the design state the file came from: if a part's design changes 
 | 2026-11-30 | tray_rr | 1 | print_batch_9/tray_rr.stl | round 12 tree (whole suite 1116 passed, 0 failed) | released (batch 9) |
 | 2026-11-30 | lid_rr | 1 | print_batch_9/lid_rr.stl | round 12 tree (whole suite 1116 passed, 0 failed) | released (batch 9) |
 | 2026-11-30 | usb_plate | 1 | print_batch_9/usb_plate.stl | round 12 tree (whole suite 1116 passed, 0 failed) | released (batch 9) |
+| 2026-11-30 | encoder_cover | 1 | print_batch_10/encoder_cover.stl | round 13 tree (whole suite 1127 passed, 0 failed) | released (batch 10) |
+| 2026-11-30 | motor_cover | 1 | print_batch_10/motor_cover.stl | round 13 tree (whole suite 1127 passed, 0 failed) | released (batch 10) |
 
 Not yet printed: everything else (see README, "Print list").
 

@@ -417,6 +417,7 @@ The rules are a table in `tools/printrules.py`; each is tested on one shape it a
 | 7 | `print_batch_7/` | upper grip, belt clamp, grip knob (2, grey): again, each replacing its first copy | released |
 | 8 | `print_batch_8/` | head cap, cable cover, idler bracket, idler guard, encoder plate, encoder clamp ring, front-left tray, rear-left tray, front-left lid, host-port block | released |
 | 9 | `print_batch_9/` | front-right tray, front-right lid, rear-right tray, rear-right lid, USB plate | released |
+| 10 | `print_batch_10/` | encoder pod, motor turret | released |
 
 All 45 printed parts pass the check as they stand in `out/`, with nothing accepted that is not a named rule. **No print waits for a bought part.** Where a maker does not publish a dimension, the printed part takes the whole range the part is sold in, and a test builds both ends of it: the encoder's gland and face holes, the two XB5 buttons and the legend, both USB boards, the TB6600, the brick's plug, the M3 nuts in the lids. [Arrival checks](#arrival-checks) lists each band and what to do with a part outside it. The rear-right bay takes the TB6600 with its signal block at either end of the terminal row.
 
