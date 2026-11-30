@@ -5304,6 +5304,66 @@
   "changed_why": "Retest triage (hil/retest @ ea30b1863, owner decision): The open of '??????' is ACKed (55 01 04): 74369d2a4 documents that an open is acknowledged and the card's failure shows on its records or the start, which is what happened: TEST_RUN ACKed, firmware ERROR \"Failed to open test gcode '??????'\", nothing ran (Control 'Test: idle'). The row reads 'completed' only because the harness renamed the program: runTracking.ts:83 matches the failure to the run only when the id equals the run name."
  },
  {
+  "id": "HIL-SD-09",
+  "area": "sd-card",
+  "title": "Erase SD card warns, waits for motion off, and the machine says how many files it removed",
+  "priority": "P1",
+  "kind": "nominal",
+  "given": "Connected to vouched-for firmware, after a run this data folder has not downloaded; the card holds every run the bench has recorded",
+  "expected": "With motion on, Settings' Erase SD card is disabled and says 'Motion is on. Turn motion off on the Control page first.'; with motion off it is enabled. Its dialog says 'This deletes every test run stored on the machine's SD card. Runs whose data has not been downloaded are lost for good. The machine configuration is kept.', names the run not downloaded ('N runs in this data folder have not been downloaded: \u2026'), says runs from another computer can't be checked, puts the keyboard focus on Cancel, and its confirming button reads 'Erase the SD card'. Confirmed, the dialog shows the files removed so far, and the machine's notification 'SD card erased: N files removed' arrives, N at least two per run seen on the card.",
+  "how": "Playwright: run one short test, turn motion off, open #/settings, read the row and the dialog, confirm, and wait (up to 15 min) for the machine's notification.",
+  "scenario": "NEW:HIL-SD-ERASE",
+  "source": "Software/Control/src/ui/components/EraseSdCard.tsx; Software/Control/src/store/sdCardErase.ts; Software/Control/src/store/useStore.ts (eraseSdCard); Firmware/MaDCore/src/IO/IO_SDCard.c (IO_SDCard_erase, IO_SDCard_private_eraseStep); Firmware/MaDCore/src/APP/app_messageSlave.c (ProtoEmb_onWrite_sd_card_erase, app_message_slave_reportErase)",
+  "hw_needs": [
+   "SD card holding runs"
+  ]
+ },
+ {
+  "id": "HIL-SD-10",
+  "area": "sd-card",
+  "title": "After the erase no recording the card held is there, and History says so",
+  "priority": "P1",
+  "kind": "nominal",
+  "given": "The erase of HIL-SD-09, with the recordings the card held before it noted (the run just made and any of the five run names before it)",
+  "expected": "The app's recording check (the first-sample download) says each of those recordings is no longer on the card. The run the data folder had not downloaded reads 'not on the machine' in History and no longer offers Download data.",
+  "how": "deviceClient.recordingExists for each noted name before and after; then History's row of the run.",
+  "scenario": "NEW:HIL-SD-ERASE",
+  "source": "Firmware/MaDCore/src/IO/IO_SDCard.c (IO_SDCard_erase, IO_SDCard_private_eraseStep); Firmware/MaDCore/src/APP/app_messageSlave.c (ProtoEmb_onWrite_sd_card_erase, app_message_slave_reportErase); Software/Control/src/ui/screens/Runs.tsx; Software/Control/src/storage/DataStore.ts (markRunsErasedFromMachine)",
+  "hw_needs": [
+   "SD card holding runs"
+  ]
+ },
+ {
+  "id": "HIL-SD-11",
+  "area": "sd-card",
+  "title": "The machine configuration survives the erase and a reboot",
+  "priority": "P0",
+  "kind": "nominal",
+  "given": "The erase of HIL-SD-09, then the reboot command and a reconnect",
+  "expected": "The machine configuration read after the reboot is the one read before the erase, field for field: /sd/profile.bin is not a run and is kept.",
+  "how": "useStore.refreshConfig before the erase and after H.reboot (via the app); compare.",
+  "scenario": "NEW:HIL-SD-ERASE",
+  "source": "Firmware/MaDCore/src/IO/Config/IO_SDCard_config.c (PROFILE is MACHINE content); Firmware/MaDCore/src/IO/IO_SDCard.c (IO_SDCard_erase, IO_SDCard_private_eraseStep); Firmware/MaDCore/src/APP/app_messageSlave.c (ProtoEmb_onWrite_sd_card_erase, app_message_slave_reportErase)",
+  "hw_needs": [
+   "SD card holding runs"
+  ]
+ },
+ {
+  "id": "HIL-SD-12",
+  "area": "sd-card",
+  "title": "A test run after the erase records cleanly",
+  "priority": "P1",
+  "kind": "nominal",
+  "given": "The erased card of HIL-SD-09, after the reboot of HIL-SD-11",
+  "expected": "A +2 mm and back run from Control completes ('Test Complete!'), the firmware says nothing about dropped samples ('Sample logging is falling behind', 'Recording incomplete'), its row reads completed, and its download returns its ~3 s of rows.",
+  "how": "Run test from Control, watch for the machine's notifications, then deviceClient.downloadTestFile and count the rows.",
+  "scenario": "NEW:HIL-SD-ERASE",
+  "source": "Firmware/MaDCore/src/APP/app_monitor.c; Firmware/MaDCore/src/IO/IO_SDCard.c (IO_SDCard_erase, IO_SDCard_private_eraseStep); Firmware/MaDCore/src/APP/app_messageSlave.c (ProtoEmb_onWrite_sd_card_erase, app_message_slave_reportErase)",
+  "hw_needs": [
+   "SD card holding runs"
+  ]
+ },
+ {
   "id": "HIL-SAFE-31",
   "area": "motion-gating",
   "title": "Refusals of test start and manual moves name MOTION_DISABLED or BUSY to match the machine's state",
