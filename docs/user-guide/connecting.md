@@ -60,6 +60,10 @@ look identical.
 
     ![The Connect screen after the link was lost](../assets/screenshots/connect-link-lost.png)
 
+- When the app opens, it reconnects by itself to the control port it last
+  used, once its [data folder](settings-and-data.md) is open. While the app
+  asks for the folder it does not connect, since that screen hides **STOP** and
+  the machine's state.
 - If two granted ports have the remembered adapter's USB id, the app does not
   guess between them: pick the control port yourself.
 - To restart the machine, power-cycle it, or use **Reboot now** after writing

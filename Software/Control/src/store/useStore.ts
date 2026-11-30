@@ -388,6 +388,28 @@ async function maybeAutoConnect(connect: AppState['connect']): Promise<void> {
   await connect({ port: match, baud: pref.baud });
 }
 
+/** Ends the startup wait for the data folder; see autoConnectOnceFolderOpen. */
+let stopFolderWait: (() => void) | null = null;
+
+/**
+ * Auto-connect at startup once the data folder is open. Until then the data
+ * folder gate replaces the whole app, STOP and the machine's state included,
+ * so the machine is never connected while the operator can see neither.
+ */
+function autoConnectOnceFolderOpen(): void {
+  const start = (state: AppState): boolean => {
+    if (!state.dataFolderReady) return false;
+    void maybeAutoConnect(state.connect);
+    return true;
+  };
+  if (start(useStore.getState())) return;
+  stopFolderWait = useStore.subscribe((state) => {
+    if (!start(state)) return;
+    stopFolderWait?.();
+    stopFolderWait = null;
+  });
+}
+
 type SetState = (partial: Partial<AppState>) => void;
 type GetState = () => AppState;
 
@@ -890,9 +912,9 @@ export const useStore = create<AppState>((set, getState) => ({
       }
     });
 
-    // Restore persisted session: data folder + last serial device.
+    // Restore persisted session: data folder, then the last serial device.
     void getState().restoreDataFolder();
-    void maybeAutoConnect(getState().connect);
+    autoConnectOnceFolderOpen();
   },
 
   connect: async (args = {}) => {
@@ -1157,6 +1179,8 @@ export const useStore = create<AppState>((set, getState) => ({
 export function __resetStoreForTests(): void {
   unsubscribe?.();
   unsubscribe = null;
+  stopFolderWait?.();
+  stopFolderWait = null;
   stopTimers();
   initialized = false;
   configWrittenSinceBoot = false;
