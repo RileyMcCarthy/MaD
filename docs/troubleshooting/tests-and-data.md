@@ -33,7 +33,7 @@ Either way the data recorded up to the stop can still be downloaded.
 
 | Toast during a test | Cause |
 |---|---|
-| *Sample logging is falling behind; samples are being dropped* | The SD card is too slow for the recording. The file has gaps; the total lost is reported when the test ends. |
+| *Sample logging is falling behind; samples are being dropped* | The SD card is too slow for the recording. The file has gaps; the total lost is reported when the test ends. A card holding many runs is slower to write: download the runs you want, then [erase the SD card](../user-guide/settings-and-data.md#erasing-the-machines-sd-card). |
 
 ## A run is stuck in *running*
 
@@ -65,6 +65,29 @@ stopped straight away.
   few times, a second apart, so a single lost reply only slows the download.
   *The machine stopped answering* means it went unanswered every time: check
   the connection, then click **Download data** again.
+
+A run that reads **not on the machine** had not been downloaded when the
+machine's SD card was erased: its data is gone, and **Download data** is no
+longer offered.
+
+## Erasing the SD card stops
+
+- **Erase SD card can't be pressed**: connect, turn motion off on Control, and
+  wait for any test to finish; the line under the button says which.
+- *The machine did not erase its SD card. …* The machine refused; the rest of
+  the message says why (motion on, a test or program upload under way, or an
+  erase already running).
+- *SD card erase stopped at … ; the card still works* The card would not
+  remove that file or folder. The runs the erase had not reached are still
+  there, and tests run as before. Erase again; if it stops at the same file,
+  the card may be failing or write-protected: take it out and check it on a
+  computer.
+- *The machine stopped answering before it said how the SD card erase ended*
+  The link was lost, or the machine restarted, part-way. Reconnect and erase
+  again to finish.
+- While the card is being erased the machine refuses tests, program uploads,
+  downloads, machine configuration saves and reboots (*The SD card is being
+  erased*): wait for the erase to end.
 
 ## Runs or profiles are missing
 
