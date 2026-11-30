@@ -43,7 +43,7 @@ why the three maps disagreed:
 
 | Component | Transport | Status |
 |---|---|---|
-| Host protocol link (P32/P30, on the project files through the carrier's `J4` and IC2) | UART framed on Thevenin levels, rate derived from the guest's own `WXPIN` divisor | **done** |
+| Host protocol link (P55/P53, on the project files through the carrier's `J4` and IC2) | UART framed on Thevenin levels, rate derived from the guest's own `WXPIN` divisor | **done** |
 | Debug console (P62) | An async transmit pad on the module's net; a terminal on `J203.50` reads it | **done** — see G1 |
 | DS2 piggy board (netlist) + ADS122U04 | UART on levels; analog inputs via MNA cluster solve | **done** — see F1 |
 | Load cell bridge | Two Thevenin drives into AIN0/AIN1 | **done** |
@@ -54,9 +54,10 @@ why the three maps disagreed:
 | End stops (upper, lower) | `EndSwitch` dry contacts + weak pull-downs | **done** |
 | Door end stop | Weak pull only — no model | **partial** |
 | ESD lines (upper, lower, switch) | Sensed levels, idle **high** (`activeLow` in `HAL_GPIO_config.c`) | **done** |
-| ESD power, charge pump | Driven levels | **done** |
+| ESD power | Driven levels | **done** |
+| Charge pump (P28) | Timed level transitions (`P_TRANSITION` bursts, as `STEP`); nothing on the board models the contactor it feeds | **done** |
 | microSD card | **On nets** as a decoupled component; the ISS reads its smart-pin roles from the mode words (`p2core::smartbus`) and holds no SPI knowledge; firmware **mounts** it | **done** — see S1, S2, G4 |
-| SPI boot flash | **On the module's net** (the P2-EC32MB's W25Q128JV, embsim's flash model), clocked edge by edge | **done** — see B1, B3 |
+| SPI boot flash | **On the module's net** (the P2-EC's W25Q128JV, embsim's flash model), clocked edge by edge | **done** — see B1, B3 |
 | P2 ROM bootloader | **Executes** the real Parallax ROM and boots from the net flash | **done** — see B2 |
 
 ---
@@ -109,7 +110,7 @@ Original detail follows.
 
 *`SdCardNode`, `P2Iss::with_spi` and `sd_node.rs`, below, went with `P2Iss`
 (MaD #298). The card is embsim's model in the module's socket
-(`p2iss/tests/ec32mb_sd_mount.rs`).*
+(`p2iss/tests/p2ec_sd_mount.rs`).*
 
 The bus is real. `p2core::SpiShift` is a bit-level shifter pair
 (`p2core/src/spi.rs`), `p2iss::spi_bus::SpiSequencer` drives the clock and MOSI
@@ -177,7 +178,7 @@ directory) over the wire and advances past the mount. Tests
 `p2iss/tests/sd_mount.rs` (formatted card mounts, blank card is probed and
 rejected) and `sd_node.rs` (the full init sequence completes) held it on
 `P2Iss`'s bare nets; they went with `P2Iss` (MaD #298), and
-`p2iss/tests/ec32mb_sd_mount.rs` holds the mount in the module's socket.
+`p2iss/tests/p2ec_sd_mount.rs` holds the mount in the module's socket.
 
 ### S2 (original) — FlexC `mount()` returns -1 — narrowed
 `dev_nvram.c:218: failed to mount sd card: /sd`, so the firmware boots on
@@ -201,8 +202,8 @@ should be re-tested once S1's framing gap closes rather than chased separately.
 ### B1 — SPI boot flash — **DONE** (on the net)
 
 *`FlashNode` and `rom_boot_net.rs`, below, went with `P2Iss` (MaD #298).
-The flash is the P2-EC32MB's own W25Q128JV on the module's nets (B3,
-`p2iss/tests/ec32mb_flash_boot.rs`).*
+The flash is the P2-EC's own W25Q128JV on the module's nets (B3,
+`p2iss/tests/p2ec_flash_boot.rs`).*
 
 `p2iss::flashnode::FlashNode` is a first-class component on real nets. It wraps
 `p2core::SpiFlash` (the shared protocol: `$66`/`$99` reset, `$04` write-disable,
@@ -267,7 +268,7 @@ is the ROM's scratch until a program is loaded, so the ROM's serial window
 (1.8e9 clocks, a minute on the fastest 30 MHz part) lasts 90 s of board time,
 as it would at nominal. Test: `p2core/tests/rom_time_base.rs`. A
 `P2IssCore` keeps its own map from the clock word and the crystal on `XI`,
-and holds the window there too: `p2iss/tests/ec32mb_serial_flash.rs` probes
+and holds the window there too: `p2iss/tests/p2ec_serial_flash.rs` probes
 the ROM after ten seconds of silence on the module.
 
 Reference: `p2iss/rom/rom_booter_v33k.spin2` (trimmed Parallax source; see
@@ -290,11 +291,11 @@ implementing rather than inferring the decision tree.
 
 Depends on B1: there is nothing to boot *from* until the flash is a device.
 
-### B3 — the ISS as the P2 package's core, booting off the P2-EC32MB's flash — **DONE**
+### B3 — the ISS as the P2 package's core, booting off the module's flash — **DONE**
 
 `p2iss::P2IssCore` (`p2iss/src/package.rs`; embsim `MIGRATING-MAD.md` step 2)
 is the same `p2core` machine and the same net bus as `P2Iss`, as an
-`embsim_boards::p2::P2Core`: it fills the P2-EC32MB's processor slot `U100`
+`embsim_boards::p2::P2Core`: it fills the P2-EC's processor slot `U100`
 inside embsim's `P2Package`, which holds it until the module's reset has
 released and the datasheet's 3 ms restart delay has run out (5.5 ms from the
 module's fingers), then starts it on the engine thread. It takes all 64 pads
@@ -357,7 +358,7 @@ works on the ISS only because the reloaded `$019` happens to be harmless:
 `p2core` executes the reloaded long where silicon runs the `jmp #0` it had
 already fetched.
 
-`p2iss/tests/ec32mb_flash_boot.rs`, stepped, builds the module from its
+`p2iss/tests/p2ec_flash_boot.rs`, stepped, builds the P2-EC from its
 vendor netlist, powers it from `J203`'s fingers, closes `S301` positions 2
 (FLASH) and 4 (the `P59` pull-down), and holds that the ROM reads stage-1 at
 0 and stage-1 the 324 512-byte `MaDEdge` program (the debug build of the
@@ -375,7 +376,7 @@ no board with lists of the pins it carried on nets, went after
 `mad-emulator` (MaD #362), with the `p2iss` tests that used it (MaD #298):
 `P2IssCore` is the only route.
 
-`p2iss/tests/ec32mb_sd_mount.rs`, stepped, is the same module with the card
+`p2iss/tests/p2ec_sd_mount.rs`, stepped, is the same module with the card
 `make sd-image` writes in `J301`: the firmware's boot-time mount and its
 logging core's mount both succeed, and the card is read at block 0 and then
 at its root directory, block 129. It needs embsim with the W25Q128JV's DO
@@ -489,7 +490,7 @@ regression tests (see F1). The submodule is on the unmerged branch
 below, went with `P2Iss` (MaD #298). `p2core::smartbus` stays: inside the
 package (B3) it is the pads' synchronous-serial hardware on the guest's own
 clock, and the card is embsim's SD card model in the module's socket
-(`p2iss/tests/ec32mb_sd_mount.rs`).*
+(`p2iss/tests/p2ec_sd_mount.rs`).*
 
 The SD card is now as decoupled from the CPU as the flash. `p2core::smartbus`
 models the P2's synchronous-serial smart pins as CPU hardware: it reads the
@@ -675,7 +676,10 @@ correctness hunt.
 
 The two costs embsim's `NODES.md` §13 review item 10 left open (embsim
 `MIGRATING-MAD.md` step 3), measured by `p2iss/examples/iss_speed.rs` with
-`P2IssCore` in the P2-EC32MB's package (B3) against `P2Iss` on no board.
+`P2IssCore` in an Edge module's package (B3) against `P2Iss` on no board.
+The module rows were measured on the P2-EC32MB, whose boot chain (flash,
+`S301`, power tree) the P2-EC shares part for part; the example's module
+mode now builds the P2-EC (`iss_speed p2ec`).
 Every mode runs stepped, so the run's host time is its cost. Release build,
 Apple M2 (8 CPUs) shared with other work, 2026-10-19, two runs each. The host
 was loaded (its load average is printed with each run), which inflates the
@@ -702,7 +706,7 @@ went with it (MaD #298); they stand as measured.
   the 20 MHz RC oscillator: stage-1 bit-bangs the 324 512-byte program, about
   5.2 million pad changes, each a stop of the guest, a wake at the change's
   own instant and one more after the net has resolved (about 2.5 µs of host
-  CPU each). In the dev profile `cargo test` builds, `ec32mb_flash_boot.rs`
+  CPU each). In the dev profile `cargo test` builds, the flash-boot test (now `p2ec_flash_boot.rs`)
   took 165 s on CI's runner and 264–596 s here (a host at a load of 20–100),
   both measured before the stamping below.
 - **What stamping each change at its own instant costs** (embsim
@@ -727,11 +731,12 @@ went with it (MaD #298); they stand as measured.
 
 ### The project files: the host on `J4`, the firmware in the flash
 
-Since 2026-11-01 there is one firmware build, `MaD` (`pio run -e MaD`,
-`make p2image`), and its MAIN channel is always on `P30`/`P32`. The
-flash-boot project files (`SIL/mad.toml`, `mad-cosim.toml`,
-`mad-playground.toml`, `mad-hard-stop-cosim.toml`) put the host on the
-carrier's control port `J4`, through IC2 to `P30`/`P32` (USB `0403:6001`),
+There is one firmware build, `MaD` (`pio run -e MaD`, `make p2image`), and
+its MAIN channel is always on `P53`/`P55`. The flash-boot project files
+(`SIL/mad.toml`, `mad-cosim.toml`, `mad-playground.toml`,
+`mad-hard-stop-cosim.toml`) seat the P2-EC the machine fits and put the
+host on the carrier's control port `J4`, through IC2 to `P53`/`P55` (USB
+`0403:6001`),
 with that image in the module's flash (`make flash-image`). The serial-boot
 files (`mad-serial-boot*.toml`) keep the host on the debug header `J1`
 (`P62`, `P63`, `GND`; USB `0403:6015`), where the machine's Prop Plug sits,
@@ -805,8 +810,8 @@ what the host received, and a parser started at an earlier request finds
 it again (`mad.rs`, `HostPort::answer`).
 
 The `p2core`/`p2iss` suites and `mad-catalog/tests/boot.rs`
-kept the debug image (now the one `MaD` image): they put the host on the bare chip's `P30`/`P32`, or
-read the log on `P62`. `boot.rs`'s console case is `ec32mb_flash_boot.rs`'s
+kept the debug image (now the one `MaD` image): they put the host on the bare chip's `P53`/`P55`, or
+read the log on `P62`. `boot.rs`'s console case is `p2ec_flash_boot.rs`'s
 boot said by a project file. It passes with the production image too
 (measured, 2026-10-21): no request reaches the firmware there, and the
 summary keeps `P62` at the console's rate.
@@ -850,8 +855,8 @@ production image's boot line went out on `P62` at the console's rate,
 which the node's receiver at 2,000,000 baud read as framing errors (27 in
 a run, measured); on `J4` the host sees only the protocol. The scenarios that move the carriage run on the same
 file (`make e2e-motion`), per PR G2+G3+H2+I and nightly the whole set:
-since the 2026-11-01 re-export of `mad_edge.net` (Edge v0.3), `IC14`'s
-drive-side grounds are on `EN_GND` (MaD #299) and the carriage moves. The
+on the carrier as built (`mad_edge.net`), `IC14`'s drive-side grounds
+are on `EN_GND` (MaD #299) and the carriage moves. The
 suite skips SERVO-stall there, since nothing stops the carriage
 (`run-all.mjs`, `PROJECT_CANNOT`), and runs it on that file with a hard
 stop 3 mm above the carriage's start, `mad-hard-stop-cosim.toml` (`make

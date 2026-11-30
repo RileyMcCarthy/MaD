@@ -75,7 +75,10 @@ The UI queues outgoing messages at two priorities, and only one message is
 in-flight at a time. The next is sent after an ACK/NACK/DATA or a timeout:
 2 seconds for writes and on-demand reads, 250 ms for the periodic sample and
 state polls (MaD Control), so one lost poll costs a ~¼ s gap in live data
-rather than a 2-second stall:
+rather than a 2-second stall. A timeout ends its exchange: if the reply
+arrived short (bytes lost on the cable), the app drops the part it has and
+reads the next reply from its start, so a short reply costs the same single
+timeout as a lost one.
 
 - **HIGH** — commands and config: gcode uploads, reads/writes, motion commands.
   Sent first, FIFO.

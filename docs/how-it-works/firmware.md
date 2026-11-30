@@ -204,6 +204,32 @@ and then re-checked against the safety state within the same millisecond. All of
 it is gated by `app_control_motionEnabled()`: drop that bit (fault, restriction,
 or a disable request) and the queue is emptied and the stepper stopped.
 
+### In position and settling
+
+`dev_servo` reports a position move as arrived (`dev_servo_atTarget`) once its
+trajectory has come to rest on the target and the encoder is within the
+profile's **In-Position Window** (`servoInPositionWindow`, µm, converted to
+whole encoder counts and floored at two). It then parks: no pulses, the
+setpoint snapped to the target; an encoder that leaves the window re-engages
+the loop. `app_motion` starts a dwell, a waveform, homing or the end of a
+program only once the move before it is in position. A move staged behind the
+running one (look-ahead) takes over the moment the trajectory reaches its
+target, so junctions are not judged.
+
+From the tick the trajectory reaches its target, the encoder has the profile's
+**Settling Time** (`servoSettlingTime`, ms) to be inside the window. The clock
+restarts whenever it is back inside, so an overshoot that settles in time, or a
+later disturbance that does, raises nothing. Outside for longer latches a
+settling timeout; `app_control` reports it as `SERVO_SETTLING_TIMEOUT`, which
+disables motion and empties the queue, and a motion-disable request clears it.
+Following error while the trajectory moves is the stall guard's to judge, and
+it is unchanged. Enabling the drive never moves the axis: every enable (manual,
+a test start, after a fault is cleared, after a reboot) drops whatever was
+running or commanded before and holds the carriage where its encoder reads at
+that moment, however far it was moved while the drive was off. That hold, before
+any move is commanded, is not judged: a stepper drive snaps to its nearest
+detent as it is enabled.
+
 For how a single `G123` waveform record becomes a trajectory that `dev_servo`
 generates and tracks to within a micron — and why the cycles start at a peak
 rather than at the centre — see
@@ -323,13 +349,17 @@ into "motion is off."
 
 - **Faults** force `DISABLED`. They are recomputed from live inputs every tick
   (cog liveness, watchdog, the ESD inputs, the servo loop and force gauge being
-  alive, the force against 120% of the load cell's capacity). The four ESD
-  faults, `FORCE_OVERLOAD` and `SERVO_STALL` latch: one seen while motion is
-  enabled stands until a motion-disable request clears it. The rest clear when
-  the cause does. Simultaneous faults are reported cause first, from a table in
-  `app_control.c`, so an ESD input is named ahead of the ESD power it cuts.
-- **Restrictions** select `RESTRICTED`, where `app_motion` caps the feedrate at
-  the profile's restricted velocity: machine tension, the end stops, the door
+  alive, the force against 120% of the load cell's capacity). Every fault
+  latches: one seen while motion is enabled stands until a motion-disable
+  request clears it; with motion off a fault follows its cause, and
+  `SERVO_STALL` and `SERVO_SETTLING_TIMEOUT` are not raised. Simultaneous faults are reported cause
+  first, from a table in `app_control.c`, so an ESD input is named ahead of the
+  ESD power it cuts.
+- **Restrictions** select `RESTRICTED`, where `app_motion` sets `dev_servo`'s
+  speed limit to the profile's restricted velocity, which holds whatever the
+  servo is running (the move under way, the one staged behind it, homing, a
+  waveform); a position move sent or staged under the limit keeps it to its
+  end. The restrictions are machine tension, the end stops, the door
   and, while a test runs, the sample's force and length limits mirrored from
   `app_monitor` (whose flags also make `app_testManagement` stop the test).
 - **Travel limits** are enforced by `app_motion` itself: a move heading into an
@@ -345,9 +375,12 @@ stream of **binary move records** (`app_motion_move_t` — each tagged with its
 G-code opcode `G0`/`G1`/`G4`/`G28`/`G123`… in a one-byte field) and uploaded them
 to the SD card's `/gcode` channel. `app_testManagement` then replays those records
 straight into the motion queue, so the test runs **without the host attached** —
-the basis of the [safety model](the-machine.md#safety-model). The trailing
-**`G122`** record marks end-of-program; `app_testManagement` sees it, drains the
-queue, and ends the session.
+the basis of the [safety model](the-machine.md#safety-model). As it replays them
+it holds every move to the sample's Max velocity (from `app_monitor`): a faster
+straight move is slowed to it, and a `G123` carries it as the speed the driver
+must not let the wave exceed. The trailing **`G122`** record marks
+end-of-program; `app_testManagement` sees it, drains the queue, and ends the
+session.
 
 Because the firmware streams the records it stored — rather than re-parsing text —
 nothing in the SD → queue → playback pipeline has to understand G-code syntax.
@@ -358,7 +391,8 @@ The firmware builds for hardware and for the host-side test rig:
 
 | PlatformIO environment | Purpose |
 |---|---|
-| `MaD` | The firmware (FlexC), one build for every board: the protocol on P30/P32 (the control port), programming and the debug log on P62/P63 (J1). This image is also what the [SIL emulator](sil-emulator.md) executes. |
+| `MaD` | The firmware (FlexC), the production build for every board: the protocol on P53/P55 (the control port), programming on P62/P63 (J1); no debug output. This image is also what the [SIL emulator](sil-emulator.md) executes. |
+| `MaD_debug` | `MaD` with the `DEBUG_*` log printed on J1 (P62) at 230,400 baud. |
 | `native_test` | Unity unit tests on the host, against a mock HAL |
 
 See [Building the firmware](../dev/building-firmware.md).

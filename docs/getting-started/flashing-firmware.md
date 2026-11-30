@@ -53,10 +53,25 @@ If **Installed** equals **Recommended** and there is no banner, skip to
     | *Resetting the board…* | The control session is stopped and the Prop Plug resets the controller into its boot loader |
     | *Uploading… n%* | The image is sent to the controller |
     | *Writing flash… about n s. Do not disconnect or reset the board.* | The controller writes it to its SPI flash |
-    | *Wrote n bytes to flash. The board has rebooted into the new firmware.* | Done |
+    | *Checking which firmware the board now runs…* | The controller boots the new firmware; the app reconnects on the **control port** and asks it |
+    | *Wrote n bytes to flash. The board now runs firmware X.* | Done: the board reports the version the image carries |
 
-5. The app reconnects on the **control port** and checks the firmware again.
-   The banner clears, and **Installed** shows the new version.
+5. The banner clears, and **Installed** shows the new version.
+
+The board's boot loader does not acknowledge a flash, so the app judges it by
+the firmware the board reports afterwards. If that is not the image it sent
+(a Prop Plug that came off J1 mid-upload takes the bytes without an error),
+the status line says *The new firmware did not reach the board's flash*:
+flash again. A failure during the upload names how far it got, for example
+*The upload stopped at 50%: …*; nothing has been written to the flash then,
+so the board keeps the firmware it had. Reinstalling the version the board
+already runs ends *Sent n bytes to the board's flash loader. The board runs
+firmware X, the version it ran before the flash…*: the board answers the same
+either way, so the app cannot tell whether the flash was rewritten.
+
+If the app was not connected to the machine when you flashed, it has nothing
+to ask: the status line says *Sent n bytes to the board's flash loader*.
+Connect, and check **Installed** on **Firmware**.
 
 The whole thing takes well under a minute. The estimate is shown next to
 **Write to flash** before you start.

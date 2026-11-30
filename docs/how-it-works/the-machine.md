@@ -155,17 +155,15 @@ it movable, because refusing to move would strand a sample under load. An end
 stop also stops travel toward it: a move heading into an active end stop is
 stopped and refused, and a move away from it runs.
 
-Both are re-evaluated continuously from the live inputs, so they clear when
-their cause does. Six faults are different: the four emergency-stop faults, a
-load cell overload and a servo stall **latch**. One that stops a machine with
-motion enabled stays until you disable motion, so the machine never comes back
-by itself after an emergency stop, and a stall or an overload does not clear
-the moment switching the drive off relieves it.
-
-One consequence is worth knowing. **Enable motion** is a standing request.
-A fault overrides it but doesn't cancel it, so when a fault that does not
-latch clears by itself, motion returns. Clicking **Disable motion** while
-faulted cancels the request.
+Restrictions are re-evaluated continuously from the live inputs, so they
+clear when their cause does. Faults **latch**: one that stops a machine with
+motion enabled stays until you disable motion. **Enable motion** is a standing
+request that a fault overrides but doesn't cancel, so a fault that cleared by
+itself would switch the drive back on with nobody asking: after an emergency
+stop is released, a load cell is plugged back in, or a stall or an overload is
+relieved by the drive switching off. Clicking **Disable motion** acknowledges
+the fault and withdraws the request. With motion already off, a fault follows
+its cause and needs no acknowledgement.
 
 [Faults](../troubleshooting/faults.md) and
 [Restrictions](../troubleshooting/restrictions.md) list every one.

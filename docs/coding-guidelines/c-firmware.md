@@ -244,7 +244,7 @@ int32_t app_motion_getSetpoint(void)
 }
 ```
 
-- Use the staged/internal "request"/"output" double-buffer pattern so cross-cog data crosses the lock boundary exactly once (`watchdog_private_stageRequest`/`stageOutput`, `src/DEV/watchdog.c:78`/`:85`; `externalInput`/`input` in `src/IO/IO_SDCard.c:46`).
+- Use the staged/internal "request"/"output" double-buffer pattern so cross-cog data crosses the lock boundary exactly once (`watchdog_private_stageRequest`/`stageOutput`, `src/DEV/watchdog.c:78`/`:85`; the `requested`/`served` session halves in `src/IO/IO_SDCard.c`).
 
 **Don't (the ABBA rule)**
 - **Never call another module's API while holding your own lock.** This prevents self-deadlock (non-reentrant locks) and cross-cog ABBA deadlocks. Acquire → touch only your own `static *_data` → release → then call out.
@@ -334,14 +334,14 @@ if (data == NULL)
 
 - **Bounds-check channel indices** with a `*_VALID` macro before use: `#define WATCHDOG_CHANNEL_VALID(channel) (...)` then guard every public entry (`src/DEV/watchdog.c:27`, `:229`).
 - **Discard intentional ignored returns with `(void)`** to satisfy MISRA Rule 17.7: `(void)lib_staticQueue_init(...)` (`src/APP/app_motion.c:330`), `(void)IO_positionFeedback_setValue(...)` (`src/APP/app_motion.c:202`).
-- **Logging** uses the `DEBUG_*` macros, never bare `printf`. They always go to the debug log on P62/P63 (J1, the programming port; the protocol has its own port on P30/P32, `src/IO/IO_Debug.h`) and take a format + at least one arg — for a constant string pass `"%s"`:
+- **Logging** uses the `DEBUG_*` macros, never bare `printf`. In the debug build (`MaD_debug`, `MAD_DEBUG_LOG`) they print on P62 (J1, the programming port; the protocol has its own port on P53/P55); in the production build (`MaD`) they compile to nothing, arguments included, so never put a side effect in a `DEBUG_*` argument (`src/IO/IO_Debug.h`) and take a format + at least one arg — for a constant string pass `"%s"`:
 
 ```c
 DEBUG_ERROR("%s", "lib_staticQueue_push: data is FULL\n");   // constant string
 DEBUG_INFO("G4 command pausing for %u ms", app_motion_data.currentMove.p);
 ```
 
-Levels (all defined in `src/IO/IO_Debug.h`): `DEBUG_WARNING` yellow (`:29`), `DEBUG_INFO` green (`:31`), `DEBUG_ERROR` red (`:33`).
+Levels (all defined in `src/IO/IO_Debug.h`): `DEBUG_WARNING` yellow, `DEBUG_INFO` green, `DEBUG_ERROR` red.
 - **Watchdog**: each cog `watchdog_kick(channel)`s within its loop; `watchdog_isAlive` / `watchdog_isAllAlive` feed `APP_CONTROL_FAULT_WATCHDOG` (`src/APP/app_control.h:38`). Don't add a long-running cog step without keeping the kick cadence under `TIMEOUT_ERROR` (2000 ms, `src/DEV/watchdog.c:19`).
 
 ---
@@ -395,7 +395,8 @@ make test
 ```bash
 # from Firmware/MaDCore/
 pio check -e MaD --fail-on-defect=medium --fail-on-defect=high
-pio run -e MaD        # the one image: hardware and the SIL run it
+pio run -e MaD        # the production image: hardware and the SIL run it
+pio run -e MaD_debug  # the same with the debug log on J1
 pio test -e native_test         # Unity unit tests (ASan + stack-protector)
 ```
 

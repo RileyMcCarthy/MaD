@@ -7,18 +7,18 @@ machine.
 
 ## Which port
 
-Connect through the machine's **control port**: the USB-serial adapter on the
-controller's secondary serial (P30/P32). On the Edge carrier that is header
-**J4**, through the isolator; on a P2-EVAL bench, an FTDI adapter with its TX
-on P30 and its RX on P32.
+Connect through the machine's **control port**: the USB-serial adapter on
+header **J4** of the Edge carrier, which reaches P53/P55 through the isolator
+IC2 (the carrier takes a plain P2-EC module). On a P2-EVAL bench it is an FTDI
+adapter with its TX on P53 and its RX on P55.
 
 Opening the control port never restarts the machine, so connecting, refreshing
 the page and auto-reconnect are safe even mid-test.
 
 The Prop Plug on header **J1** (or the P2-EVAL's own USB) is the **programming
-port**. It belongs to the [Firmware](firmware-and-diagnostics.md) screen:
-opening it restarts the machine, and the firmware does not answer the app
-there. [The two ports](../getting-started/connect.md#the-two-ports) compares
+port**: it flashes the firmware, and carries the debug build's log. It belongs to the
+[Firmware](firmware-and-diagnostics.md) screen: opening it restarts the machine,
+and the firmware does not answer the app there. [The two ports](../getting-started/connect.md#the-two-ports) compares
 them.
 
 ## Connect to a machine

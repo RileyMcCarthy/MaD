@@ -20,11 +20,11 @@ The port opened and nothing is answering.
 
 | Check | Why |
 |---|---|
-| **You're on the control port** | The firmware answers only on the control port (P30/P32, J4 on the Edge carrier). On J1 the app gets nothing, and the machine restarts each time the port opens. |
+| **You're on the control port** | The firmware answers only on the control port (J4 on the Edge carrier, P53/P55). On J1 the app gets nothing, and the machine restarts each time the port opens. |
 | **The board has firmware** | A new board never answers. [Flash it](../getting-started/flashing-firmware.md): flashing doesn't need the firmware to respond. |
 | **Baud rate is 2,000,000** | Any other value on the Connect screen reads garbage. |
 | **The machine is powered** | Follow the [power-up sequence](../how-it-works/the-machine.md#power-up-sequence). |
-| **TX and RX aren't swapped** (bench wiring) | Adapter TX → P30, adapter RX ← P32, grounds joined. |
+| **TX and RX aren't swapped** (bench wiring) | Adapter TX → P53, adapter RX ← P55, grounds joined. |
 
 On the Control screen this state leaves the badges at **—** and the controls
 locked:

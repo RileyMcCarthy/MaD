@@ -63,7 +63,7 @@ tell whether it is safe to drive, so motion stays blocked.
 Work through these:
 
 1. **Are you on the control port?** The firmware does not answer on J1 (the
-   Prop Plug). Disconnect and connect to the adapter on P30/P32.
+   Prop Plug). Disconnect and connect to the adapter on J4 (P53/P55).
 2. **Is the machine powered** and past its
    [power-up sequence](../how-it-works/the-machine.md#power-up-sequence)?
 3. **Is the baud rate 2,000,000** on the Connect screen?

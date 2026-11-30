@@ -29,7 +29,7 @@ Every screen has the status bar at the top:
 | **Responding** / **Not responding** | Whether the firmware has answered in the last moments |
 | **Reconnect** | Shown after the link is lost unexpectedly |
 | **Update ready** | A new version of the app is downloaded; click it while disconnected to apply |
-| **STOP** | Disables all motion immediately. A software stop, not the hardware emergency stop. |
+| **STOP** | Disables all motion immediately. A software stop, not the hardware emergency stop. It stays usable while a dialog is open: click it, or press Tab past the dialog's buttons to reach it. |
 
 Under it, a banner appears whenever the app and the firmware don't match. See
 [Firmware problems](../troubleshooting/firmware.md).

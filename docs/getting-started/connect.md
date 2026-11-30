@@ -46,14 +46,16 @@ the firmware is answering:
 
 ## The two ports
 
-The controller has two serial ports with separate jobs.
+The controller has two serial ports with separate jobs. On the Edge carrier,
+the control port needs a plain P2-EC module (the P2-EC32MB's PSRAM uses the
+control port's pins).
 
 | | Control port | Programming port |
 |---|---|---|
-| **Where** | Secondary serial, P30/P32: **J4** on the Edge carrier | **J1** (Prop Plug), or the P2-EVAL's own USB |
+| **Where** | **J4** on the Edge carrier (through IC2 to P53/P55) | **J1** (Prop Plug), or the P2-EVAL's own USB |
 | **Used by** | The **Connect** screen | The **Firmware** screen only |
 | **Opening it** | Never restarts the machine | **Restarts the machine**: the adapter's DTR line drives reset |
-| **Carries** | The MaD protocol | The boot loader, and the firmware's debug log |
+| **Carries** | The MaD protocol | The boot loader, and the debug build's log |
 
 Because opening the control port never resets the controller, connecting,
 refreshing the page and reconnecting are all safe while a test is running.

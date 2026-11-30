@@ -60,8 +60,22 @@ through the Prop Plug, uploads the image, and waits while the controller writes
 it to its SPI flash. The controller then boots the new firmware, and the app
 reconnects on the control port and checks the protocol again.
 
+The boot loader acknowledges nothing, so the flash counts as written only once
+the board reports a firmware version the image carries (every image carries
+its own). If it reports another version, the screen says the new firmware did
+not reach the board's flash: flash again. A failure during the upload says how
+far it got; the flash is written only after the whole image has arrived, so
+the board then keeps the firmware it had. A flash made with no connection open
+says only that the image was sent: connect to see what the board runs. So does
+a reinstall of the version the board already runs, since the board answers the
+same whether or not the flash was rewritten.
+
 The update is permanent: the controller boots from that flash on every
 power-up.
+
+While a test is running, **Install recommended firmware** and **Write to
+flash** are disabled: flashing restarts the machine, which would end the test.
+Wait for it to finish, or stop it first.
 
 ### A local file
 

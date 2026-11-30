@@ -26,46 +26,89 @@ You'll want:
 Before it runs, the app checks the test against the
 [machine configuration](machine-configuration.md) and the sample profile:
 speed, acceleration (including short moves too short to reach their speed),
-travel and force. Each problem is listed under the profiles, for example
+travel and force, and any straight move with a speed of 0, which the machine
+refuses. Each problem is listed under the profiles, for example
 *Motion profile speed of 60 mm/s exceeds machine limit of 50 mm/s*. With any
 listed, **Run test** asks again: **Cancel** to change the profiles, or **Run
 anyway**.
 
-A motion profile in the old format can't be run; the panel names the move to
-rebuild (see [Motion profiles](motion-profiles.md)).
+**Run test** waits for the machine's first position report after connecting
+(*Waiting for the machine position, which gives the gauge length*), since every
+run records the gauge length its strain is measured against.
+
+A motion profile in the old format, or one with a move missing a setting it
+needs to run (a velocity, an amplitude, a frequency), can't be run; the panel
+names the set and move to fix (see
+[Motion profiles](motion-profiles.md#what-a-profile-needs-to-run)).
 
 When you run, the app:
 
-- pushes the selected **sample profile** to the firmware (so its limits are
-  enforced),
-- reserves a test name and creates a **run record**,
+- reserves a test name that no recording on the machine's SD card already has,
+  and creates a **run record**,
 - captures the **gauge length** and **initial machine position** from the latest
   sample,
+- enables motion,
+- pushes the selected **sample profile** to the firmware (so its limits are
+  enforced),
 - generates the G-code and **uploads** it to the machine's SD card,
-- enables motion and **starts** the test.
+- **starts** the test.
 
 The run appears in **History** with a *running* badge.
 
+If any step fails, the panel says why and the test does not start. Motion is
+turned off again if it was off when you pressed **Run test**, and the run is
+marked *error* with the reason.
+
 ## While it runs
 
-The machine executes the motion **autonomously from its SD card**. The **Run**
-button reflects the firmware's `testRunning` state, and the run is marked
-**completed** when the machine reports it has finished, whichever screen you
-are on.
+The machine executes the motion **autonomously from its SD card**. **Run test**
+reads *Starting…* while the program is sent, then *Test running…*, and stays
+unavailable until the run has ended, so a second test can't be started into
+it. The app follows the run whichever screen you are on, and the New test
+panel shows where it is when you come back to **Control**.
+
+When the test ends the machine says how, and History records it:
+
+- *Test Complete!*: the program ran to its end. The run is marked
+  **completed**.
+- *Test stopped: sample limit exceeded*: the sample reached a limit of its
+  sample profile (see below), which ends the test as the profile asks. The run
+  is marked **completed**.
+- *Test aborted: …*: something ended the test early (see below). The run is marked **error**, with the machine's words under the
+  badge, and the panel says *Test 000012 did not finish: …*.
+- *Failed to open test gcode '000012'*: the machine couldn't read the program
+  from its SD card. The run is marked **error** the same way.
+
+One test runs at a time. Until it ends, the machine turns down another test,
+a program upload and a new sample profile, so the running test keeps its own
+program, its own sample limits and its own recording.
 
 !!! warning "Losing the UI doesn't stop the test"
     The test keeps running even if you close the tab or unplug USB — the app just
-    reconnects to keep monitoring. A run still marked *running* when the app
-    reconnects to an idle machine is marked **completed**, so its data can be
-    downloaded. If the machine runs well past the profile's expected time, the
-    panel warns that the firmware may be stuck; the history row's **Mark done /
-    Mark failed** resolve it.
+    reconnects to keep monitoring. If you reload or reopen the app while the
+    machine is still running the test, it follows the newest run still marked
+    *running* again and records how it ends. A run still marked *running* when
+    the app reconnects to an idle machine is marked **completed**, so its data
+    can be downloaded. If the machine runs well past the profile's expected
+    time, the panel warns that the firmware may be stuck; the history row's
+    **Mark done / Mark failed** resolve it.
 
 If the sample reaches its **Max force** or **Max displacement**, the machine
 stops the test and the app shows a warning toast (*Test stopped: sample limit
-exceeded*). Disabling motion, with **STOP** or **Disable motion**, also ends
+exceeded*). No move of the test runs faster than the sample's **Max velocity**
+(see [Sample profiles](sample-profiles.md)). Disabling motion, with **STOP** or **Disable motion**, also ends
 the test (*Test aborted: motion disabled*), and so does any
-[fault](../troubleshooting/faults.md).
+[fault](../troubleshooting/faults.md). A move the machine refuses ends the test
+where it is (*Test aborted: move refused*), after a toast saying why: one that
+would leave 0 to **Position Max** (before the machine is homed, 0 is where it
+powered up, so **Home** first), or one with a speed of 0. If the machine
+can't open the test's data file on its SD card, nothing would be recorded, so
+it stops the test at once (*Test aborted: recording failed*). Any other run
+that stopped or was aborted still recorded data up to that point: **Download
+data** pulls it.
+Disabling motion while the program is still uploading stops the upload, and
+the test never starts (*motion was disabled before the program finished
+uploading*).
 
 ## After it finishes
 

@@ -37,7 +37,16 @@ CSV. There's also a small index file the app uses to find things quickly.
 
 New runs are numbered automatically: the next name is one more than the highest
 existing numeric name in the folder, so switching folders can't silently
-overwrite earlier results.
+overwrite earlier results. Names are six digits (`000001` to `999999`)
+because the machine stores a run on its SD card under at most six
+characters; once 999999 has been used, **Run test** is refused with a message
+saying so.
+
+The name is also the name of the run's recording on the machine's SD card,
+which every folder and browser that uses the machine shares. Before a run
+starts, the app checks the card: a number that already has a recording there is
+skipped, so a run never overwrites another one's recording, and **Download
+data** always returns that run's own data.
 
 !!! info "Why a browser can't 'open in Finder'"
     A web app can't open your OS file explorer or read arbitrary paths — it only

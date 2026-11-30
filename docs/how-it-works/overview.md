@@ -54,14 +54,14 @@ sequenceDiagram
         M-->>F: Position, force
         F-->>A: Sample stream (~100 Hz)
     end
-    F-->>A: testRunning = false (complete)
+    F-->>A: Notification saying how the test ended
     A->>F: Download recorded CSV
     A->>U: Stress-strain analysis
 ```
 
 A key consequence: once the G-code is on the machine and the test starts, the
 firmware runs the test **autonomously**. The app is a monitor — it streams live
-data and detects completion, but the test does not depend on it. This is the
+data and records how the test ended, but the test does not depend on it. This is the
 backbone of the [safety model](the-machine.md#safety-model).
 
 ## Why generate the protocol?
