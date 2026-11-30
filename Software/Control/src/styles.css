@@ -469,6 +469,7 @@ th {
 .badge.completed { color: var(--accent); }
 .badge.downloaded { color: var(--ok); }
 .badge.error { color: var(--danger); }
+.badge.erased { color: var(--warn); }
 
 /* Pre-run limit check in the New test card (domain/testLimits.ts). */
 .limit-warnings {

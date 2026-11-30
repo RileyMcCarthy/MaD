@@ -199,6 +199,15 @@ export default function Runs() {
                           downloaded
                         </span>
                       )}
+                      {!r.downloaded && r.erasedFromMachine && (
+                        <span
+                          className="badge erased"
+                          title="The machine's SD card was erased before this run's data was downloaded, so its data is gone."
+                          data-testid="run-erased"
+                        >
+                          not on the machine
+                        </span>
+                      )}
                       {r.errorMessage && (
                         <div className="run-error" data-testid="run-error">
                           {r.errorMessage}
@@ -213,12 +222,14 @@ export default function Runs() {
                         </>
                       ) : (
                         <>
-                          <button
-                            onClick={() => download(r.testName)}
-                            disabled={!connected || downloadingName === r.testName}
-                          >
-                            {downloadingName === r.testName ? 'Downloading…' : 'Download data'}
-                          </button>
+                          {!r.erasedFromMachine && (
+                            <button
+                              onClick={() => download(r.testName)}
+                              disabled={!connected || downloadingName === r.testName}
+                            >
+                              {downloadingName === r.testName ? 'Downloading…' : 'Download data'}
+                            </button>
+                          )}
                           {r.status === 'running' && (
                             <>
                               <button

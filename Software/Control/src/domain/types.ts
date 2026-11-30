@@ -237,6 +237,11 @@ export interface TestRunEntry {
   dataFilePath?: string;
   /** When the data was downloaded, for a run downloaded since that time was kept. */
   downloadedAt?: string;
+  /**
+   * When the machine's SD card was erased with this run's data not downloaded:
+   * from then on its data is nowhere, so it can no longer be downloaded.
+   */
+  erasedFromMachineAt?: string;
   /** Why the run is in error, shown in the history. */
   errorMessage?: string;
 }

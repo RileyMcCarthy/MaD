@@ -38,6 +38,7 @@ vi.mock('@/storage/DataStore', () => ({
         startedAt: folder.run.startedAt,
         status: folder.run.status,
         downloaded: folder.run.dataFilePath !== undefined,
+        erasedFromMachine: folder.run.erasedFromMachineAt !== undefined,
         errorMessage: folder.run.errorMessage,
       },
     ],
@@ -171,6 +172,25 @@ describe('the test runs history', () => {
       expect(device.downloads).toBe(0);
       expect(folder.run.dataFilePath).toBeUndefined();
       expect(useStore.getState().notifications.map((n) => [n.Type, n.Message])).toEqual([[NotificationType.WARN, device.block]]);
+    },
+  );
+  behaviour(
+    {
+      id: 'ui.run-erased-from-machine',
+      covers: 'src/ui/screens/Runs.tsx#Runs',
+      given: "a run not downloaded whose data was on the machine's SD card when the card was erased",
+      expect: {
+        'says-gone': 'its row says its data is no longer on the machine',
+        'no-download': 'Download data is not offered',
+        'ending-kept': 'the run still reads how it ended',
+      },
+    },
+    async () => {
+      folder.run = { ...folder.run, erasedFromMachineAt: '2020-02-02T00:00:00.000Z' };
+      await open();
+      expect(byTestId('run-erased')?.textContent).toBe('not on the machine');
+      expect(button('Download data')).toBeUndefined();
+      expect(byTestId('run-ending')?.textContent).toBe('completed');
     },
   );
 });
