@@ -1935,7 +1935,7 @@ const scenarios = [
         // yet the moment to read it: while the state is unknown the button
         // says 'Motion …', and while the machine is faulted (a booting one
         // is, for ~100 ms of board time from its first answer (~130 ms after
-        // the boot line, as board-route.sh measures it)) it says 'Disable motion'.
+        // the debug build's boot line)) it says 'Disable motion'.
         // enableMotion waits past both for 'Enable motion' or motion on.
         await page.getByText(/Motion: (enabled|disabled)/).waitFor({ timeout: DEVICE_WAIT_MS });
         // State poll should report motion enabled (badge text flips).
