@@ -77,6 +77,7 @@ board time in host time:
 | `control-e2e-board` | per PR: the app, the protocol, the firmware, `SIL/`, a move of the `SIL/embsim` pin (#148), or `ci.yml` | **Gates.** A subset of the board scenarios on the ISS with `chrome-cdp` (its comment names the scenarios and the time), and BUNDLE-live on the shipped bundle. A fetch that holds a virtual-time budget is granted that budget again under `advance` |
 | `control-e2e-boardless` | per PR: the app, a pin move, or `ci.yml` | **Gates.** The scenarios that never reach a board (A1 and the `FW*` flasher ones, a host Chrome against in-page fakes) |
 | `e2e-nightly.yml` | 06:17 UTC daily, or by hand | The whole suite on the same route, after the node's Chrome canary (a worker's timer on the board's clock): all but the scenarios that move the carriage, plus FW-ISS, in one job, and those scenarios in three `make e2e-motion` jobs (`MOTION_SHARD=1/3`..`3/3`), all on `mad-cosim.toml` |
+| `hil.yml` | by hand only (`workflow_dispatch`) | The HIL suite on a real bench through a self-hosted runner labelled `mad-hil` and the bench's name: this ref's firmware built and flashed, then the chosen scenarios (`e2e/hil/bench.sh`). One run per bench. See [HIL bench in GitHub Actions](hil-bench.md) |
 
 A move of the `SIL/embsim` pin runs the board job as #148 intended: the node
 the suite runs on is embsim's, and `sil-rust` exercises `p2iss`, `mad-catalog`
