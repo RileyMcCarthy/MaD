@@ -7,8 +7,7 @@ banner with its remedy.
 
 What a restriction does:
 
-- **It does not switch motion off.** The carriage can still be moved, so a
-  sample is never left stranded under load.
+- **It does not switch motion off.**
 - **It caps the speed** of every move at **Restricted Velocity** from the
   [machine configuration](../user-guide/machine-configuration.md): jogs, test
   moves, **Home** and waveforms, including one already under way, which slows
@@ -22,10 +21,14 @@ What a restriction does:
   a test. A move away from it runs. A waveform does not start on an end stop.
 - **It clears by itself** as soon as the condition ends.
 
-!!! warning "Set Restricted Velocity"
-    A **Restricted Velocity** of **0 means no cap**: the badge shows, and
-    nothing slows down. Set it to a speed you're comfortable backing off an
-    end stop at.
+!!! warning "Restricted Velocity 0 means no motion"
+    With a **Restricted Velocity** of **0** nothing moves while the machine is
+    restricted: a move under way brakes to rest and holds there, with its
+    target kept, and jogs and test moves wait in the queue. Everything carries
+    on from where it stopped once the restriction clears; turning motion off
+    drops the waiting moves. A test held this way waits until the restriction
+    clears or you stop it. With 0 you also can't jog off an end stop: set
+    Restricted Velocity to a speed you're comfortable backing off one at.
 
 The two sample limits and the two end stops also **stop a running test**.
 
@@ -37,9 +40,9 @@ Only one restriction is shown at a time: the first in the order below.
 
 **The sample reached its maximum displacement.**
 
-Only checked while a test is running. Extension passed **Max displacement** in the sample profile.
+Extension passed **Max displacement** in the sample profile on the machine. Checked from the moment a sample profile is written to the machine, in manual motion as well as in a test.
 
-**What to do:** The machine has stopped the test. Jog back, then raise the limit in the [sample profile](../user-guide/sample-profiles.md) if it was too tight.
+**What to do:** If a test was running, the machine has stopped it. Jog back, then raise the limit in the [sample profile](../user-guide/sample-profiles.md) if it was too tight.
 
 ## SAMPLE_TENSION
 
@@ -47,19 +50,19 @@ Only checked while a test is running. Extension passed **Max displacement** in t
 
 **The sample reached its maximum force.**
 
-Only checked while a test is running. Sample force passed **Max force** in the sample profile.
+Sample force passed **Max force** in the sample profile on the machine. Checked from the moment a sample profile is written to the machine, in manual motion as well as in a test.
 
-**What to do:** The machine has stopped the test. Jog back to unload the sample, then raise the limit in the sample profile if it was too tight.
+**What to do:** If a test was running, the machine has stopped it. Jog back to unload the sample, then raise the limit in the sample profile if it was too tight.
 
 ## MACHINE_TENSION
 
 ![Restriction: MACHINE_TENSION](../assets/screenshots/restriction-machine-tension.png)
 
-**Force is above the machine's own limit.**
+**Force is past the machine's own limit, in tension or compression.**
 
-**Machine Force** is above **Tensile Force Max** in the machine configuration. Checked all the time, test or not.
+**Machine Force** is above **Tensile Force Max** in the machine configuration, or below minus it: the limit applies to the size of the force in either direction. Checked all the time, test or not. It does not stop a running test.
 
-**What to do:** Jog down to relieve the load. If it shows with nothing loaded, the load cell values are wrong: run the [load cell calibration](../user-guide/load-cell-calibration.md).
+**What to do:** Jog to relieve the load. If it shows with nothing loaded, the load cell values are wrong: run the [load cell calibration](../user-guide/load-cell-calibration.md).
 
 ## UPPER_ENDSTOP
 

@@ -80,11 +80,11 @@ to end it.
 
 ![A restriction: door open](../assets/screenshots/restriction-door.png)
 
-A restriction does **not** stop manual motion. It caps the speed at
-**Restricted Velocity** from the
-[machine configuration](../user-guide/machine-configuration.md), so the
-carriage can still be backed away slowly. If it seems not to move, your jog
-may simply be running at that low speed. See [Restrictions](restrictions.md).
+A restriction caps the speed of every move at **Restricted Velocity** from
+the [machine configuration](../user-guide/machine-configuration.md). If it
+seems not to move, your jog may simply be running at that low speed. With a
+Restricted Velocity of **0** nothing moves while the restriction lasts: jogs
+wait until it clears. See [Restrictions](restrictions.md).
 
 ## Everything looks right, but the carriage doesn't move
 

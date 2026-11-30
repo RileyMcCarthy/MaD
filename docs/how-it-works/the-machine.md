@@ -122,7 +122,7 @@ stateDiagram-v2
 | **DISABLED** | Off. The drive is disabled and queued moves are discarded. | — |
 | **MANUAL** | On, driven by jogs from the app | Up to Velocity Max |
 | **TEST** | On, driven by the test program on the SD card | Up to Velocity Max |
-| **RESTRICTED** | On, so the carriage can be backed off | Capped at **Restricted Velocity** |
+| **RESTRICTED** | On, at the speed the operator allows for getting out of it | Capped at **Restricted Velocity**; 0 holds everything still |
 
 The controller decides the state afresh on every pass, in this order:
 
@@ -150,10 +150,14 @@ A **fault** means the machine can't be trusted to move: a safety input is
 open, or part of the controller or its sensors has stopped. It forces DISABLED.
 
 A **restriction** means the machine is somewhere it shouldn't stay: on an end
-stop, door open, over a force or length limit. It slows the machine and leaves
-it movable, because refusing to move would strand a sample under load. An end
-stop also stops travel toward it: a move heading into an active end stop is
-stopped and refused, and a move away from it runs.
+stop, door open, past a force or length limit. Every move is capped at
+**Restricted Velocity** while it lasts, so the configuration decides how fast
+the machine may be moved out of it; a Restricted Velocity of 0 holds every
+move at rest until the restriction clears. An end stop also stops travel
+toward it: a move heading into an active end stop is stopped and refused, and
+a move away from it runs. Tensile Force Max applies in tension and in
+compression, and the [sample profile](../user-guide/sample-profiles.md) on the
+machine restricts from the moment it is written, in a jog as in a test.
 
 Restrictions are re-evaluated continuously from the live inputs, so they
 clear when their cause does. Faults **latch**: one that stops a machine with
@@ -192,11 +196,19 @@ sequenceDiagram
 1. The app turns the [motion profile](../user-guide/motion-profiles.md) into a
    program of moves (G-code) and uploads it to the SD card, along with the
    [sample profile](../user-guide/sample-profiles.md)'s limits.
-2. The controller plays the program from the card, one move after another, and
+2. When the test starts, the controller waits for any jog still moving to
+   finish, sets positioning back to absolute (G90), and reads the whole
+   program through once, judging every move by the rules it would meet when
+   run: a speed above 0, the travel (0 to **Position Max**), and for a
+   waveform its shape and whether **Velocity Max**, **Acceleration Max** and
+   the sample's **Max velocity** allow it. If one breaks a rule, the test is
+   refused before anything moves, and a warning names the record (counted from
+   0) and the rule.
+3. The controller plays the program from the card, one move after another, and
    records force and position to the card as it goes.
-3. It ends the test when the program ends, when the sample passes **Max
+4. It ends the test when the program ends, when the sample passes **Max
    force** or **Max displacement**, or when motion is disabled for any reason.
-4. The app notices the test is no longer running and marks the run
+5. The app notices the test is no longer running and marks the run
    *completed*. **Download data** copies the recording off the card.
 
 The app's part ends at step 1. Everything after is the controller working from
@@ -210,7 +222,9 @@ The app only ever asks; the controller answers.
 - **Live data** is polled about a hundred times a second, and the machine's
   state about once a second. **Responding** means answers are arriving.
 - **Commands** (enable, jog, home, zero, start a test, write configuration)
-  are requests the controller can refuse. A refused jog shows as a toast.
+  are requests the controller can refuse. A refused jog shows as a toast. A
+  configuration write is refused while a test is starting, running or ending,
+  and when a value is outside the range the machine accepts.
 - **On connect**, the app asks which protocol version the firmware speaks, and
   sends no motion command until it matches its own. This is the
   [firmware banner](../troubleshooting/firmware.md).
@@ -247,8 +261,9 @@ after a restart: the app's **Reboot now**, or a power cycle.
       of the controller stops;
     - **end stops** that stop travel toward them;
     - an **overload fault** at 120% of the load cell's rated capacity;
-    - **restrictions** that slow it at the end stops, with the door open, or
-      over a force or length limit;
+    - **restrictions** that cap its speed, or hold it still, at the end stops,
+      with the door open, or past a force or length limit;
+    - a **drive-ready check**, when the drive's ready output is wired;
     - **sample limits** that end a test.
 
     The red **STOP** button in the app sends a disable-motion request. It is a
