@@ -198,6 +198,11 @@ h2 {
   overflow-x: auto;
 }
 
+/* A panel of actions that cannot be undone (Settings: erase the SD card). */
+.panel.danger-zone {
+  border-color: var(--danger);
+}
+
 .grid {
   display: grid;
   gap: 14px;
