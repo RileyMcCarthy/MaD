@@ -173,6 +173,12 @@ interface AppState {
   homeAxis: () => Promise<CommandResult>;
   zeroForce: () => Promise<void>;
   zeroLength: () => Promise<void>;
+  /**
+   * While the connected firmware is not vouched for (the firmware banner),
+   * tell the operator why `what` (e.g. `run-test`) is refused and return the
+   * reason; null when it may go ahead.
+   */
+  refusalForFirmware: (what: string) => string | null;
   dismissNotification: (id: number) => void;
   /**
    * Append a notification (used by global error handlers and ad-hoc messages).
@@ -1131,11 +1137,17 @@ export const useStore = create<AppState>((set, getState) => ({
   },
   zeroForce: () => {
     logStore.info('zero-force');
+    if (refusedForFirmware(getState, 'zero-force')) return Promise.resolve();
     return deviceClient.zeroForce();
   },
   zeroLength: () => {
     logStore.info('zero-length');
+    if (refusedForFirmware(getState, 'zero-length')) return Promise.resolve();
     return deviceClient.zeroLength();
+  },
+  refusalForFirmware: (what) => {
+    const refused = refusedForFirmware(getState, what);
+    return refused?.outcome === 'withheld' ? refused.why : null;
   },
 
   dismissNotification: (id) =>

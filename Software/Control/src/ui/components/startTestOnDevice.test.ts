@@ -232,6 +232,33 @@ describe('startTestOnDevice', () => {
 
   behaviour(
     {
+      id: 'test-runner.withheld-enable-sends-nothing-more',
+      covers: 'src/ui/components/startTestOnDevice.ts#startTestOnDevice',
+      given: 'a test start whose request to turn motion on the app withholds, because it cannot vouch for the firmware',
+      expect: {
+        'nothing-else-sent': 'neither the sample profile nor the program is sent',
+        'run-records-why': 'the start fails, and the run is recorded as an error, with the reason the app gave',
+      },
+    },
+    async () => {
+      const reason = "The machine's firmware is too old for this version of MaD Control.";
+      const { device, calls } = fakeDevice(async () => ACCEPTED);
+      device.setMotionEnabled.mockImplementation(async (enabled: boolean): Promise<CommandResult> => {
+        calls.push(enabled ? 'setMotionEnabled' : 'setMotionDisabled');
+        return enabled ? { outcome: 'withheld', why: reason } : ACCEPTED;
+      });
+      const store = fakeStore();
+
+      const started = await startTestOnDevice(device, store, SAMPLE, RUN_ARGS, false);
+
+      expect(calls).toEqual(['setMotionEnabled']);
+      expect(started).toEqual({ ok: false, error: `Test failed: ${reason}` });
+      expect(store.updateTestRun).toHaveBeenCalledWith('000238', { status: 'error', errorMessage: `Test failed: ${reason}` });
+    },
+  );
+
+  behaviour(
+    {
       id: 'test-runner.failed-start-keeps-motion-on',
       covers: 'src/ui/components/startTestOnDevice.ts#startTestOnDevice',
       given: 'motion already turned on by the operator, and a test start the machine refuses',

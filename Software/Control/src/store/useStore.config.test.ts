@@ -15,6 +15,8 @@ const device = vi.hoisted(() => ({
   readMachineConfiguration: vi.fn(),
   writeMachineConfiguration: vi.fn(),
   connect: vi.fn(),
+  zeroForce: vi.fn(),
+  zeroLength: vi.fn(),
 }));
 
 vi.mock('@/device/session', () => ({
@@ -24,6 +26,8 @@ vi.mock('@/device/session', () => ({
     readMachineConfiguration: device.readMachineConfiguration,
     writeMachineConfiguration: device.writeMachineConfiguration,
     connect: device.connect,
+    zeroForce: device.zeroForce,
+    zeroLength: device.zeroLength,
     setMotionBlock: () => undefined,
     getStoredSamples: async () => [],
     // The board never answers the firmware check: only the moment the
@@ -56,6 +60,32 @@ beforeEach(() => {
 afterEach(() => {
   stopLog();
   __resetStoreForTests();
+});
+
+describe('zeroing guard', () => {
+  behaviour(
+    {
+      id: 'store.zero-refused-on-other-firmware',
+      covers: 'src/store/useStore.ts',
+      given: 'a board connected whose firmware the app cannot vouch for, and Zero force then Zero length pressed',
+      expect: {
+        'not-sent': 'neither zero is sent to the board',
+        'warned-why': 'the operator is warned, with the firmware banner\'s reason, each time',
+      },
+      why: { 'not-sent': 'the commands that zero the readings may mean something else to firmware on another protocol' },
+    },
+    async () => {
+      device.blockReason = REASON;
+      await useStore.getState().zeroForce();
+      await useStore.getState().zeroLength();
+      expect(device.zeroForce).not.toHaveBeenCalled();
+      expect(device.zeroLength).not.toHaveBeenCalled();
+      expect(useStore.getState().notifications.map((n) => [n.Type, n.Message])).toEqual([
+        [NotificationType.WARN, REASON],
+        [NotificationType.WARN, REASON],
+      ]);
+    },
+  );
 });
 
 describe('configuration guards', () => {

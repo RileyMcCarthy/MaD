@@ -43,6 +43,9 @@ export default function Runs() {
   }, [folderReady, runsChangedAt]);
 
   const download = async (testName: string) => {
+    // A recording is decoded in this app's layout, which firmware the app
+    // cannot vouch for may not share; the operator is told why.
+    if (useStore.getState().refusalForFirmware('download') !== null) return;
     setDownloadingName(testName);
     setProgress({ fileName: testName, bytesDownloaded: 0, totalBytes: 0, status: 'downloading' });
     try {

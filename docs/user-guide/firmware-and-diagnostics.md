@@ -30,7 +30,10 @@ the messages change in a way the other side could misread.
 Each time the app connects it asks the firmware for its protocol version, and
 until the answer matches its own it **refuses to move the machine**: enable
 motion, jog, home, calibration and running a test are all blocked, and a banner
-on every screen says why. **STOP** and **Disable motion** always work.
+on every screen says why. Anything else whose meaning depends on the protocol
+is refused the same way, with the banner's reason: reading or writing the
+machine configuration, **Zero force**, **Zero length** and **Download data**.
+**STOP** and **Disable motion** always work.
 
 | Verdict | Banner | Motion |
 |---|---|---|

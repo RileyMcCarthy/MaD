@@ -16,7 +16,10 @@ import type { MotionProfileEntry, SampleProfileEntry } from '@/domain';
 const folder = vi.hoisted(() => ({
   samples: new Map<string, SampleProfileEntry>(),
   motion: new Map<string, MotionProfileEntry>(),
+  runsCreated: 0,
 }));
+/** Why the device client refuses firmware-dependent commands, or null. */
+const firmware = vi.hoisted(() => ({ block: null as string | null, calls: 0 }));
 
 vi.mock('@/storage/DataStore', () => ({
   dataStore: {
@@ -31,9 +34,27 @@ vi.mock('@/storage/DataStore', () => ({
       folder.motion.set(entry.id, structuredClone(entry));
       return true;
     },
+    createTestRun: async () => {
+      folder.runsCreated += 1;
+    },
   },
 }));
-vi.mock('@/device/session', () => ({ DEFAULT_BAUD_RATE: 2_000_000, deviceClient: {} }));
+vi.mock('@/device/session', () => {
+  const reached = () => {
+    firmware.calls += 1;
+    throw new Error('the machine was reached');
+  };
+  return {
+    DEFAULT_BAUD_RATE: 2_000_000,
+    deviceClient: {
+      motionBlockReason: () => firmware.block,
+      recordingExists: reached,
+      setMotionEnabled: reached,
+      writeSampleProfile: reached,
+      runTest: reached,
+    },
+  };
+});
 
 // The preview's chart library reads the screen's pixel ratio when it loads.
 window.matchMedia ??= ((query: string) => ({
@@ -90,6 +111,9 @@ describe('new test card', () => {
     await settle();
   };
   beforeEach(async () => {
+    firmware.block = null;
+    firmware.calls = 0;
+    folder.runsCreated = 0;
     folder.samples.clear();
     folder.motion.clear();
     folder.samples.set(SAMPLE.id, SAMPLE);
@@ -222,6 +246,52 @@ describe('new test card', () => {
       expect(refusal()).toBeNull();
       const preview = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Preview G-code')!;
       expect(preview.disabled).toBe(false);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'ui.runner-refuses-unvouched-firmware',
+      covers: 'src/ui/components/TestRunner.tsx#TestRunner',
+      given: 'a runnable test chosen, on a machine whose firmware the app cannot vouch for, and Run test pressed',
+      expect: {
+        'says-why': 'the card shows the firmware banner\'s reason, and the operator gets it as a warning too',
+        'nothing-sent': 'nothing reaches the machine: no name check, no motion, no sample profile, no program',
+        'no-run-recorded': 'no run is added to History',
+      },
+    },
+    async () => {
+      const reason = "The machine's firmware is too old for this version of MaD Control.";
+      firmware.block = reason;
+      folder.motion.set('pull', {
+        id: 'pull',
+        name: 'Pull',
+        description: '',
+        createdAt: '2026-11-01T00:00:00.000Z',
+        profile: {
+          name: 'Pull',
+          description: '',
+          sets: [{ name: 'S', executions: 1, moves: [{ moveType: 'linear', moveParameters: { position: 5, velocity: 1, time: 0 } }] }],
+        },
+      });
+      act(() =>
+        useStore.setState({
+          latestSample: { 'Machine Position (mm)': 30, 'Sample Position (mm)': 0 } as never,
+          notifications: [],
+        }),
+      );
+      await open();
+      choose(lists()[0], SAMPLE.id);
+      choose(lists()[1], 'pull');
+      expect(runButton().disabled).toBe(false);
+      await act(async () => {
+        runButton().click();
+      });
+      await settle();
+      expect(document.body.textContent).toContain(reason);
+      expect(useStore.getState().notifications.map((n) => n.Message)).toContain(reason);
+      expect(firmware.calls).toBe(0);
+      expect(folder.runsCreated).toBe(0);
     },
   );
 });
