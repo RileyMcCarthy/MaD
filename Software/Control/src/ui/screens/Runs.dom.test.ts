@@ -180,7 +180,7 @@ describe('the test runs history', () => {
       covers: 'src/ui/screens/Runs.tsx#Runs',
       given: "a run not downloaded whose data was on the machine's SD card when the card was erased",
       expect: {
-        'says-gone': 'its row says its data is no longer on the machine',
+        'says-gone': 'its row says its data is gone from the machine',
         'no-download': 'Download data is not offered',
         'ending-kept': 'the run still reads how it ended',
       },

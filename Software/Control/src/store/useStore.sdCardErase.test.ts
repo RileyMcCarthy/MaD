@@ -68,7 +68,7 @@ describe('erasing the SD card from the app', () => {
       given: 'an erase the machine finishes, with three runs in the data folder not downloaded',
       expect: {
         'ends-done': 'the erase ends done, with the count of files the machine removed',
-        'runs-marked': 'the data folder marks the runs not downloaded as no longer on the machine',
+        'runs-marked': 'the data folder marks the runs not downloaded as erased from the machine',
         'operator-told': 'a warning says how many runs of this data folder had not been downloaded and that their data is gone',
         'history-refreshed': 'the history is told its runs changed',
       },

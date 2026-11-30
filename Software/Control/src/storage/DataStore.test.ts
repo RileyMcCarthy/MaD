@@ -413,12 +413,12 @@ describe('DataStore mutex + index integrity', () => {
       id: 'storage.sd-card-erase-marks-runs-not-downloaded',
       covers: 'src/storage/DataStore.ts#markRunsErasedFromMachine',
       given:
-        "three runs, one downloaded, one marked as no longer on the machine by an earlier erase, one neither, then the machine's SD card erased again",
+        "three runs, one downloaded, one marked as erased from the machine by an earlier erase, one neither, then the machine's SD card erased again",
       expect: {
         'only-not-downloaded-marked': 'only the run that was neither is marked, and its name is the one returned',
         'downloaded-untouched': 'the downloaded run is left as it was',
         'first-time-kept': 'the run marked earlier keeps the time of the first erase',
-        'history-shows-it': 'the history reads the newly marked run as no longer on the machine, and its ending unchanged',
+        'history-shows-it': 'the history reads the newly marked run as erased from the machine, with its ending unchanged',
       },
     },
     async () => {
