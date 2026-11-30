@@ -1046,8 +1046,9 @@ void test_app_testManagement_invalidProgramRefusedBeforeMoving(void)
     VIBES_EXPECT_WHY("nothing-moves",
                      "the test never runs and no move of it reaches motion",
                      "a test that was never going to finish must not load the specimen with the moves before the one that breaks the rule");
-    VIBES_EXPECT("operator-told",
-                 "the operator is warned that the test was refused, naming record 2 (counted from 0, as the upload numbers them) and that it would leave the travel");
+    VIBES_EXPECT_WHY("operator-told",
+                     "the operator is warned that the test was refused, naming record 2 and that it would leave the travel",
+                     "records are counted from 0, as the upload numbers them");
     VIBES_EXPECT("readable", "the program check reads back as that record and that rule");
     VIBES_EXPECT("returns-to-idle", "the machine returns to idle");
     tm_init();

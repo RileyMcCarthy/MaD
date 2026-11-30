@@ -835,7 +835,7 @@ void test_machine_configuration_at_its_bounds_is_saved(void)
                "a machine configuration with every field at the bottom of its range, then one with every field at the top");
     VIBES_EXPECT_WHY("both-saved",
                      "both are saved",
-                     "the ranges are inclusive: a Restricted Velocity of 0 and a Load Cell Capacity of 0 are settings with a meaning, not mistakes");
+                     "the ranges are inclusive: a Restricted Velocity of 0 holds the machine still while it is restricted, and a Load Cell Capacity of 0 switches the overload check off");
     ProtoEmb_MachineConfiguration_t in;
     valid_configuration(&in);
     in.encoderStepsPerMM = 1; in.servoStepsPerMM = 1; in.loadCellCapacity = 0; in.loadCellSensitivity = -100000000;
