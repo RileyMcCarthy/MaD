@@ -75,6 +75,7 @@ vi.mock('comlink', () => ({
     zeroForce: async () => void remote.sent.push('zero-force'),
     zeroLength: async () => void remote.sent.push('zero-length'),
     downloadTestFile: async () => (remote.sent.push('download'), { success: true, csv: '' }),
+    eraseSdCard: async () => (remote.sent.push('erase-sd-card'), ACCEPTED),
     runTest: async (p: { gcodeId: string; testDataId: string }) =>
       remote.runTest
         ? remote.runTest()
@@ -302,6 +303,31 @@ describe('DeviceClient motion block', () => {
       await client.zeroLength();
       expect(await client.downloadTestFile('000001')).toEqual({ success: false, error: 'firmware too old' });
       expect(remote.sent).toEqual([]);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'session.firmware-block-refuses-sd-card-erase',
+      covers: 'src/device/session.ts#DeviceClient.eraseSdCard',
+      given: "the connected firmware not shown to speak the app's protocol, then shown to",
+      expect: {
+        'erase-withheld': "erasing the SD card is refused with the block's reason, without reaching the machine",
+        'erase-sent-once-cleared': 'once the block is cleared, the erase reaches the machine',
+      },
+      why: {
+        'erase-withheld': "which command erases the card, and what the card holds, rest on the firmware's protocol",
+      },
+    },
+    async () => {
+      remote.sent.length = 0;
+      const client = new DeviceClient({ workerFactory: () => new FakeWorker() as unknown as Worker });
+      client.setMotionBlock('firmware too old');
+      expect(await client.eraseSdCard()).toEqual({ outcome: 'withheld', why: 'firmware too old' });
+      expect(remote.sent).toEqual([]);
+      client.setMotionBlock(null);
+      expect(await client.eraseSdCard()).toEqual({ outcome: 'accepted' });
+      expect(remote.sent).toEqual(['erase-sd-card']);
     },
   );
 

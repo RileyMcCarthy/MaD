@@ -14,6 +14,7 @@ import {
   FirmwareVersion,
   DeviceInfo,
   Notification,
+  SdCardEraseStatus,
 } from '@/domain';
 
 export type DeviceEvent =
@@ -28,6 +29,7 @@ export type DeviceEvent =
   | { kind: 'sampleProfile'; data: SampleProfile }
   | { kind: 'firmwareVersion'; data: FirmwareVersion }
   | { kind: 'deviceInfo'; data: DeviceInfo }
+  | { kind: 'sdCardEraseStatus'; data: SdCardEraseStatus }
   | { kind: 'notification'; data: Notification }
   /** `reason` is the device's code for a refusal (`success: false`); see nackReason.ts. */
   | { kind: 'ack'; command: number; success: boolean; reason?: number }
