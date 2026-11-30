@@ -3603,6 +3603,14 @@ const scenarios = [
         });
         await page.getByTestId('file-error').filter({ hasText: /empty/i }).waitFor();
 
+        // A picture of plausible size announces itself in its first bytes.
+        await page.getByTestId('firmware-file').setInputFiles({
+          name: 'board.png', mimeType: 'image/png',
+          buffer: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20 * 1024)]),
+        });
+        await page.getByTestId('file-error').filter({ hasText: /PNG image, not a firmware image/ }).waitFor();
+        assert(await page.getByTestId('flash-firmware').isDisabled(), 'a PNG armed the button');
+
         // An extensionless PlatformIO build must be accepted.
         await page.getByTestId('firmware-file').setInputFiles({
           name: 'program', mimeType: 'application/octet-stream', buffer: Buffer.alloc(64),

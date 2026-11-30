@@ -82,7 +82,10 @@ Wait for it to finish, or stop it first.
 
 ### A local file
 
-**Use a local file…** picks any image (a development build, for example).
+**Use a local file…** picks any image (a development build, for example,
+including PlatformIO's extensionless `program` file). A file larger than the
+P2's 512 KB of hub RAM, or one whose first bytes say it is something else (a
+picture, an archive, a PDF, an ELF), is refused with the reason.
 **Write to flash** then writes that file. **Install recommended firmware**
 always writes the recommended release, whatever file is picked.
 

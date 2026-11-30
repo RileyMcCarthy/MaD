@@ -10,6 +10,7 @@ import { judgeFlash, type AfterFlash } from '@/firmware/flashCheck';
 import { PROGRAMMING_PORT_HINT } from '@/device/controlPort';
 import { logger } from '@/diagnostics/log';
 import {
+  FIRMWARE_HEAD_BYTES,
   describePort,
   rememberFlashPort,
   resolveFlashPort,
@@ -144,7 +145,22 @@ export default function Firmware() {
     };
   }, []);
 
+  /** The latest pick; an earlier pick's check that finishes after it is dropped. */
+  const pickSeq = useRef(0);
+  /** Take a picked file once its size and first bytes are checked, with why it is refused, if it is. */
+  const checkPicked = async (picked: File | null) => {
+    const seq = (pickSeq.current += 1);
+    const error = picked
+      ? validateFirmwareFile(picked.size, new Uint8Array(await picked.slice(0, FIRMWARE_HEAD_BYTES).arrayBuffer()))
+      : null;
+    if (seq !== pickSeq.current) return;
+    setFile(picked);
+    setFileError(error);
+    setStatus({ kind: 'idle' });
+  };
+
   const clearFile = () => {
+    pickSeq.current += 1;
     setFile(null);
     setFileError(null);
     if (fileInput.current) fileInput.current.value = '';
@@ -403,9 +419,7 @@ export default function Firmware() {
                   data-testid="firmware-file"
                   onChange={(e) => {
                     const picked = e.target.files?.[0] ?? null;
-                    setFile(picked);
-                    setFileError(picked ? validateFirmwareFile(picked.size) : null);
-                    setStatus({ kind: 'idle' });
+                    void checkPicked(picked);
                   }}
                 />
               </td>

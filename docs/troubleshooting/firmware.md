@@ -95,7 +95,7 @@ recommended firmware**.
 | It fails during *Uploading…* | Try again. If it keeps failing, power-cycle the machine and reseat the Prop Plug. |
 | It finished, but **Installed** still shows the old version | The write was interrupted, or the app reconnected before the board finished booting. Disconnect, power-cycle the machine, connect on the control port and check again. If it is still old, flash again and leave the machine alone until the status line says it is done. |
 | After flashing: **Connected** but never **Responding** | The app is connected to the programming port. Connect to the control port instead. |
-| A file is refused when picked | It is too large to be a firmware image (the limit is 512 KB). Pick the `.bin` from the release. |
+| A file is refused when picked | It is too large to be a firmware image (the limit is 512 KB), or its first bytes say it is something else (a picture, an archive, a PDF, or the ELF a build makes before its image). Pick the `.bin` from the release, or the build's `program` file. |
 
 ## The machine restarts whenever the app connects
 
