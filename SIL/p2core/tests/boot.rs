@@ -1,10 +1,15 @@
-//! Boot and slice-B acceptance tests against the real firmware image.
+//! Boot and slice-B acceptance tests against the real firmware images.
 //!
-//! These skip (rather than fail) when the artifact is absent, so the crate
-//! still tests standalone. Build it with:
+//! Two builds of one firmware: the shipped image (pio env `MaD`), which
+//! writes nothing on the debug pin `P62`, and the debug build (`MaD_debug`),
+//! which logs there. A test that reads the console boots the debug build;
+//! every other test boots the shipped image.
+//!
+//! These skip (rather than fail) when an artifact is absent, so the crate
+//! still tests standalone. Build both with:
 //!
 //! ```text
-//! cd Firmware/MaDCore && pio run -e MaD
+//! cd Firmware/MaDCore && pio run -e MaD -e MaD_debug
 //! ```
 
 use std::path::PathBuf;
@@ -49,16 +54,27 @@ fn strip_ansi(s: &str) -> String {
     out
 }
 
+/// The shipped image (pio env `MaD`).
 fn image() -> Option<Vec<u8>> {
+    build_image("MaD")
+}
+
+/// The debug build (pio env `MaD_debug`): the shipped firmware with its log
+/// on `P62`.
+fn debug_image() -> Option<Vec<u8>> {
+    build_image("MaD_debug")
+}
+
+fn build_image(env: &str) -> Option<Vec<u8>> {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../Firmware/MaDCore/.pio/build/MaD/program");
+        .join(format!("../../Firmware/MaDCore/.pio/build/{env}/program"));
     // See the note on MAD_REQUIRE_P2_IMAGE in the p2iss suites: skipping is
     // right on a laptop that has not built the image and wrong in a job whose
     // whole purpose is to execute the FlexC-compiled firmware.
     if !p.exists() && std::env::var_os("MAD_REQUIRE_P2_IMAGE").is_some() {
         panic!(
             "MAD_REQUIRE_P2_IMAGE is set but the P2 image is missing at {}. \
-             Build it with `make p2image` (or `cd Firmware/MaDCore && pio run -e MaD`).",
+             Build it with `make p2image` (or `cd Firmware/MaDCore && pio run -e {env}`).",
             p.display()
         );
     }
@@ -155,7 +171,7 @@ fn hub_write_with_l_bit_decodes() {
     assert!(d.l, "L bit should be set");
 }
 
-/// Slice B: the firmware initialises its serial smart pins and transmits.
+/// Slice B: the debug build initialises its serial smart pins and transmits.
 ///
 /// `__system___txraw` (program.p2asm:25805) polls `rdpin #62 wc` — C means
 /// BUSY, not ready — then `drvl #62` / `wypin local01, #62`. WYPIN is the real
@@ -163,8 +179,8 @@ fn hub_write_with_l_bit_decodes() {
 /// exercises the whole path from `DEBUG_INFO` down to the pin.
 #[test]
 fn firmware_transmits_its_startup_banner() {
-    let Some(img) = image() else {
-        eprintln!("skipping: MaD/program not built");
+    let Some(img) = debug_image() else {
+        eprintln!("skipping: MaD_debug/program not built");
         return;
     };
     let mut m = Machine::new(&img, SmartPins::default());
@@ -191,8 +207,8 @@ fn firmware_transmits_its_startup_banner() {
 /// mount-failure path rather than spinning on the SPI smart pin.
 #[test]
 fn absent_sd_card_takes_the_failure_path() {
-    let Some(img) = image() else {
-        eprintln!("skipping: MaD/program not built");
+    let Some(img) = debug_image() else {
+        eprintln!("skipping: MaD_debug/program not built");
         return;
     };
     let mut m = Machine::new(&img, SmartPins::default());
@@ -218,8 +234,8 @@ fn absent_sd_card_takes_the_failure_path() {
 /// MaD's force and position maths is float, so this was never cosmetic.
 #[test]
 fn soft_float_produces_sane_timestamps() {
-    let Some(img) = image() else {
-        eprintln!("skipping: MaD/program not built");
+    let Some(img) = debug_image() else {
+        eprintln!("skipping: MaD_debug/program not built");
         return;
     };
     let mut m = Machine::new(&img, SmartPins::default());
@@ -275,7 +291,7 @@ fn tagged_pointers_are_masked_to_the_hub_map() {
 /// worker cog started.
 #[test]
 fn cog_manager_starts_the_other_cogs() {
-    let Some(img) = image() else {
+    let Some(img) = debug_image() else {
         return;
     };
     let mut m = Machine::new(&img, SmartPins::default());
@@ -293,13 +309,13 @@ fn cog_manager_starts_the_other_cogs() {
     );
 }
 
-/// SIL readiness: the firmware boots to a fully-populated machine.
+/// SIL readiness: the shipped image boots to a fully-populated machine.
 ///
 /// All eight cogs run and every peripheral the machine needs has its smart
-/// pins configured -- the force gauge UART (0/2), the servo encoder (9), the
-/// protocol link to the host (30/32 at 2,000,000 baud), the SD SPI (58-61) and
-/// the debug console (62/63). That is the point at which a host-side test can
-/// start driving the protocol.
+/// pins configured -- the force gauge UART (0/2), the protocol link to the
+/// host (2,000,000 baud) and the SD SPI (58-61). That is the point at which a
+/// host-side test can start driving the protocol. The debug console's pins
+/// (62/63) stay untouched: the shipped image leaves J1 to the ROM loader.
 #[test]
 fn boots_to_a_fully_configured_machine() {
     let Some(img) = image() else {
@@ -316,13 +332,23 @@ fn boots_to_a_fully_configured_machine() {
         (2, "force-gauge TX"),
         (PIN_PROTO_RX, "protocol RX"),
         (PIN_PROTO_TX, "protocol TX"),
-        (62, "debug TX"),
     ] {
         assert!(
             m.pins.is_configured(pin),
             "{what} (pin {pin}) was never configured"
         );
     }
+    for (pin, what) in [(62u8, "debug TX"), (63, "debug RX")] {
+        assert!(
+            !m.pins.is_configured(pin),
+            "{what} (pin {pin}) was configured by the shipped image"
+        );
+    }
+    let console = m.pins.console();
+    assert!(
+        console.is_empty(),
+        "the shipped image wrote on P62: {console:?}"
+    );
 }
 
 /// The full SIL loop: a host request in, a structured protocol response out.
@@ -376,7 +402,8 @@ fn firmware_answers_a_protocol_request() {
 }
 
 /// The firmware's smart-pin configuration is decoded, not ignored — and the
-/// derived baud rates validate `clkfreq` end to end.
+/// derived baud rates validate `clkfreq` end to end. The debug build, whose
+/// console on 62/63 is one of the links.
 ///
 /// A model that only watches `WYPIN` takes the byte and discards the mode word
 /// and bit period, so a wrong `clkfreq` produces bytes that look perfectly
@@ -385,7 +412,7 @@ fn firmware_answers_a_protocol_request() {
 /// and 230,400 rounds to 694 clocks giving 230,547.
 #[test]
 fn smart_pin_configuration_is_decoded_and_baud_rates_are_right() {
-    let Some(img) = image() else {
+    let Some(img) = debug_image() else {
         return;
     };
     let mut m = Machine::new(&img, Board::new(SdCard::blank(32 * 1024 * 1024)));

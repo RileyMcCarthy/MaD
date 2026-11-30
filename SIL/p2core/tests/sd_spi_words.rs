@@ -183,7 +183,7 @@ fn a_pin_reads_its_driver_and_an_input_reads_the_outside() {
 }
 
 /// The high bank is reached the same way — the SD pins and the protocol's
-/// transmit pin (P32) live there, so a bank mix-up would be invisible on pins
+/// transmit pin (P55) live there, so a bank mix-up would be invisible on pins
 /// 0..31 and fatal above.
 #[test]
 fn the_upper_bank_is_addressed_correctly() {

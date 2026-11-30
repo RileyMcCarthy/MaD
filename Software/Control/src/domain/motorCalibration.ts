@@ -53,7 +53,8 @@ export type CalibrationOutcome =
   | 'refused-no-data'
   | 'aborted-motion-disabled'
   | 'aborted-overtravel'
-  | 'aborted-timeout';
+  | 'aborted-timeout'
+  | 'aborted-cancelled';
 
 export interface CalibrationResult {
   outcome: CalibrationOutcome;
@@ -113,6 +114,7 @@ export const OUTCOME_TEXT: Record<CalibrationOutcome, string> = {
   'aborted-overtravel':
     'Stopped: the encoder moved over three times further than the profile expects. The drive is likely set much finer than servo steps/mm says, or encoder steps/mm is far too low.',
   'aborted-timeout': 'Stopped: the carriage was still moving long after the pulses should have finished.',
+  'aborted-cancelled': 'Stopped: the check was cancelled, and motion disabled.',
 };
 
 /**
@@ -353,6 +355,9 @@ export interface CalibrationRunner {
   stop: () => Promise<void>;
   sleep: (ms: number) => Promise<void>;
   now: () => number;
+  /** Aborted when whoever started the run no longer watches it: the run then
+   *  abandons, disabling motion, and sends no further move. */
+  signal: AbortSignal;
 }
 
 export type CalibrationProgress = 'take-up' | 'forward' | 'reverse';
@@ -360,6 +365,12 @@ export type CalibrationProgress = 'take-up' | 'forward' | 'reverse';
 export type CalibrationRun = { ok: true; result: CalibrationResult } | { ok: false; reason: string };
 
 type Leg = { ok: true; counts: number; samples: MotionSample[] } | { ok: false; outcome: CalibrationOutcome };
+
+/** Abandon a cancelled run. Motion goes off, which also stops a move under way. */
+async function cancelled(runner: CalibrationRunner): Promise<Leg> {
+  await runner.stop();
+  return { ok: false, outcome: 'aborted-cancelled' };
+}
 
 /**
  * Drive one leg and measure it. The encoder is read once the carriage has held
@@ -375,6 +386,7 @@ async function runLeg(
   maxTravelMm: number,
   device: CalibrationProfile,
 ): Promise<Leg> {
+  if (runner.signal.aborted) return cancelled(runner);
   const start = runner.position();
   if (start === null) return { ok: false, outcome: 'refused-no-data' };
   const tClock = runner.clock();
@@ -387,6 +399,7 @@ async function runLeg(
   let stillSince = runner.now();
   for (;;) {
     await runner.sleep(CALIBRATION_POLL_MS);
+    if (runner.signal.aborted) return cancelled(runner);
     if (!runner.motionEnabled()) return { ok: false, outcome: 'aborted-motion-disabled' };
     const pos = runner.position() ?? last;
     if (Math.abs(pos - start) > maxTravelMm) {

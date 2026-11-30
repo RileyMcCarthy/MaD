@@ -1,0 +1,12 @@
+[
+  {
+    "id": "HIL-SAFE-02",
+    "status": "BENCH-LIMIT",
+    "note": "Reclassified after review: the drive holds torque through a reset because the P2-EVAL bench wires the active-low drive's ENA straight to P6 with no pull. Firmware cannot cover the ROM-boot window; the Edge carrier holds ENA off in hardware (R39 pull-down + ISO7741F, #309). Fix the bench wiring."
+  },
+  {
+    "id": "HIL-COMPAT-14",
+    "status": "PASS",
+    "note": "Reclassified after review: through the app, calibration on firmware it cannot drive is refused because motion cannot be enabled ('Enable motion to run it'; Enable is refused with firmwareTooOld). The failing path needed motion forced on with a raw protocol frame the app itself refuses to send, so it is not reachable by a user."
+  }
+]

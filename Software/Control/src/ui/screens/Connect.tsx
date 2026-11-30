@@ -3,6 +3,7 @@ import { useStore } from '@/store/useStore';
 import { deviceClient, DEFAULT_BAUD_RATE } from '@/device/session';
 import { CONTROL_PORT_HINT, portMatchesUsbId } from '@/device/controlPort';
 import { readFlashPortPref } from '@/firmware/portPref';
+import Modal from '@/ui/components/Modal';
 
 const BAUD_RATES = [9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600, 2000000];
 
@@ -19,6 +20,8 @@ export default function Connect() {
 
   const [baud, setBaud] = useState(DEFAULT_BAUD_RATE);
   const [grantedPorts, setGrantedPorts] = useState<SerialPort[]>([]);
+  // The programming port Connect was pressed on, waiting for the operator to confirm.
+  const [confirmPort, setConfirmPort] = useState<SerialPort | null>(null);
 
   const connected = connection === 'connected';
   const connecting = connection === 'connecting';
@@ -44,6 +47,10 @@ export default function Connect() {
   // connecting there would restart the machine and find no protocol.
   const flashPref = readFlashPortPref();
   const isProgrammingPort = (p: SerialPort) => portMatchesUsbId(p, flashPref);
+  const connectGranted = (p: SerialPort) => {
+    if (isProgrammingPort(p)) setConfirmPort(p);
+    else void connect({ port: p, baud });
+  };
 
   const forgetPort = async (p: SerialPort) => {
     const withForget = p as SerialPort & { forget?: () => Promise<void> };
@@ -114,7 +121,7 @@ export default function Connect() {
                       )}
                     </span>
                     <button
-                      onClick={() => connect({ port: p, baud })}
+                      onClick={() => connectGranted(p)}
                       disabled={connecting}
                       data-testid="connect-granted"
                     >
@@ -167,6 +174,27 @@ export default function Connect() {
           </p>
         )}
       </div>
+      <Modal open={confirmPort !== null} title="Connect to the programming port?" onClose={() => setConfirmPort(null)} width={520}>
+        <p data-testid="programming-port-warning">
+          This is the Firmware page&apos;s programming port (header J1). Opening it restarts the machine, stopping
+          anything it is doing, and the machine does not answer MaD Control there. Connect through the control port
+          instead.
+        </p>
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <button onClick={() => setConfirmPort(null)}>Cancel</button>
+          <button
+            className="danger"
+            data-testid="connect-programming-port"
+            onClick={() => {
+              const port = confirmPort;
+              setConfirmPort(null);
+              if (port) void connect({ port, baud });
+            }}
+          >
+            Connect anyway
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

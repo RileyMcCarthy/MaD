@@ -35,6 +35,21 @@ export type DeviceEvent =
   | { kind: 'timeout' }
   | { kind: 'error'; message: string };
 
+/**
+ * How a command to the machine ended.
+ *
+ * - `accepted`: the machine acknowledged it.
+ * - `refused`: the machine refused it; `reason` is its code (see nackReason.ts).
+ * - `unanswered`: no answer came in time, or the link was lost, so whether the
+ *   machine acted on it is unknown.
+ * - `withheld`: the app did not send it, for the reason in `why`.
+ */
+export type CommandResult =
+  | { outcome: 'accepted' }
+  | { outcome: 'refused'; reason?: number }
+  | { outcome: 'unanswered' }
+  | { outcome: 'withheld'; why: string };
+
 /** A batch of events delivered to the main thread per poll tick. */
 export type DeviceEventSink = (events: DeviceEvent[]) => void;
 

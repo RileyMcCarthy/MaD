@@ -12,23 +12,26 @@ export function acceptsNumberText(text: string, integer: boolean): boolean {
 
 /**
  * The number to pass on while the user is still typing, or `undefined` to hold
- * the text as typed: an unfinished entry, or a number below `min`, is not
- * passed on until the box loses focus and settles.
+ * the text as typed: an unfinished entry, or a number below `min` or above
+ * `max`, is not passed on until the box loses focus and settles.
  */
-export function typedNumber(text: string, min?: number): number | undefined {
+export function typedNumber(text: string, min?: number, max?: number): number | undefined {
   if (isIncompleteNumber(text)) return undefined;
   const n = Number(text);
   if (!Number.isFinite(n)) return undefined;
-  return min !== undefined && n < min ? undefined : n;
+  if (min !== undefined && n < min) return undefined;
+  return max !== undefined && n > max ? undefined : n;
 }
 
 /**
  * The number a box settles to when it loses focus: an unfinished entry falls
- * back to `min` (or 0), and anything below `min` is raised to it.
+ * back to `min` (or 0), anything below `min` is raised to it, and anything
+ * above `max` is lowered to it.
  */
-export function settleNumberText(draft: string, min?: number): number {
+export function settleNumberText(draft: string, min?: number, max?: number): number {
   const n = isIncompleteNumber(draft) ? (min ?? 0) : Number(draft);
-  return min !== undefined && n < min ? min : n;
+  if (min !== undefined && n < min) return min;
+  return max !== undefined && n > max ? max : n;
 }
 
 /**
@@ -47,7 +50,9 @@ export default function NumberField({
   onChange,
   disabled,
   min,
+  max,
   integer = false,
+  hint,
   testId,
 }: {
   label: string;
@@ -56,8 +61,12 @@ export default function NumberField({
   disabled?: boolean;
   /** Lowest value accepted; anything below is raised to it when the field loses focus. */
   min?: number;
+  /** Highest value accepted; anything above is lowered to it when the field loses focus. */
+  max?: number;
   /** Whole numbers only. */
   integer?: boolean;
+  /** One line under the box saying what the value means. */
+  hint?: string;
   testId?: string;
 }) {
   const [draft, setDraft] = useState(String(value));
@@ -81,15 +90,16 @@ export default function NumberField({
           const raw = e.target.value;
           if (!acceptsNumberText(raw, integer)) return;
           setDraft(raw);
-          const n = typedNumber(raw, min);
+          const n = typedNumber(raw, min, max);
           if (n !== undefined) onChange(n);
         }}
         onBlur={() => {
-          const settled = settleNumberText(draft, min);
+          const settled = settleNumberText(draft, min, max);
           if (settled !== value) onChange(settled);
           setDraft(String(settled));
         }}
       />
+      {hint && <span className="field-hint">{hint}</span>}
     </label>
   );
 }

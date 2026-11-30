@@ -11,6 +11,7 @@
 import * as Comlink from 'comlink';
 import type { DeviceSessionApi } from './DeviceSession.worker';
 import {
+  CommandResult,
   ConnectOptions,
   DeviceEvent,
   DeviceEventSink,
@@ -36,6 +37,9 @@ export function workerCrashEvents(message: string): DeviceEvent[] {
   ];
 }
 
+/** Why a device call fails when a new connection replaced its worker first. */
+export const WORKER_REPLACED_MESSAGE = 'the connection to the machine was closed before it answered';
+
 /** How long a refused port close is retried before it is reported. */
 const PORT_CLOSE_RETRY_MS = 1000;
 const PORT_CLOSE_RETRY_INTERVAL_MS = 50;
@@ -60,6 +64,11 @@ export class DeviceClient {
   private worker!: Worker;
 
   private remote!: Comlink.Remote<DeviceSessionApi>;
+
+  /** Rejects when the current worker is replaced; see `call`. */
+  private workerEnded!: Promise<never>;
+
+  private endWorker!: (reason: Error) => void;
 
   private port: SerialPort | null = null;
 
@@ -108,6 +117,11 @@ export class DeviceClient {
     this.worker = this.workerFactory();
     this.workerCreateCount += 1;
     this.remote = Comlink.wrap<DeviceSessionApi>(this.worker);
+    this.workerEnded = new Promise<never>((_, reject) => {
+      this.endWorker = reject;
+    });
+    // Nothing may be waiting on the worker when it ends.
+    this.workerEnded.catch(() => undefined);
     this.sinkInstalled = false;
     // A top-level throw / unhandled rejection in the worker that escapes the
     // session's own handling (not just a Comlink call rejection) surfaces here.
@@ -189,10 +203,10 @@ export class DeviceClient {
 
   private async ensureSink(): Promise<void> {
     if (this.sinkInstalled) return;
-    await this.remote.setEventSink(Comlink.proxy(this.fanout));
+    await this.call((r) => r.setEventSink(Comlink.proxy(this.fanout)));
     // Fold the worker's log into this thread's ring so a snapshot is one merged
     // main+worker timeline rather than two halves nobody can interleave.
-    await this.remote.setLogSink(Comlink.proxy(ingestWorkerBatch));
+    await this.call((r) => r.setLogSink(Comlink.proxy(ingestWorkerBatch)));
     this.sinkInstalled = true;
   }
 
@@ -254,9 +268,8 @@ export class DeviceClient {
         throw new Error('Serial port has no readable/writable stream');
       }
       // Hand the byte streams to the worker; it owns all I/O from here.
-      await this.remote.connect(
-        Comlink.transfer({ readable, writable }, [readable, writable]),
-        opts,
+      await this.call((r) =>
+        r.connect(Comlink.transfer({ readable, writable }, [readable, writable]), opts),
       );
     } catch (err) {
       // The port is open but no session uses it; close it so a retry can open it.
@@ -269,13 +282,16 @@ export class DeviceClient {
 
   async disconnect(): Promise<void> {
     try {
-      await this.remote.disconnect();
+      await this.call((r) => r.disconnect());
     } finally {
       await this.releasePort();
     }
   }
 
   private recreateWorker(): void {
+    // A terminated worker never answers, so every call still waiting on it
+    // fails here, with why.
+    this.endWorker(new Error(WORKER_REPLACED_MESSAGE));
     try {
       this.worker.terminate();
     } catch {
@@ -284,44 +300,50 @@ export class DeviceClient {
     this.createWorker();
   }
 
+  /** A call on the current worker. It fails with WORKER_REPLACED_MESSAGE if
+   *  that worker is replaced (a new connection) before it answers. */
+  private call<T>(op: (remote: Comlink.Remote<DeviceSessionApi>) => Promise<T>): Promise<T> {
+    return Promise.race([op(this.remote), this.workerEnded]);
+  }
+
   // ── Operations (delegated to the worker) ──
 
   getStoredSamples(): Promise<SampleData[]> {
-    return this.remote.getStoredSamples();
+    return this.call((r) => r.getStoredSamples());
   }
 
   /** Raw serial tail from the worker's byte ring, for the bug-report bundle. */
   getByteTail(): Promise<Awaited<ReturnType<DeviceSessionApi['getByteTail']>>> {
-    return this.remote.getByteTail();
+    return this.call((r) => r.getByteTail());
   }
 
   getDiagnostics(): Promise<Record<string, number | string | boolean>> {
-    return this.remote.getDiagnostics();
+    return this.call((r) => r.getDiagnostics());
   }
 
   readMachineConfiguration(): Promise<MachineConfiguration> {
-    return this.remote.readMachineConfiguration();
+    return this.call((r) => r.readMachineConfiguration());
   }
 
-  writeMachineConfiguration(config: MachineConfiguration): Promise<boolean> {
-    return this.remote.writeMachineConfiguration(config);
+  writeMachineConfiguration(config: MachineConfiguration): Promise<CommandResult> {
+    return this.call<CommandResult>((r) => r.writeMachineConfiguration(config));
   }
 
   readSampleProfile(): Promise<SampleProfile> {
-    return this.remote.readSampleProfile();
+    return this.call((r) => r.readSampleProfile());
   }
 
-  writeSampleProfile(profile: SampleProfile): Promise<boolean> {
-    return this.remote.writeSampleProfile(profile);
+  writeSampleProfile(profile: SampleProfile): Promise<CommandResult> {
+    return this.call<CommandResult>((r) => r.writeSampleProfile(profile));
   }
 
   readFirmwareVersion(): Promise<string> {
-    return this.remote.readFirmwareVersion();
+    return this.call((r) => r.readFirmwareVersion());
   }
 
   /** Which protocol the firmware speaks; null when it predates the handshake. */
   readDeviceInfo(): Promise<{ protocolVersion: number } | null> {
-    return this.remote.readDeviceInfo();
+    return this.call((r) => r.readDeviceInfo());
   }
 
   /**
@@ -342,50 +364,57 @@ export class DeviceClient {
     return this.motionBlock;
   }
 
-  /** True (and logged) when a motion command must be refused. */
-  private refuseMotion(command: string): boolean {
-    if (this.motionBlock === null) return false;
+  /**
+   * The command withheld, and logged, when motion commands must be refused;
+   * null when they may be sent.
+   */
+  private refuseMotion(command: string): CommandResult | null {
+    if (this.motionBlock === null) return null;
     logger('device').warn('motion-refused', command, { reason: this.motionBlock });
-    return true;
+    return { outcome: 'withheld', why: this.motionBlock };
   }
 
-  setMotionEnabled(enabled: boolean): Promise<boolean> {
-    if (enabled && this.refuseMotion('motion-enable')) return Promise.resolve(false);
-    return this.remote.setMotionEnabled(enabled);
+  setMotionEnabled(enabled: boolean): Promise<CommandResult> {
+    const refused = enabled ? this.refuseMotion('motion-enable') : null;
+    if (refused) return Promise.resolve(refused);
+    return this.call<CommandResult>((r) => r.setMotionEnabled(enabled));
   }
 
-  /** Disable motion immediately, preempting any queued upload/download. */
-  emergencyStop(): Promise<boolean> {
-    return this.remote.emergencyStop();
+  /** Disable motion at once, ahead of any queued operation (setMotionEnabled(false) is the same stop). */
+  emergencyStop(): Promise<CommandResult> {
+    return this.call<CommandResult>((r) => r.emergencyStop());
   }
 
-  manualMove(mm: number, speed: number): Promise<boolean> {
-    if (this.refuseMotion('jog')) return Promise.resolve(false);
-    return this.remote.manualMove(mm, speed);
+  manualMove(mm: number, speed: number): Promise<CommandResult> {
+    const refused = this.refuseMotion('jog');
+    if (refused) return Promise.resolve(refused);
+    return this.call<CommandResult>((r) => r.manualMove(mm, speed));
   }
 
   /** Relative open-loop move (G91 + G124): the servo feedback off. */
-  openLoopMove(mm: number, speed: number): Promise<boolean> {
-    if (this.refuseMotion('open-loop-move')) return Promise.resolve(false);
-    return this.remote.openLoopMove(mm, speed);
+  openLoopMove(mm: number, speed: number): Promise<CommandResult> {
+    const refused = this.refuseMotion('open-loop-move');
+    if (refused) return Promise.resolve(refused);
+    return this.call<CommandResult>((r) => r.openLoopMove(mm, speed));
   }
 
-  homeAxis(): Promise<void> {
-    if (this.refuseMotion('home')) return Promise.reject(new Error(this.motionBlock!));
-    return this.remote.homeAxis();
+  homeAxis(): Promise<CommandResult> {
+    const refused = this.refuseMotion('home');
+    if (refused) return Promise.resolve(refused);
+    return this.call<CommandResult>((r) => r.homeAxis());
   }
 
   zeroForce(): Promise<void> {
-    return this.remote.zeroForce();
+    return this.call((r) => r.zeroForce());
   }
 
   zeroLength(): Promise<void> {
-    return this.remote.zeroLength();
+    return this.call((r) => r.zeroLength());
   }
 
-  /** Ask the machine to reboot; resolves whether it acknowledged. */
-  reboot(): Promise<boolean> {
-    return this.remote.reboot();
+  /** Ask the machine to reboot; resolves with its answer. */
+  reboot(): Promise<CommandResult> {
+    return this.call<CommandResult>((r) => r.reboot());
   }
 
   runTest(params: RunTestParams): Promise<RunTestResult> {
@@ -397,22 +426,19 @@ export class DeviceClient {
         error: this.motionBlock!,
       });
     }
-    return this.remote.runTest(params);
+    return this.call((r) => r.runTest(params));
   }
 
-  streamGcode(gcode: string): Promise<{ success: boolean; error?: string }> {
-    if (this.refuseMotion('stream-gcode')) return Promise.resolve({ success: false, error: this.motionBlock! });
-    return this.remote.streamGcode(gcode);
+  /** Whether the machine's SD card holds a recording named `testName`. */
+  recordingExists(testName: string): Promise<boolean> {
+    return this.call((r) => r.recordingExists(testName));
   }
 
   downloadTestFile(
     testName: string,
     onProgress?: (p: FileDownloadProgress) => void,
   ): Promise<DownloadResult> {
-    return this.remote.downloadTestFile(
-      testName,
-      onProgress ? Comlink.proxy(onProgress) : undefined,
-    );
+    return this.call((r) => r.downloadTestFile(testName, onProgress ? Comlink.proxy(onProgress) : undefined));
   }
 }
 

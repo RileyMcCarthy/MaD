@@ -6,7 +6,7 @@
  *
  *   - `navigator.serial`: on the board route, the shim of the `chrome-cdp`
  *     node of `embsim run mad-cosim.toml` (the host on the control port, the
- *     carrier's J4 through the isolator IC2 to P30/P32, in a Chrome the
+ *     carrier's J4 through the isolator IC2 to P53/P55, in a Chrome the
  *     board's clock meters; see "Board mode" below). Elsewhere a fake SerialPort over a WebSocket bridge (the
  *     hardware harness).
  *   - `showDirectoryPicker()` → an OPFS directory (real FileSystemDirectoryHandle,
@@ -118,10 +118,35 @@ export const chromium =
 export const CDP_URL = process.env.CDP_URL || '';
 /** The board-touching route is up: the app runs in the Chrome the board's clock meters. */
 export const BOARD = CDP_URL !== '';
+/**
+ * HIL mode (`E2E_ROUTE=hil`): the REAL machine. A host Chrome whose fake
+ * `navigator.serial` has the machine's two ports, each a
+ * `tools/hw-ws-bridge.mjs` in real time (`hilSerialArg`):
+ *
+ *   - the control port (`BRIDGE_URL`, USB `E2E_PORT_USB`, 0403:6001, an FTDI
+ *     FT232R): the protocol, which the app connects through. Its DTR reaches
+ *     no reset line, so opening it never reboots the machine: a Connect, a
+ *     reload or a Reconnect finds the machine as the last scenario left it;
+ *   - the programming port (`PROG_BRIDGE_URL`, USB `E2E_PROG_USB`, 0403:6015,
+ *     the P2-EVAL's own FT231X on J1): the ROM loader and the firmware's debug
+ *     log. Opening it pulses DTR, which resets the P2. The app opens it only
+ *     to flash (the Firmware page); the harness opens it for `j1Reset`.
+ *
+ * A reboot is explicit: the protocol's reboot command (`hil-reset.mjs`
+ * `reboot`, the app's own Reboot now) or a J1 DTR pulse (`j1Reset`). Every
+ * scenario that touches a device runs on the machine as on the board, with
+ * the machine's own constants (`HIL_MACHINE` in run-all.mjs) in place of the
+ * SIL plant's.
+ */
+export const HIL = !BOARD && process.env.E2E_ROUTE === 'hil';
+/** A device answers the protocol: the board's emulator, or the real machine. */
+export const DEVICE = BOARD || HIL;
 export const APP_URL = process.env.APP_URL || 'http://localhost:5174/';
 /** Where the runner checks the dev server from: the same host, on either route. */
 export const APP_URL_HOST = process.env.APP_URL_HOST || APP_URL;
 export const BRIDGE_URL = process.env.BRIDGE_URL || 'ws://localhost:9999';
+/** HIL: the programming port's bridge (J1; opening it resets the P2). */
+export const PROG_BRIDGE_URL = process.env.E2E_PROG_BRIDGE_URL || 'ws://localhost:9998';
 export const OPFS_DIR = process.env.OPFS_DIR || 'mad-e2e';
 
 /**
@@ -276,17 +301,21 @@ export async function press(locator, { timeout = 15_000 } = {}) {
   const clock = await pageClock(page);
   let why = '';
   for (;;) {
+    // The element can go between reads (a modal closing): bounded reads, so
+    // a gone element is 'gone' rather than a 30 s Playwright wait (longer on
+    // the board, whose metered Chrome answers slowly).
+    const quick = BOARD ? 10_000 : 1000;
     // eslint-disable-next-line no-await-in-loop
-    const enabled = await locator.isEnabled();
+    const enabled = (await locator.count()) === 0 ? null : await locator.isEnabled({ timeout: quick }).catch(() => null);
     // eslint-disable-next-line no-await-in-loop
-    const hit = await locator.evaluate((el) => {
+    const hit = enabled === null ? 'gone' : await locator.evaluate((el) => {
       el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
       const r = el.getBoundingClientRect();
       const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return at && (at === el || el.contains(at)) ? '' : (at ? at.outerHTML.slice(0, 120) : 'nothing');
-    });
+    }, undefined, { timeout: quick }).catch(() => 'gone');
     if (enabled && hit === '') break;
-    why = enabled ? `covered by ${hit}` : 'disabled';
+    why = hit === 'gone' ? 'gone' : enabled ? `covered by ${hit}` : 'disabled';
     // eslint-disable-next-line no-await-in-loop
     if ((await clock.elapsed()) >= timeout) {
       throw new Error(`press ${locator}: still ${why} after ${timeout} ms of page time`);
@@ -359,14 +388,47 @@ export async function restoreLink(page) {
 }
 
 /**
- * Init script: fake `navigator.serial` over a WebSocket to the SIL bridge.
+ * Init script: fake `navigator.serial` over WebSockets to serial bridges
+ * (`tools/hw-ws-bridge.mjs`, or the SIL bridge).
  *
- * Also installs `window.__silDropLink()` — severs the WS (and fires the
- * serial `disconnect` event) to simulate USB unplug / emulator death for
- * disconnect/reconnect scenarios. A later `open()` dials a fresh WS, so the
- * app's reconnect path works against the same fake port.
+ * The argument is one of:
+ *
+ *   - a bridge URL: one port, reporting no USB ids (the SIL bridge, and the
+ *     old single-port bench);
+ *   - `{ url, usb: [vendorId, productId] }`: one port reporting those ids;
+ *   - `{ ports: [{ role, url, usb }], granted?, request? }`: several ports,
+ *     each its own bridge, as a machine with two serial ports has (the HIL
+ *     bench: `hilSerialArg()`). `getPorts()` returns the `granted` roles in
+ *     that order (default: every port, in `ports` order); `requestPort()`
+ *     returns the `request` role (default: the first port), as the browser's
+ *     chooser would after the user picked it, or rejects with NotFoundError
+ *     when `request` is null (the chooser cancelled).
+ *
+ * Page-side handles, for scenarios that drive the ports directly:
+ *
+ *   - `window.__silPorts[role]`: the SerialPort fake of each role;
+ *   - `window.__silOpens[role]`: how many times each port has been opened;
+ *   - `window.__silSerial.request` / `.granted`: what `requestPort()` and
+ *     `getPorts()` answer from now on (change them at runtime);
+ *   - `window.__silDropLink(role = first)`: severs that port's socket and
+ *     fires `disconnect` for it, as an unplug does; `getPorts()` keeps it, so
+ *     the app's Reconnect works against the same port;
+ *   - `window.__silUnplug(role)` / `window.__silPlug(role)`: the port leaves
+ *     `getPorts()` (and its socket closes) with `disconnect`, or comes back
+ *     with `connect`;
+ *   - `window.__silCurrentWs`, `window.__silSignals`: the first port's
+ *     current socket and the modem lines last set on it (kept for the
+ *     single-port callers).
  */
-export function installFakeSerial(bridgeUrl) {
+export function installFakeSerial(arg) {
+  const spec =
+    typeof arg === 'string'
+      ? { ports: [{ role: 'port', url: arg, usb: null }] }
+      : Array.isArray(arg.ports)
+        ? arg
+        : { ports: [{ role: 'port', url: arg.url, usb: arg.usb ?? null }] };
+  const roles = spec.ports.map((p) => p.role);
+  const firstRole = roles[0];
   const serialListeners = { connect: new Set(), disconnect: new Set() };
   function dispatchSerial(type, port) {
     for (const fn of serialListeners[type] || []) {
@@ -377,7 +439,13 @@ export function installFakeSerial(bridgeUrl) {
       }
     }
   }
-  function makePort() {
+  window.__silOpens = Object.fromEntries(roles.map((r) => [r, 0]));
+  window.__silSerial = {
+    granted: spec.granted ? [...spec.granted] : [...roles],
+    request: spec.request === undefined ? firstRole : spec.request,
+  };
+  const sockets = {};
+  function makePort({ role, url: bridgeUrl, usb }) {
     let ws;
     let readable;
     let writable;
@@ -385,6 +453,7 @@ export function installFakeSerial(bridgeUrl) {
     let helloSeen = null;
     const port = {
       async open(options = {}) {
+        window.__silOpens[role] += 1;
         // The baud rides on the URL so a bridge with a real port opens at it.
         const url = new URL(bridgeUrl);
         if (options.baudRate) url.searchParams.set('baud', String(options.baudRate));
@@ -396,7 +465,8 @@ export function installFakeSerial(bridgeUrl) {
           ws.onerror = () => reject(new Error('bridge connection failed'));
         });
         const socket = ws;
-        window.__silCurrentWs = socket;
+        sockets[role] = socket;
+        if (role === firstRole) window.__silCurrentWs = socket;
         let controller;
         readable = new ReadableStream({
           start(c) {
@@ -471,14 +541,15 @@ export function installFakeSerial(bridgeUrl) {
         return writable;
       },
       getInfo() {
-        return {};
+        return usb ? { usbVendorId: usb[0], usbProductId: usb[1] } : {};
       },
       // A bridge that said hello (tools/hw-ws-bridge.mjs) drives the real
       // port's modem lines, so the firmware loader's DTR reset reaches the
-      // board; resolves once the bridge has applied the change. A pure byte
+      // board (on the bench only the programming port's DTR is wired to a
+      // reset); resolves once the bridge has applied the change. A pure byte
       // pipe gets the change recorded only, so code that pulses DTR still runs.
       async setSignals(signals) {
-        window.__silSignals = { ...(window.__silSignals ?? {}), ...signals };
+        if (role === firstRole) window.__silSignals = { ...(window.__silSignals ?? {}), ...signals };
         if (!control || ws.readyState !== WebSocket.OPEN) return;
         const applied = new Promise((resolve) => control.pending.push(resolve));
         ws.send(JSON.stringify({ signals }));
@@ -489,7 +560,7 @@ export function installFakeSerial(bridgeUrl) {
       },
       async close() {
         try {
-          ws && ws.close();
+          ws?.close();
         } catch {
           /* ignore */
         }
@@ -499,20 +570,44 @@ export function installFakeSerial(bridgeUrl) {
     };
     return port;
   }
-  const port = makePort();
-  window.__silDropLink = () => {
+  const byRole = Object.fromEntries(spec.ports.map((p) => [p.role, makePort(p)]));
+  window.__silPorts = byRole;
+  const closeSocket = (role) => {
     try {
-      window.__silCurrentWs && window.__silCurrentWs.close();
+      sockets[role]?.close();
     } catch {
       /* ignore */
     }
-    dispatchSerial('disconnect', port);
+  };
+  window.__silDropLink = (role = firstRole) => {
+    closeSocket(role);
+    dispatchSerial('disconnect', byRole[role]);
+  };
+  window.__silUnplug = (role = firstRole) => {
+    window.__silSerial.granted = window.__silSerial.granted.filter((r) => r !== role);
+    closeSocket(role);
+    dispatchSerial('disconnect', byRole[role]);
+  };
+  window.__silPlug = (role = firstRole) => {
+    if (!window.__silSerial.granted.includes(role)) {
+      // Back in its place in `ports` order, as Chrome lists a replugged port.
+      window.__silSerial.granted = roles.filter((r) => r === role || window.__silSerial.granted.includes(r));
+    }
+    dispatchSerial('connect', byRole[role]);
   };
   Object.defineProperty(navigator, 'serial', {
     configurable: true,
     value: {
-      requestPort: async () => port,
-      getPorts: async () => [port],
+      async requestPort() {
+        const role = window.__silSerial.request;
+        if (role === null || !byRole[role]) throw new DOMException('No port selected by the user.', 'NotFoundError');
+        // Choosing a port in Chrome's chooser grants it.
+        if (!window.__silSerial.granted.includes(role)) window.__silSerial.granted.push(role);
+        return byRole[role];
+      },
+      async getPorts() {
+        return window.__silSerial.granted.map((r) => byRole[r]).filter(Boolean);
+      },
       addEventListener(type, fn) {
         (serialListeners[type] ||= new Set()).add(fn);
       },
@@ -612,9 +707,54 @@ function keepOpfsAlive(page) {
  * page made at about:blank (scenarios navigate it). No serial fake: the
  * node's shim is the page's port. Otherwise a host Chrome with the bridge's
  * fake serial (the hardware harness). Pass { headed: true } to watch a host
- * Chrome.
+ * Chrome. HIL: the page's `navigator.serial` has the machine's two ports;
+ * `serial` passes `hilSerialArg` options (which ports are granted, which the
+ * chooser returns).
  */
-export async function newSilPage({ headed = false } = {}) {
+/**
+ * Keep every uPlot instance the page creates in `globalThis.__uplots`, so a
+ * check can read a chart's scales and series (the canvas cannot be read). It
+ * wraps the dev server's pre-bundled uPlot (`/node_modules/.vite/deps/uplot.js`)
+ * on its way to the page; a built bundle has no such module and is untouched.
+ */
+export async function keepUplots(page) {
+  await page.route('**/node_modules/.vite/deps/uplot.js*', async (route) => {
+    const resp = await route.fetch();
+    const body = (await resp.text()).replace(
+      /export\s*\{\s*uPlot as default\s*\};?/,
+      'function __keptUplot(o, d, t) { const u = new uPlot(o, d, t); (globalThis.__uplots ||= []).push(u); return u; }\n' +
+        'Object.setPrototypeOf(__keptUplot, uPlot); Object.assign(__keptUplot, uPlot);\nexport { __keptUplot as default };',
+    );
+    await route.fulfill({ response: resp, body });
+  });
+}
+
+/**
+ * The app's stateful modules the harness imports by their plain path
+ * (`import('/src/store/useStore.ts')` in page.evaluate). After Vite has
+ * hot-updated one of them, the app imports it as `<path>?t=<stamp>`, and a
+ * plain import then gets a second, empty instance: a disconnected store,
+ * firmware null, an empty live buffer. Answer the app's stamped request
+ * with a re-export of the plain path, so the app and the harness share one
+ * instance however long the dev server has been editing. None of these
+ * modules has a default export, so `export *` carries them whole.
+ */
+const SHARED_APP_MODULES =
+  /\/src\/(store\/useStore|store\/liveBuffer|device\/session|storage\/DataStore|diagnostics\/log)\.ts\?(?:[^#]*&)?t=\d+/;
+
+export async function shareAppModules(target) {
+  await target.route(SHARED_APP_MODULES, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({
+      status: 200,
+      contentType: 'text/javascript',
+      headers: { 'cache-control': 'no-store' },
+      body: `export * from ${JSON.stringify(path)};\n`,
+    });
+  });
+}
+
+export async function newSilPage({ headed = false, serial = null, uplot = false } = {}) {
   let browser;
   let context;
   let page;
@@ -630,6 +770,7 @@ export async function newSilPage({ headed = false } = {}) {
     // background tab, which the node meters at a higher host cost.
     context = await browser.newContext();
     await context.addInitScript(installOpfsDataDir, OPFS_DIR);
+    await shareAppModules(context);
     page = await context.newPage();
     keepOpfsAlive(page);
     metered.add(page);
@@ -644,7 +785,8 @@ export async function newSilPage({ headed = false } = {}) {
   } else {
     browser = await chromium.launch({ channel: 'chrome', headless: !headed });
     page = await browser.newPage();
-    await page.addInitScript(installFakeSerial, BRIDGE_URL);
+    await shareAppModules(page);
+    await page.addInitScript(installFakeSerial, HIL ? hilSerialArg(serial ?? {}) : BRIDGE_URL);
     await page.addInitScript(installOpfsDataDir, OPFS_DIR);
   }
   const errors = [];
@@ -658,6 +800,7 @@ export async function newSilPage({ headed = false } = {}) {
     if (consoleLines.length > 500) consoleLines.shift();
   });
   page.__madConsole = consoleLines;
+  if (uplot) await keepUplots(page);
 
   // Scenarios close their browser in a `finally`, which runs BEFORE the runner's
   // catch — by the time a failure is handled the page is gone. So snapshot the
@@ -782,6 +925,35 @@ export const PORT_USB =
   process.env.E2E_PORT_USB
   || (['rom', 'reflash'].includes(process.env.E2E_BOARD ?? '') ? '0403:6015' : '0403:6001');
 
+/** HIL: the programming port's USB ids (the P2-EVAL's FT231X on J1), `VVVV:PPPP` in hex. */
+export const PROG_USB = process.env.E2E_PROG_USB || '0403:6015';
+
+const usbIds = (text) => text.split(':').map((hex) => Number.parseInt(hex, 16));
+
+/**
+ * The HIL page's fake serial (`installFakeSerial`'s argument): the machine's
+ * control port (`BRIDGE_URL`, `PORT_USB`) and programming port
+ * (`PROG_BRIDGE_URL`, `PROG_USB`), as Chrome lists two granted adapters.
+ *
+ *   granted   the roles `getPorts()` lists, in order (default both, control
+ *             first; `['control']` for a page that has never been granted J1)
+ *   request   the role the chooser (`requestPort()`) returns: 'control' (the
+ *             default, what Connect asks for), 'programming', or null for a
+ *             cancelled chooser
+ *   sameUsb   both ports report the control port's ids (two FT232Rs: the app
+ *             must not guess between them)
+ */
+export function hilSerialArg({ granted = ['control', 'programming'], request = 'control', sameUsb = false } = {}) {
+  return {
+    ports: [
+      { role: 'control', url: BRIDGE_URL, usb: usbIds(PORT_USB) },
+      { role: 'programming', url: PROG_BRIDGE_URL, usb: usbIds(sameUsb ? PORT_USB : PROG_USB) },
+    ],
+    granted,
+    request,
+  };
+}
+
 /**
  * `PORT_USB` as the Connect screen labels the port: "USB 403:6015", the ids
  * in lower-case hex without their leading zeros (Connect.tsx, `portName`).
@@ -796,10 +968,11 @@ const PORT_LABEL = (() => {
 /**
  * The granted port that is the board. The bridge's fake grants exactly one;
  * on the board route the node's port is the one with the board's USB ids
- * (`PORT_USB`), whose label is a sibling of the button in its row.
+ * (`PORT_USB`), whose label is a sibling of the button in its row, and on
+ * HIL the control port among the machine's two (never J1, which resets it).
  */
 export function boardGrantedPort(page) {
-  if (BOARD) {
+  if (BOARD || HIL) {
     return page.locator('.row', { hasText: PORT_LABEL }).getByTestId('connect-granted').first();
   }
   return page.getByTestId('connect-granted').first();
@@ -865,7 +1038,25 @@ export async function connectToSil(page) {
   // Wait until the store reports connected — the status dot gets `.connected`.
   // (Matching on text would falsely hit "Disconnected".)
   await page.locator('.dot.connected').waitFor({ timeout: 10_000 });
-  if (BOARD) await awaitResponding(page);
+  if (DEVICE) await awaitResponding(page);
+  if (HIL) await assertOnControlPort(page);
+}
+
+/**
+ * HIL: the app holds the control port (`PORT_USB`), not J1. A session on the
+ * programming port would have reset the machine and talk to its ROM.
+ */
+export async function assertOnControlPort(page) {
+  const held = await page.evaluate(async () => {
+    const { deviceClient } = await import('/src/device/session.ts');
+    const info = deviceClient.heldPort()?.getInfo() ?? null;
+    return info ? [info.usbVendorId, info.usbProductId] : null;
+  });
+  const want = usbIds(PORT_USB);
+  if (!held || held[0] !== want[0] || held[1] !== want[1]) {
+    const hex = (ids) => (ids ? ids.map((n) => Number(n).toString(16).padStart(4, '0')).join(':') : 'none');
+    throw new Error(`HARNESS: the app holds port ${hex(held)}, not the control port ${PORT_USB}`);
+  }
 }
 
 /**
@@ -913,8 +1104,34 @@ export async function recoverMachine() {
 export async function chooseDataFolder(page) {
   await page.goto(`${APP_URL}#/settings`);
   // The startup gate already opened one, so the button offers a change.
+  const since = await page.evaluate(() => Date.now());
   await press(page.getByRole('button', { name: /Change data folder/i }));
   await page.getByText(/Data folder set\./).waitFor({ timeout: 8000 });
+  // The fake picker removed and recreated the OPFS folder: wait until the app
+  // logged the new folder and the folder takes a write, so a seed straight
+  // after cannot race the recreation (NotFoundError).
+  await page.waitForFunction(
+    (t) => (globalThis.__madLog?.snapshot()?.entries ?? []).some((e) => e.t >= t && e.cat === 'fs' && e.tag === 'folder-chosen'),
+    since,
+    { timeout: 8000 },
+  );
+  await page.waitForFunction(
+    async (dirName) => {
+      try {
+        const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(dirName);
+        const probe = await dir.getFileHandle('.e2e-probe', { create: true });
+        const w = await probe.createWritable();
+        await w.write('ok');
+        await w.close();
+        await dir.removeEntry('.e2e-probe');
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    OPFS_DIR,
+    { timeout: 8000, polling: 100 },
+  );
 }
 
 /**
@@ -1219,8 +1436,11 @@ export function installFakeBootRom(options = 1) {
   Object.defineProperty(navigator, 'serial', {
     configurable: true,
     value: {
+      // The chooser hands back the control port when there is one (what
+      // Connect asks for), or the programming port once a test sets
+      // `__bootRom.request = 'programming'` (the operator picking J1).
       async requestPort() {
-        return control ?? port;
+        return state.request === 'programming' ? port : (control ?? port);
       },
       async getPorts() {
         if (getPortsFails) throw new DOMException('denied', 'SecurityError');

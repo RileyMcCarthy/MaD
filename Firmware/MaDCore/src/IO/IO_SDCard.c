@@ -48,26 +48,23 @@
 #define IO_SDCARD_LOCK_REQ() HAL_lock_try(IO_SDCard_data.lock)
 #define IO_SDCARD_LOCK_REQ_BLOCK() while (IO_SDCARD_LOCK_REQ() == false) {}
 #define IO_SDCARD_LOCK_REL() HAL_lock_release(IO_SDCard_data.lock)
-
-#define IO_SDCARD_LOCKED_INPUT(channel) IO_SDCard_data.channelData[channel].externalInput
-#define IO_SDCARD_INTERNAL_INPUT(channel) IO_SDCard_data.channelData[channel].input
-
-#define IO_SDCARD_LOCKED_REQUEST(channel) IO_SDCard_data.channelData[channel].externalRequest
-#define IO_SDCARD_INTERNAL_REQUEST(channel) IO_SDCard_data.channelData[channel].request
 /**********************************************************************
  * Typedefs
  **********************************************************************/
+/* One session: the file a channel is opened on and what it does with it. */
 typedef struct
 {
     char fileName[IO_SDCARD_MAX_PATH_SIZE];
     IO_SDCard_mode_E mode;
-} IO_SDCard_channelInput_S;
+} IO_SDCard_session_S;
 
+/* What one LOGGER cycle acts on, taken under the module lock at its start. */
 typedef struct
 {
-    bool enable;
-    bool disable;
-} IO_SDCard_channelRequest_S;
+    bool newSessionRequested;
+    bool closeRequested;
+    bool queueEmpty;
+} IO_SDCard_snapshot_S;
 
 /* Random-access read request, serviced ON the LOGGER cog (see IO_SDCard_run). The P2
  * binds SD smartpin ownership to the cog that set them up, so a caller on another cog
@@ -84,25 +81,30 @@ typedef struct
     volatile IO_SDCard_readDirectStatus_E status; /* LOGGER -> caller: result */
 } IO_SDCard_directRead_S;
 
+/* A channel serves one session at a time. Every open starts a new session: the
+ * file it names, and the records given to the channel after it. A record never
+ * reaches any other file -- not the session it replaced, and not the next one.
+ *
+ * The REQUEST half is the newest session as its owner asked for it, written by
+ * any cog under the module lock. The SERVED half is the session the LOGGER cog
+ * has taken up; only the LOGGER cog writes it, and other cogs read it under the
+ * lock. `requestedSession != servedSession` means an open is waiting. */
 typedef struct
 {
-    IO_SDCard_channelInput_S externalInput;
-    IO_SDCard_channelInput_S input;
-
-    IO_SDCard_channelRequest_S externalRequest;
-    IO_SDCard_channelRequest_S request;
-
-    bool queueEmpty;
-    bool queueFull;
-    bool eof;
+    IO_SDCard_session_S requested;
+    uint32_t requestedSession;
+    IO_SDCard_session_S served;
+    uint32_t servedSession;
+    IO_SDCard_state_E state;
     FILE *file;
-    bool lastOpenFailed;
 
     IO_SDCard_directRead_S directRead;
-
-    IO_SDCard_state_E state;
-    IO_SDCard_mode_E mode;
     lib_staticQueue_S queue;
+
+    bool closeRequested;   /* the newest session ends once its records are written */
+    bool acceptingRecords; /* the newest session is a write session still taking records */
+    bool lastOpenFailed;   /* the newest session's file could not be opened */
+    bool eof;              /* LOGGER: the served read session reached the end of its file */
 } IO_SDCard_channelData_S;
 
 typedef struct
@@ -123,26 +125,47 @@ static IO_SDCard_data_S IO_SDCard_data;
  * Private Function Prototypes
  **********************************************************************/
 static void IO_SDCard_private_processDirectRead(IO_SDCard_channel_E channel);
-static bool IO_SDCard_private_openPending(IO_SDCard_channel_E channel);
 
 /**********************************************************************
  * Private Function Definitions
  **********************************************************************/
 
-/* An open requested but not yet acted on: still waiting to be staged, or staged and waiting
- * for INIT to move to OPEN. Call with the module lock held. */
-static bool IO_SDCard_private_openPending(IO_SDCard_channel_E channel)
+/* WRITE and REWRITE both take records and write them to the card. */
+static bool IO_SDCard_private_isWriteMode(IO_SDCard_mode_E mode)
 {
-    return IO_SDCARD_LOCKED_REQUEST(channel).enable || IO_SDCARD_INTERNAL_REQUEST(channel).enable;
+    return mode != IO_SDCARD_MODE_READ;
 }
 
-static IO_SDCard_state_E IO_SDCard_getDesiredState(IO_SDCard_channel_E channel)
+/* The session the LOGGER cog is serving is still the newest one. Call with the
+ * module lock held. */
+static bool IO_SDCard_private_servingNewest(IO_SDCard_channel_E channel)
+{
+    return IO_SDCard_data.channelData[channel].servedSession == IO_SDCard_data.channelData[channel].requestedSession;
+}
+
+/* Records are handed out only from a read session: a write session's queue
+ * holds records on their way to the card. Call with the module lock held. */
+static bool IO_SDCard_private_readable(IO_SDCard_channel_E channel)
+{
+    return IO_SDCard_data.channelData[channel].requested.mode == IO_SDCARD_MODE_READ;
+}
+
+static void IO_SDCard_private_takeSnapshot(IO_SDCard_channel_E channel, IO_SDCard_snapshot_S *snapshot)
+{
+    IO_SDCARD_LOCK_REQ_BLOCK();
+    snapshot->newSessionRequested = (IO_SDCard_private_servingNewest(channel) == false);
+    snapshot->closeRequested = IO_SDCard_data.channelData[channel].closeRequested;
+    snapshot->queueEmpty = lib_staticQueue_isempty(&IO_SDCard_data.channelData[channel].queue);
+    IO_SDCARD_LOCK_REL();
+}
+
+static IO_SDCard_state_E IO_SDCard_getDesiredState(IO_SDCard_channel_E channel, const IO_SDCard_snapshot_S *snapshot)
 {
     IO_SDCard_state_E desiredState = IO_SDCard_data.channelData[channel].state;
     switch (IO_SDCard_data.channelData[channel].state)
     {
     case IO_SDCARD_STATE_INIT:
-        if (IO_SDCARD_INTERNAL_REQUEST(channel).enable)
+        if (snapshot->newSessionRequested)
         {
             desiredState = IO_SDCARD_STATE_OPEN;
         }
@@ -151,30 +174,26 @@ static IO_SDCard_state_E IO_SDCard_getDesiredState(IO_SDCard_channel_E channel)
         if (IO_SDCard_data.channelData[channel].file != NULL)
         {
             desiredState = IO_SDCARD_STATE_ACTIVE;
-            DEBUG_INFO("IO_SDCARD: Opened file %s\n", IO_SDCARD_INTERNAL_INPUT(channel).fileName);
+            DEBUG_INFO("IO_SDCARD: Opened file %s\n", IO_SDCard_data.channelData[channel].served.fileName);
         }
         else
         {
             desiredState = IO_SDCARD_STATE_INIT;
-            DEBUG_ERROR("IO_SDCARD: Failed to open file %s (errno %d)\n", IO_SDCARD_INTERNAL_INPUT(channel).fileName, errno);
+            DEBUG_ERROR("IO_SDCARD: Failed to open file %s (errno %d)\n", IO_SDCard_data.channelData[channel].served.fileName, errno);
         }
         break;
     case IO_SDCARD_STATE_ACTIVE:
-        if (IO_SDCard_data.channelData[channel].mode == IO_SDCARD_MODE_WRITE)
+        if (snapshot->newSessionRequested)
         {
-            // WRITE mode: process queue items, close when queue empty + close requested
-            if (IO_SDCARD_INTERNAL_REQUEST(channel).disable && IO_SDCard_data.channelData[channel].queueEmpty)
-            {
-                desiredState = IO_SDCARD_STATE_CLOSE;
-            }
+            /* Replaced by a newer session: this file ends here, and what is
+             * queued now is the new session's. */
+            desiredState = IO_SDCARD_STATE_CLOSE;
         }
-        else
+        else if (snapshot->closeRequested &&
+                 ((IO_SDCard_data.channelData[channel].served.mode == IO_SDCARD_MODE_READ) || snapshot->queueEmpty))
         {
-            // READ mode: close when requested
-            if (IO_SDCARD_INTERNAL_REQUEST(channel).disable)
-            {
-                desiredState = IO_SDCARD_STATE_CLOSE;
-            }
+            /* A write session closes once its records are written. */
+            desiredState = IO_SDCARD_STATE_CLOSE;
         }
         break;
     case IO_SDCARD_STATE_CLOSE:
@@ -190,21 +209,39 @@ static IO_SDCard_state_E IO_SDCard_getDesiredState(IO_SDCard_channel_E channel)
  * cog pumps file I/O — roles change with the channel mode), which exceeds the
  * queue's lock-free SPSC contract. Every mutating queue op is wrapped in the
  * module lock — per op, never across fread/fwrite, so file I/O latency can't
- * stall the other cogs. */
-static bool IO_SDCard_private_lockedPop(IO_SDCard_channel_E channel, void *data)
+ * stall the other cogs.
+ *
+ * The LOGGER cog moves records only while the session it serves is still the
+ * newest: once an open has replaced it, the queue holds the new session's
+ * records, which must not go to (or come from) this file. */
+static bool IO_SDCard_private_popServed(IO_SDCard_channel_E channel, void *data)
 {
     IO_SDCARD_LOCK_REQ_BLOCK();
-    const bool ok = lib_staticQueue_pop(&IO_SDCard_data.channelData[channel].queue, data);
+    const bool ok = IO_SDCard_private_servingNewest(channel) &&
+                    lib_staticQueue_pop(&IO_SDCard_data.channelData[channel].queue, data);
     IO_SDCARD_LOCK_REL();
     return ok;
 }
 
-static bool IO_SDCard_private_lockedPush(IO_SDCard_channel_E channel, void *data)
+static bool IO_SDCard_private_pushServed(IO_SDCard_channel_E channel, void *data)
 {
     IO_SDCARD_LOCK_REQ_BLOCK();
-    const bool ok = lib_staticQueue_push(&IO_SDCard_data.channelData[channel].queue, data);
+    const bool ok = IO_SDCard_private_servingNewest(channel) &&
+                    lib_staticQueue_push(&IO_SDCard_data.channelData[channel].queue, data);
     IO_SDCARD_LOCK_REL();
     return ok;
+}
+
+/* Empty the queue, unless a newer session has been requested: what is in it
+ * is then that session's. */
+static void IO_SDCard_private_discardServedRecords(IO_SDCard_channel_E channel)
+{
+    IO_SDCARD_LOCK_REQ_BLOCK();
+    if (IO_SDCard_private_servingNewest(channel))
+    {
+        lib_staticQueue_empty(&IO_SDCard_data.channelData[channel].queue);
+    }
+    IO_SDCARD_LOCK_REL();
 }
 
 static void IO_SDCard_private_processWrite(IO_SDCard_channel_E channel)
@@ -218,13 +255,11 @@ static void IO_SDCard_private_processWrite(IO_SDCard_channel_E channel)
          * channel in ACTIVE, and the file is never closed. */
         DEBUG_ERROR("IO_SDCARD: item of %u bytes exceeds the %u-byte ceiling; discarding it\n",
                     (unsigned int)itemSize, (unsigned int)IO_SDCARD_MAX_ITEM_SIZE);
-        IO_SDCARD_LOCK_REQ_BLOCK();
-        lib_staticQueue_empty(&IO_SDCard_data.channelData[channel].queue);
-        IO_SDCARD_LOCK_REL();
+        IO_SDCard_private_discardServedRecords(channel);
         return;
     }
     uint8_t itemBuffer[IO_SDCARD_MAX_ITEM_SIZE];
-    while (IO_SDCard_private_lockedPop(channel, itemBuffer))
+    while (IO_SDCard_private_popServed(channel, itemBuffer))
     {
         fwrite(itemBuffer, itemSize, 1, IO_SDCard_data.channelData[channel].file);
     }
@@ -248,7 +283,9 @@ static void IO_SDCard_private_processRead(IO_SDCard_channel_E channel)
         return;
     }
     uint8_t itemBuffer[IO_SDCARD_MAX_ITEM_SIZE];
-    while (!lib_staticQueue_isfull(&IO_SDCard_data.channelData[channel].queue))
+    /* This cog is a read session's only producer, so a queue with room still
+     * has it when the push comes. */
+    while (lib_staticQueue_isfull(&IO_SDCard_data.channelData[channel].queue) == false)
     {
         size_t bytesRead = fread(itemBuffer, itemSize,
                                  1, IO_SDCard_data.channelData[channel].file);
@@ -259,7 +296,10 @@ static void IO_SDCard_private_processRead(IO_SDCard_channel_E channel)
             DEBUG_INFO("%s", "IO_SDCARD: reached EOF on read channel\n");
             break;
         }
-        (void)IO_SDCard_private_lockedPush(channel, itemBuffer);
+        if (IO_SDCard_private_pushServed(channel, itemBuffer) == false)
+        {
+            break; /* replaced by a newer session */
+        }
     }
 }
 
@@ -305,41 +345,73 @@ static void IO_SDCard_private_ensureDirectories(const char *filePath)
     }
 }
 
+/* READ opens the file as it is and WRITE starts it empty. REWRITE writes over
+ * it from its start without emptying it first, so until the new records are
+ * on the card it keeps its previous contents; one not there yet is created,
+ * as WRITE would. */
+static FILE *IO_SDCard_private_openFile(const IO_SDCard_session_S *session)
+{
+    FILE *file = NULL;
+    if (session->mode == IO_SDCARD_MODE_READ)
+    {
+        file = fopen(session->fileName, "rb");
+    }
+    else
+    {
+        if (session->mode == IO_SDCARD_MODE_REWRITE)
+        {
+            file = fopen(session->fileName, "r+b");
+        }
+        if (file == NULL)
+        {
+            IO_SDCard_private_ensureDirectories(session->fileName);
+            file = fopen(session->fileName, "wb");
+        }
+    }
+    return file;
+}
+
 static void IO_SDCard_private_entryAction(IO_SDCard_channel_E channel)
 {
-    switch (IO_SDCard_data.channelData[channel].state)
+    IO_SDCard_channelData_S *const data = &IO_SDCard_data.channelData[channel];
+    switch (data->state)
     {
     case IO_SDCARD_STATE_INIT:
         DEBUG_INFO("%s", "IO_SDCARD: Initializing\n");
         break;
     case IO_SDCARD_STATE_OPEN:
     {
-        IO_SDCard_data.channelData[channel].mode = IO_SDCARD_INTERNAL_INPUT(channel).mode;
-        const char *const fileName = IO_SDCARD_INTERNAL_INPUT(channel).fileName;
-        const char *fileMode = (IO_SDCard_data.channelData[channel].mode == IO_SDCARD_MODE_WRITE) ? "wb" : "rb";
-        DEBUG_INFO("IO_SDCARD: Opening file %s (mode: %s)\n", fileName, fileMode);
-        if (IO_SDCard_data.channelData[channel].mode == IO_SDCARD_MODE_WRITE)
-        {
-            IO_SDCard_private_ensureDirectories(fileName);
-        }
-        IO_SDCard_data.channelData[channel].file = fopen(fileName, fileMode);
-        IO_SDCard_data.channelData[channel].eof = false;
+        /* Take up the newest session. */
+        IO_SDCARD_LOCK_REQ_BLOCK();
+        (void)memcpy(&data->served, &data->requested, sizeof(data->served));
+        data->servedSession = data->requestedSession;
+        IO_SDCARD_LOCK_REL();
+
+        DEBUG_INFO("IO_SDCARD: Opening file %s (mode %d)\n", data->served.fileName, (int)data->served.mode);
+        data->file = IO_SDCard_private_openFile(&data->served);
+        data->eof = false;
         break;
     }
     case IO_SDCARD_STATE_ACTIVE:
         break;
     case IO_SDCARD_STATE_CLOSE:
-        DEBUG_INFO("IO_SDCARD: Closing file %s\n", IO_SDCARD_INTERNAL_INPUT(channel).fileName);
-        if (IO_SDCard_data.channelData[channel].mode == IO_SDCARD_MODE_WRITE)
+        DEBUG_INFO("IO_SDCARD: Closing file %s\n", data->served.fileName);
+        if (IO_SDCard_private_isWriteMode(data->served.mode))
         {
             // Flush any remaining queued data before closing
             IO_SDCard_private_processWrite(channel);
         }
-        fclose(IO_SDCard_data.channelData[channel].file);
-        IO_SDCard_data.channelData[channel].file = NULL;
-        IO_SDCard_data.channelData[channel].eof = false;
+        fclose(data->file);
+        data->file = NULL;
+        data->eof = false;
         IO_SDCARD_LOCK_REQ_BLOCK();
-        lib_staticQueue_empty(&IO_SDCard_data.channelData[channel].queue);
+        if (IO_SDCard_private_servingNewest(channel))
+        {
+            /* The session is over: its close is done, and nothing of it is left
+             * to hand out. */
+            data->closeRequested = false;
+            lib_staticQueue_empty(&data->queue);
+        }
         IO_SDCARD_LOCK_REL();
         break;
     default:
@@ -349,58 +421,33 @@ static void IO_SDCard_private_entryAction(IO_SDCard_channel_E channel)
 
 static void IO_SDCard_private_exitAction(IO_SDCard_channel_E channel)
 {
-    switch (IO_SDCard_data.channelData[channel].state)
+    IO_SDCard_channelData_S *const data = &IO_SDCard_data.channelData[channel];
+    if ((data->state == IO_SDCARD_STATE_OPEN) && (data->file == NULL))
     {
-    case IO_SDCARD_STATE_INIT:
-        IO_SDCARD_INTERNAL_REQUEST(channel).enable = false;
-        break;
-    case IO_SDCARD_STATE_OPEN:
-        if (IO_SDCard_data.channelData[channel].file == NULL)
+        /* The session never had a file, so it is over: what was given to it
+         * is discarded and nothing more is taken. */
+        IO_SDCARD_LOCK_REQ_BLOCK();
+        if (IO_SDCard_private_servingNewest(channel))
         {
-            IO_SDCard_data.channelData[channel].lastOpenFailed = true;
+            data->lastOpenFailed = true;
+            data->acceptingRecords = false;
+            data->closeRequested = false;
+            lib_staticQueue_empty(&data->queue);
         }
-        break;
-    case IO_SDCARD_STATE_ACTIVE:
-        break;
-    case IO_SDCARD_STATE_CLOSE:
-        IO_SDCARD_INTERNAL_REQUEST(channel).disable = false;
-        break;
-    default:
-        break;
+        IO_SDCARD_LOCK_REL();
     }
 }
 
-static void IO_SDCard_private_stageInputs(IO_SDCard_channel_E channel)
-{
-    IO_SDCARD_LOCK_REQ_BLOCK();
-    memcpy(&IO_SDCARD_INTERNAL_INPUT(channel), &IO_SDCARD_LOCKED_INPUT(channel), sizeof(IO_SDCard_channelInput_S));
-    if (IO_SDCARD_LOCKED_REQUEST(channel).enable)
-    {
-        IO_SDCARD_INTERNAL_REQUEST(channel).enable = true;
-        IO_SDCARD_LOCKED_REQUEST(channel).enable = false;
-    }
-    if (IO_SDCARD_LOCKED_REQUEST(channel).disable)
-    {
-        IO_SDCARD_INTERNAL_REQUEST(channel).disable = true;
-        IO_SDCARD_LOCKED_REQUEST(channel).disable = false;
-    }
-    IO_SDCARD_LOCK_REL();
-
-    // Snapshot reads (advisory; exact enough for state-machine pacing).
-    IO_SDCard_data.channelData[channel].queueEmpty = lib_staticQueue_isempty(&IO_SDCard_data.channelData[channel].queue);
-    IO_SDCard_data.channelData[channel].queueFull = lib_staticQueue_isfull(&IO_SDCard_data.channelData[channel].queue);
-}
-
-static void IO_SDCard_private_processActive(IO_SDCard_channel_E channel)
+static void IO_SDCard_private_processActive(IO_SDCard_channel_E channel, const IO_SDCard_snapshot_S *snapshot)
 {
     if (IO_SDCard_data.channelData[channel].state != IO_SDCARD_STATE_ACTIVE)
     {
         return;
     }
 
-    if (IO_SDCard_data.channelData[channel].mode == IO_SDCARD_MODE_WRITE)
+    if (IO_SDCard_private_isWriteMode(IO_SDCard_data.channelData[channel].served.mode))
     {
-        if (!IO_SDCard_data.channelData[channel].queueEmpty)
+        if (snapshot->queueEmpty == false)
         {
             IO_SDCard_private_processWrite(channel);
         }
@@ -424,11 +471,11 @@ void IO_SDCard_init(int lock)
     IO_SDCard_data.lock = lock;
     for (IO_SDCard_channel_E channel = (IO_SDCard_channel_E)0U; channel < IO_SDCARD_CHANNEL_COUNT; channel++)
     {
-        IO_SDCard_data.channelData[channel].state = IO_SDCARD_STATE_INIT;
-        IO_SDCard_data.channelData[channel].file = NULL;
-        IO_SDCard_data.channelData[channel].eof = false;
-        IO_SDCard_data.channelData[channel].lastOpenFailed = false;
-        lib_staticQueue_init(&IO_SDCard_data.channelData[channel].queue,
+        IO_SDCard_channelData_S *const data = &IO_SDCard_data.channelData[channel];
+        (void)memset(data, 0, sizeof(*data));
+        data->state = IO_SDCARD_STATE_INIT;
+        data->file = NULL;
+        lib_staticQueue_init(&data->queue,
                              IO_SDCard_config.channelConfig[channel].queueBuffer,
                              IO_SDCard_config.channelConfig[channel].queueBufferSize,
                              IO_SDCard_config.channelConfig[channel].queueBufferItemSize);
@@ -455,17 +502,20 @@ void IO_SDCard_run(void)
     for (IO_SDCard_channel_E channel = (IO_SDCard_channel_E)0U; channel < IO_SDCARD_CHANNEL_COUNT; channel++)
     {
         IO_SDCard_private_processDirectRead(channel);
-        IO_SDCard_private_stageInputs(channel);
+        IO_SDCard_snapshot_S snapshot;
+        IO_SDCard_private_takeSnapshot(channel, &snapshot);
 
         // Process active channel data (read/write)
-        IO_SDCard_private_processActive(channel);
+        IO_SDCard_private_processActive(channel, &snapshot);
 
         // State machine transitions
-        IO_SDCard_state_E desiredState = IO_SDCard_getDesiredState(channel);
+        const IO_SDCard_state_E desiredState = IO_SDCard_getDesiredState(channel, &snapshot);
         if (IO_SDCard_data.channelData[channel].state != desiredState)
         {
             IO_SDCard_private_exitAction(channel);
+            IO_SDCARD_LOCK_REQ_BLOCK();
             IO_SDCard_data.channelData[channel].state = desiredState;
+            IO_SDCARD_LOCK_REL();
             IO_SDCard_private_entryAction(channel);
         }
     }
@@ -476,14 +526,20 @@ bool IO_SDCard_open(IO_SDCard_channel_E channel, const char *fileName, IO_SDCard
     bool success = false;
     if (channel < IO_SDCARD_CHANNEL_COUNT)
     {
+        IO_SDCard_channelData_S *const data = &IO_SDCard_data.channelData[channel];
         IO_SDCARD_LOCK_REQ_BLOCK();
-        IO_SDCard_data.channelData[channel].lastOpenFailed = false;
-        IO_SDCARD_LOCKED_REQUEST(channel).enable = true;
-        IO_SDCARD_LOCKED_INPUT(channel).mode = mode;
-        snprintf(IO_SDCARD_LOCKED_INPUT(channel).fileName, sizeof(IO_SDCARD_LOCKED_INPUT(channel).fileName),
-                 IO_SDCard_config.channelConfig[channel].nameFormat, fileName);
+        data->requestedSession++;
+        data->requested.mode = mode;
+        (void)snprintf(data->requested.fileName, sizeof(data->requested.fileName),
+                       IO_SDCard_config.channelConfig[channel].nameFormat, fileName);
+        data->closeRequested = false;
+        data->lastOpenFailed = false;
+        data->acceptingRecords = IO_SDCard_private_isWriteMode(mode);
+        /* Whatever the session this one replaces had not yet written is
+         * dropped with it: from here on, the queue is this session's. */
+        lib_staticQueue_empty(&data->queue);
         DEBUG_INFO("IO_SDCARD: Opening channel %d with file %s (mode %d)\n", channel,
-                   IO_SDCARD_LOCKED_INPUT(channel).fileName, mode);
+                   data->requested.fileName, mode);
         success = true;
         IO_SDCARD_LOCK_REL();
     }
@@ -495,30 +551,15 @@ bool IO_SDCard_close(IO_SDCard_channel_E channel)
     bool success = false;
     if (channel < IO_SDCARD_CHANNEL_COUNT)
     {
+        /* Applies to the newest session, whether the LOGGER cog has taken it up
+         * yet or not: open+push+close issued back to back (the profile save)
+         * writes the record and then closes the file. On an idle channel it
+         * has nothing to end, and the next open starts without it. */
         IO_SDCARD_LOCK_REQ_BLOCK();
-        /* Closing while already INIT must not latch disable: INIT never consumes disable in the
-         * state machine (only OPEN/ACTIVE does), so a redundant close leaves disable stuck and the
-         * next WRITE session can reopen then immediately fall through ACTIVE→CLOSE with an empty
-         * queue (truncated file before new moves are queued).
-         *
-         * But INIT with an open still PENDING is not idle: it is a session that has not started
-         * yet, and its close must be kept. open+push+close issued back to back -- the profile
-         * save does exactly that -- used to land here with the LOGGER cog not yet having taken
-         * the open, so the close was dropped: the file was opened (truncated), never written
-         * out or closed, and every profile save on the P2 left an empty profile.bin. */
-        if ((IO_SDCard_data.channelData[channel].state == IO_SDCARD_STATE_INIT) &&
-            (IO_SDCard_private_openPending(channel) == false))
-        {
-            IO_SDCARD_LOCKED_REQUEST(channel).disable = false;
-            IO_SDCARD_INTERNAL_REQUEST(channel).disable = false;
-            success = true;
-        }
-        else
-        {
-            IO_SDCARD_LOCKED_REQUEST(channel).disable = true;
-            success = true;
-        }
+        IO_SDCard_data.channelData[channel].closeRequested = true;
+        IO_SDCard_data.channelData[channel].acceptingRecords = false;
         IO_SDCARD_LOCK_REL();
+        success = true;
     }
     return success;
 }
@@ -528,15 +569,27 @@ bool IO_SDCard_isClosed(IO_SDCard_channel_E channel)
     bool closed = false;
     if (channel < IO_SDCARD_CHANNEL_COUNT)
     {
-        /* Closed means the session is OVER: a channel still in INIT with its open not yet taken
-         * by the LOGGER cog has not started, and reporting it closed told the profile save its
-         * data was on the card before the file had even been opened. */
+        /* Closed means no session is open or waiting to be: an open the LOGGER
+         * cog has not taken up yet is a session that has not started. */
         IO_SDCARD_LOCK_REQ_BLOCK();
         closed = (IO_SDCard_data.channelData[channel].state == IO_SDCARD_STATE_INIT) &&
-                 (IO_SDCard_private_openPending(channel) == false);
+                 IO_SDCard_private_servingNewest(channel);
         IO_SDCARD_LOCK_REL();
     }
     return closed;
+}
+
+bool IO_SDCard_isOpen(IO_SDCard_channel_E channel)
+{
+    bool open = false;
+    if (channel < IO_SDCARD_CHANNEL_COUNT)
+    {
+        IO_SDCARD_LOCK_REQ_BLOCK();
+        open = (IO_SDCard_data.channelData[channel].state == IO_SDCARD_STATE_ACTIVE) &&
+               IO_SDCard_private_servingNewest(channel);
+        IO_SDCARD_LOCK_REL();
+    }
+    return open;
 }
 
 bool IO_SDCard_lastOpenFailed(IO_SDCard_channel_E channel)
@@ -551,22 +604,15 @@ bool IO_SDCard_lastOpenFailed(IO_SDCard_channel_E channel)
     return failed;
 }
 
-void IO_SDCard_clearLastOpenFailed(IO_SDCard_channel_E channel)
-{
-    if (channel < IO_SDCARD_CHANNEL_COUNT)
-    {
-        IO_SDCARD_LOCK_REQ_BLOCK();
-        IO_SDCard_data.channelData[channel].lastOpenFailed = false;
-        IO_SDCARD_LOCK_REL();
-    }
-}
-
 bool IO_SDCard_push(IO_SDCard_channel_E channel, void *data, uint32_t size)
 {
     bool success = false;
     if ((channel < IO_SDCARD_CHANNEL_COUNT) && (size == IO_SDCard_config.channelConfig[channel].queueBufferItemSize))
     {
-        success = IO_SDCard_private_lockedPush(channel, data);
+        IO_SDCARD_LOCK_REQ_BLOCK();
+        success = IO_SDCard_data.channelData[channel].acceptingRecords &&
+                  lib_staticQueue_push(&IO_SDCard_data.channelData[channel].queue, data);
+        IO_SDCARD_LOCK_REL();
     }
     return success;
 }
@@ -580,13 +626,16 @@ uint32_t IO_SDCard_popMultiple(IO_SDCard_channel_E channel, void *buffer, uint32
         uint8_t *dst = (uint8_t *)buffer;
         // One lock for the whole batch: memory-to-memory, bounded by maxCount.
         IO_SDCARD_LOCK_REQ_BLOCK();
-        while (count < maxCount)
+        if (IO_SDCard_private_readable(channel))
         {
-            if (!lib_staticQueue_pop(&IO_SDCard_data.channelData[channel].queue, &dst[count * itemSize]))
+            while (count < maxCount)
             {
-                break;
+                if (!lib_staticQueue_pop(&IO_SDCard_data.channelData[channel].queue, &dst[count * itemSize]))
+                {
+                    break;
+                }
+                count++;
             }
-            count++;
         }
         IO_SDCARD_LOCK_REL();
     }
@@ -674,10 +723,10 @@ uint32_t IO_SDCard_readDirectEx(IO_SDCard_channel_E channel, const char *fileNam
     IO_SDCard_mode_E channelMode;
     IO_SDCARD_LOCK_REQ_BLOCK();
     channelState = IO_SDCard_data.channelData[channel].state;
-    channelMode = IO_SDCard_data.channelData[channel].mode;
+    channelMode = IO_SDCard_data.channelData[channel].served.mode;
     IO_SDCARD_LOCK_REL();
 
-    if ((channelState != IO_SDCARD_STATE_INIT) && (channelMode == IO_SDCARD_MODE_WRITE))
+    if ((channelState != IO_SDCARD_STATE_INIT) && IO_SDCard_private_isWriteMode(channelMode))
     {
         if (outStatus != NULL)
         {
@@ -737,8 +786,14 @@ bool IO_SDCard_isReadDone(IO_SDCard_channel_E channel)
     bool done = false;
     if (channel < IO_SDCARD_CHANNEL_COUNT)
     {
-        done = IO_SDCard_data.channelData[channel].eof &&
+        /* Done means the session being read is still the newest, its file is
+         * read to the end, and every record of it has been taken. */
+        IO_SDCARD_LOCK_REQ_BLOCK();
+        done = (IO_SDCard_data.channelData[channel].state == IO_SDCARD_STATE_ACTIVE) &&
+               IO_SDCard_private_servingNewest(channel) &&
+               IO_SDCard_data.channelData[channel].eof &&
                lib_staticQueue_isempty(&IO_SDCard_data.channelData[channel].queue);
+        IO_SDCARD_LOCK_REL();
     }
     return done;
 }

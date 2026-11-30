@@ -1,4 +1,4 @@
-# The MaD tensile tester: the Edge carrier (mad-edge), the P2-EC32MB module
+# The MaD tensile tester: the Edge carrier (mad-edge), a plain P2-EC module
 # seated in its socket J3 with MaD's instruction-set simulator as its
 # processor (mad-p2iss), the module's card in its socket J301, the DS2
 # force-gauge add-on (mad-ds2) on the force cable, the machine (mad-machine)
@@ -24,8 +24,10 @@
 #                                    the ROM's serial window open after a
 #                                    reset
 #
-# Every file takes the carrier as drawn: the Edge carrier v0.3 schematic
-# (mad-catalog/netlists/mad_edge.net, its header says what it holds). The
+# Every file takes the machine's boards as built: the Edge carrier PCBA of
+# the 2023 fab with its IC14 ground reworked (mad-catalog/netlists/
+# mad_edge.net, its header says what it holds), and in its socket the module
+# fitted there, a P2-EC (embsim's p2-ec board kind). The
 # e2e runs mad-cosim.toml, the scenarios that move the carriage with the
 # rest, mad-hard-stop-cosim.toml for SERVO-stall, which drives the
 # carriage into its stop, and mad-reflash-cosim.toml for FW1 and
@@ -33,20 +35,20 @@
 # for a person (SIL/makefile).
 #
 # The machine has two serial ports, and each file puts its host on the one
-# its boot talks on. The firmware, one image (pio env MaD), has its
-# protocol, the MAIN channel, on P30/P32 at 2 000 000 baud, which the
+# its boot talks on. The firmware, its shipped image (pio env MaD), has its
+# protocol, the MAIN channel, on P53/P55 at 2 000 000 baud, which the
 # isolator IC2 carries to and from the carrier's control port J4, where the
 # machine's FTDI adapter sits: the flash-boot files' host is there. J1, the
 # carrier's debug header, is the programming port, where the Prop Plug
 # sits: the chip's P62/P63, where the ROM's serial loader listens and the
-# firmware writes its log. The serial-boot files' host is there, as the
-# app's flasher is, and so is mad-reflash-cosim.toml's: it boots the
-# firmware off flash, and its host flashes a new one and reads the log, the
-# firmware's protocol out of its reach on J4. The protocol stays off J1
-# because the Prop Plug's DTR resets the chip whenever a port is opened on
-# it (read: Firmware/MaDCore/platformio.ini, env MaD; src/HAL/Include/
-# HW_pins.h, HW_PIN_MAIN_RX/TX and HW_PIN_DEBUG_RX/TX; mad_edge.net, IC2 on
-# P29-P32 and J4).
+# debug build (pio env MaD_debug) writes its log. The serial-boot files'
+# host is there, as the app's flasher is, and so is mad-reflash-cosim.toml's:
+# it boots the debug build off flash, and its host flashes a new one and
+# reads the log, the firmware's protocol out of its reach on J4. The
+# protocol stays off J1 because the Prop Plug's DTR resets the chip
+# whenever a port is opened on it (read: Firmware/MaDCore/platformio.ini,
+# env MaD; src/HAL/Include/HW_pins.h, HW_PIN_MAIN_RX/TX and
+# HW_PIN_DEBUG_RX/TX; mad_edge.net, IC2 on P52-P55 and J4).
 #
 #   cd SIL && make flash-image sd-image check
 #
@@ -67,8 +69,8 @@ name = "EDGE"
 kind = "mad-edge"
 
 [[board]]
-name = "EC32"
-kind = "p2-ec32mb"
+name = "P2EC"
+kind = "p2-ec"
 
 # The processor: MaD's instruction-set simulator in the P2's package. Its
 # ROM boots whatever the board gives it, as S301 sets the boot (the
@@ -81,10 +83,10 @@ core = "mad-p2iss"
 
 # The module's flash, holding embsim's stage-1 and the firmware's program
 # (pio env MaD) as `make flash-image` lays them out: the ROM boots the
-# firmware off it. Its MAIN channel receives on P30 and transmits on P32 at
+# firmware off it. Its MAIN channel receives on P53 and transmits on P55 at
 # 2 000 000 baud (Firmware/MaDCore/src/HAL/Include/HW_pins.h,
 # HW_PIN_MAIN_RX/TX), IC2's link to the control port J4 (read:
-# mad_edge.net, nets P30 and P32: IC2's OUTC and INA), and its log is on
+# mad_edge.net, nets P53 and P55: IC2's OUTC and INA); it writes nothing on
 # P62, J1's.
 [[board.model]]
 value = "SPI Flash 16MB (128Mb)"
@@ -119,8 +121,8 @@ kind = "mad-machine"
 sample = "sil-linear-reference"
 # rs422, the default: each channel a pair, what J20 and U25 are designed
 # for. npn-open-collector is the machine's real encoder (a Taiss 600 P/R),
-# which the carrier reads with JP2 and JP3 closed (R40 and R41 pull the +
-# legs up); mad-catalog/tests/mad.rs runs that case.
+# which this carrier cannot read: its + legs have no pull-up, and JP2 and
+# JP3 ground the - legs; mad-catalog/tests/mad.rs runs that case.
 encoder_output = "rs422"
 
 # ---- The host ---------------------------------------------------------------
@@ -162,13 +164,12 @@ invert_dtr = true
 
 # ---- The module in its socket, and the force cable --------------------------
 
-# Both netlists number the 80-way card edge by finger, so each finger the
-# module has lands on the socket contact of its number. The module has no
-# finger behind contacts 55, 56, 59-67 and 69-77 (P40-P57, V40, V48): it
-# keeps those pins for its PSRAMs (read: embsim boards/netlists/
-# p2_ec32mb.net, its header's no-connects).
+# Both netlists number the 80-way card edge by finger, so each finger of the
+# module lands on the socket contact of its number. The P2-EC has a net on
+# every finger, each of P0-P63 on its own (read: embsim boards/netlists/
+# p2_ec.net), so IC2's P53 and P55 reach the chip on fingers 61 and 59.
 [[mate]]
-a = "EC32.J203"
+a = "P2EC.J203"
 b = "EDGE.J3"
 
 # The carrier's six-way J9 to the add-on's five-way J1, crossed: the
@@ -197,9 +198,8 @@ to = "EDGE.J2.2"
 volts = 0.0
 
 # SC_5V, the servo side's 5 V: IC14's isolated side (VCC2), the line driver
-# U24, the line receiver U25, IC16's primary (VCC1), R25, the ready
-# output's pull-up, R40-R42, the encoder's A+, B+ and Z+ pull-ups, and R43,
-# the top of ENC_REF's divider. Nothing on the carrier makes it (read: mad_edge.net;
+# U24, the line receiver U25, IC16's primary (VCC1) and R25, the ready
+# output's pull-up. Nothing on the carrier makes it (read: mad_edge.net;
 # embsim board/tests/edgeboard.rs, the domains a bare carrier reports), so
 # it comes in on J21; that the drive's cable brings it is inferred.
 [[wire]]
@@ -207,8 +207,8 @@ from = "BENCH.SERVO5V"
 to = "EDGE.J21.1"
 volts = 5.0
 
-# EN_GND, the servo side's return, on J21.8 (J21.9, J20.5 and J25.3 are the
-# same net, and so are IC14's side-2 ground pins).
+# EN_GND, the servo side's return, on J21.8 (J21.9, J20.5 and the B pads of
+# JP2-JP5 are the same net, and so are IC14's side-2 ground pins).
 [[wire]]
 from = "BENCH.SERVOGND"
 to = "EDGE.J21.8"
@@ -249,7 +249,7 @@ from = "BENCH.AGND"
 to = "DS2.J2.2"
 volts = 0.0
 
-# No bench supply on J4, the control port: IC2's side on it (RPI_3V3, its
+# No bench supply on J4, the control port: IC2's side on it (RPI_5V, its
 # VCC2, and RPI_GND, its GND2) takes its power from whatever is plugged into
 # J4, a Raspberry Pi or a USB adapter, and nothing on the carrier ties
 # RPI_GND to a voltage (read: mad_edge.net, IC2's note). Each file's host's
@@ -260,10 +260,10 @@ volts = 0.0
 
 # The host on the carrier's debug header J1, the programming port, where the
 # Prop Plug sits: J1.1 is P62 (the chip's transmit: the ROM's answers, and
-# the firmware's log), J1.2 is P63 (its receive: what the app's flasher
+# the debug build's log), J1.2 is P63 (its receive: what the app's flasher
 # sends the ROM), J1.4 the carrier's GND. J1.1 and J1.2 go straight to the
 # socket's fingers 50 and 49, and on to the chip's P62 and P63 (read:
-# mad_edge.net, nets P62 and P63; embsim boards/netlists/p2_ec32mb.net).
+# mad_edge.net, nets P62 and P63; embsim boards/netlists/p2_ec.net).
 # J1.3 is RESn, and the Prop Plug's reset stage drives it: the plug's chip's
 # DTR through a series capacitor into an NPN whose open collector is the
 # plug's RES pin (embsim PROJECTS.md section 5, prop-plug-reset). A rising
@@ -271,7 +271,7 @@ volts = 0.0
 # the module's R201 (1 kOhm) against its R100 pull-up (10.5 kOhm); the chip
 # restarts 3 ms after it releases, into its ROM (read: mad_edge.net, net
 # RESn, J1.3 to the socket's finger 46; embsim boards/netlists/
-# p2_ec32mb.net, nets P2_RESN_PROTECTED and P2_RESN). The app's flasher
+# p2_ec.net, nets P2_RESN_PROTECTED and P2_RESN). The app's flasher
 # resets the chip with DTR before its probe (Software/Control/README.md,
 # "Firmware flashing"), and the ROM answers it in the serial window the
 # scenario leaves open (below).
@@ -380,9 +380,10 @@ to = "EDGE.J20.4"
 from = "MACHINE.ENC_GND"
 to = "EDGE.J20.5"
 
-# No wire on Z+, Z-, ZI+ or ZI- (J20.7-J20.10), U25's fourth and third
-# pairs: the machine's encoder has no index. An open pair rests at U25's
-# own input bias, its fail-safe high; R42 pulls Z+ up to SC_5V besides.
+# No wire on ZI+ and ZI- (J20.9, J20.10), U25's third pair: the machine's
+# encoder has no index. An open pair rests at U25's own input bias, its
+# fail-safe high. J20.7 and J20.8 (Z+, Z-) are U25's enables G and ~G, set
+# by JP4 (the scenario, below).
 
 # The switch loops. Each loop's pin 2 is its + (the current regulator's
 # anode), pin 1 its - (the opto LED's cathode); the carrier powers no loop.
@@ -520,7 +521,7 @@ to = "DS2.J2.4"
 
 # S301 position 2, FLASH: P61 reaches the flash's chip select.
 [[switch]]
-part = "EC32.S301"
+part = "P2EC.S301"
 pole = 1
 state = "closed"
 
@@ -532,7 +533,7 @@ state = "closed"
 # the app's flasher probes in after its DTR reset. With position 4 closed,
 # as mad-cosim.toml has it, the ROM boots the flash at once and a flasher
 # finds no ROM to talk to. The build says P59 floats ("no source reaches
-# EC32.P2_IO59"), as it does on a module with both positions open. Which
+# P2EC.P2_IO59"), as it does on a module with both positions open. Which
 # positions the machine's module has closed is not confirmed on the board.
 
 # JP1, TTL-SINK, on pads 1-2 (A-C), its default: SC_ENA from IC14's TTL
@@ -543,19 +544,26 @@ state = "closed"
 # (Firmware/MaDCore/src/DEV/dev_servo.c, dev_servo_private_applyEnable), so
 # OUTC follows P6 onto SC_ENA. The drive's enable is energized = enabled
 # (ENA high enables; the machine's owner, 2026-10-25), which the machine's
-# kind models (mad-catalog/src/machine.rs). Which pads the machine's carrier
-# has closed is not confirmed on the board. To flip it, change this entry's
-# pole to 1.
+# kind models (mad-catalog/src/machine.rs). Before the firmware drives P6,
+# while the ROM runs with its pads released, nothing on the board pulls P6
+# and IC14, the non-F part, gives an open input's default high, so SC_ENA
+# reads high (mad-catalog/tests/mad.rs, at rest). Which pads the machine's
+# carrier has closed is not confirmed on the board. To flip it, change this
+# entry's pole to 1.
 [[switch]]
 part = "EDGE.JP1"
 pole = 0
 state = "closed"
 
-# JP2, JP3, JP6 and JP5 (A_REF, B_REF, Z_REF, ZI_REF) stay open: they tie
-# A-, B-, Z- and ZI- to ENC_REF, half of SC_5V (R43, R44), for a
-# single-ended or open-collector encoder, and the machine's encoder drives
-# both legs of each pair (encoder_output = "rs422"). U25's enables are tied
-# on in the drawing (G to SC_5V, ~G to EN_GND), so no jumper sets them.
+# JP2, JP3 and JP5 (A_GND, B_GND, ZI_GND) stay open: they ground A-, B- and
+# ZI- for a single-ended encoder, and the machine's encoder drives both legs
+# of each pair (encoder_output = "rs422").
+
+# JP4, Z_GND: Z-, U25's active-low enable ~G, to EN_GND, so the receiver's
+# outputs are enabled with nothing on Z+ (its G).
+[[jumper]]
+part = "EDGE.JP4"
+state = "closed"
 
 # The add-on's JP1 and JP2: the bridge's A0 and A1 to the converter's AIN0
 # and AIN1 (R6 and R7, the alternative, are not fitted).

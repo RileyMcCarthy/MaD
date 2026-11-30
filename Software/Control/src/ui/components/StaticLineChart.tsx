@@ -3,6 +3,7 @@ import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import { RefLine, cursorTooltipPlugin, fitDataRange, refLinesPlugin, zoomStatePlugin } from './uplotRef';
 import ChartZoomBar from './ChartZoomBar';
+import { refLinesOffData } from './refLineNotes';
 
 export interface StaticSeries {
   label: string;
@@ -83,10 +84,18 @@ export default function StaticLineChart({
 
   const resetZoom = () => plotRef.current?.setScale('x', { min: fullX[0], max: fullX[1] });
 
+  // Limits the data never reaches are off the fitted axis: say so under the chart.
+  const offChart = refLinesOffData(yRefLines, series.map((s) => s.data), yLabel);
+
   return (
     <div>
       <ChartZoomBar zoomed={zoomed} onReset={resetZoom} />
       <div ref={containerRef} style={{ width: '100%' }} />
+      {offChart.length > 0 && (
+        <p className="muted" style={{ margin: '4px 0 0' }} data-testid="limits-off-chart">
+          {offChart.join(' · ')}
+        </p>
+      )}
     </div>
   );
 }

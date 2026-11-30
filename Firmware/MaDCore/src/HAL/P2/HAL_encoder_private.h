@@ -28,9 +28,7 @@ typedef struct
 {
     int32_t pinA;                  // A input pin
     int32_t pinB;                  // B input pin  
-    int32_t offset;                // Offset for preset values
-    int32_t lolimit;               // Lower limit
-    int32_t hilimit;               // Upper limit
+    int32_t offset;                // Position the count started from
     bool setup;                    // True when pin is configured
 } HAL_encoder_channelData_S;
 

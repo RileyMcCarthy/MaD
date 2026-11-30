@@ -204,10 +204,11 @@ static void test_push_size_mismatch_rejected(void)
 {
     VIBES_TEST("sd.push-wrong-size-refused",
                "src/IO/IO_SDCard.c#IO_SDCard_push",
-               "a record whose size does not match the SD channel, then one that does");
+               "a record whose size does not match an SD channel open for writing, then one that does");
     VIBES_EXPECT("mismatch-refused", "the mismatched record is refused");
     VIBES_EXPECT("match-accepted", "the matching record is accepted");
     test_item_S item = {.a = 1, .b = 2};
+    TEST_ASSERT_TRUE(IO_SDCard_open(IO_SDCARD_CHANNEL_SAMPLE_DATA, TEST_BASE_NAME, IO_SDCARD_MODE_WRITE));
     // Wrong size -> rejected, no enqueue.
     TEST_ASSERT_FALSE(IO_SDCard_push(IO_SDCARD_CHANNEL_SAMPLE_DATA, &item, TEST_ITEM_SIZE - 1u));
     // Correct size -> accepted.
@@ -217,15 +218,16 @@ static void test_push_size_mismatch_rejected(void)
 }
 
 // =====================================================================================
-// Queue passthrough: push/popMultiple against the REAL static queue
+// Queue limits: push/popMultiple against the REAL static queue
 // =====================================================================================
 
 static void test_push_until_full_boundary(void)
 {
     VIBES_TEST("sd.push-refused-when-full",
                "src/IO/IO_SDCard.c#IO_SDCard_push",
-               "an SD channel filled to its usable capacity, then one more record");
+               "an SD channel open for writing, filled to its usable capacity before the card has taken any record, then one more record");
     VIBES_EXPECT("further-record-refused", "the further record is refused");
+    TEST_ASSERT_TRUE(IO_SDCard_open(IO_SDCARD_CHANNEL_GCODE, TEST_BASE_NAME, IO_SDCARD_MODE_WRITE));
     // Circular buffer of TEST_QUEUE_LEN slots holds TEST_QUEUE_LEN-1 usable items.
     uint32_t usable = TEST_QUEUE_LEN - 1u;
     for (uint32_t i = 0; i < usable; i++)
@@ -242,24 +244,22 @@ static void test_popMultiple_counts_and_guards(void)
 {
     VIBES_TEST("sd.pop-multiple-clamps-to-available",
                "src/IO/IO_SDCard.c#IO_SDCard_popMultiple",
-               "three records waiting on an SD channel, and a request for more than three");
+               "three records read from an SD file and waiting, and a request for more than three");
     VIBES_EXPECT("clamped-to-waiting", "only the three records are returned");
-    VIBES_EXPECT("in-order", "the records come back in the order they were given");
+    VIBES_EXPECT("in-order", "the records come back in file order");
     VIBES_EXPECT("channel-emptied", "the channel is left empty");
     uint32_t usable = TEST_QUEUE_LEN - 1u; // 3
-    for (uint32_t i = 0; i < usable; i++)
-    {
-        test_item_S item = {.a = i + 1u, .b = (i + 1u) * 2u};
-        TEST_ASSERT_TRUE(IO_SDCard_push(IO_SDCARD_CHANNEL_SAMPLE_DATA, &item, TEST_ITEM_SIZE));
-    }
+    seedFile(sampleFilePath, usable);
+    TEST_ASSERT_TRUE(IO_SDCard_open(IO_SDCARD_CHANNEL_SAMPLE_DATA, TEST_BASE_NAME, IO_SDCARD_MODE_READ));
+    runN(3); // INIT->OPEN->ACTIVE, then one read fills the queue
 
     test_item_S out[TEST_QUEUE_LEN] = {0};
     // Ask for more than available -> get exactly `usable`.
     uint32_t got = IO_SDCard_popMultiple(IO_SDCARD_CHANNEL_SAMPLE_DATA, out, TEST_QUEUE_LEN);
     TEST_ASSERT_EQUAL_UINT32(usable, got);
-    TEST_ASSERT_EQUAL_UINT32(1u, out[0].a);
-    TEST_ASSERT_EQUAL_UINT32(2u, out[0].b);
-    TEST_ASSERT_EQUAL_UINT32(usable, out[usable - 1u].a);
+    TEST_ASSERT_EQUAL_UINT32(0u, out[0].a);
+    TEST_ASSERT_EQUAL_UINT32(1u, out[0].b);
+    TEST_ASSERT_EQUAL_UINT32(usable - 1u, out[usable - 1u].a);
 
     // Empty now -> returns 0.
     TEST_ASSERT_EQUAL_UINT32(0u, IO_SDCard_popMultiple(IO_SDCARD_CHANNEL_SAMPLE_DATA, out, TEST_QUEUE_LEN));
@@ -406,14 +406,14 @@ static void test_read_open_does_not_provision_directories(void)
 // State machine: open failure (nonexistent directory) latches lastOpenFailed
 // =====================================================================================
 
-static void test_open_failure_latches_and_clears(void)
+static void test_open_failure_latches(void)
 {
     VIBES_TEST("sd.open-failure-latches",
                "src/IO/IO_SDCard.c#IO_SDCard_lastOpenFailed",
-               "a read of a file that is not on the SD card, then that remembered failure cleared");
+               "a read of a file that is not on the SD card");
     VIBES_EXPECT("reports-closed", "the channel reports closed");
     VIBES_EXPECT("failure-remembered", "the failed open is remembered");
-    VIBES_EXPECT("clear-forgets", "the clear makes it forget");
+    VIBES_EXPECT("not-open", "the channel does not report its file open");
     // Base name that resolves to a path in a directory that does not exist (READ mode
     // "rb" of a missing file fails). Use READ so fopen returns NULL deterministically.
     TEST_ASSERT_TRUE(IO_SDCard_open(IO_SDCARD_CHANNEL_SAMPLE_DATA, "does_not_exist_xyz", IO_SDCARD_MODE_READ));
@@ -422,13 +422,33 @@ static void test_open_failure_latches_and_clears(void)
     runN(2);
     TEST_ASSERT_TRUE(IO_SDCard_isClosed(IO_SDCARD_CHANNEL_SAMPLE_DATA));
     TEST_ASSERT_TRUE(IO_SDCard_lastOpenFailed(IO_SDCARD_CHANNEL_SAMPLE_DATA));
+    TEST_ASSERT_FALSE(IO_SDCard_isOpen(IO_SDCARD_CHANNEL_SAMPLE_DATA));
 
-    IO_SDCard_clearLastOpenFailed(IO_SDCARD_CHANNEL_SAMPLE_DATA);
-    TEST_ASSERT_FALSE(IO_SDCard_lastOpenFailed(IO_SDCARD_CHANNEL_SAMPLE_DATA));
-
-    // lastOpenFailed bad channel -> false; clear bad channel -> no-op (no crash).
+    // lastOpenFailed bad channel -> false.
     TEST_ASSERT_FALSE(IO_SDCard_lastOpenFailed(IO_SDCARD_CHANNEL_COUNT));
-    IO_SDCard_clearLastOpenFailed(IO_SDCARD_CHANNEL_COUNT);
+}
+
+static void test_open_reported_once_the_file_is_open(void)
+{
+    VIBES_TEST("sd.open-once-the-card-has-the-file",
+               "src/IO/IO_SDCard.c#IO_SDCard_isOpen",
+               "a read of a file that is on the SD card, before and after the card's own loop has opened it, then closed");
+    VIBES_EXPECT_WHY("not-open-while-waiting",
+                     "the channel reports neither open nor closed while the open is waiting",
+                     "a test starts taking moves only once its program file is open on the card");
+    VIBES_EXPECT("open-once-opened", "the channel reports open once the card has opened the file");
+    VIBES_EXPECT("not-open-after-close", "after the close it reports closed and not open");
+    seedFile(gcodeFilePath, 1u);
+    TEST_ASSERT_TRUE(IO_SDCard_open(IO_SDCARD_CHANNEL_GCODE, TEST_BASE_NAME, IO_SDCARD_MODE_READ));
+    TEST_ASSERT_FALSE(IO_SDCard_isOpen(IO_SDCARD_CHANNEL_GCODE));
+    TEST_ASSERT_FALSE(IO_SDCard_isClosed(IO_SDCARD_CHANNEL_GCODE));
+    runN(2);
+    TEST_ASSERT_TRUE(IO_SDCard_isOpen(IO_SDCARD_CHANNEL_GCODE));
+    TEST_ASSERT_TRUE(IO_SDCard_close(IO_SDCARD_CHANNEL_GCODE));
+    runN(3);
+    TEST_ASSERT_TRUE(IO_SDCard_isClosed(IO_SDCARD_CHANNEL_GCODE));
+    TEST_ASSERT_FALSE(IO_SDCard_isOpen(IO_SDCARD_CHANNEL_GCODE));
+    TEST_ASSERT_FALSE(IO_SDCard_isOpen(IO_SDCARD_CHANNEL_COUNT));
 }
 
 static void test_open_clears_previous_failure_flag(void)
@@ -632,11 +652,10 @@ static void test_close_while_init_is_noop(void)
     VIBES_EXPECT_WHY("later-write-stored",
                      "the later write still stores its records on the card",
                      "a close requested while idle must not shut the next write before any records have been stored");
-    // Channel starts INIT. close() should clear disable and succeed without latching.
+    // Channel starts INIT. close() succeeds and leaves it idle.
     TEST_ASSERT_TRUE(IO_SDCard_close(IO_SDCARD_CHANNEL_GCODE));
-    // internal/external disable must both be false (guarded path).
-    TEST_ASSERT_FALSE(IO_SDCARD_LOCKED_REQUEST(IO_SDCARD_CHANNEL_GCODE).disable);
-    TEST_ASSERT_FALSE(IO_SDCARD_INTERNAL_REQUEST(IO_SDCARD_CHANNEL_GCODE).disable);
+    runN(2);
+    TEST_ASSERT_TRUE(IO_SDCard_isClosed(IO_SDCARD_CHANNEL_GCODE));
 
     // Now a real WRITE session: open, push a move, close, run — file must contain the
     // item (not be truncated by a stuck disable from the prior redundant close).
@@ -709,6 +728,205 @@ static void test_profile_save_lands_whole_and_closes(void)
 }
 
 // =====================================================================================
+// Sessions: every open starts a new file, and a record belongs to the session it was
+// given to.
+// =====================================================================================
+
+static void test_an_open_over_an_open_upload_starts_a_new_file(void)
+{
+    VIBES_TEST("sd.open-replaces-an-open-session",
+               "src/IO/IO_SDCard.c#IO_SDCard_open",
+               "a program file still open for writing from an upload that was given up, then a new program file opened, given a record and closed");
+    VIBES_EXPECT_WHY("old-file-keeps-its-own",
+                     "the earlier file holds only the records given before the new open",
+                     "a program that was given up must never collect the moves of the next one");
+    VIBES_EXPECT("new-file-holds-its-own", "the new file holds the record given after its open");
+    VIBES_EXPECT_WHY("reports-closed",
+                     "the channel reports closed once the new file is written",
+                     "a test start waits for this before it reads the program back");
+    char abandonedPath[255];
+    snprintf(abandonedPath, sizeof(abandonedPath), gcodeNameFormat, "gone");
+    TEST_ASSERT_TRUE(IO_SDCard_open(IO_SDCARD_CHANNEL_GCODE, "gone", IO_SDCARD_MODE_WRITE));
+    runN(2); // -> ACTIVE
+    const test_item_S abandoned = {.a = 1u, .b = 2u};
+    TEST_ASSERT_TRUE(IO_SDCard_push(IO_SDCARD_CHANNEL_GCODE, (void *)&abandoned, TEST_ITEM_SIZE));
+    runN(1); // written to the abandoned file
+
+    TEST_ASSERT_TRUE(IO_SDCard_open(IO_SDCARD_CHANNEL_GCODE, TEST_BASE_NAME, IO_SDCARD_MODE_WRITE));
+    const test_item_S fresh = {.a = 7u, .b = 8u};
+    TEST_ASSERT_TRUE(IO_SDCard_push(IO_SDCARD_CHANNEL_GCODE, (void *)&fresh, TEST_ITEM_SIZE));
+    TEST_ASSERT_TRUE(IO_SDCard_close(IO_SDCARD_CHANNEL_GCODE));
+    runN(10);
+
+    test_item_S readBack[4] = {0};
+    TEST_ASSERT_EQUAL_UINT32(1u, readFileItems(abandonedPath, readBack, 4));
+    TEST_ASSERT_EQUAL_UINT32(1u, readBack[0].a);
+    TEST_ASSERT_EQUAL_UINT32(1u, readFileItems(gcodeFilePath, readBack, 4));
+    TEST_ASSERT_EQUAL_UINT32(7u, readBack[0].a);
+    TEST_ASSERT_EQUAL_UINT32(8u, readBack[0].b);
+    TEST_ASSERT_TRUE(IO_SDCard_isClosed(IO_SDCARD_CHANNEL_GCODE));
+    remove(abandonedPath);
+}
+
+/* A path the card cannot create: one of its directories is a plain file. */
+static const char blockerFilePath[] = "./test/sd/iosd_blocker";
+static const char blockedNameFormat[] = "./test/sd/iosd_blocker/%s.bin";
+
+static void test_records_of_a_failed_open_never_reach_the_next_file(void)
+{
+    VIBES_TEST("sd.failed-open-discards-its-records",
+               "src/IO/IO_SDCard.c#IO_SDCard_push",
+               "records given to a write session whose file cannot be opened, then a new session on the same channel");
+    VIBES_EXPECT_WHY("later-records-refused",
+                     "once the open has failed, further records for that session are refused",
+                     "the sender learns the program cannot be stored before it asks to run it");
+    VIBES_EXPECT_WHY("next-file-holds-only-its-own",
+                     "the next session's file holds only its own records",
+                     "moves of a program that was never stored must never run as part of the next test");
+    FILE *const blocker = fopen(blockerFilePath, "wb");
+    TEST_ASSERT_NOT_NULL(blocker);
+    fclose(blocker);
+    IO_SDCard_config.channelConfig[IO_SDCARD_CHANNEL_GCODE].nameFormat = blockedNameFormat;
+
+    TEST_ASSERT_TRUE(IO_SDCard_open(IO_SDCARD_CHANNEL_GCODE, TEST_BASE_NAME, IO_SDCARD_MODE_WRITE));
+    const test_item_S stale = {.a = 66u, .b = 66u};
+    TEST_ASSERT_TRUE(IO_SDCard_push(IO_SDCARD_CHANNEL_GCODE, (void *)&stale, TEST_ITEM_SIZE));
+    runN(2); // the open fails
+    TEST_ASSERT_TRUE(IO_SDCard_lastOpenFailed(IO_SDCARD_CHANNEL_GCODE));
+    TEST_ASSERT_FALSE(IO_SDCard_push(IO_SDCARD_CHANNEL_GCODE, (void *)&stale, TEST_ITEM_SIZE));
+
+    IO_SDCard_config.channelConfig[IO_SDCARD_CHANNEL_GCODE].nameFormat = gcodeNameFormat;
+    TEST_ASSERT_TRUE(IO_SDCard_open(IO_SDCARD_CHANNEL_GCODE, TEST_BASE_NAME, IO_SDCARD_MODE_WRITE));
+    const test_item_S own = {.a = 5u, .b = 6u};
+    TEST_ASSERT_TRUE(IO_SDCard_push(IO_SDCARD_CHANNEL_GCODE, (void *)&own, TEST_ITEM_SIZE));
+    TEST_ASSERT_TRUE(IO_SDCard_close(IO_SDCARD_CHANNEL_GCODE));
+    runN(8);
+
+    test_item_S readBack[4] = {0};
+    TEST_ASSERT_EQUAL_UINT32(1u, readFileItems(gcodeFilePath, readBack, 4));
+    TEST_ASSERT_EQUAL_UINT32(5u, readBack[0].a);
+    remove(blockerFilePath);
+}
+
+static void test_records_are_refused_without_an_open_write_session(void)
+{
+    VIBES_TEST("sd.records-need-an-open-write",
+               "src/IO/IO_SDCard.c#IO_SDCard_push",
+               "a record given to an SD channel that was never opened, and one given after its write session was closed");
+    VIBES_EXPECT_WHY("refused-before-open",
+                     "the record given before any open is refused",
+                     "a record with no file to go to would be written into whichever file is opened next");
+    VIBES_EXPECT("refused-after-close", "the record given after the close is refused");
+    const test_item_S item = {.a = 3u, .b = 4u};
+    TEST_ASSERT_FALSE(IO_SDCard_push(IO_SDCARD_CHANNEL_GCODE, (void *)&item, TEST_ITEM_SIZE));
+
+    TEST_ASSERT_TRUE(IO_SDCard_open(IO_SDCARD_CHANNEL_GCODE, TEST_BASE_NAME, IO_SDCARD_MODE_WRITE));
+    runN(2);
+    TEST_ASSERT_TRUE(IO_SDCard_close(IO_SDCARD_CHANNEL_GCODE));
+    TEST_ASSERT_FALSE(IO_SDCard_push(IO_SDCARD_CHANNEL_GCODE, (void *)&item, TEST_ITEM_SIZE));
+    runN(4);
+    TEST_ASSERT_TRUE(IO_SDCard_isClosed(IO_SDCARD_CHANNEL_GCODE));
+    TEST_ASSERT_FALSE(IO_SDCard_push(IO_SDCARD_CHANNEL_GCODE, (void *)&item, TEST_ITEM_SIZE));
+}
+
+static void test_records_of_an_upload_cannot_be_taken_as_reads(void)
+{
+    VIBES_TEST("sd.write-records-not-readable",
+               "src/IO/IO_SDCard.c#IO_SDCard_popMultiple",
+               "records given to a channel open for writing, waiting to be written, and a request to take records from it");
+    VIBES_EXPECT_WHY("nothing-taken",
+                     "no record is handed out",
+                     "a test only runs moves read back from its own program file, never moves still on their way to the card");
+    VIBES_EXPECT("records-still-written", "the records are still written to the card once the channel runs");
+    TEST_ASSERT_TRUE(IO_SDCard_open(IO_SDCARD_CHANNEL_GCODE, TEST_BASE_NAME, IO_SDCARD_MODE_WRITE));
+    const test_item_S item = {.a = 9u, .b = 10u};
+    TEST_ASSERT_TRUE(IO_SDCard_push(IO_SDCARD_CHANNEL_GCODE, (void *)&item, TEST_ITEM_SIZE));
+
+    test_item_S out[TEST_QUEUE_LEN] = {0};
+    TEST_ASSERT_EQUAL_UINT32(0u, IO_SDCard_popMultiple(IO_SDCARD_CHANNEL_GCODE, out, TEST_QUEUE_LEN));
+
+    TEST_ASSERT_TRUE(IO_SDCard_close(IO_SDCARD_CHANNEL_GCODE));
+    runN(8);
+    TEST_ASSERT_EQUAL_UINT32(1u, readFileItems(gcodeFilePath, out, TEST_QUEUE_LEN));
+    TEST_ASSERT_EQUAL_UINT32(9u, out[0].a);
+}
+
+// =====================================================================================
+// REWRITE: a file written over in place is never seen empty.
+// =====================================================================================
+
+static void fillProfile(MachineProfile *profile, uint8_t seed)
+{
+    uint8_t *const bytes = (uint8_t *)profile;
+    for (size_t i = 0U; i < sizeof(*profile); i++)
+    {
+        bytes[i] = (uint8_t)(seed + i);
+    }
+}
+
+static void readProfile(MachineProfile *profile)
+{
+    (void)memset(profile, 0, sizeof(*profile));
+    FILE *f = fopen(profileFilePath, "rb");
+    TEST_ASSERT_NOT_NULL(f);
+    TEST_ASSERT_EQUAL_UINT(1u, (unsigned)fread(profile, sizeof(*profile), 1, f));
+    fclose(f);
+}
+
+static void test_rewrite_keeps_the_old_profile_until_the_new_one_is_written(void)
+{
+    VIBES_TEST("sd.rewrite-never-empties-the-file",
+               "src/IO/IO_SDCard.c#IO_SDCard_run",
+               "a machine profile on the card, opened to be written over, while open with the new profile not yet written, and after it is written and closed");
+    VIBES_EXPECT_WHY("old-whole-while-open",
+                     "while the new profile is on its way, the card still holds the old profile in full",
+                     "a reset at any moment of a save must boot on the old profile or the new one, never on the defaults");
+    VIBES_EXPECT("new-whole-after", "once it is written and closed, the card holds the new profile in full");
+    MachineProfile oldProfile;
+    MachineProfile newProfile;
+    MachineProfile onCard;
+    fillProfile(&oldProfile, 1U);
+    fillProfile(&newProfile, 101U);
+    FILE *f = fopen(profileFilePath, "wb");
+    TEST_ASSERT_NOT_NULL(f);
+    TEST_ASSERT_EQUAL_UINT(1u, (unsigned)fwrite(&oldProfile, sizeof(oldProfile), 1, f));
+    fclose(f);
+
+    TEST_ASSERT_TRUE(IO_SDCard_open(IO_SDCARD_CHANNEL_PROFILE, TEST_BASE_NAME, IO_SDCARD_MODE_REWRITE));
+    runN(2); // the file is open
+    TEST_ASSERT_TRUE(IO_SDCard_isOpen(IO_SDCARD_CHANNEL_PROFILE));
+    TEST_ASSERT_EQUAL_INT32((long)sizeof(MachineProfile), fileSize(profileFilePath));
+    readProfile(&onCard);
+    TEST_ASSERT_EQUAL_MEMORY(&oldProfile, &onCard, sizeof(onCard));
+
+    TEST_ASSERT_TRUE(IO_SDCard_push(IO_SDCARD_CHANNEL_PROFILE, &newProfile, sizeof(newProfile)));
+    TEST_ASSERT_TRUE(IO_SDCard_close(IO_SDCARD_CHANNEL_PROFILE));
+    runN(6);
+    TEST_ASSERT_TRUE(IO_SDCard_isClosed(IO_SDCARD_CHANNEL_PROFILE));
+    TEST_ASSERT_EQUAL_INT32((long)sizeof(MachineProfile), fileSize(profileFilePath));
+    readProfile(&onCard);
+    TEST_ASSERT_EQUAL_MEMORY(&newProfile, &onCard, sizeof(onCard));
+}
+
+static void test_rewrite_creates_a_missing_file(void)
+{
+    VIBES_TEST("sd.rewrite-creates-missing-file",
+               "src/IO/IO_SDCard.c#IO_SDCard_run",
+               "a machine profile written over a card that has no profile file yet");
+    VIBES_EXPECT("profile-stored", "the file is created and holds the profile in full");
+    MachineProfile profile;
+    MachineProfile onCard;
+    fillProfile(&profile, 7U);
+    TEST_ASSERT_TRUE(IO_SDCard_open(IO_SDCARD_CHANNEL_PROFILE, TEST_BASE_NAME, IO_SDCARD_MODE_REWRITE));
+    TEST_ASSERT_TRUE(IO_SDCard_push(IO_SDCARD_CHANNEL_PROFILE, &profile, sizeof(profile)));
+    TEST_ASSERT_TRUE(IO_SDCard_close(IO_SDCARD_CHANNEL_PROFILE));
+    runN(8);
+    TEST_ASSERT_TRUE(IO_SDCard_isClosed(IO_SDCARD_CHANNEL_PROFILE));
+    readProfile(&onCard);
+    TEST_ASSERT_EQUAL_MEMORY(&profile, &onCard, sizeof(onCard));
+}
+
+// =====================================================================================
 // Runner
 // =====================================================================================
 int main(void)
@@ -728,7 +946,8 @@ int main(void)
     RUN_TEST(test_write_open_provisions_missing_directories);
     RUN_TEST(test_read_open_does_not_provision_directories);
 
-    RUN_TEST(test_open_failure_latches_and_clears);
+    RUN_TEST(test_open_failure_latches);
+    RUN_TEST(test_open_reported_once_the_file_is_open);
     RUN_TEST(test_open_clears_previous_failure_flag);
 
     RUN_TEST(test_read_session_fills_queue_and_reports_done);
@@ -743,6 +962,13 @@ int main(void)
 
     RUN_TEST(test_close_while_init_is_noop);
     RUN_TEST(test_open_push_close_before_the_logger_runs);
+
+    RUN_TEST(test_an_open_over_an_open_upload_starts_a_new_file);
+    RUN_TEST(test_records_of_a_failed_open_never_reach_the_next_file);
+    RUN_TEST(test_records_are_refused_without_an_open_write_session);
+    RUN_TEST(test_records_of_an_upload_cannot_be_taken_as_reads);
+    RUN_TEST(test_rewrite_keeps_the_old_profile_until_the_new_one_is_written);
+    RUN_TEST(test_rewrite_creates_a_missing_file);
 
     return UNITY_END();
 }

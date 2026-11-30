@@ -3,7 +3,7 @@
 //! here from `MaDSim/tests/pty_protocol.rs`, which ran `mad-emulator`).
 //!
 //! The run is the one `mad-runner` makes of `SIL/mad.toml`: the Edge
-//! carrier, the P2-EC32MB module with MaD's instruction-set simulator as its
+//! carrier, the P2-EC module with MaD's instruction-set simulator as its
 //! processor booting the firmware off the module's flash, the module's
 //! card, the DS2 add-on, the machine, and a `host-serial` on the carrier's
 //! control port `J4`, whose PTY this test opens. `embsim_cli::run`
@@ -204,7 +204,7 @@ fn the_firmware_answers_its_version_on_the_hosts_pty() {
     expect!(
         "version-answered",
         "the program receives a data frame answering its read before the run ends",
-        "the carrier's control port carries the firmware's protocol channel, P30 and P32, \
+        "the carrier's control port carries the firmware's protocol channel, P53 and P55, \
          through its isolator to the host, and the PTY is the host's end of that line"
     );
     expect!(

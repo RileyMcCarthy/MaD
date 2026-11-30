@@ -8939,7 +8939,7 @@
 			)
 		)
 	)
-	(global_label "P29"
+	(global_label "P52"
 		(shape input)
 		(at 30.48 34.29 180)
 		(fields_autoplaced yes)
@@ -9093,7 +9093,7 @@
 			)
 		)
 	)
-	(global_label "P31"
+	(global_label "P54"
 		(shape input)
 		(at 30.48 29.21 180)
 		(fields_autoplaced yes)
@@ -9225,7 +9225,7 @@
 			)
 		)
 	)
-	(global_label "P32"
+	(global_label "P55"
 		(shape input)
 		(at 30.48 26.67 180)
 		(fields_autoplaced yes)
@@ -9269,7 +9269,7 @@
 			)
 		)
 	)
-	(global_label "P30"
+	(global_label "P53"
 		(shape input)
 		(at 30.48 31.75 180)
 		(fields_autoplaced yes)

@@ -156,7 +156,9 @@ runs against the live SIL emulator with no page errors and the listed assertions
 
 ### G. Run a test end-to-end (§9)
 - G1. Run Test: run record `running`; firmware `testRunning` goes true.
-- G2. When motion completes, status auto-updates to `completed`.
+- G2. When the machine says *Test Complete!* or *Test stopped: sample limit exceeded*,
+  status auto-updates to `completed`; a test it aborts (STOP, a refused waveform) or a
+  program it can't open becomes `error` with the machine's reason under the badge.
 - G3. Gauge length + initial position are persisted on the run record.
 
 ### H. Run history (§10)
@@ -217,6 +219,75 @@ reconnecting by itself) runs only on the built bundle
 (`cd SIL && make e2e-bundle`), and gates `control-e2e-board`.
 
 ---
+
+## 5a. HIL: the same suite on the real machine
+
+`E2E_ROUTE=hil` runs the suite against the machine on the bench: a host
+Chrome whose fake `navigator.serial` has the machine's two ports, each a
+`tools/hw-ws-bridge.mjs`, in real time. Every scenario that touches a device
+runs there with real button presses, plus the HIL-only scenarios in
+`e2e/hil/`.
+
+```bash
+node tools/hw-ws-bridge.mjs                                                    # control port (FTDI, 0403:6001) on 9999
+MAD_SERIAL=/dev/cu.usbserial-<J1> PORT=9998 node tools/hw-ws-bridge.mjs        # programming port J1 (0403:6015) on 9998
+npm run dev
+node e2e/hil-profile.mjs --save bench-profile.json              # once: the bench's own profile
+E2E_HIL_PROFILE=bench-profile.json E2E_HIL_FIRMWARE=<version> E2E_PROG_BRIDGE_URL=ws://localhost:9998 npm run e2e:hil
+npm run e2e:hil:report > e2e/hil/REPORT.md                       # the pass/fail list
+```
+
+- **The bench.** A Parallax P2-EVAL with a bare NEMA17, its drive and a
+  600-line encoder on the free shaft, and a load cell on an ADS122U04: no
+  carriage, endstops, door or ESD switches. The control port is an FTDI
+  FT232R (0403:6001) wired to P53/P55 at 2 Mbaud; J1 is the P2-EVAL's own
+  FT231X (0403:6015). Main's `HW_pins.h` puts the protocol (MAIN) on P30/P32,
+  so the bench runs a **bench build**: main with only `HW_PIN_MAIN_RX/TX`
+  moved to 53/55 and a version name of its own (`hil-<sha>`), which
+  `E2E_HIL_FIRMWARE` names. Any image a scenario flashes must be a bench build
+  too, or the control port goes dead; a scenario that flashes leaves the bench
+  build in flash, checked by reading the version back.
+- **Local bench scripts.** Building and flashing bench images, the bench lock
+  that keeps runs one at a time, and the run wrapper live in a local `.hil/`
+  directory beside the checkout and are not part of the repository.
+- **Two ports.** The app connects through the control port, whose adapter has
+  no reset line: a Connect, a reload or a Reconnect never reboots the machine,
+  so state carries from one scenario to the next. J1 (the programming port) is
+  for flashing and the debug log; opening it resets the P2. The fake lists
+  both (control first) and the chooser returns the control port; scenarios can
+  change either (`hilSerialArg`). A scenario that opens J1 without saying so
+  (`opensProgrammingPort`) fails.
+- **Reboots are explicit** (`e2e/hil-reset.mjs`): the protocol's reboot
+  command (the app's Reboot now) or a J1 DTR reset, each proved by a marker
+  sample profile in RAM that a restart clears.
+- **Preflight.** One connect reads the machine's firmware, protocol and
+  profile. The run refuses firmware other than `E2E_HIL_FIRMWARE`, one that
+  does not speak the app's protocol, and a machine that still faults at rest
+  after a reboot. It writes `E2E_HIL_PROFILE` to the machine when the card
+  holds something else, reboots it to load it and reads it back. The motion
+  checks take the encoder's steps/mm, the In-Position Window and the Settling
+  Time from that profile, not from the SIL plant.
+- **Bench motor health.** The preflight also jogs out and back (2 mm at
+  5 mm/s, 10 mm at Velocity Max) and watches the following error and
+  SERVO_STALL. A motor that does not track marks the run degraded: every FAIL
+  note says so, and a check the bench's motor stopped (a `BenchFault`, for
+  example `zeroLength` defeated by stalls) is BLOCKED, not FAIL.
+  `E2E_HIL_BENCH_PROBE=0` skips the probe.
+- **Between scenarios.** After a pass, a test still running is stopped and
+  motion turned off; after a failure, the machine is rebooted (through J1 when
+  the control port no longer answers).
+- **Restore.** After the last scenario the machine is rebooted and the profile
+  it loads is compared with the bench's; it is written back (with a reboot)
+  if any scenario changed it.
+- **Per behaviour.** `e2e/hil/behaviours.json` lists every behaviour of MaD
+  Control and MaDCore (P0 safety first). Each run appends one verdict per
+  behaviour to `e2e/artifacts/hil-results.jsonl`: PASS, FAIL, BLOCKED (needs a
+  person or hardware the bench lacks) or BENCH-LIMIT (the bench's profile
+  decides). Each downloaded run's CSV is kept beside the failure artifacts.
+- **Skipped on HIL, with why** (`HIL_CANNOT`): SERVO-stall (no hard stop),
+  BUNDLE-live (needs the built bundle), D3+SR-slack and M9-past-slack (no
+  specimen); FW-ISS and COMPAT-reflash belong to the ROM and reflash boards
+  (`ONLY_ON`), as on the board route.
 
 ## 6. Out of scope / N/A in the browser
 

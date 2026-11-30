@@ -65,9 +65,10 @@ static const dev_servo_channelConfig_S dev_servo_channelConfigDefault[DEV_SERVO_
                                       *   (DEV_SERVO_FALLBACK_VELOCITY_UM_S); the machine profile normally overrides */
         245760,                      /* maxAccel         — gentle fallback, 30 mm/s^2 at 8192 counts/mm
                                       *   (DEV_SERVO_FALLBACK_ACCEL_UM_S2); the machine profile normally overrides */
-        8,                           /* positionDeadband — fallback only; dev_servo_init
-                                      *   sets it to DEV_SERVO_DEADBAND_NM of the
-                                      *   profile's encoder scale (8 at 8192 counts/mm) */
+        8,                           /* inPositionWindow — 1 um at 8192 counts/mm; dev_servo_init
+                                      *   and dev_servo_setInPosition convert the
+                                      *   profile's window on its encoder scale */
+        1000000U,                    /* settlingTimeUs   — 1 s until the profile's is set */
         8,                           /* kpNum            — cmd += 8*err; ~just under maxAccel/maxVel~=10 edge */
         1,                           /* kpDen */
         0,                           /* kiNum            — integral OFF: unloaded motion needs none;
@@ -99,12 +100,14 @@ static const dev_servo_channelConfig_S dev_servo_channelConfigDefault[DEV_SERVO_
     },
 };
 
-/* The parking deadband, as a length: the encoder scale differs between
- * machines (8192 counts/mm here, 2400 on the bench), and a deadband fixed in
- * counts parks a coarse machine several microns off. Floored at two counts so a
+/* The in-position window until the machine profile's is set
+ * (dev_servo_setInPosition; the settling time's default is in the table
+ * above). The window is a length: the encoder scale differs between machines
+ * (8192 counts/mm here, 2400 on the bench), and a window fixed in counts parks
+ * a coarse machine several microns off. It is floored at two counts so a
  * one-count encoder flicker cannot unpark a settled axis. */
-#define DEV_SERVO_DEADBAND_NM 1000
-#define DEV_SERVO_DEADBAND_MIN_COUNTS 2
+#define DEV_SERVO_IN_POSITION_WINDOW_UM 1
+#define DEV_SERVO_IN_POSITION_MIN_COUNTS 2
 
 /* How long, in closed-loop time constants (1/Kp), the trajectory must hold a
  * steady velocity before the integral may accumulate. Three time constants
@@ -141,6 +144,15 @@ typedef enum
 typedef struct
 {
     bool enabled;
+    /* Set by dev_servo_enable when it enables a disabled drive: the first
+     * enabled tick holds the carriage where its encoder reads, so enabling
+     * never moves the axis -- unless a command has been given since (seq has
+     * moved past holdSeq), which then runs from there instead. */
+    bool holdHere;
+    uint32_t holdSeq;
+    /* dev_servo_disableAfterStop: brake to rest, then disable. While set, the
+     * tick runs a speed command of zero whatever the mode says. */
+    bool stopThenDisable;
     dev_servo_mode_E mode;
     int32_t target;    /* counts (POSITION mode) */
     int32_t feedrate;  /* counts/s cruise speed (POSITION mode), 1..maxVelocity */
@@ -153,6 +165,9 @@ typedef struct
     int32_t nextTarget;
     int32_t nextFeedrate;
     uint32_t handovers; /* bumped at each switch to the staged move */
+    /* Ceiling on the trajectory's speed, counts/s (dev_servo_setSpeedLimit);
+     * 0 = none. Not a command: no other command changes it. */
+    int32_t speedLimit;
     /* POSITION mode with the feedback stage off (dev_servo_moveToOpenLoop):
      * the trajectory is fed straight to the drive and the encoder is only
      * watched. Cleared by every other command. */
@@ -181,7 +196,16 @@ typedef struct
     bool atTarget;
     uint32_t handovers; /* switches to a staged move (dev_servo_getHandovers) */
     bool stalled;
+    bool settlingTimedOut; /* see dev_servo_isSettlingTimedOut */
     bool ready; /* the control loop has ticked (see dev_servo_isReady) */
+    /* Where the trajectory was at setpointUs (HAL_time_getUs, the last tick),
+     * how fast it was going and how its speed was changing, so
+     * dev_servo_getSetpoint can give it at any moment (counts, counts/s,
+     * counts/s^2). */
+    float setpoint;
+    float setpointVel;
+    float setpointAccel;
+    uint32_t setpointUs;
 } dev_servo_output_S;
 
 typedef struct
@@ -219,6 +243,9 @@ typedef struct
     int32_t travelLow;       /* travel check: lowest encoder reading since the checkpoint */
     int32_t travelHigh;      /* travel check: highest encoder reading since the checkpoint */
     bool stallLatched;       /* a stage has tripped; held until the drive is disabled */
+    /* Settling (see inPositionWindow in dev_servo.h). */
+    uint32_t outsideUs;      /* time outside the window since the trajectory reached its target */
+    bool settlingLatched;    /* outside past the settling time; held as stallLatched is */
     /* Oscillator phase as a WRAPPING accumulator: 2^32 counts to the cycle, so
      * the wrap IS the modulo and a completed cycle is just the carry. No
      * elapsed-microsecond counter means no 32-bit duration ceiling -- the old
@@ -262,10 +289,34 @@ typedef struct
  * Private Variable Definitions
  **********************************************************************/
 static dev_servo_data_S dev_servo_data;
+/* The profile's encoder scale, from dev_servo_init: dev_servo_setInPosition
+ * converts the window with it. 0 for an unprovisioned profile. */
+static int32_t dev_servo_encoderStepsPerMM;
 /**********************************************************************
  * Private Function Definitions
  **********************************************************************/
 static inline int32_t dev_servo_private_iabs(int32_t x) { return (x < 0) ? -x : x; }
+
+/* The count nearest a float position. */
+static inline int32_t dev_servo_private_nearestCount(float pos)
+{
+    return (int32_t)((pos < 0.0f) ? (pos - 0.5f) : (pos + 0.5f));
+}
+
+/* A position move's own feedrate, lowered to the speed limit when one is set
+ * below it. A move commanded or staged while the limit is set keeps that speed
+ * to its end, the limit lifted or not (dev_servo_setSpeedLimit). */
+static int32_t dev_servo_private_keepUnderLimit(int32_t feedrate, int32_t speedLimit)
+{
+    return ((speedLimit > 0) && (feedrate > speedLimit)) ? speedLimit : feedrate;
+}
+
+/* The fastest the trajectory may go: maxVelocity, or the speed limit when one
+ * is set below it (dev_servo_setSpeedLimit). */
+static float dev_servo_private_speedCeiling(const dev_servo_channelConfig_S *cfg, int32_t speedLimit)
+{
+    return ((speedLimit > 0) && (speedLimit < cfg->maxVelocity)) ? (float)speedLimit : (float)cfg->maxVelocity;
+}
 
 /* Push the commanded velocity (counts/s, signed) to the step pin: set the
  * direction GPIO and the pulse frequency, starting the train if needed. A zero
@@ -431,6 +482,23 @@ static int32_t dev_servo_private_countsFromUm(int32_t um, int32_t countsPerMM)
     return (int32_t)((((int64_t)um * (int64_t)countsPerMM) + 500) / 1000);
 }
 
+/* The in-position window for `um` at `countsPerMM`: truncated, so it is never
+ * wider than the length asked for, and floored at
+ * DEV_SERVO_IN_POSITION_MIN_COUNTS. */
+static int32_t dev_servo_private_windowCounts(int32_t um, int32_t countsPerMM)
+{
+    /* At most a metre, so the counts fit an int32 on any encoder under
+     * 2 million counts/mm. One expression: flexcc cannot hold a named 64-bit
+     * local. */
+    const int32_t length = (um > 1000000) ? 1000000 : um;
+    int32_t counts = (int32_t)(((int64_t)length * (int64_t)countsPerMM) / 1000);
+    if (counts < DEV_SERVO_IN_POSITION_MIN_COUNTS)
+    {
+        counts = DEV_SERVO_IN_POSITION_MIN_COUNTS;
+    }
+    return counts;
+}
+
 /* Open a fresh travel-check window at encoder reading `pos`. */
 static void dev_servo_private_travelCheckpoint(dev_servo_channelData_S *d, int32_t pos)
 {
@@ -496,6 +564,29 @@ static bool dev_servo_private_stallGuard(dev_servo_channelData_S *d,
         d->stallLatched = true;
     }
     return d->stallLatched;
+}
+
+/* One tick of the settling check (see inPositionWindow in dev_servo.h).
+ * `outside` is whether this tick has the trajectory at rest on its target and
+ * the encoder outside the window; elapsedUs is the tick's length. Returns the
+ * settling-timeout verdict, which latches. */
+static bool dev_servo_private_settlingGuard(dev_servo_channelData_S *d,
+                                            const dev_servo_channelConfig_S *cfg,
+                                            bool outside, uint32_t elapsedUs)
+{
+    if (outside == false)
+    {
+        d->outsideUs = 0U;
+    }
+    else
+    {
+        d->outsideUs = (d->outsideUs <= (0xFFFFFFFFU - elapsedUs)) ? (d->outsideUs + elapsedUs) : 0xFFFFFFFFU;
+        if (d->outsideUs > cfg->settlingTimeUs)
+        {
+            d->settlingLatched = true;
+        }
+    }
+    return d->settlingLatched;
 }
 
 /* One tick of the integral term; returns Ki*∫err (counts/s).
@@ -575,6 +666,8 @@ static void dev_servo_private_resync(dev_servo_channel_E ch, int32_t pos)
     d->stallBandCount = 0U;
     dev_servo_private_travelCheckpoint(d, pos);
     d->stallLatched = false;
+    d->outsideUs = 0U;
+    d->settlingLatched = false;
 }
 
 /**********************************************************************
@@ -609,6 +702,7 @@ void dev_servo_init(int lock, int32_t maxVelocityCounts, int32_t maxAccelCounts,
                                      ? ((float)encoderStepsPerMM / (float)servoStepsPerMM)
                                      : 1.0f;
     dev_servo_data.lock = lock;
+    dev_servo_encoderStepsPerMM = (encoderStepsPerMM > 0) ? encoderStepsPerMM : 0;
     for (dev_servo_channel_E ch = (dev_servo_channel_E)0; ch < DEV_SERVO_CHANNEL_COUNT; ch++)
     {
         /* Seed the active config from the compile-time defaults, then overlay the
@@ -639,21 +733,19 @@ void dev_servo_init(int lock, int32_t maxVelocityCounts, int32_t maxAccelCounts,
                 dev_servo_private_countsFromUm(DEV_SERVO_STALL_BAND_UM, encoderStepsPerMM);
             dev_servo_channelConfig[ch].stallTravel =
                 dev_servo_private_countsFromUm(DEV_SERVO_STALL_TRAVEL_UM, encoderStepsPerMM);
-
-            /* Truncated, so the deadband never exceeds DEV_SERVO_DEADBAND_NM
-             * (which divides 1 mm exactly). */
-            int32_t deadband = encoderStepsPerMM / (1000000 / DEV_SERVO_DEADBAND_NM);
-            if (deadband < DEV_SERVO_DEADBAND_MIN_COUNTS) { deadband = DEV_SERVO_DEADBAND_MIN_COUNTS; }
-            dev_servo_channelConfig[ch].positionDeadband = deadband;
+            dev_servo_channelConfig[ch].inPositionWindow =
+                dev_servo_private_windowCounts(DEV_SERVO_IN_POSITION_WINDOW_UM, encoderStepsPerMM);
         }
 
         dev_servo_channelData_S *const d = &dev_servo_data.channel[ch];
         const int32_t pos = HAL_encoder_value(dev_servo_channelConfig[ch].encoderChannel);
         d->req.enabled = false;
+        d->req.holdHere = false;
         d->req.mode = DEV_SERVO_MODE_IDLE;
         d->req.target = pos;
         d->req.feedrate = dev_servo_channelConfig[ch].maxVelocity;
         d->req.targetVel = 0;
+        d->req.speedLimit = 0;
         d->req.frame = 0U;
         d->req.origin = pos;
         d->out.position = pos;
@@ -661,7 +753,12 @@ void dev_servo_init(int lock, int32_t maxVelocityCounts, int32_t maxAccelCounts,
         d->out.followingError = 0;
         d->out.atTarget = true;
         d->out.stalled = false;
+        d->out.settlingTimedOut = false;
         d->out.ready = false; /* not ready until the cog has run a control tick */
+        d->out.setpoint = (float)pos;
+        d->out.setpointVel = 0.0f;
+        d->out.setpointAccel = 0.0f;
+        d->out.setpointUs = HAL_time_getUs();
         d->velActive = false;
         d->lastCw = true;
         d->countsPerPulse = countsPerPulse;
@@ -745,7 +842,7 @@ static bool dev_servo_private_solveTraverse(dev_servo_wave_E shape, float amplit
  *
  * Everything the tick needs is reduced to fractions of a period here, once, so
  * the 1 kHz loop does no division and no square root. */
-static bool dev_servo_private_planWaveform(const dev_servo_channelConfig_S *cfg,
+static bool dev_servo_private_planWaveform(float maxVel, float maxAccel,
                                            const dev_servo_waveform_S *wf, float *fracHigh,
                                            float *fracDown, float *fracLow, float *fracUp,
                                            float *rampDown, float *rampUp)
@@ -788,14 +885,17 @@ static bool dev_servo_private_planWaveform(const dev_servo_channelConfig_S *cfg,
     const float amplitude = (float)wf->amplitudeCounts;
     const float tauDown = traverseS * ((float)wf->skewPerMille / 1000.0f);
     const float tauUp = traverseS - tauDown;
+    /* A request may bring a speed limit of its own, below the one it is
+     * judged against. */
+    const float ceiling = ((wf->maxVelocityCounts > 0) && ((float)wf->maxVelocityCounts < maxVel))
+                              ? (float)wf->maxVelocityCounts
+                              : maxVel;
 
-    if (!dev_servo_private_solveTraverse(wf->shape, amplitude, tauDown, (float)cfg->maxVelocity,
-                                         (float)cfg->maxAccel, rampDown))
+    if (!dev_servo_private_solveTraverse(wf->shape, amplitude, tauDown, ceiling, maxAccel, rampDown))
     {
         return false;
     }
-    if (!dev_servo_private_solveTraverse(wf->shape, amplitude, tauUp, (float)cfg->maxVelocity,
-                                         (float)cfg->maxAccel, rampUp))
+    if (!dev_servo_private_solveTraverse(wf->shape, amplitude, tauUp, ceiling, maxAccel, rampUp))
     {
         return false;
     }
@@ -891,6 +991,15 @@ static float dev_servo_private_waveExcursion(const dev_servo_channelData_S *d, f
         u = 1.0f; /* the last partial tick of the cycle */
     }
     return -amplitude + (2.0f * amplitude * dev_servo_private_traverse(shape, d->waveRampUp, u));
+}
+
+/* A fraction of a cycle, [0, 1), as phase (2^32 to the cycle). Converted at
+ * half scale and doubled: FlexC turns a float into an integer through a signed
+ * 32-bit one, which saturates at 2^31 - 1, so any phase of half a cycle or
+ * more converted directly comes out as half a cycle. */
+static uint32_t dev_servo_private_phaseOfFraction(float fraction)
+{
+    return ((uint32_t)(fraction * 2147483648.0f)) << 1;
 }
 
 /* How far the phase advances in `elapsedUs`, EXACTLY.
@@ -1013,7 +1122,8 @@ static void dev_servo_private_oscillate(dev_servo_channelData_S *d, float dt, ui
 
 /* The shared follower: turn a DESIRED trajectory -- `want` at the start of
  * this tick, moving at `wantVel` across it -- into the commanded setpoint, so
- * the machine is never asked for more than its speed and acceleration limits.
+ * the machine is never asked for more than `maxVel` (maxVelocity, or the speed
+ * limit under it) or its acceleration limit.
  *
  * Where the desired trajectory is within them the follower passes it through
  * unchanged, so a feasible trajectory is followed exactly. Where it is not --
@@ -1026,9 +1136,8 @@ static void dev_servo_private_oscillate(dev_servo_channelData_S *d, float dt, ui
  * Returns true when it passed the trajectory through (the setpoint is set);
  * false when the caller must profile toward `*desiredVel`. */
 static bool dev_servo_private_follow(dev_servo_channelData_S *d, const dev_servo_channelConfig_S *cfg,
-                                     float want, float wantVel, float dt, float *desiredVel)
+                                     float maxVel, float want, float wantVel, float dt, float *desiredVel)
 {
-    const float maxVel = (float)cfg->maxVelocity;
     const float maxDv = (float)cfg->maxAccel * dt;
     /* Where the commanded setpoint is at the start of this tick. A passed
      * through tick sets it at its own start and moves it no further, so it
@@ -1079,17 +1188,21 @@ void dev_servo_run(void)
 
         /* Snapshot the request under lock (commands come from another cog). */
         DEV_SERVO_LOCK_REQ_BLOCK();
-        const bool enabled = d->req.enabled;
-        const dev_servo_mode_E mode = d->req.mode;
+        bool enabled = d->req.enabled;
+        const bool holdHere = d->req.holdHere;
+        const bool holdTarget = holdHere && (d->req.seq == d->req.holdSeq);
+        const bool stopping = d->req.stopThenDisable;
+        const dev_servo_mode_E mode = stopping ? DEV_SERVO_MODE_VELOCITY : d->req.mode;
         int32_t target = d->req.target;
         int32_t feedrate = d->req.feedrate;
-        const int32_t targetVel = d->req.targetVel;
+        const int32_t targetVel = stopping ? 0 : d->req.targetVel;
         const bool openLoop = (mode == DEV_SERVO_MODE_POSITION) && d->req.openLoop;
         uint32_t seq = d->req.seq;
         bool nextValid = d->req.nextValid && (mode == DEV_SERVO_MODE_POSITION) && (openLoop == false);
         const int32_t nextTarget = d->req.nextTarget;
         const int32_t nextFeedrate = d->req.nextFeedrate;
         const uint32_t frame = d->req.frame;
+        const int32_t speedLimit = d->req.speedLimit;
         DEV_SERVO_LOCK_REL();
 
         const int32_t pos = HAL_encoder_value(cfg->encoderChannel); /* the one source of truth */
@@ -1106,6 +1219,23 @@ void dev_servo_run(void)
         }
         const float dt = (float)elapsedUs / 1000000.0f;
 
+        /* A stop-then-disable disables once the trajectory is at rest, or at
+         * once on a drive that is not following it. */
+        if (stopping && ((fabsf(d->setpointVel) < 1.0f) || d->stallLatched))
+        {
+            DEV_SERVO_LOCK_REQ_BLOCK();
+            if (d->req.stopThenDisable)
+            {
+                /* Left holding still, so enabling again starts no old move. */
+                d->req.enabled = false;
+                d->req.stopThenDisable = false;
+                d->req.mode = DEV_SERVO_MODE_VELOCITY;
+                d->req.targetVel = 0;
+                enabled = false;
+            }
+            DEV_SERVO_LOCK_REL();
+        }
+
         if (enabled == false)
         {
             /* Pulses stop first, then the drive is disabled. */
@@ -1120,10 +1250,31 @@ void dev_servo_run(void)
              * mid-tick (that command's target has not been evaluated yet). */
             d->out.atTarget = (d->req.seq == seq);
             d->out.stalled = false;
+            d->out.settlingTimedOut = false;
             d->out.ready = true; /* disabled but alive — the loop is still ticking */
+            d->out.setpoint = (float)pos;
+            d->out.setpointVel = 0.0f;
+            d->out.setpointAccel = 0.0f;
+            d->out.setpointUs = nowUs;
             DEV_SERVO_LOCK_REL();
             d->wasOpenLoop = false;
             continue;
+        }
+
+        if (holdHere)
+        {
+            /* The drive has just been enabled: it holds here, unless a command
+             * has been given since, including one that landed after the
+             * snapshot. Either way the trajectory starts from the encoder. */
+            DEV_SERVO_LOCK_REQ_BLOCK();
+            if (holdTarget && (d->req.seq == seq))
+            {
+                d->req.target = pos;
+                target = pos;
+            }
+            d->req.holdHere = false;
+            DEV_SERVO_LOCK_REL();
+            dev_servo_private_resync(ch, pos);
         }
 
         if (d->wasOpenLoop && (openLoop == false))
@@ -1141,6 +1292,9 @@ void dev_servo_run(void)
         dev_servo_private_applyEnable(ch, true);
 
         const float maxVel = (float)cfg->maxVelocity;
+        /* Stage 1 generates no trajectory faster than this; stage 2 keeps
+         * maxVel, so the loop can still correct a carriage that lags. */
+        const float vCeiling = dev_servo_private_speedCeiling(cfg, speedLimit);
         /* The setpoint velocity before stage 1 moves it: whether it changed
          * this tick is what the integral gate asks (see _integrate). */
         const float spVelBefore = d->setpointVel;
@@ -1158,7 +1312,7 @@ void dev_servo_run(void)
             const bool reachesThisTick =
                 ((remaining * d->setpointVel) >= 0.0f) && (fabsf(remaining) <= (fabsf(d->setpointVel) * dt));
             const bool restsThere =
-                (fabsf(remaining) <= (float)cfg->positionDeadband) && (fabsf(d->setpointVel) < 1.0f);
+                (fabsf(remaining) <= (float)cfg->inPositionWindow) && (fabsf(d->setpointVel) < 1.0f);
             if (reachesThisTick || restsThere)
             {
                 DEV_SERVO_LOCK_REQ_BLOCK();
@@ -1181,11 +1335,14 @@ void dev_servo_run(void)
         /* ---- Stage 1: trajectory generator -> (setpointVel, setpointPos) ---- */
         float desiredSpVel = 0.0f;
         bool atTarget = false;
+        /* The trajectory is at rest on its target: from here the encoder has
+         * the settling time to be in position (see inPositionWindow). */
+        bool trajectoryArrived = false;
         /* Whether this tick's setpoint was written directly (a trajectory the
          * follower passed through) rather than profiled toward a speed. */
         bool evaluated = false;
         int32_t profileTarget = target;
-        float profileCruise = (float)feedrate;
+        const float profileCruise = ((float)feedrate < vCeiling) ? (float)feedrate : vCeiling;
 
         if (mode == DEV_SERVO_MODE_OSCILLATE)
         {
@@ -1204,23 +1361,26 @@ void dev_servo_run(void)
                     d->waveSegment = (uint8_t)DEV_SERVO_WAVE_SETTLE;
                 }
             }
-            evaluated = dev_servo_private_follow(d, cfg, want, wantVel, dt, &desiredSpVel);
+            evaluated = dev_servo_private_follow(d, cfg, vCeiling, want, wantVel, dt, &desiredSpVel);
             if (evaluated && (d->waveSegment == (uint8_t)DEV_SERVO_WAVE_RUN))
             {
                 d->waveLocked = true;
             }
-            if ((d->waveSegment == (uint8_t)DEV_SERVO_WAVE_SETTLE) && evaluated &&
-                (dev_servo_private_iabs(target - pos) <= cfg->positionDeadband))
+            if ((d->waveSegment == (uint8_t)DEV_SERVO_WAVE_SETTLE) && evaluated)
             {
-                atTarget = true; /* the waveform is done: at rest where it started */
+                trajectoryArrived = true;
+                if (dev_servo_private_iabs(target - pos) <= cfg->inPositionWindow)
+                {
+                    atTarget = true; /* the waveform is done: at rest where it started */
+                }
             }
         }
 
         if (mode == DEV_SERVO_MODE_VELOCITY)
         {
             desiredSpVel = (float)targetVel;
-            if (desiredSpVel > maxVel) { desiredSpVel = maxVel; }
-            if (desiredSpVel < -maxVel) { desiredSpVel = -maxVel; }
+            if (desiredSpVel > vCeiling) { desiredSpVel = vCeiling; }
+            if (desiredSpVel < -vCeiling) { desiredSpVel = -vCeiling; }
         }
         else if ((!evaluated) && (mode != DEV_SERVO_MODE_OSCILLATE))
         {
@@ -1228,7 +1388,7 @@ void dev_servo_run(void)
                 (float)d->setpointCounts + ((float)d->setpointNano * 1.0e-9f);
             const float dist = (float)profileTarget - posNow; /* remaining (setpoint frame) */
             const float adist = fabsf(dist);
-            const float cruise = profileCruise; /* moveTo clamps to 1..maxVelocity */
+            const float cruise = profileCruise; /* 1..maxVelocity, under any speed limit */
             const float accel = (float)cfg->maxAccel;
             /* The speed to arrive at. Zero unless a staged move follows in the
              * same direction: then the slower of the two feedrates, and no more
@@ -1245,31 +1405,45 @@ void dev_servo_run(void)
                     if (vNextStop < exitVel) { exitVel = vNextStop; }
                 }
             }
-            /* Fastest speed from which we can still brake to the exit speed at
-             * the target. */
-            const float vStop = sqrtf((exitVel * exitVel) + (2.0f * accel * adist));
-            float speed = (cruise < vStop) ? cruise : vStop;
-            /* ...and, arriving to stop, never faster than "cover what is left in
-             * one tick". The braking law alone is singular at the target: for a
-             * sub-count remainder it still demands hundreds of counts/s, so the
-             * setpoint steps clean over the target, flips sign, and hunts
-             * forever. Capping by the one-tick reach lands it exactly on the
-             * target instead. Arriving at speed hands over first (above). */
-            if (exitVel <= 0.0f)
-            {
-                const float vReach = adist / dt;
-                if (vReach < speed) { speed = vReach; }
-            }
+            /* The fastest speed to END this tick at from which the setpoint can
+             * still brake to the exit speed by the target -- judged from where
+             * the tick leaves it, not where the tick starts. The tick advances
+             * by the average of its start and end speeds, v0 and v1, so it
+             * leaves d - (v0 + v1)*dt/2 to go; braking from v1 to the exit
+             * speed takes (v1^2 - exit^2)/2a of that, and braking to rest in
+             * whole ticks up to a*dt^2/8 more. Solved for v1, with h = a*dt/2:
+             *
+             *     v1 = sqrt(h^2 + exit^2 + 2a*(d - margin) - a*v0*dt) - h
+             *
+             * Judged from the distance at the start of the tick instead, every
+             * stop begins a tick late and carries the setpoint a tick of travel
+             * past the target before it turns back. A tick never passes the
+             * target either: (v0 + v1)*dt/2 <= d is part of the same bound, so
+             * the law lands on the target with no reach cap and no singularity.
+             * Arriving at speed hands over first (above). */
+            const float halfDv = 0.5f * accel * dt;
+            const float v0 = (dist >= 0.0f) ? d->setpointVel : -d->setpointVel; /* toward the target */
+            const float margin = (exitVel > 0.0f) ? 0.0f : (0.125f * accel * dt * dt);
+            const float radicand = (halfDv * halfDv) + (exitVel * exitVel) + (2.0f * accel * (adist - margin)) -
+                                   (accel * v0 * dt);
+            const float vBrake = (radicand > (halfDv * halfDv)) ? (sqrtf(radicand) - halfDv) : 0.0f;
+            const float speed = (cruise < vBrake) ? cruise : vBrake;
             desiredSpVel = (dist >= 0.0f) ? speed : -speed;
 
-            const int32_t arriveWithin = cfg->positionDeadband;
+            const int32_t window = cfg->inPositionWindow;
             /* Open loop has no encoder truth to arrive by: it has arrived when
-             * its own trajectory has. */
+             * its own trajectory has, and it is not judged on settling. Nor is
+             * the hold a drive starts in (IDLE): no move was commanded, and a
+             * stepper drive snaps to its nearest detent as it is enabled. */
             const int32_t arriveFrom = openLoop ? d->setpointCounts : pos;
-            if ((dev_servo_private_iabs(profileTarget - arriveFrom) <= arriveWithin) &&
-                (fabsf(d->setpointVel) < 1.0f))
+            if (fabsf(d->setpointVel) < 1.0f)
             {
-                atTarget = true; /* encoder is on target and the profile has wound down */
+                trajectoryArrived = (mode == DEV_SERVO_MODE_POSITION) && (openLoop == false) &&
+                                    (fabsf((float)profileTarget - posNow) <= (float)window);
+                if (dev_servo_private_iabs(profileTarget - arriveFrom) <= window)
+                {
+                    atTarget = true; /* in position, and the profile has wound down */
+                }
             }
         }
 
@@ -1365,10 +1539,12 @@ void dev_servo_run(void)
          * redefinition finished during it, the setpoint is put back into the
          * new frame: this tick's own writes may have overwritten it. */
         const uint32_t frameNow = d->req.frame;
+        bool resynced = false;
         const bool oneFrame = (frameNow == frame) && ((frame & 1U) == 0U);
         if ((oneFrame == false) && ((frameNow & 1U) == 0U))
         {
             dev_servo_private_resync(ch, d->req.origin);
+            resynced = true;
         }
         /* ---- Stall guard: the encoder isn't where the loop is driving it. ----
          * Not with the feedback off: an encoder that does not follow, or runs
@@ -1376,14 +1552,18 @@ void dev_servo_run(void)
          * it must not fault the machine. Its band count and travel window
          * restart here, so the guard starts fresh when the feedback comes back. */
         bool stalled = d->stallLatched;
+        bool settlingTimedOut = d->settlingLatched;
         if (openLoop)
         {
             d->stallBandCount = 0U;
             dev_servo_private_travelCheckpoint(d, pos);
+            d->outsideUs = 0U;
         }
         else if (oneFrame)
         {
             stalled = dev_servo_private_stallGuard(d, cfg, error, pos, pulsed);
+            settlingTimedOut =
+                dev_servo_private_settlingGuard(d, cfg, trajectoryArrived && (atTarget == false), elapsedUs);
         }
         else
         {
@@ -1398,7 +1578,15 @@ void dev_servo_run(void)
         d->out.atTarget = atTarget && (d->req.seq == seq);
         d->out.handovers = d->req.handovers;
         d->out.stalled = stalled;
+        d->out.settlingTimedOut = settlingTimedOut;
         d->out.ready = true;
+        /* Where the trajectory is as this tick's interval ends, which is now:
+         * a profiled setpoint has just been advanced to it, and a trajectory
+         * passed through reaches it by the end of the tick (followEnd). */
+        d->out.setpoint = (evaluated && (atTarget == false) && (resynced == false)) ? d->followEnd : d->setpointPos;
+        d->out.setpointVel = d->setpointVel;
+        d->out.setpointAccel = (d->setpointVel - spVelBefore) / dt;
+        d->out.setpointUs = nowUs;
         DEV_SERVO_LOCK_REL();
     }
 }
@@ -1427,16 +1615,60 @@ void dev_servo_setEnableActiveLow(bool activeLow)
         dev_servo_channelConfig[ch].enableActiveLow = activeLow;
     }
 }
+void dev_servo_setInPosition(int32_t windowUm, int32_t settlingTimeMs)
+{
+    for (dev_servo_channel_E ch = (dev_servo_channel_E)0; ch < DEV_SERVO_CHANNEL_COUNT; ch++)
+    {
+        /* An unprovisioned scale keeps the default window, as init does. */
+        if ((windowUm > 0) && (dev_servo_encoderStepsPerMM > 0))
+        {
+            dev_servo_channelConfig[ch].inPositionWindow =
+                dev_servo_private_windowCounts(windowUm, dev_servo_encoderStepsPerMM);
+        }
+        if (settlingTimeMs > 0)
+        {
+            /* The longest that fits in microseconds, 71 minutes. */
+            const uint32_t ms = ((uint32_t)settlingTimeMs > 4294967U) ? 4294967U : (uint32_t)settlingTimeMs;
+            dev_servo_channelConfig[ch].settlingTimeUs = ms * 1000U;
+        }
+    }
+}
 
 void dev_servo_enable(dev_servo_channel_E ch, bool enable)
 {
     if (ch >= DEV_SERVO_CHANNEL_COUNT) { return; }
     DEV_SERVO_LOCK_REQ_BLOCK();
-    dev_servo_data.channel[ch].req.enabled = enable;
-    if (enable == false)
+    dev_servo_request_S *const req = &dev_servo_data.channel[ch].req;
+    if (enable && (req->enabled == false))
     {
-        /* Nothing may carry on into a staged move after the drive comes back. */
-        dev_servo_data.channel[ch].req.nextValid = false;
+        /* Whatever was running or commanded before is over: the drive comes
+         * back holding the carriage where it is (see holdHere). */
+        req->holdHere = true;
+        req->mode = DEV_SERVO_MODE_IDLE;
+        req->openLoop = false;
+        req->nextValid = false;
+        req->seq++;
+        req->holdSeq = req->seq;
+        dev_servo_data.channel[ch].out.atTarget = false;
+    }
+    req->enabled = enable;
+    req->stopThenDisable = false;
+    DEV_SERVO_LOCK_REL();
+}
+
+void dev_servo_disableAfterStop(dev_servo_channel_E ch)
+{
+    if (ch >= DEV_SERVO_CHANNEL_COUNT) { return; }
+    DEV_SERVO_LOCK_REQ_BLOCK();
+    dev_servo_request_S *const req = &dev_servo_data.channel[ch].req;
+    if (req->enabled && (req->stopThenDisable == false))
+    {
+        req->stopThenDisable = true;
+        req->mode = DEV_SERVO_MODE_VELOCITY;
+        req->targetVel = 0;
+        req->nextValid = false;
+        req->seq++;
+        dev_servo_data.channel[ch].out.atTarget = false;
     }
     DEV_SERVO_LOCK_REL();
 }
@@ -1444,20 +1676,21 @@ void dev_servo_enable(dev_servo_channel_E ch, bool enable)
 /* Both position moves, in one lock: a move and its feedback mode must land
  * together, or the control tick in between would run the new target with the
  * old mode. */
-static void dev_servo_private_move(dev_servo_channel_E ch, int32_t targetCounts, int32_t feedrateCountsPerSec,
+static bool dev_servo_private_move(dev_servo_channel_E ch, int32_t targetCounts, int32_t feedrateCountsPerSec,
                                    bool openLoop)
 {
-    if (ch >= DEV_SERVO_CHANNEL_COUNT) { return; }
-    const int32_t maxVel = dev_servo_channelConfig[ch].maxVelocity;
-    if ((feedrateCountsPerSec <= 0) || (feedrateCountsPerSec > maxVel))
+    if ((ch >= DEV_SERVO_CHANNEL_COUNT) || (feedrateCountsPerSec <= 0))
     {
-        feedrateCountsPerSec = maxVel; /* 0/invalid => full speed */
+        return false;
     }
+    const int32_t maxVel = dev_servo_channelConfig[ch].maxVelocity;
+    int32_t feedrate = (feedrateCountsPerSec > maxVel) ? maxVel : feedrateCountsPerSec;
     DEV_SERVO_LOCK_REQ_BLOCK();
+    feedrate = dev_servo_private_keepUnderLimit(feedrate, dev_servo_data.channel[ch].req.speedLimit);
     dev_servo_data.channel[ch].req.mode = DEV_SERVO_MODE_POSITION;
     dev_servo_data.channel[ch].req.openLoop = openLoop;
     dev_servo_data.channel[ch].req.target = targetCounts;
-    dev_servo_data.channel[ch].req.feedrate = feedrateCountsPerSec;
+    dev_servo_data.channel[ch].req.feedrate = feedrate;
     /* A fresh target invalidates the previous verdict: the caller must not see
      * the "parked at the last target" true and conclude this move is already
      * done (that would retire every move the instant it is issued). */
@@ -1465,16 +1698,17 @@ static void dev_servo_private_move(dev_servo_channel_E ch, int32_t targetCounts,
     dev_servo_data.channel[ch].out.atTarget = false;
     dev_servo_data.channel[ch].req.nextValid = false;
     DEV_SERVO_LOCK_REL();
+    return true;
 }
 
-void dev_servo_moveTo(dev_servo_channel_E ch, int32_t targetCounts, int32_t feedrateCountsPerSec)
+bool dev_servo_moveTo(dev_servo_channel_E ch, int32_t targetCounts, int32_t feedrateCountsPerSec)
 {
-    dev_servo_private_move(ch, targetCounts, feedrateCountsPerSec, false);
+    return dev_servo_private_move(ch, targetCounts, feedrateCountsPerSec, false);
 }
 
-void dev_servo_moveToOpenLoop(dev_servo_channel_E ch, int32_t targetCounts, int32_t feedrateCountsPerSec)
+bool dev_servo_moveToOpenLoop(dev_servo_channel_E ch, int32_t targetCounts, int32_t feedrateCountsPerSec)
 {
-    dev_servo_private_move(ch, targetCounts, feedrateCountsPerSec, true);
+    return dev_servo_private_move(ch, targetCounts, feedrateCountsPerSec, true);
 }
 
 void dev_servo_setVelocity(dev_servo_channel_E ch, int32_t velCountsPerSec)
@@ -1503,12 +1737,16 @@ bool dev_servo_waveformFeasible(dev_servo_channel_E ch, const dev_servo_waveform
     float fracUp = 0.0f;
     float rampDown = 0.0f;
     float rampUp = 0.0f;
+    DEV_SERVO_LOCK_REQ_BLOCK();
+    const int32_t speedLimit = dev_servo_data.channel[ch].req.speedLimit;
+    DEV_SERVO_LOCK_REL();
+    const dev_servo_channelConfig_S *const cfg = &dev_servo_channelConfig[ch];
     /* Rejected rather than approximated. Running whatever the limiter allows
      * instead produces data that does not match the request -- on a fatigue
      * test, a specimen that never saw the loading it is reported to have
      * seen. */
-    return dev_servo_private_planWaveform(&dev_servo_channelConfig[ch], waveform, &fracHigh,
-                                          &fracDown, &fracLow, &fracUp, &rampDown, &rampUp);
+    return dev_servo_private_planWaveform(dev_servo_private_speedCeiling(cfg, speedLimit), (float)cfg->maxAccel,
+                                          waveform, &fracHigh, &fracDown, &fracLow, &fracUp, &rampDown, &rampUp);
 }
 
 bool dev_servo_startWaveform(dev_servo_channel_E ch, const dev_servo_waveform_S *waveform)
@@ -1523,8 +1761,12 @@ bool dev_servo_startWaveform(dev_servo_channel_E ch, const dev_servo_waveform_S 
     float fracUp = 0.0f;
     float rampDown = 0.0f;
     float rampUp = 0.0f;
-    if (!dev_servo_private_planWaveform(&dev_servo_channelConfig[ch], waveform, &fracHigh,
-                                        &fracDown, &fracLow, &fracUp, &rampDown, &rampUp))
+    DEV_SERVO_LOCK_REQ_BLOCK();
+    const int32_t speedLimit = dev_servo_data.channel[ch].req.speedLimit;
+    DEV_SERVO_LOCK_REL();
+    const dev_servo_channelConfig_S *const cfg = &dev_servo_channelConfig[ch];
+    if (!dev_servo_private_planWaveform(dev_servo_private_speedCeiling(cfg, speedLimit), (float)cfg->maxAccel,
+                                        waveform, &fracHigh, &fracDown, &fracLow, &fracUp, &rampDown, &rampUp))
     {
         return false;
     }
@@ -1545,13 +1787,13 @@ bool dev_servo_startWaveform(dev_servo_channel_E ch, const dev_servo_waveform_S 
      * command -- and the target is that peak. */
     float startPhase = waveform->startHigh ? fracHigh : (fracHigh + fracDown + fracLow);
     if (startPhase >= 1.0f) { startPhase -= 1.0f; }
-    float offset = startPhase * DEV_SERVO_PHASE_ONE_CYCLE;
-    if (offset >= 4294967040.0f) { offset = 0.0f; } /* within a float ulp of a whole cycle */
+    uint32_t offset = dev_servo_private_phaseOfFraction(startPhase);
+    if (offset >= 4294967040U) { offset = 0U; } /* within a float ulp of a whole cycle */
     dev_servo_data.channel[ch].req.target = waveform->startHigh
                                                 ? (waveform->centreCounts + waveform->amplitudeCounts)
                                                 : (waveform->centreCounts - waveform->amplitudeCounts);
     dev_servo_data.channel[ch].waveSegment = (uint8_t)DEV_SERVO_WAVE_RUN;
-    dev_servo_data.channel[ch].waveOffset = (uint32_t)offset;
+    dev_servo_data.channel[ch].waveOffset = offset;
     dev_servo_data.channel[ch].waveLocked = false;
     /* A chirp's sweep: its whole cycles span 2N / (f0 + f1) seconds, the
      * frequency rising (or falling) linearly across it. */
@@ -1613,6 +1855,10 @@ void dev_servo_setPosition(dev_servo_channel_E ch, int32_t counts)
     dev_servo_data.channel[ch].req.target = counts;
     dev_servo_data.channel[ch].req.origin = counts;
     dev_servo_private_resync(ch, counts);
+    dev_servo_data.channel[ch].out.setpoint = (float)counts;
+    dev_servo_data.channel[ch].out.setpointVel = 0.0f;
+    dev_servo_data.channel[ch].out.setpointAccel = 0.0f;
+    dev_servo_data.channel[ch].out.setpointUs = HAL_time_getUs();
     dev_servo_data.channel[ch].req.frame++; /* even: the new frame is in place */
     /* Re-defining the coordinate frame moves the target with it; re-judge. */
     dev_servo_data.channel[ch].req.seq++;
@@ -1634,9 +1880,30 @@ int32_t dev_servo_getSetpoint(dev_servo_channel_E ch)
 {
     if (ch >= DEV_SERVO_CHANNEL_COUNT) { return 0; }
     DEV_SERVO_LOCK_REQ_BLOCK();
-    const float sp = dev_servo_data.channel[ch].setpointPos;
+    const dev_servo_output_S *const out = &dev_servo_data.channel[ch].out;
+    const float start = out->setpoint;
+    const float vel = out->setpointVel;
+    const float accel = out->setpointAccel;
+    const uint32_t fromUs = out->setpointUs;
     DEV_SERVO_LOCK_REL();
-    return (int32_t)((sp < 0.0f) ? (sp - 0.5f) : (sp + 0.5f));
+    /* Signed: a tick may have stamped its interval a moment after this read
+     * the clock on another cog. */
+    int32_t sinceUs = (int32_t)(HAL_time_getUs() - fromUs);
+    if (sinceUs < 0) { sinceUs = 0; }
+    float t = (float)sinceUs * 1.0e-6f;
+    /* A trajectory that is braking, or has come to rest, stays at rest: it
+     * never turns back on its own. */
+    if (((vel * accel) <= 0.0f) && (accel != 0.0f) && (t > (-vel / accel)))
+    {
+        t = -vel / accel;
+    }
+    return dev_servo_private_nearestCount(start + (vel * t) + (0.5f * accel * t * t));
+}
+
+int32_t dev_servo_getInPositionWindow(dev_servo_channel_E ch)
+{
+    if (ch >= DEV_SERVO_CHANNEL_COUNT) { return 0; }
+    return dev_servo_channelConfig[ch].inPositionWindow;
 }
 
 int32_t dev_servo_getVelocity(dev_servo_channel_E ch)
@@ -1661,45 +1928,52 @@ int32_t dev_servo_getTarget(dev_servo_channel_E ch)
 {
     if (ch >= DEV_SERVO_CHANNEL_COUNT) { return 0; }
     DEV_SERVO_LOCK_REQ_BLOCK();
-    const int32_t target = dev_servo_data.channel[ch].req.target;
+    const dev_servo_channelData_S *const d = &dev_servo_data.channel[ch];
+    /* A position move and a waveform end somewhere; a speed command and a stop
+     * do not, so where they are holding the trajectory is the only end there
+     * is -- and once stopped, that is where the gantry rests. */
+    const bool hasEnd = (d->req.mode == DEV_SERVO_MODE_POSITION) || (d->req.mode == DEV_SERVO_MODE_OSCILLATE);
+    const int32_t target = hasEnd ? d->req.target : dev_servo_private_nearestCount(d->setpointPos);
     DEV_SERVO_LOCK_REL();
     return target;
 }
 
-void dev_servo_stageNext(dev_servo_channel_E ch, int32_t targetCounts, int32_t feedrateCountsPerSec)
+bool dev_servo_stageNext(dev_servo_channel_E ch, int32_t targetCounts, int32_t feedrateCountsPerSec)
 {
-    if (ch >= DEV_SERVO_CHANNEL_COUNT) { return; }
-    const int32_t maxVel = dev_servo_channelConfig[ch].maxVelocity;
-    if ((feedrateCountsPerSec <= 0) || (feedrateCountsPerSec > maxVel))
+    if ((ch >= DEV_SERVO_CHANNEL_COUNT) || (feedrateCountsPerSec <= 0))
     {
-        feedrateCountsPerSec = maxVel; /* 0/invalid => full speed, as moveTo */
+        return false;
     }
+    const int32_t maxVel = dev_servo_channelConfig[ch].maxVelocity;
+    const int32_t feedrate = (feedrateCountsPerSec > maxVel) ? maxVel : feedrateCountsPerSec;
     DEV_SERVO_LOCK_REQ_BLOCK();
     dev_servo_channelData_S *const d = &dev_servo_data.channel[ch];
-    /* Only a closed-loop position move hands over; anything else ignores it. */
-    if ((d->req.mode == DEV_SERVO_MODE_POSITION) && (d->req.openLoop == false))
+    /* Only a closed-loop position move hands over; anything else refuses it. */
+    const bool staged = (d->req.mode == DEV_SERVO_MODE_POSITION) && (d->req.openLoop == false);
+    if (staged)
     {
         d->req.nextTarget = targetCounts;
-        d->req.nextFeedrate = feedrateCountsPerSec;
+        d->req.nextFeedrate = dev_servo_private_keepUnderLimit(feedrate, d->req.speedLimit);
         d->req.nextValid = true;
     }
     DEV_SERVO_LOCK_REL();
+    return staged;
 }
 
-bool dev_servo_capStaged(dev_servo_channel_E ch, int32_t maxFeedrateCountsPerSec)
+void dev_servo_setSpeedLimit(dev_servo_channel_E ch, int32_t limitCountsPerSec)
 {
-    if ((ch >= DEV_SERVO_CHANNEL_COUNT) || (maxFeedrateCountsPerSec <= 0)) { return false; }
+    if (ch >= DEV_SERVO_CHANNEL_COUNT) { return; }
+    const int32_t limit = (limitCountsPerSec > 0) ? limitCountsPerSec : 0;
     DEV_SERVO_LOCK_REQ_BLOCK();
-    dev_servo_channelData_S *const d = &dev_servo_data.channel[ch];
-    /* Under the same lock as the handover, so the cap lands on the staged move
-     * or not at all: never on the move after it, and never on a stale copy. */
-    const bool pending = d->req.nextValid;
-    if (pending && (d->req.nextFeedrate > maxFeedrateCountsPerSec))
+    dev_servo_request_S *const req = &dev_servo_data.channel[ch].req;
+    req->speedLimit = limit;
+    /* Under the same lock as the handover, so the staged move is lowered
+     * before the loop switches to it or not at all. */
+    if (req->nextValid)
     {
-        d->req.nextFeedrate = maxFeedrateCountsPerSec;
+        req->nextFeedrate = dev_servo_private_keepUnderLimit(req->nextFeedrate, limit);
     }
     DEV_SERVO_LOCK_REL();
-    return pending;
 }
 
 uint32_t dev_servo_getHandovers(dev_servo_channel_E ch)
@@ -1727,6 +2001,14 @@ bool dev_servo_isStalled(dev_servo_channel_E ch)
     const bool st = dev_servo_data.channel[ch].out.stalled;
     DEV_SERVO_LOCK_REL();
     return st;
+}
+bool dev_servo_isSettlingTimedOut(dev_servo_channel_E ch)
+{
+    if (ch >= DEV_SERVO_CHANNEL_COUNT) { return false; }
+    DEV_SERVO_LOCK_REQ_BLOCK();
+    const bool timedOut = dev_servo_data.channel[ch].out.settlingTimedOut;
+    DEV_SERVO_LOCK_REL();
+    return timedOut;
 }
 
 bool dev_servo_isReady(dev_servo_channel_E ch)

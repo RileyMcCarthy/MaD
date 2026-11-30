@@ -1,5 +1,5 @@
 //! The app's flash load through the boot ROM's serial loader, on the
-//! P2-EC32MB as it is built, and what lands in the module's flash.
+//! P2-EC as it is built, and what lands in the module's flash.
 //!
 //! `p2core/tests/flash_program.rs` runs loadp2's flash stub against p2core's
 //! own flash, and `mad-catalog/tests/serial_boot.rs` gives the ROM a RAM load
@@ -9,7 +9,7 @@
 //! W25Q128JV through the package's synchronous-serial pads, on the nets
 //! (`Software/Control/src/firmware/p2loader.ts`, `image.ts`). This does.
 //!
-//! The module is powered from its fingers as `ec32mb_flash_boot.rs` powers
+//! The module is powered from its fingers as `p2ec_flash_boot.rs` powers
 //! it, its flash erased, `S301` set for the flash's select (position 2) and
 //! the ROM's serial boot (position 3, `P59` pulled up), so the ROM listens on
 //! its programming UART from its START instant. A host on the debug fingers
@@ -43,8 +43,8 @@ use embsim_board::{
     AttachError, Component, ComponentNetIo, EndpointRef, Harness, HostRailLine, JumperState,
     PinDecl, Scenario, System, SystemHandle, HOST_RAIL_PINS,
 };
-use embsim_boards::ec32mb::{Ec32mb, FLASH_SELECT_POLE, FLASH_SELECT_SWITCH, P59_PULL_UP_POLE};
 use embsim_boards::p2::{P2Package, P2_RESTART_DELAY_NS};
+use embsim_boards::p2ec::{P2Ec, FLASH_SELECT_POLE, FLASH_SELECT_SWITCH, P59_PULL_UP_POLE};
 use embsim_core::virtual_clock;
 use embsim_models::spi_flash_component::FlashView;
 use p2iss::package::RCFAST_HZ;
@@ -57,7 +57,7 @@ const HEX: &[u8] = b"> Prop_Hex 0 0 0 0";
 const CHUNK_BYTES: usize = 128;
 
 /// The instant the module's reset releases from its fingers, and the START
-/// instant 3 ms on (`ec32mb_flash_boot.rs`).
+/// instant 3 ms on (`p2ec_flash_boot.rs`).
 const RESET_RELEASE_NS: u64 = 2_500_000;
 const START_NS: u64 = RESET_RELEASE_NS + P2_RESTART_DELAY_NS;
 
@@ -290,7 +290,7 @@ fn serial_boot(boot_rom: &[u8]) -> SerialBoot {
     let core = P2IssCore::with_boot_rom(boot_rom);
     let handle = core.handle();
     let package = P2Package::new(core);
-    let board = Ec32mb::new().with_flash_image(Vec::new());
+    let board = P2Ec::new().with_flash_image(Vec::new());
     let flash = board.flash_view().expect("the flash has a view");
     let slot = Mutex::new(Some(package));
     let board = board
@@ -301,7 +301,7 @@ fn serial_boot(boot_rom: &[u8]) -> SerialBoot {
         .expect("the module builds");
     let line = Arc::new(Line::default());
     let system = System::new()
-        .board("EC32", board)
+        .board("P2EC", board)
         .component(
             "HOST",
             Box::new(Flasher {
@@ -312,28 +312,28 @@ fn serial_boot(boot_rom: &[u8]) -> SerialBoot {
         )
         .harness(
             Harness::new()
-                .connect_str("HOST.TX", "EC32.J203.49")
+                .connect_str("HOST.TX", "P2EC.J203.49")
                 .expect("P63's finger")
-                .connect_str("EC32.J203.50", "HOST.RX")
+                .connect_str("P2EC.J203.50", "HOST.RX")
                 .expect("P62's finger")
                 .power(ep("ADAPTER.3V3"), ep("HOST.VIO"), 3.3)
-                .connect_str("HOST.GND", "EC32.J203.43")
+                .connect_str("HOST.GND", "P2EC.J203.43")
                 .expect("a ground finger")
-                .power(ep("CARRIER.5V"), ep("EC32.J203.41"), 5.0)
-                .power(ep("CARRIER.5Vb"), ep("EC32.J203.42"), 5.0)
-                .power(ep("CARRIER.GND"), ep("EC32.J203.43"), 0.0)
-                .power(ep("CARRIER.GNDb"), ep("EC32.J203.44"), 0.0)
-                .power(ep("CARRIER.GNDc"), ep("EC32.J203.45"), 0.0),
+                .power(ep("CARRIER.5V"), ep("P2EC.J203.41"), 5.0)
+                .power(ep("CARRIER.5Vb"), ep("P2EC.J203.42"), 5.0)
+                .power(ep("CARRIER.GND"), ep("P2EC.J203.43"), 0.0)
+                .power(ep("CARRIER.GNDb"), ep("P2EC.J203.44"), 0.0)
+                .power(ep("CARRIER.GNDc"), ep("P2EC.J203.45"), 0.0),
         )
         .scenario(
             Scenario::default()
                 .switch(
-                    &format!("EC32.{FLASH_SELECT_SWITCH}"),
+                    &format!("P2EC.{FLASH_SELECT_SWITCH}"),
                     FLASH_SELECT_POLE,
                     JumperState::Closed,
                 )
                 .switch(
-                    &format!("EC32.{FLASH_SELECT_SWITCH}"),
+                    &format!("P2EC.{FLASH_SELECT_SWITCH}"),
                     P59_PULL_UP_POLE,
                     JumperState::Closed,
                 ),
@@ -351,9 +351,9 @@ fn serial_boot(boot_rom: &[u8]) -> SerialBoot {
 #[test]
 fn the_flashers_load_through_the_roms_serial_loader_programs_the_modules_flash() {
     behaviour!(Test {
-        id: "p2iss.ec32mb-serial-flash-load",
+        id: "p2iss.p2ec-serial-flash-load",
         covers: Some("SIL/p2iss/src/package.rs#P2IssCore"),
-        given: "a P2-EC32MB module, its flash erased and strapped for the ROM's serial boot, sent \
+        given: "a P2-EC module, its flash erased and strapped for the ROM's serial boot, sent \
                 what the app's flasher sends: the probe, then the flash programmer and a firmware \
                 as hex",
     });
@@ -444,7 +444,7 @@ fn the_flashers_load_through_the_roms_serial_loader_programs_the_modules_flash()
         load.len(),
         String::from_utf8_lossy(&line.heard.lock().unwrap()),
     );
-    eprintln!("ec32mb serial flash: {report}");
+    eprintln!("p2ec serial flash: {report}");
     let report = format!(
         "{report}; cogs {:X?}",
         handle.cogs().iter().filter(|c| c.1).collect::<Vec<_>>()
@@ -470,7 +470,7 @@ fn the_roms_serial_window_outlasts_ten_seconds_of_silence() {
     behaviour!(Test {
         id: "p2.rom-serial-window-board-time",
         covers: Some("SIL/p2iss/src/package.rs#GuestClock"),
-        given: "a P2-EC32MB module strapped for the boot ROM's serial boot, with nothing on its \
+        given: "a P2-EC module strapped for the boot ROM's serial boot, with nothing on its \
                 programming port for the first 10 seconds of board time after the chip starts",
     });
     expect!(
@@ -509,7 +509,7 @@ fn the_roms_serial_window_outlasts_ten_seconds_of_silence() {
         virtual_clock::virtual_ns() >= START_NS + IDLE_NS
     });
     eprintln!(
-        "ec32mb serial window: idled {:.3} s of board time from START in {:.1} s of host time",
+        "p2ec serial window: idled {:.3} s of board time from START in {:.1} s of host time",
         virtual_clock::virtual_ns().saturating_sub(START_NS) as f64 / 1e9,
         host.elapsed().as_secs_f64()
     );
@@ -537,13 +537,14 @@ fn the_roms_serial_window_outlasts_ten_seconds_of_silence() {
     drop(system);
 }
 
-/// The firmware (pio env `MaD`): `MAD_P2_IMAGE` names a copy kept out of
+/// The firmware's debug build (pio env `MaD_debug`), the one that says it
+/// booted on `P62`: `MAD_P2_DEBUG_IMAGE` names a copy kept out of
 /// `.pio` (CI's), else the build's own.
 fn firmware_image() -> Option<Vec<u8>> {
-    let path = std::env::var_os("MAD_P2_IMAGE").map_or_else(
+    let path = std::env::var_os("MAD_P2_DEBUG_IMAGE").map_or_else(
         || {
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../Firmware/MaDCore/.pio/build/MaD/program")
+                .join("../../Firmware/MaDCore/.pio/build/MaD_debug/program")
         },
         PathBuf::from,
     );
@@ -560,10 +561,10 @@ fn firmware_image() -> Option<Vec<u8>> {
 #[test]
 fn the_firmware_the_flasher_writes_boots_from_flash_after_a_dtr_reset() {
     behaviour!(Test {
-        id: "p2iss.ec32mb-reflash-boots",
+        id: "p2iss.p2ec-reflash-boots",
         covers: Some("SIL/p2iss/src/package.rs#P2IssCore::enter_reset"),
-        given: "a P2-EC32MB module, its flash erased and P59 unstrapped, sent the \
-                firmware through the ROM's serial loader and then reset by DTR through a Prop \
+        given: "a P2-EC module, its flash erased and P59 unstrapped, sent the \
+                firmware's debug build through the ROM's serial loader and then reset by DTR through a Prop \
                 Plug's reset stage",
     });
     expect!(
@@ -595,7 +596,7 @@ fn the_firmware_the_flasher_writes_boots_from_flash_after_a_dtr_reset() {
     let handle = core.handle();
     let package = P2Package::new(core);
     let package_handle = package.handle();
-    let board = Ec32mb::new().with_flash_image(Vec::new());
+    let board = P2Ec::new().with_flash_image(Vec::new());
     let flash = board.flash_view().expect("the flash has a view");
     let slot = Mutex::new(Some(package));
     let board = board
@@ -608,7 +609,7 @@ fn the_firmware_the_flasher_writes_boots_from_flash_after_a_dtr_reset() {
     let plug = embsim_models::prop_plug::PropPlugReset::new();
     let pulses = plug.handle();
     let system = System::new()
-        .board("EC32", board)
+        .board("P2EC", board)
         .component(
             "HOST",
             Box::new(Flasher {
@@ -620,27 +621,27 @@ fn the_firmware_the_flasher_writes_boots_from_flash_after_a_dtr_reset() {
         .component("PLUG", Box::new(plug))
         .harness(
             Harness::new()
-                .connect_str("HOST.TX", "EC32.J203.49")
+                .connect_str("HOST.TX", "P2EC.J203.49")
                 .expect("P63's finger")
-                .connect_str("EC32.J203.50", "HOST.RX")
+                .connect_str("P2EC.J203.50", "HOST.RX")
                 .expect("P62's finger")
                 .connect_str("HOST.DTR", "PLUG.DTR")
                 .expect("the plug's input")
-                .connect_str("PLUG.RES", "EC32.J203.46")
+                .connect_str("PLUG.RES", "P2EC.J203.46")
                 .expect("the reset finger")
                 .power(ep("ADAPTER.3V3"), ep("HOST.VIO"), 3.3)
-                .connect_str("HOST.GND", "EC32.J203.43")
+                .connect_str("HOST.GND", "P2EC.J203.43")
                 .expect("a ground finger")
-                .connect_str("PLUG.VSS", "EC32.J203.44")
+                .connect_str("PLUG.VSS", "P2EC.J203.44")
                 .expect("a ground finger")
-                .power(ep("CARRIER.5V"), ep("EC32.J203.41"), 5.0)
-                .power(ep("CARRIER.5Vb"), ep("EC32.J203.42"), 5.0)
-                .power(ep("CARRIER.GND"), ep("EC32.J203.43"), 0.0)
-                .power(ep("CARRIER.GNDb"), ep("EC32.J203.44"), 0.0)
-                .power(ep("CARRIER.GNDc"), ep("EC32.J203.45"), 0.0),
+                .power(ep("CARRIER.5V"), ep("P2EC.J203.41"), 5.0)
+                .power(ep("CARRIER.5Vb"), ep("P2EC.J203.42"), 5.0)
+                .power(ep("CARRIER.GND"), ep("P2EC.J203.43"), 0.0)
+                .power(ep("CARRIER.GNDb"), ep("P2EC.J203.44"), 0.0)
+                .power(ep("CARRIER.GNDc"), ep("P2EC.J203.45"), 0.0),
         )
         .scenario(Scenario::default().switch(
-            &format!("EC32.{FLASH_SELECT_SWITCH}"),
+            &format!("P2EC.{FLASH_SELECT_SWITCH}"),
             FLASH_SELECT_POLE,
             JumperState::Closed,
         ))

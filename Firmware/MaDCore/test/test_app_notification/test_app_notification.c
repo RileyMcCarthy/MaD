@@ -175,6 +175,33 @@ void test_long_message_is_truncated_to_buffer(void)
     TEST_ASSERT_TRUE(strlen(d_lastSent.message) < sizeof(d_lastSent.message));
 }
 
+void test_two_notifications_raised_together_are_each_sent_once(void)
+{
+    VIBES_TEST("notify.back-to-back-messages-sent-once",
+               "src/APP/app_notification.c#app_notification_run",
+               "a warning and then a second warning raised in the same moment, each taken as soon as it is sent");
+    VIBES_EXPECT("each-once", "each reaches the operator exactly once");
+    prime_ready();
+    app_notification_send(APP_NOTIFICATION_TYPE_WARNING, "%s", "Move refused");
+    app_notification_send(APP_NOTIFICATION_TYPE_WARNING, "%s", "Test aborted: move refused");
+    int refused = 0;
+    int aborted = 0;
+    int lastCount = 0;
+    for (int i = 0; i < 12; i++)
+    {
+        app_notification_run();
+        if (d_sendCount > lastCount)
+        {
+            lastCount = d_sendCount;
+            if (strcmp(d_lastSent.message, "Move refused") == 0) { refused++; }
+            if (strcmp(d_lastSent.message, "Test aborted: move refused") == 0) { aborted++; }
+        }
+    }
+    TEST_ASSERT_EQUAL_INT(1, refused);
+    TEST_ASSERT_EQUAL_INT(1, aborted);
+    TEST_ASSERT_EQUAL_INT(2, d_sendCount);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -184,5 +211,6 @@ int main(void)
     RUN_TEST(test_multiple_notifications_drain_in_fifo_order);
     RUN_TEST(test_each_type_maps_to_protocol_enum);
     RUN_TEST(test_long_message_is_truncated_to_buffer);
+    RUN_TEST(test_two_notifications_raised_together_are_each_sent_once);
     return UNITY_END();
 }

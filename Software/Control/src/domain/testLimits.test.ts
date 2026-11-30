@@ -177,5 +177,32 @@ describe('pre-run limit check', () => {
     },
   );
 
+  behaviour(
+    {
+      id: 'test-limits.straight-move-without-speed',
+      covers: 'src/domain/testLimits.ts#checkTestLimits',
+      given: 'a straight move to 5 mm at 0 mm/s, then the same move at 0.0004 mm/s, then at 0.001 mm/s',
+      expect: {
+        'zero-reported':
+          'the warning reads: motion profile has a straight move with a speed of 0 mm/s, which the machine refuses',
+        'below-resolution-reported':
+          'the move at 0.0004 mm/s is reported the same way, since it reaches the machine as 0',
+        'slowest-allowed': 'the move at 0.001 mm/s is not reported',
+      },
+      why: {
+        'zero-reported': 'the machine refuses a move with no speed and ends the test there, so the operator is told before running',
+        'below-resolution-reported': 'speeds go to the machine in steps of 0.001 mm/s',
+      },
+    },
+    () => {
+      const zero = checkTestLimits(profile([linear(5, 0)]), ctx);
+      expect(zero.find((i) => i.id === 'zero-velocity')?.message).toBe(
+        'Motion profile has a straight move with a speed of 0 mm/s, which the machine refuses.',
+      );
+      expect(ids(profile([linear(5, 0.0004)]))).toContain('zero-velocity');
+      expect(ids(profile([linear(5, 0.001)]))).not.toContain('zero-velocity');
+    },
+  );
+
 
 });

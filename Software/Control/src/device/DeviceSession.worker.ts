@@ -17,7 +17,7 @@
 import init, { WasmClient } from '@/wasm/protoemb_runtime.js';
 import wasmUrl from '@/wasm/protoemb_runtime_bg.wasm?url';
 import { logger, setLogSink, flushLog, nowMs, type LogBatchSink } from '@/diagnostics/log';
-import { byteRing, failedPayload } from '@/diagnostics/byteRing';
+import { byteRing, failedPayload, type RawByteWindow } from '@/diagnostics/byteRing';
 import { commandName, isPeriodicCommand, requestOf, summariseGcode, type CommandDir } from './commandNames';
 import { nackReasonName, nackReasonText } from './nackReason';
 import {
@@ -29,7 +29,6 @@ import {
   decodeDeviceInfo,
   decodeNotification,
   encodeMachineConfiguration,
-  encodeSampleProfile,
   encodeTestRun,
   GCode,
   Move as ProtoMove,
@@ -50,6 +49,7 @@ import {
   MSG_WRITE_GAUGE_FORCE,
   MSG_WRITE_REBOOT,
   MSG_WRITE_FILE_DOWNLOAD,
+  NACK_REASON,
   MSG_SAMPLE_PERIOD_MS,
   MSG_STATE_PERIOD_MS,
   STOREDSAMPLE_WIRE_SIZE,
@@ -64,17 +64,18 @@ import {
   sampleToShared,
   stateToShared,
   sampleProfileToShared,
-  sampleProfileFromShared,
   notificationToShared,
   resolveGaugeLengthMm,
+  checkProgram,
   gcodeLinesToProgram,
   type ProgramOp,
-  batchMoveBuffers,
+  programUploads,
   decodeBinarySampleDataToCSV,
   validateAndEncodeMove,
-  BATCH_MOVE_COUNT,
+  validateAndEncodeSampleProfile,
 } from '@/domain';
 import {
+  CommandResult,
   ConnectOptions,
   DeviceEvent,
   DeviceEventSink,
@@ -87,14 +88,20 @@ import {
 import {
   ABORT_ERROR_MESSAGE,
   DOWNLOAD_RETRY_DELAY_MS,
+  DOWNLOAD_STOPPED_MESSAGE,
+  DOWNLOAD_UNANSWERED_RETRY_DELAY_MS,
+  NOT_CONNECTED_MESSAGE,
   downloadChunkIsTerminal,
   shouldInvalidatePartialUpload,
   shouldRetryDownloadNack,
+  shouldRetryUnansweredPart,
   shouldRetryUpload,
   UPLOAD_DEFAULT_MAX_RETRIES,
 } from './sessionPolicy';
 import { boundaryCallback } from './boundaryCallback';
+import { ACCEPTED, UNANSWERED } from './commandResult';
 import { readReplyMismatch, schemaMismatchMessage } from './payloadSchema';
+import { RUN_NAME_LENGTH, runNameProblem } from '@/domain/runName';
 
 /** Poll cadence (ms). Faster than the sample period so reads/writes drain promptly. */
 const TICK_MS = 4;
@@ -131,6 +138,25 @@ interface Waiter {
   dir: CommandDir;
 }
 
+/** An operation on the link, for tagging the frames it produces (see instrumentOp). */
+interface ActiveOp {
+  id: number;
+  name: string;
+  /** When it began (nowMs), for its duration in the log. */
+  startedAt: number;
+  /** The command the operation last sent, and its direction; null until it sends. */
+  command: number | null;
+  dir: CommandDir | null;
+}
+
+/** A request the machine did not answer in time: the protocol core gave up
+ *  on it, or its waiter's own timeout ran out. */
+class NoAnswerError extends Error {}
+
+/** Why a command asked for before a stop is not sent. */
+const STOPPED_WHY = 'Motion was disabled before it was sent.';
+const STOPPED: CommandResult = { outcome: 'withheld', why: STOPPED_WHY };
+
 /** Raw event shape from `WasmClient.poll()` (serde-tagged). */
 interface RawEvent {
   event: 'ack' | 'nack' | 'data' | 'notification' | 'timeout' | 'error';
@@ -150,6 +176,16 @@ function asciiBytes(value: string, length: number): Uint8Array {
     buf[i] = value.charCodeAt(i) & 0x7f;
   }
   return buf;
+}
+
+/** A `file_download` request: the test name (16 bytes), then the first sample and how many. */
+function downloadRequest(testName: string, sampleIndex: number, sampleCount: number): Uint8Array {
+  const request = new Uint8Array(24);
+  request.set(asciiBytes(testName, 16), 0);
+  const view = new DataView(request.buffer);
+  view.setUint32(16, sampleIndex, true);
+  view.setUint32(20, sampleCount, true);
+  return request;
 }
 
 const logDev = logger('device');
@@ -316,10 +352,15 @@ export class DeviceSession {
 
   private shuttingDown = false;
 
-  /** Set by emergencyStop(); long-running upload/download loops check it and
-   *  bail so a STOP isn't stuck behind a multi-batch transfer. Reset at the
-   *  start of each such operation (and on connect). */
-  private aborting = false;
+  /** How many stops (STOP, Disable motion) this session has sent. A command
+   *  that can move the machine notes the count when it is asked for, and is
+   *  withheld (an upload ends) once the count has moved: nothing asked for
+   *  before a stop moves the machine after it. */
+  private stops = 0;
+
+  /** How many times STOP has been pressed this session. STOP is a stop, and
+   *  it also ends a download in progress, which Disable motion lets finish. */
+  private emergencyStops = 0;
 
   /** Delivers events to the main thread. A plain function wrapping the Comlink
    *  proxy, never the proxy itself — see boundaryCallback. */
@@ -330,9 +371,10 @@ export class DeviceSession {
   private writeChain: Promise<void> = Promise.resolve();
 
   /** Serializes on-demand request/response operations so only ONE is in flight,
-   *  matching the single-in-flight Rust client. Removes response cross-matching
-   *  (responses are command-correlated and there is at most one waiter per
-   *  command). Periodic sample/state reads are Rust-driven and don't use this. */
+   *  matching the single-in-flight Rust client. A stop's disable is the one
+   *  request that skips it; replies settle the oldest waiter for their command
+   *  (see resolveWaiter). Periodic sample/state reads are Rust-driven and don't
+   *  use this. */
   private opChain: Promise<unknown> = Promise.resolve();
 
   /** Monotonic id for correlating a user action with the frames it produced. */
@@ -356,12 +398,7 @@ export class DeviceSession {
   /** Warnings already emitted, so a persistently wrong link warns twice, not forever. */
   private gibberishWarnings = 0;
 
-  private activeOp: {
-    id: number;
-    name: string;
-    command: number | null;
-    dir: CommandDir | null;
-  } | null = null;
+  private activeOp: ActiveOp | null = null;
 
   private lastSample: SampleData | null = null;
 
@@ -411,7 +448,6 @@ export class DeviceSession {
     this.reader = streams.readable.getReader();
     this.writer = streams.writable.getWriter();
     this.running = true;
-    this.aborting = false;
     this.lastSample = null;
     this.stats = {
       connectedAt: Date.now(),
@@ -461,35 +497,39 @@ export class DeviceSession {
     await this.shutdown();
   }
 
+  /** STOP: disable all machine motion as fast as the link allows (see stop),
+   *  and end a download in progress before its next part. */
+  async emergencyStop(): Promise<CommandResult> {
+    this.emergencyStops += 1;
+    return this.stop('STOP');
+  }
+
   /**
-   * Emergency stop: disable all machine motion as fast as the link allows.
+   * A stop, from STOP or Disable motion: the firmware treats MOTION_ENABLE=false
+   * as an immediate stop (clears the motion queue, stops the stepper, ends any
+   * running test).
    *
-   * The firmware treats MOTION_ENABLE=false as an immediate stop (clears the
-   * motion queue, stops the stepper, ends any running test). Because the
-   * protocol is single-in-flight, we (1) set the abort flag so upload/download
-   * loops stop feeding new batches, (2) drop everything already queued
-   * (`clear_queue`) so the motion-disable isn't stuck behind a backlog, (3)
-   * reject in-flight waiters so the UI unwinds promptly, then (4) command motion
-   * off. This is a *software* control stop, not a safety-rated E-stop — the only
-   * defence against a frozen host is a firmware host-link watchdog (not present).
+   * The disable skips the operation queue and goes straight to the protocol
+   * core, where at most the one request of the operation in progress is ahead
+   * of it (operations send one request at a time). Every command that can move
+   * the machine and was asked for before it is withheld, and an upload ends
+   * before its next batch, so a test being uploaded is never started. Requests
+   * already on their way are left to finish: each answer settles the request it
+   * belongs to, so every stop waits for the acknowledgement of its own disable,
+   * however many are pressed. Disable motion lets a download carry on, since it
+   * moves nothing; STOP ends it (see emergencyStop). This is a *software*
+   * control stop, not a safety-rated E-stop — the only defence against a
+   * frozen host is a firmware host-link watchdog (not present).
    */
-  async emergencyStop(): Promise<boolean> {
-    this.aborting = true;
-    logDev.warn('estop', 'motion disable requested', {
-      waitersAborted: this.waiters.length,
-      connected: this.running,
-    });
-    try {
-      this.client?.clear_queue();
-    } catch {
-      /* ignore */
-    }
-    for (const w of this.waiters.splice(0)) {
-      clearTimeout(w.timer);
-      w.reject(new Error('aborted: emergency stop'));
-    }
-    if (!this.client) return false;
-    return this.writeAndAck(MSG_WRITE_MOTION_ENABLE, new Uint8Array([0]), 3000);
+  private async stop(source: 'STOP' | 'Disable motion'): Promise<CommandResult> {
+    this.stops += 1;
+    const op = this.beginOp(source === 'STOP' ? 'emergencyStop' : 'setMotionEnabled');
+    logDev.warn('stop', source, { op: op.id, connected: this.running });
+    const result = this.client
+      ? await this.writeAndAck(MSG_WRITE_MOTION_ENABLE, new Uint8Array([0]), 3000, op)
+      : UNANSWERED;
+    this.endOp(op);
+    return result;
   }
 
   /**
@@ -603,10 +643,11 @@ export class DeviceSession {
    * Deliberately pull-based: the bytes stay in the worker (where they cost one
    * memcpy per chunk) and only cross Comlink when someone actually files a
    * report. Streaming them continuously would double the traffic for data that
-   * is discarded 99.9% of the time.
+   * is discarded 99.9% of the time. Handed over raw (a few typed arrays): the
+   * main thread turns it into text, so this read loop is never held up by it.
    */
-  getByteTail(): ReturnType<typeof byteRing.snapshot> {
-    return byteRing.snapshot();
+  getByteTail(): RawByteWindow {
+    return byteRing.window();
   }
 
   getStoredSamples(): SampleData[] {
@@ -680,81 +721,89 @@ export class DeviceSession {
 
   // ── High-level writes (command → ACK) ──
 
-  async writeMachineConfiguration(config: MachineConfiguration): Promise<boolean> {
+  async writeMachineConfiguration(config: MachineConfiguration): Promise<CommandResult> {
     const bytes = encodeMachineConfiguration(configFromShared(config));
     return this.runOp(() => this.writeAndAck(MSG_WRITE_MACHINE_CONFIGURATION_WRITE, bytes, 3000), 'writeMachineConfiguration');
   }
 
-  async writeSampleProfile(profile: SampleProfile): Promise<boolean> {
-    const firmwareProfile: SampleProfile = {
-      maxForce: Math.max(0, profile.maxForce ?? 0),
-      maxVelocity: Math.max(0, Math.round(profile.maxVelocity ?? 0)),
-      maxDisplacement: Math.max(0, Math.round(profile.maxDisplacement ?? 0)),
-      sampleWidth: Math.max(0, Math.round(profile.sampleWidth ?? 0)),
-      sampleThickness: Math.max(0, Math.round(profile.sampleThickness ?? 0)),
-      serial: profile.serial ?? '',
-    };
-    const bytes = encodeSampleProfile(sampleProfileFromShared(firmwareProfile));
+  /** Rejects with the reason when the profile holds a value the machine cannot be sent. */
+  async writeSampleProfile(profile: SampleProfile): Promise<CommandResult> {
+    const bytes = validateAndEncodeSampleProfile(profile);
     return this.runOp(() => this.writeAndAck(MSG_WRITE_SAMPLE_PROFILE_WRITE, bytes, 2000), 'writeSampleProfile');
   }
 
-  async setMotionEnabled(enabled: boolean): Promise<boolean> {
-    return this.runOp(
-      () => this.writeAndAck(MSG_WRITE_MOTION_ENABLE, new Uint8Array([enabled ? 1 : 0]), 2000),
+  /** Turn motion on, or off: disabling motion is a stop (see stop). */
+  async setMotionEnabled(enabled: boolean): Promise<CommandResult> {
+    if (!enabled) return this.stop('Disable motion');
+    // A stop's disable shares this command number and may be waiting behind
+    // the enable. The wait outlasts the protocol core's own (2 s from sending),
+    // so an unanswered enable is settled by the core's timeout, which names
+    // the request it gave up on, and never takes the stop's waiter with it.
+    return this.runMotionOp(
+      () => this.writeAndAck(MSG_WRITE_MOTION_ENABLE, new Uint8Array([1]), 3000),
       'setMotionEnabled',
     );
   }
 
-  async manualMove(mm: number, speed: number): Promise<boolean> {
+  async manualMove(mm: number, speed: number): Promise<CommandResult> {
     // G91 (relative) then a relative G0 — wait for each ACK so the pair cannot reorder.
-    const moves: ProtoMove[] = [
-      { g: 91 as GCode, x: 0, f: 0, p: 0 },
-      { g: 0 as GCode, x: mm, f: speed, p: 0 },
-    ];
-    return this.runOp(async () => {
-      for (const move of moves) {
-        let buf: Uint8Array;
-        try {
-          buf = validateAndEncodeMove(move);
-        } catch (err) {
-          // Reject an out-of-range/NaN jog rather than wrap it into real motion.
-          this.emit([{ kind: 'error', message: err instanceof Error ? err.message : String(err) }]);
-          return false;
-        }
-        const ok = await this.writeAndAck(MSG_WRITE_MANUAL_MOVE, buf, 5000);
-        if (!ok) return false;
-      }
-      return true;
-    }, 'manualMove');
+    return this.runMotionOp(
+      (stopped) =>
+        this.sendMoves(
+          [
+            { g: 91 as GCode, x: 0, f: 0, p: 0 },
+            { g: 0 as GCode, x: mm, f: speed, p: 0 },
+          ],
+          stopped,
+        ),
+      'manualMove',
+    );
   }
 
   /**
    * A relative open-loop move: `G91` then `G124 X F`, the servo feedback off.
    * Same queueing and acks as manualMove; used by the motor calibration.
    */
-  async openLoopMove(mm: number, speed: number): Promise<boolean> {
-    const moves: ProtoMove[] = [
-      { g: 91 as GCode, x: 0, f: 0, p: 0 },
-      { g: 124 as GCode, x: mm, f: speed, p: 0 },
-    ];
-    return this.runOp(async () => {
-      for (const move of moves) {
-        let buf: Uint8Array;
-        try {
-          buf = validateAndEncodeMove(move);
-        } catch (err) {
-          this.emit([{ kind: 'error', message: err instanceof Error ? err.message : String(err) }]);
-          return false;
-        }
-        const ok = await this.writeAndAck(MSG_WRITE_MANUAL_MOVE, buf, 5000);
-        if (!ok) return false;
-      }
-      return true;
-    }, 'openLoopMove');
+  async openLoopMove(mm: number, speed: number): Promise<CommandResult> {
+    return this.runMotionOp(
+      (stopped) =>
+        this.sendMoves(
+          [
+            { g: 91 as GCode, x: 0, f: 0, p: 0 },
+            { g: 124 as GCode, x: mm, f: speed, p: 0 },
+          ],
+          stopped,
+        ),
+      'openLoopMove',
+    );
   }
 
-  homeAxis(): void {
-    this.client?.write(MSG_WRITE_MANUAL_MOVE, validateAndEncodeMove({ g: 28 as GCode, x: 0, f: 0, p: 0 }));
+  /** Home the axis (G28): the machine runs to its endstop and sets its origin there. */
+  async homeAxis(): Promise<CommandResult> {
+    return this.runMotionOp((stopped) => this.sendMoves([{ g: 28 as GCode, x: 0, f: 0, p: 0 }], stopped), 'homeAxis');
+  }
+
+  /**
+   * Send manual moves in order, each waiting for its answer, and stop at the
+   * first the machine does not accept. A move that cannot be encoded is
+   * withheld rather than wrapped into real motion, and so is every move left
+   * once a stop has been sent.
+   */
+  private async sendMoves(moves: ProtoMove[], stopped: () => boolean): Promise<CommandResult> {
+    for (const move of moves) {
+      if (stopped()) return STOPPED;
+      let buf: Uint8Array;
+      try {
+        buf = validateAndEncodeMove(move);
+      } catch (err) {
+        const why = err instanceof Error ? err.message : String(err);
+        this.emit([{ kind: 'error', message: why }]);
+        return { outcome: 'withheld', why };
+      }
+      const result = await this.writeAndAck(MSG_WRITE_MANUAL_MOVE, buf, 5000);
+      if (result.outcome !== 'accepted') return result;
+    }
+    return ACCEPTED;
   }
 
   zeroForce(): void {
@@ -766,11 +815,11 @@ export class DeviceSession {
   }
 
   /**
-   * Ask the machine to reboot; resolves whether it acknowledged. It restarts
+   * Ask the machine to reboot; resolves with its answer. It restarts
    * shortly after its ACK, so the caller reconnects to read the new boot. The
    * control port has no reset line: this is the only way the app restarts it.
    */
-  async reboot(): Promise<boolean> {
+  async reboot(): Promise<CommandResult> {
     return this.runOp(() => this.writeAndAck(MSG_WRITE_REBOOT, new Uint8Array(0), 2000), 'reboot');
   }
 
@@ -778,38 +827,24 @@ export class DeviceSession {
 
   /**
    * Upload an ordered program: consecutive moves are batched into `test_move`
-   * frames; each waveform is sent as a `test_waveform` frame. Order is preserved
-   * so the firmware appends records to the SD program in sequence.
+   * frames; each waveform is sent as a `test_waveform` frame. Each frame names
+   * its program position, so the firmware appends the records in sequence and
+   * a frame sent again after a lost ACK or a refusal adds nothing twice.
    */
-  private async uploadProgram(ops: ProgramOp[]): Promise<void> {
-    let pending: Uint8Array[] = [];
+  private async uploadProgram(ops: Iterable<ProgramOp>, stopped: () => boolean): Promise<void> {
     // Counted rather than logged per batch: a long program is hundreds of
     // writes, and the useful facts are the totals plus where it stopped.
     let batches = 0;
     let waveforms = 0;
     let bytes = 0;
-    const flushMoves = async () => {
-      for (const batch of batchMoveBuffers(pending, BATCH_MOVE_COUNT)) {
-        if (this.aborting) throw new Error(ABORT_ERROR_MESSAGE);
-        batches += 1;
-        bytes += batch.length;
-        await this.uploadWithRetry(MSG_WRITE_TEST_MOVE, batch, UPLOAD_DEFAULT_MAX_RETRIES);
-      }
-      pending = [];
-    };
     try {
-      for (const op of ops) {
-        if (op.kind === 'move') {
-          pending.push(op.buf);
-        } else {
-          await flushMoves(); // preserve program order before the waveform
-          if (this.aborting) throw new Error(ABORT_ERROR_MESSAGE);
-          waveforms += 1;
-          bytes += op.buf.length;
-          await this.uploadWithRetry(MSG_WRITE_TEST_WAVEFORM, op.buf, UPLOAD_DEFAULT_MAX_RETRIES);
-        }
+      for (const upload of programUploads(ops)) {
+        if (upload.kind === 'moves') batches += 1;
+        else waveforms += 1;
+        bytes += upload.payload.length;
+        const command = upload.kind === 'moves' ? MSG_WRITE_TEST_MOVE : MSG_WRITE_TEST_WAVEFORM;
+        await this.uploadWithRetry(command, upload.payload, UPLOAD_DEFAULT_MAX_RETRIES, stopped);
       }
-      await flushMoves();
       logProto.debug('upload-done', undefined, { ...this.opTag(), batches, waveforms, bytes });
     } catch (err) {
       // How far the upload got before failing decides whether the SD file holds
@@ -819,7 +854,6 @@ export class DeviceSession {
         batchesSent: batches,
         waveformsSent: waveforms,
         bytesSent: bytes,
-        totalOps: ops.length,
       });
       throw err;
     }
@@ -827,12 +861,25 @@ export class DeviceSession {
 
   async runTest(params: RunTestParams): Promise<RunTestResult> {
     const { gcode, gcodeId, testDataId, gaugeLengthMm } = params;
-    const openId = asciiBytes(gcodeId.slice(0, 6), 6);
+    // The machine names the program and the recording on its SD card after
+    // these ids; one it cannot store whole is refused before anything is sent.
+    const nameProblem = runNameProblem(gcodeId) ?? runNameProblem(testDataId);
+    if (nameProblem !== null) {
+      logProto.error('test-refused', nameProblem, { gcodeId, testDataId });
+      return { success: false, gcodeId: '', testDataId: '', error: nameProblem };
+    }
+    const openId = asciiBytes(gcodeId, RUN_NAME_LENGTH);
+    const stopped = this.stopWatch();
     return this.runOp(async () => {
-      this.aborting = false;
+      if (stopped()) {
+        // Nothing has been sent yet, so there is no partial program to clear.
+        logProto.warn('test-withheld', gcodeId, { ...this.opTag(), reason: ABORT_ERROR_MESSAGE });
+        return { success: false, gcodeId: '', testDataId: '', error: ABORT_ERROR_MESSAGE };
+      }
       try {
-        // 1. Open the gcode file on the SD card (6-byte ASCII id via TEST_MOVE;
-        //    a non-7-multiple payload is an OPEN, which truncates/creates fresh).
+        // 1. Open the gcode file on the SD card: the 6-byte ASCII id via
+        //    TEST_MOVE (any payload that is not a batch of moves is an OPEN,
+        //    which creates the file afresh and starts the program positions at 0).
         await this.writeAndAckOrThrow(MSG_WRITE_TEST_MOVE, openId, 5000);
 
         // 2. Convert + upload moves in batches with retry.
@@ -849,17 +896,20 @@ export class DeviceSession {
           gaugeMm,
           gaugeSource: gaugeLengthMm === undefined ? 'sample' : 'caller',
         });
+        // Every record is checked before the first is sent; the upload then
+        // streams them, repeated blocks and all, without holding the program.
+        checkProgram(lines, gaugeMm);
         const uploadStart = nowMs();
-        await this.uploadProgram(gcodeLinesToProgram(lines, gaugeMm));
+        await this.uploadProgram(gcodeLinesToProgram(lines, gaugeMm), stopped);
         logProto.info('test-uploaded', gcodeId, {
           ...this.opTag(),
           durMs: Math.round(nowMs() - uploadStart),
         });
-        if (this.aborting) throw new Error(ABORT_ERROR_MESSAGE);
+        if (stopped()) throw new Error(ABORT_ERROR_MESSAGE);
 
         // 3. Start the test only after the COMPLETE program (incl. trailing G122)
         //    is uploaded. Build the payload via the generated codec, not by hand.
-        const runBuf = encodeTestRun({ gcodeId: gcodeId.slice(0, 6), testDataId: testDataId.slice(0, 6) });
+        const runBuf = encodeTestRun({ gcodeId, testDataId });
         await this.writeAndAckOrThrow(MSG_WRITE_TEST_RUN, runBuf, 5000);
 
         logProto.info('test-started', gcodeId, { ...this.opTag(), testDataId });
@@ -868,7 +918,7 @@ export class DeviceSession {
         // Invalidate any partially-written SD file: re-opening for WRITE truncates
         // it (firmware "wb"), so a half-uploaded program can never later run to EOF
         // and report a false "complete". Best-effort.
-        const aborted = this.aborting;
+        const aborted = stopped();
         const invalidated = shouldInvalidatePartialUpload(false);
         logProto.error('test-failed', err instanceof Error ? err.message : String(err), {
           ...this.opTag(),
@@ -895,32 +945,6 @@ export class DeviceSession {
     }, 'runTest');
   }
 
-  async streamGcode(gcode: string): Promise<{ success: boolean; error?: string }> {
-    const lines = gcode.split('\n').filter((l) => {
-      const t = l.trim();
-      return t !== '' && !t.startsWith(';');
-    });
-    return this.runOp(async () => {
-      this.aborting = false;
-      try {
-        const gaugeMm = resolveGaugeLengthMm(undefined, this.lastSample);
-        logProto.info('stream-program', undefined, {
-          ...this.opTag(),
-          ...summariseGcode(lines),
-          gaugeMm,
-        });
-        await this.uploadProgram(gcodeLinesToProgram(lines, gaugeMm));
-        return { success: true };
-      } catch (err) {
-        logProto.error('stream-failed', err instanceof Error ? err.message : String(err), {
-          ...this.opTag(),
-          aborted: this.aborting,
-        });
-        return { success: false, error: err instanceof Error ? err.message : String(err) };
-      }
-    }, 'streamGcode');
-  }
-
   // ── Download test data from the SD card → CSV ──
 
   async downloadTestFile(
@@ -942,33 +966,44 @@ export class DeviceSession {
       });
     };
 
-    return this.runOp(async () => {
-    this.aborting = false;
+    const op = this.beginOp('downloadTestFile');
+    const stopPressed = this.emergencyStopWatch();
     const downloadStart = nowMs();
     let requests = 0;
     let nackRetries = 0;
+    let unansweredRetries = 0;
     try {
       const chunks: Uint8Array[] = [];
       let sampleIndex = 0;
       let downloadedBytes = 0;
       let done = false;
-      logProto.info('download-start', testName, { ...this.opTag() });
+      logProto.info('download-start', testName, { op: op.id });
 
       while (!done) {
-        if (this.aborting) throw new Error(ABORT_ERROR_MESSAGE);
-        const request = new Uint8Array(24);
-        request.set(asciiBytes(testName, 16), 0);
-        const view = new DataView(request.buffer);
-        view.setUint32(16, sampleIndex, true);
-        view.setUint32(20, SAMPLES_PER_REQUEST, true);
+        const request = downloadRequest(testName, sampleIndex, SAMPLES_PER_REQUEST);
 
         let chunk: Uint8Array | null = null;
         let notReadyRetries = 0;
+        let partUnanswered = 0;
 
         while (chunk === null) {
-           
+          if (stopPressed()) throw new Error(DOWNLOAD_STOPPED_MESSAGE);
           requests += 1;
-          const next = await this.requestDownloadChunk(request, 10000);
+          // Each part is its own turn on the link, so a command asked for
+          // during a long download goes out between two parts.
+          const next = await this.runStep(op, () => this.requestDownloadChunk(request, 10000));
+          if (next.kind === 'unanswered') {
+            // A lost or late reply: ask for the same part again, after the
+            // pause that lets a late answer land unclaimed (sessionPolicy).
+            if (shouldRetryUnansweredPart(partUnanswered)) {
+              partUnanswered += 1;
+              unansweredRetries += 1;
+              logProto.warn('download-unanswered', testName, { op: op.id, sampleIndex, retry: partUnanswered });
+              await delay(DOWNLOAD_UNANSWERED_RETRY_DELAY_MS);
+              continue;
+            }
+            throw new Error(`the machine stopped answering (asked ${partUnanswered + 1} times for the same part)`);
+          }
           if (next.kind === 'nack') {
             // Retry a transient "not ready" / SD-BUSY NACK at ANY point, not only
             // on the first chunk, so a mid-stream BUSY (e.g. the SD card still
@@ -977,7 +1012,6 @@ export class DeviceSession {
             if (shouldRetryDownloadNack(notReadyRetries, sampleIndex)) {
               notReadyRetries += 1;
               nackRetries += 1;
-               
               await delay(DOWNLOAD_RETRY_DELAY_MS);
               continue;
             }
@@ -986,24 +1020,10 @@ export class DeviceSession {
           chunk = next.chunk;
         }
 
-        if (downloadChunkIsTerminal(chunk.length, SAMPLES_PER_REQUEST, STOREDSAMPLE_WIRE_SIZE)) {
-          if (chunk.length > 0) {
-            chunks.push(chunk);
-            downloadedBytes += chunk.length;
-            sampleIndex += Math.floor(chunk.length / STOREDSAMPLE_WIRE_SIZE);
-            report({
-              fileName: testName,
-              bytesDownloaded: downloadedBytes,
-              totalBytes: 0,
-              status: 'downloading',
-            });
-          }
-          done = true;
-        } else {
+        if (chunk.length > 0) {
           chunks.push(chunk);
           downloadedBytes += chunk.length;
-          const received = Math.floor(chunk.length / STOREDSAMPLE_WIRE_SIZE);
-          sampleIndex += received;
+          sampleIndex += Math.floor(chunk.length / STOREDSAMPLE_WIRE_SIZE);
           report({
             fileName: testName,
             bytesDownloaded: downloadedBytes,
@@ -1011,6 +1031,7 @@ export class DeviceSession {
             status: 'downloading',
           });
         }
+        done = downloadChunkIsTerminal(chunk.length, SAMPLES_PER_REQUEST, STOREDSAMPLE_WIRE_SIZE);
       }
 
       const binary = concatBytes(chunks);
@@ -1022,30 +1043,70 @@ export class DeviceSession {
         status: 'complete',
       });
       logProto.info('download-done', testName, {
-        ...this.opTag(),
+        op: op.id,
         bytes: binary.length,
         csvChars: csv.length,
         requests,
         // Retries are the early warning for a flaky SD path: a download that
         // succeeded after 40 BUSY NACKs is a bug report waiting to happen.
         nackRetries,
+        unansweredRetries,
         durMs: Math.round(nowMs() - downloadStart),
       });
       return { success: true, csv, sampleBytes: binary.length };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       logProto.error('download-failed', message, {
-        ...this.opTag(),
+        op: op.id,
         testName,
         requests,
         nackRetries,
-        aborted: this.aborting,
+        unansweredRetries,
+        aborted: stopPressed(),
         durMs: Math.round(nowMs() - downloadStart),
       });
       report({ fileName: testName, bytesDownloaded: 0, totalBytes: 0, status: 'error', error: message });
       return { success: false, error: message };
+    } finally {
+      this.endOp(op);
     }
-    }, 'downloadTestFile');
+  }
+
+  /**
+   * Whether the machine's SD card holds a recording named `testName`. Asks for
+   * its first sample, as a download would: the card answers with data when the
+   * file is there (empty or not) and refuses with SD_READ_FAILED when it is
+   * not. While a recording is still being written the card answers nothing
+   * about its files (SD_BUSY), and a reply can be lost, so either is asked
+   * again; any other refusal fails the check, since it says nothing about the
+   * file.
+   */
+  async recordingExists(testName: string): Promise<boolean> {
+    return this.runOp(async () => {
+      const request = downloadRequest(testName, 0, 1);
+      let busyRetries = 0;
+      let unanswered = 0;
+      for (;;) {
+        const answer = await this.requestDownloadChunk(request, 10000);
+        if (answer.kind === 'data') return true;
+        if (answer.kind === 'unanswered') {
+          if (!shouldRetryUnansweredPart(unanswered)) {
+            throw new Error(`The machine did not answer whether recording ${testName} is on its SD card.`);
+          }
+          unanswered += 1;
+          await delay(DOWNLOAD_UNANSWERED_RETRY_DELAY_MS);
+          continue;
+        }
+        if (answer.reason === NACK_REASON.SD_READ_FAILED) return false;
+        if (answer.reason !== NACK_REASON.SD_BUSY || !shouldRetryDownloadNack(busyRetries, 0)) {
+          throw new Error(
+            `The machine could not say whether recording ${testName} is on its SD card (${nackReasonText(answer.reason)}).`,
+          );
+        }
+        busyRetries += 1;
+        await delay(DOWNLOAD_RETRY_DELAY_MS);
+      }
+    }, 'recordingExists');
   }
 
   // ── Internals ──
@@ -1122,7 +1183,7 @@ export class DeviceSession {
       // can't resolve a fresh same-request waiter.
       if (ev.event === 'timeout' && ev.frame) {
         const request = requestOf(ev.frame);
-        if (request !== undefined) this.rejectWaitersForRequest(request, 'response timeout');
+        if (request !== undefined) this.rejectWaiterForRequest(request, new NoAnswerError('response timeout'));
       }
       this.logRawEvent(ev);
       let mappedEvents: DeviceEvent[];
@@ -1145,7 +1206,7 @@ export class DeviceSession {
       }
     }
 
-    for (const e of events) this.resolveWaiters(e);
+    for (const e of events) this.resolveWaiter(e);
 
     // Diagnostics counters (significant events only; samples aren't tallied here).
     this.stats.events += events.length;
@@ -1200,10 +1261,12 @@ export class DeviceSession {
 
     switch (ev.event) {
       case 'ack':
+        // Only a write is acknowledged; a read is answered with its data.
         logProto.info('ack', commandName(command, 'write'), this.opTag(command));
         break;
       case 'nack':
-        logProto.warn('nack', commandName(command, 'write'), {
+        // A read and a write are refused alike, so the request says which.
+        logProto.warn('nack', commandName(command, this.requestDir(command)), {
           command,
           reason: nackReasonName(ev.reason),
           ...this.opTag(command),
@@ -1249,7 +1312,7 @@ export class DeviceSession {
         break;
       }
       case 'data':
-        logProto.info('rx', commandName(command, this.dirFor(command)), {
+        logProto.info('rx', commandName(command, this.requestDir(command)), {
           bytes: u8(ev.payload).length,
           ...this.opTag(command),
         });
@@ -1293,7 +1356,7 @@ export class DeviceSession {
     this.stats.undecodable += 1;
     const reason = err instanceof Error ? err.message : String(err);
     const name = commandName(command, 'read');
-    if (ev.event === 'data') this.rejectWaitersForRequest({ command, dir: 'read' }, `${name}: ${reason}`);
+    if (ev.event === 'data') this.rejectWaiterForRequest({ command, dir: 'read' }, new Error(`${name}: ${reason}`));
     if (seen > 0) return [];
     logProto.error('unreadable-reply', name, { command, bytes: u8(ev.payload).length, reason });
     return [{ kind: 'error', message: `${name}: ${reason}` }];
@@ -1344,6 +1407,68 @@ export class DeviceSession {
     }
   }
 
+  /** A fresh operation, numbered for the log, which records that it began. */
+  private beginOp(name: string): ActiveOp {
+    const op = { id: (this.opSeq += 1), name, startedAt: nowMs(), command: null, dir: null };
+    logProto.info('op-start', name, { op: op.id });
+    return op;
+  }
+
+  /** Record that `op` ended: on its own terms, or by throwing for `reason`.
+   *  An operation that resolves with a failure logs that itself. */
+  private endOp(op: ActiveOp, reason?: string): void {
+    const durMs = Math.round(nowMs() - op.startedAt);
+    if (reason === undefined) logProto.info('op-end', op.name, { op: op.id, ok: true, durMs });
+    else logProto.error('op-end', op.name, { op: op.id, ok: false, durMs, reason });
+  }
+
+  /** A check that turns true once a stop is sent after this call. */
+  private stopWatch(): () => boolean {
+    const asked = this.stops;
+    return () => this.stops !== asked;
+  }
+
+  /** A check that turns true once STOP is pressed after this call. */
+  private emergencyStopWatch(): () => boolean {
+    const asked = this.emergencyStops;
+    return () => this.emergencyStops !== asked;
+  }
+
+  /**
+   * Run an operation that can move the machine. It is withheld if a stop is
+   * sent before its turn on the link comes, and is handed a check for a stop
+   * sent while it runs.
+   */
+  private runMotionOp(
+    fn: (stopped: () => boolean) => Promise<CommandResult>,
+    name: string,
+  ): Promise<CommandResult> {
+    const stopped = this.stopWatch();
+    return this.runOp(async () => {
+      if (!stopped()) return fn(stopped);
+      logProto.info('withheld', name, { ...this.opTag(), reason: STOPPED_WHY });
+      return STOPPED;
+    }, name);
+  }
+
+  /**
+   * Run one request of a long operation as its own turn on the link. Other
+   * operations take their turns between its requests, so a jog or a
+   * configuration read asked for during a download goes out within one
+   * request. The frames the request produces are tagged with `op`.
+   */
+  private runStep<T>(op: ActiveOp, fn: () => Promise<T>): Promise<T> {
+    return this.runOp(async () => {
+      const previous = this.activeOp;
+      this.activeOp = op;
+      try {
+        return await fn();
+      } finally {
+        this.activeOp = previous;
+      }
+    });
+  }
+
   /** Serialize an on-demand operation so only one request/response is in flight. */
   private runOp<T>(fn: () => Promise<T>, name?: string): Promise<T> {
     const wrapped = name === undefined ? fn : this.instrumentOp(fn, name);
@@ -1370,28 +1495,15 @@ export class DeviceSession {
    */
   private instrumentOp<T>(fn: () => Promise<T>, name: string): () => Promise<T> {
     return async () => {
-      const id = (this.opSeq += 1);
+      const op = this.beginOp(name);
       const previous = this.activeOp;
-      const startedAt = nowMs();
-      this.activeOp = { id, name, command: null, dir: null };
-      logProto.info('op-start', name, { op: id });
+      this.activeOp = op;
       try {
         const result = await fn();
-        logProto.info('op-end', name, {
-          op: id,
-          ok: true,
-          durMs: Math.round(nowMs() - startedAt),
-        });
+        this.endOp(op);
         return result;
       } catch (err) {
-        // Ops that resolve with `{ success: false }` are logged by their own
-        // call sites; this path is a genuine throw.
-        logProto.error('op-end', name, {
-          op: id,
-          ok: false,
-          durMs: Math.round(nowMs() - startedAt),
-          reason: err instanceof Error ? err.message : String(err),
-        });
+        this.endOp(op, err instanceof Error ? err.message : String(err));
         throw err;
       } finally {
         this.activeOp = previous;
@@ -1436,6 +1548,18 @@ export class DeviceSession {
     return undefined;
   }
 
+  /**
+   * Direction of the request an inbound reply on `command` answers.
+   *
+   * The link carries requests one at a time and in order, so a reply answers
+   * the oldest request still waiting on its id: that request's waiter knows
+   * whether it was a read or a write. A reply nothing waits for falls back to
+   * the in-flight operation (see dirFor).
+   */
+  private requestDir(command: number): CommandDir | undefined {
+    return this.waiters.find((w) => w.command === command)?.dir ?? this.dirFor(command);
+  }
+
   /** `{ op: id }` when an operation is in flight, else empty — spread into log data. */
   private opTag(command?: number): { op?: number } {
     const active = this.activeOp;
@@ -1454,73 +1578,101 @@ export class DeviceSession {
     return new Promise<DeviceEvent>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.waiters = this.waiters.filter((w) => w.timer !== timer);
-        reject(new Error(`timeout waiting for ${label}`));
+        reject(new NoAnswerError(`timeout waiting for ${label}`));
       }, timeoutMs);
       this.waiters.push({ match, resolve, reject, timer, command, dir });
     });
   }
 
-  private resolveWaiters(e: DeviceEvent): void {
-    for (let i = this.waiters.length - 1; i >= 0; i--) {
-      if (this.waiters[i].match(e)) {
-        const [w] = this.waiters.splice(i, 1);
-        clearTimeout(w.timer);
-        w.resolve(e);
-      }
-    }
+  /**
+   * Settle the oldest waiter an inbound event answers. The link carries one
+   * request at a time and answers them in order, so a reply belongs to the
+   * oldest request still waiting for it: two STOPs waiting on the same
+   * acknowledgement id each get their own.
+   */
+  private resolveWaiter(e: DeviceEvent): void {
+    const i = this.waiters.findIndex((w) => w.match(e));
+    if (i < 0) return;
+    const [w] = this.waiters.splice(i, 1);
+    clearTimeout(w.timer);
+    w.resolve(e);
   }
 
-  /** Reject waiters whose request just timed out on the Rust side, so the JS and
-   *  Rust timeouts agree and a late response can't resolve a fresh same-request
-   *  waiter. Matches direction as well as command: a lost periodic READ_STATE
-   *  (or READ_SAMPLE) poll shares its id with WRITE_MOTION_ENABLE (or
-   *  WRITE_MACHINE_CONFIGURATION) and must leave that write's waiter alone. */
-  private rejectWaitersForRequest(request: { command: number; dir: CommandDir }, reason: string): void {
-    for (let i = this.waiters.length - 1; i >= 0; i--) {
-      const { command, dir } = this.waiters[i];
-      if (command === request.command && dir === request.dir) {
-        const [w] = this.waiters.splice(i, 1);
-        clearTimeout(w.timer);
-        w.reject(new Error(reason));
-      }
-    }
+  /** Reject the waiter whose request just timed out on the Rust side, so the JS
+   *  and Rust timeouts agree and a late response can't resolve a fresh
+   *  same-request waiter. That is the oldest waiter for the request (see
+   *  resolveWaiter). Matches direction as well as command: a lost periodic
+   *  READ_STATE (or READ_SAMPLE) poll shares its id with WRITE_MOTION_ENABLE
+   *  (or WRITE_MACHINE_CONFIGURATION) and must leave that write's waiter alone. */
+  private rejectWaiterForRequest(request: { command: number; dir: CommandDir }, reason: Error): void {
+    const i = this.waiters.findIndex((w) => w.command === request.command && w.dir === request.dir);
+    if (i < 0) return;
+    const [w] = this.waiters.splice(i, 1);
+    clearTimeout(w.timer);
+    w.reject(reason);
   }
 
-  private async writeAndAck(command: number, data: Uint8Array, timeoutMs: number): Promise<boolean> {
+  /** Send a write and wait for the machine's answer: accepted, refused (with
+   *  its reason) or, when nothing comes in `timeoutMs` or the link drops,
+   *  unanswered. */
+  private async writeAndAck(
+    command: number,
+    data: Uint8Array,
+    timeoutMs: number,
+    op: ActiveOp | null = this.activeOp,
+  ): Promise<CommandResult> {
+    if (!this.client) return UNANSWERED;
     const p = this.waitFor((e) => e.kind === 'ack' && e.command === command, timeoutMs, `ack(${command})`, command, 'write');
     const started = nowMs();
-    this.claimOpCommand(command, 'write');
-    logProto.info('tx', commandName(command, 'write'), { bytes: data.length, timeoutMs, ...this.opTag() });
+    if (op !== null) {
+      op.command = command;
+      op.dir = 'write';
+    }
+    const tag = op === null ? {} : { op: op.id };
+    logProto.info('tx', commandName(command, 'write'), { bytes: data.length, timeoutMs, ...tag });
     this.client?.write(command, data);
     try {
       const e = (await p) as Extract<DeviceEvent, { kind: 'ack' }>;
       // Round-trip time is the cheapest early warning there is: a link that is
       // about to fail usually gets slow before it stops answering.
       logProto.debug('rtt', commandName(command, 'write'), {
-        ...this.opTag(),
+        ...tag,
         durMs: Math.round(nowMs() - started),
         success: e.success,
         ...(e.success ? {} : failedPayload(data)),
       });
-      return e.success;
+      return e.success ? ACCEPTED : { outcome: 'refused', reason: e.reason };
     } catch (err) {
+      logProto.warn('tx-failed', commandName(command, 'write'), {
+        ...tag,
+        durMs: Math.round(nowMs() - started),
+        reason: err instanceof Error ? err.message : String(err),
+        ...failedPayload(data),
+      });
+      return UNANSWERED;
+    }
+  }
+
+  private async writeAndAckOrThrow(command: number, data: Uint8Array, timeoutMs: number): Promise<void> {
+    if (!this.client) throw new Error(NOT_CONNECTED_MESSAGE);
+    const p = this.waitFor((e) => e.kind === 'ack' && e.command === command, timeoutMs, `ack(${command})`, command, 'write');
+    const started = nowMs();
+    this.claimOpCommand(command, 'write');
+    logProto.info('tx', commandName(command, 'write'), { bytes: data.length, timeoutMs, ...this.opTag() });
+    this.client?.write(command, data);
+    let e: Extract<DeviceEvent, { kind: 'ack' }>;
+    try {
+      e = (await p) as Extract<DeviceEvent, { kind: 'ack' }>;
+    } catch (err) {
+      // Unanswered: keep the bytes, as for a refusal, so a report shows what went unanswered.
       logProto.warn('tx-failed', commandName(command, 'write'), {
         ...this.opTag(),
         durMs: Math.round(nowMs() - started),
         reason: err instanceof Error ? err.message : String(err),
         ...failedPayload(data),
       });
-      return false;
+      throw err;
     }
-  }
-
-  private async writeAndAckOrThrow(command: number, data: Uint8Array, timeoutMs: number): Promise<void> {
-    const p = this.waitFor((e) => e.kind === 'ack' && e.command === command, timeoutMs, `ack(${command})`, command, 'write');
-    const started = nowMs();
-    this.claimOpCommand(command, 'write');
-    logProto.info('tx', commandName(command, 'write'), { bytes: data.length, timeoutMs, ...this.opTag() });
-    this.client?.write(command, data);
-    const e = (await p) as Extract<DeviceEvent, { kind: 'ack' }>;
     logProto.debug('rtt', commandName(command, 'write'), {
       ...this.opTag(),
       durMs: Math.round(nowMs() - started),
@@ -1530,10 +1682,15 @@ export class DeviceSession {
     if (!e.success) throw new Error(`device NACKed command ${command}: ${nackReasonText(e.reason)}`);
   }
 
-  private async uploadWithRetry(command: number, data: Uint8Array, maxRetries: number): Promise<void> {
+  private async uploadWithRetry(
+    command: number,
+    data: Uint8Array,
+    maxRetries: number,
+    stopped: () => boolean,
+  ): Promise<void> {
     let attempt = 0;
     for (;;) {
-      if (this.aborting) throw new Error(ABORT_ERROR_MESSAGE);
+      if (stopped()) throw new Error(ABORT_ERROR_MESSAGE);
       try {
          
         await this.writeAndAckOrThrow(command, data, 5000);
@@ -1541,7 +1698,9 @@ export class DeviceSession {
       } catch (err) {
         attempt += 1;
         const reason = err instanceof Error ? err.message : String(err);
-        if (!shouldRetryUpload(attempt, maxRetries)) {
+        // A session the link has left can deliver nothing more: the upload
+        // fails at once, with the loss as its reason.
+        if (!this.running || !shouldRetryUpload(attempt, maxRetries)) {
           logProto.error('upload-failed', commandName(command, 'write'), {
             attempt,
             reason,
@@ -1557,10 +1716,14 @@ export class DeviceSession {
     }
   }
 
+  /** Ask for one part of a stored test: its data, a refusal, or no answer in time. */
   private requestDownloadChunk(
     request: Uint8Array,
     timeoutMs: number,
-  ): Promise<{ kind: 'data'; chunk: Uint8Array } | { kind: 'nack' }> {
+  ): Promise<{ kind: 'data'; chunk: Uint8Array } | { kind: 'nack'; reason?: number } | { kind: 'unanswered' }> {
+    // With the link gone a request would never be sent, so the download ends.
+    const client = this.client;
+    if (client === undefined) return Promise.reject(new Error('disconnected'));
     const p = this.waitFor(
       (e) =>
         (e.kind === 'data' && e.command === MSG_WRITE_FILE_DOWNLOAD) ||
@@ -1570,13 +1733,19 @@ export class DeviceSession {
       MSG_WRITE_FILE_DOWNLOAD,
       'write',
     );
+    this.claimOpCommand(MSG_WRITE_FILE_DOWNLOAD, 'write');
     // A query, not a plain write: the board answers a download request with
     // DATA (or NACK), never ACK, and the core only ends a write on ACK/NACK.
-    this.client?.query(MSG_WRITE_FILE_DOWNLOAD, request);
-    return p.then((e) =>
-      e.kind === 'data'
-        ? { kind: 'data' as const, chunk: e.payload }
-        : { kind: 'nack' as const },
+    client.query(MSG_WRITE_FILE_DOWNLOAD, request);
+    return p.then(
+      (e) =>
+        e.kind === 'data'
+          ? { kind: 'data' as const, chunk: e.payload }
+          : { kind: 'nack' as const, reason: e.kind === 'ack' ? e.reason : undefined },
+      (err: unknown) => {
+        if (err instanceof NoAnswerError) return { kind: 'unanswered' as const };
+        throw err;
+      },
     );
   }
 

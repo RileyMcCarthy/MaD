@@ -26,7 +26,7 @@ describe('gcode', () => {
       why: { 'no-moves': 'a comment that produced a move would be a rapid to an unintended target' },
     },
     () => {
-      expect(gcodeLinesToProgram(['; a comment', '  ; indented'], 15)).toHaveLength(0);
+      expect([...gcodeLinesToProgram(['; a comment', '  ; indented'], 15)]).toHaveLength(0);
     },
   );
 
@@ -40,7 +40,7 @@ describe('gcode', () => {
       },
     },
     () => {
-      expect(gcodeLinesToProgram(['G90', 'G1 X5 F2'], 15)).toHaveLength(2);
+      expect([...gcodeLinesToProgram(['G90', 'G1 X5 F2'], 15)]).toHaveLength(2);
     },
   );
 
@@ -54,7 +54,7 @@ describe('gcode', () => {
       },
     },
     () => {
-      expect(gcodeLinesToProgram(['G91', 'G1 X10 F5'], 15)).toHaveLength(2);
+      expect([...gcodeLinesToProgram(['G91', 'G1 X10 F5'], 15)]).toHaveLength(2);
     },
   );
 
@@ -70,7 +70,7 @@ describe('gcode', () => {
       why: { 'milliseconds-kept': 'the firmware sleeps for this literal value' },
     },
     () => {
-      expect(gcodeLinesToProgram(['G4 P500'], 0)).toHaveLength(1);
+      expect([...gcodeLinesToProgram(['G4 P500'], 0)]).toHaveLength(1);
     },
   );
 

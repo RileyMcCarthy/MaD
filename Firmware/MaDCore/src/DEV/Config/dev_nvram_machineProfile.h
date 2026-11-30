@@ -34,6 +34,13 @@ typedef struct
      * most stepper drivers. The drive decides this, not the board, so it is
      * the machine's to say. */
     int servoEnableActiveLow;
+    /* In-position window, um: a move has arrived once the encoder is within
+     * this of its target, and the servo holds still while it stays inside. */
+    int servoInPositionWindow;
+    /* Settling time, ms: how long after the trajectory reaches its target the
+     * encoder may stay outside the in-position window before the servo
+     * faults (FAULT_SERVO_SETTLING_TIMEOUT). */
+    int servoSettlingTime;
 } MachineProfile;
 
 /* This struct is written to and read from the SD card as raw bytes, and it
@@ -53,8 +60,8 @@ typedef struct
  * current size that ends on a field is a prefix too.
  *
  * 20 bytes of name, padded to the 4-byte alignment of the ints that follow,
- * then 16 ints (servoKp, servoKi and servoEnableActiveLow appended to the
- * original 13). */
+ * then 18 ints (servoKp, servoKi, servoEnableActiveLow, servoInPositionWindow
+ * and servoSettlingTime appended to the original 13). */
 /* A negative-size array rather than _Static_assert, and enforced by clang
  * rather than by the compiler that ships.
  *
@@ -73,6 +80,6 @@ typedef struct
 #define DEV_NVRAM_MACHINE_PROFILE_LEGACY_SIZE (DEV_NVRAM_MAX_MACHINE_PROFILE_NAME + (13 * sizeof(int)))
 
 typedef char MachineProfile_is_persisted_raw_to_SD_so_its_size_is_frozen
-    [(sizeof(MachineProfile) == (DEV_NVRAM_MAX_MACHINE_PROFILE_NAME + (16 * sizeof(int)))) ? 1 : -1];
+    [(sizeof(MachineProfile) == (DEV_NVRAM_MAX_MACHINE_PROFILE_NAME + (18 * sizeof(int)))) ? 1 : -1];
 
 #endif // DEV_NVRAM_CONFIG_MACHINEPROFILE_H

@@ -7,10 +7,12 @@ import {
   EMPTY_SAMPLE_PROFILE,
   parseSampleProfileJson,
   sampleProfileNameFromFile,
+  sampleProfileRangeProblem,
 } from '@/domain';
 import { dataStore } from '@/storage/DataStore';
 import NumberField from '@/ui/components/NumberField';
 import { useSavedFlash, useUnsavedWork } from '@/ui/useUnsavedWork';
+import { saveAskingBeforeReplace } from '@/ui/saveAskingBeforeReplace';
 
 /** What counts as the editor's content, for telling saved from unsaved. */
 const fingerprint = (draft: SampleProfile, name: string): string => JSON.stringify({ draft, name });
@@ -56,14 +58,23 @@ export default function Profiles() {
       const importedName = sampleProfileNameFromFile(file.name);
       setDraft(profile);
       setName(importedName);
-      if (dataStore.connected) {
+      const problem = sampleProfileRangeProblem(profile);
+      if (problem !== null) {
+        say(`Imported ${file.name} into the editor (not saved): ${problem}`, 'error');
+      } else if (dataStore.connected) {
         const entry: SampleProfileEntry = {
           id: crypto.randomUUID(),
           name: importedName,
           createdAt: new Date().toISOString(),
           profile,
         };
-        await dataStore.saveSampleProfile(entry, true);
+        const saved = await saveAskingBeforeReplace(`sample profile "${importedName}"`, (overwrite) =>
+          dataStore.saveSampleProfile(entry, overwrite),
+        );
+        if (!saved) {
+          say(`Imported ${file.name} into the editor (not saved: "${importedName}" is already saved and was kept).`);
+          return;
+        }
         await loadSaved();
         setSavedSnapshot(fingerprint(profile, importedName));
         say(`Imported ${file.name} and saved it to the data folder.`, 'ok');
@@ -84,30 +95,39 @@ export default function Profiles() {
       say('Enter a sample name before saving.', 'error');
       return;
     }
-    // The single name is both the file name and the profile's label (`serial`,
+    const problem = sampleProfileRangeProblem(draft);
+    if (problem !== null) {
+      say(`Not saved: ${problem}`, 'error');
+      return;
+    }
+    // The single name identifies the saved profile and is its label (`serial`,
     // which shows in Test Runs history / the run viewer; it never goes to the device).
+    const label = name.trim();
     const entry: SampleProfileEntry = {
       id: crypto.randomUUID(),
-      name: name.trim(),
+      name: label,
       createdAt: new Date().toISOString(),
-      profile: { ...draft, serial: name.trim() },
+      profile: { ...draft, serial: label },
     };
-    let ok = false;
-    let why = 'the data folder refused it';
+    let saved: boolean;
     try {
-      ok = await dataStore.saveSampleProfile(entry, true);
+      saved = await saveAskingBeforeReplace(`sample profile "${label}"`, (overwrite) =>
+        dataStore.saveSampleProfile(entry, overwrite),
+      );
     } catch (err) {
-      why = err instanceof Error ? err.message : String(err);
-    }
-    if (!ok) {
+      const why = err instanceof Error ? err.message : String(err);
       say(`Not saved: ${why}.`, 'error');
-      notify(NotificationType.ERROR, `Sample profile "${name.trim()}" was not saved: ${why}.`);
+      notify(NotificationType.ERROR, `The sample profile was not saved: ${why}.`);
+      return;
+    }
+    if (!saved) {
+      say(`Not saved: "${label}" is already saved and was kept. Choose another name to keep both.`, 'error');
       return;
     }
     setSavedSnapshot(fingerprint(draft, name));
     flashSaved();
     say(`Saved "${name.trim()}" at ${new Date().toLocaleTimeString()}.`, 'ok');
-    notify(NotificationType.SUCCESS, `Sample profile "${name.trim()}" saved.`);
+    notify(NotificationType.SUCCESS, 'Sample profile saved.');
     await loadSaved();
   };
 

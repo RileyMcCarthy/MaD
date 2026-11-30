@@ -26,6 +26,7 @@ describe('proto ↔ display mapping', () => {
         'name-and-force-limit': 'the operator sees the same name and force limit',
         'load-cell-in-millivolts-per-volt':
           'the load-cell constants are shown in millivolts per volt, converted from the stored nanovolts per volt',
+        'in-position-settings': 'the in-position window and settling time are shown in micrometres and milliseconds, as stored',
         'round-trip': 'converting back gives the same machine values',
       },
     },
@@ -48,12 +49,16 @@ describe('proto ↔ display mapping', () => {
         servoKp: 8,
         servoKi: 0,
         servoEnableActiveLow: 1,
+        servoInPositionWindow: 5,
+        servoSettlingTime: 250,
       };
       const shared = configToShared(proto);
       expect(shared.Name).toBe('M1');
       expect(shared['Tensile Force Max (N)']).toBe(1234.5);
       expect(shared['Load Cell Sensitivity (mV/V)']).toBe(1);
       expect(shared['Load Cell Zero Balance (mV/V)']).toBe(0.005);
+      expect(shared['In-Position Window (um)']).toBe(5);
+      expect(shared['Settling Time (ms)']).toBe(250);
       expect(configFromShared(shared)).toEqual(proto);
     },
   );

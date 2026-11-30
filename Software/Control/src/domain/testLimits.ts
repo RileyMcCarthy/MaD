@@ -5,10 +5,13 @@
  * The machine does not refuse such a test up front. Straight and sigmoid moves
  * above its velocity limit run at that limit, and a move too short to reach its
  * speed at the machine's acceleration peaks lower; a sine or chirp beyond its
- * speed or acceleration limits is refused by the machine when the run reaches
- * it; and the sample profile's limits stop the motion during the run. Each of
- * those looks like a machine fault unless the operator was told beforehand, so
- * the runner lists them and asks before running anyway.
+ * speed or acceleration limits, any move or wave that would leave 0 to
+ * Position Max, and a straight move with no speed, is refused by the machine
+ * when the run reaches it, ending the run there; the sample profile's Max
+ * velocity slows straight moves to it and refuses a sine or chirp faster than
+ * it, and its force and displacement limits stop the motion during the run.
+ * Each of those looks like a machine fault unless the operator was told
+ * beforehand, so the runner lists them and asks before running anyway.
  *
  * Positions follow the test G-code's frame: sample extension in mm, measured
  * from zero length; a sine sets off from wherever the sample is when it
@@ -39,7 +42,8 @@ export interface LimitIssue {
     | 'machine-position-max'
     | 'machine-position-min'
     | 'sample-force-above-machine'
-    | 'restricted-velocity';
+    | 'restricted-velocity'
+    | 'zero-velocity';
   /** Whose limit it is. */
   source: 'machine' | 'sample';
   message: string;
@@ -186,6 +190,16 @@ export function checkTestLimits(profile: TestProfile, ctx: LimitContext): LimitI
         message: `Sample profile force of ${fmt(sample.maxForce)} N exceeds machine limit of ${fmt(fMax)} N.`,
       });
     }
+  }
+
+  // Speeds go to the machine in steps of 0.001 mm/s, so a slower one arrives
+  // as 0, which the machine refuses, ending the run at that move.
+  if (env.linearMoves.some((mv) => Math.round(mv.speed * 1000) === 0)) {
+    issues.push({
+      id: 'zero-velocity',
+      source: 'machine',
+      message: 'Motion profile has a straight move with a speed of 0 mm/s, which the machine refuses.',
+    });
   }
 
   if (ctx.restrictedVelocityMmS !== null && ctx.restrictedVelocityMmS > 0 && env.maxVelocity > ctx.restrictedVelocityMmS) {

@@ -30,7 +30,7 @@ import { WebSocketServer } from 'ws';
 import { SerialPort } from 'serialport';
 
 // The default is the P2-EVAL bench's control-port adapter (FTDI A5069RR4, its
-// TX on P30 and RX on P32), where the firmware talks. To flash through the
+// TX on P53 and RX on P55), where the firmware talks. To flash through the
 // bridge, set MAD_SERIAL to the programming port's adapter (J1 / P2-EVAL USB).
 const DEV = process.env.MAD_SERIAL || '/dev/cu.usbserial-A5069RR4';
 const BAUD = Number(process.env.MAD_BAUD || 2000000);

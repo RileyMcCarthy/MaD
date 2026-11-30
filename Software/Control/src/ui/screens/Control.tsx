@@ -6,7 +6,6 @@ import {
   JOG_INCREMENTS_MM,
   RestrictedReason,
   NotificationType,
-  blocksMotion,
   formatJogIncrementLabel,
   isSelectedJogIncrement,
 } from '@/domain';
@@ -18,6 +17,8 @@ import {
 } from '@/domain/stateLabels';
 import { motionButton } from '@/domain/motionControl';
 import { machineStatus } from '@/domain/machineStatus';
+import { commandFailureMessage } from '@/device/commandResult';
+import type { CommandResult } from '@/device/events';
 import LiveCombinedChart from '@/ui/components/LiveCombinedChart';
 import LiveStressStrainChart from '@/ui/components/LiveStressStrainChart';
 import NumberField from '@/ui/components/NumberField';
@@ -59,9 +60,6 @@ export default function Control() {
   const homeAxis = useStore((s) => s.homeAxis);
   const zeroForce = useStore((s) => s.zeroForce);
   const zeroLength = useStore((s) => s.zeroLength);
-  // The store explains a jog refused for the firmware itself; the toast below
-  // is for a jog the machine turned down.
-  const firmwareBlocks = useStore((s) => blocksMotion(s.firmwareCompat));
   // No state frame yet (fresh connect, or a reconnect reset it to null) means
   // the machine's condition is UNKNOWN — which must never be collapsed into a
   // safe-sounding default. `Boolean(state?.testRunning)` reads unknown as "no
@@ -91,13 +89,27 @@ export default function Control() {
   const [jogMm, setJogMm] = useState<number>(DEFAULT_JOG_MM);
   const [jogSpeed, setJogSpeed] = useState(5);
 
+  // A command the machine refused or never answered is reported here; one the
+  // app withheld (a stop, the firmware check) has already been explained.
+  const report = (action: string, result: CommandResult) => {
+    const failure = commandFailureMessage(action, result);
+    if (failure !== null) notify(NotificationType.WARN, failure);
+  };
+
   const jog = async (mm: number) => {
     if (!Number.isFinite(mm) || mm === 0 || !Number.isFinite(jogSpeed) || jogSpeed <= 0) {
       notify(NotificationType.WARN, 'Enter a valid jog distance and a speed greater than 0.');
       return;
     }
-    const ok = await manualMove(mm, jogSpeed);
-    if (!ok && !firmwareBlocks) notify(NotificationType.WARN, 'Jog was rejected by the machine.');
+    report('Jog', await manualMove(mm, jogSpeed));
+  };
+
+  const toggleMotion = async (enable: boolean) => {
+    report(enable ? 'Enable motion' : 'Disable motion', await setMotionEnabled(enable));
+  };
+
+  const home = async () => {
+    report('Home', await homeAxis());
   };
 
   if (!connected) {
@@ -105,6 +117,7 @@ export default function Control() {
       <div>
         <h1>Control</h1>
         <div className="panel muted">Connect a device to see live data.</div>
+        <TestRunner onChanged={noHistory} />
       </div>
     );
   }
@@ -172,15 +185,14 @@ export default function Control() {
               clears a latched stall (see domain/motionControl.ts). */}
           <button
             className={motionButtonClass}
-            onClick={() => { if (motion) void setMotionEnabled(motion.enable); }}
+            onClick={() => { if (motion) void toggleMotion(motion.enable); }}
             disabled={!motion}
             title={state && faulted ? FAULT_HINTS[state.faultedReason] : undefined}
           >
             {motion ? motion.label : 'Motion …'}
           </button>
-          {/* A refused Home rejects; the store has already said why in a toast. */}
           <button
-            onClick={() => void homeAxis().catch(() => undefined)}
+            onClick={() => void home()}
             disabled={moveBlocked}
             title={moveBlocked ? status.moveBlockedReason : 'Homes the axis (G28)'}
           >

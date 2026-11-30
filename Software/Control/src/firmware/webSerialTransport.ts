@@ -68,6 +68,13 @@ export class WebSerialTransport implements P2Transport {
    */
   private inflight: Promise<ReadableStreamReadResult<Uint8Array>> | null = null;
 
+  /**
+   * The port's input ended or its output failed: the link to the board is
+   * gone. Writes then fail at once, rather than a load running on into a sink
+   * that discards everything and ending with nothing to say which step failed.
+   */
+  private linkClosed = false;
+
   private constructor(private readonly port: SerialPort) {}
 
   /** Open `port` at the loader baud rate and take its streams. */
@@ -80,11 +87,13 @@ export class WebSerialTransport implements P2Transport {
     }
     t.reader = port.readable.getReader();
     t.writer = port.writable.getWriter();
+    void t.watchOutput(t.writer);
     return t;
   }
 
   async write(data: Uint8Array): Promise<void> {
     if (!this.writer) throw new Error('Transport is closed.');
+    if (this.linkClosed) throw new Error('The link to the board closed.');
     await this.writer.write(data);
   }
 
@@ -115,7 +124,10 @@ export class WebSerialTransport implements P2Transport {
     if (!this.reader || timeoutMs <= 0) return null;
     // Resume a read left over from a previous timeout rather than starting a
     // second one, which would queue behind it and strand the first result.
-    this.inflight ??= this.reader.read();
+    if (this.inflight === null) {
+      this.inflight = this.reader.read();
+      void this.watchInput(this.inflight);
+    }
     const pendingRead = this.inflight;
 
     const TIMED_OUT = Symbol('timeout');
@@ -135,6 +147,26 @@ export class WebSerialTransport implements P2Transport {
       return null;
     } finally {
       clearTimeout(timer);
+    }
+  }
+
+  /** Note the link gone when `read` reports the input ended or failed (not when this transport closed it). */
+  private async watchInput(read: Promise<ReadableStreamReadResult<Uint8Array>>): Promise<void> {
+    let ended: boolean;
+    try {
+      ended = (await read).done;
+    } catch {
+      ended = true;
+    }
+    if (ended && this.reader !== null) this.linkClosed = true;
+  }
+
+  /** Note the link gone when the output fails (not when this transport closes it). */
+  private async watchOutput(writer: WritableStreamDefaultWriter<Uint8Array>): Promise<void> {
+    try {
+      await writer.closed;
+    } catch {
+      if (this.writer !== null) this.linkClosed = true;
     }
   }
 

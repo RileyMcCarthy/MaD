@@ -21,6 +21,8 @@
     "coverage:report": "node tools/merge-coverage.mjs",
     "verify": "tsc -b && eslint src && vitest run --config vitest.config.ts --coverage && vite build",
     "e2e": "node e2e/run-all.mjs",
+    "e2e:hil": "E2E_ROUTE=hil node e2e/run-all.mjs",
+    "e2e:hil:report": "node e2e/hil/report.mjs",
     "e2e:smoke": "node e2e/run-smoke.mjs",
     "hw:flash": "vite-node tools/hw-p2load.mts --",
     "e2e:diagnostics": "node e2e/diagnostics-smoke.mjs",

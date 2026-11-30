@@ -1,6 +1,6 @@
 //! `SIL/mad-serial-boot.toml`, the ROM's serial boot, stepped: the file as
 //! the app's flasher finds the machine (Software/Control/src/firmware/
-//! p2loader.ts). The Edge carrier, the P2-EC32MB module in its socket with
+//! p2loader.ts). The Edge carrier, the P2-EC module in its socket with
 //! MaD's instruction-set simulator as its processor, `S301` set for a serial
 //! boot (position 3, R302 holding `P59` up) and the module's flash erased,
 //! the card, the DS2 add-on, the machine, and a `host-serial` on the
@@ -210,7 +210,7 @@ impl Rig {
     fn step(&mut self, at: &mut u64) {
         virtual_clock::wait_virtual_ns(STEP_NS);
         *at += STEP_NS;
-        if let Some(failure) = self.failure("EC32.U100") {
+        if let Some(failure) = self.failure("P2EC.U100") {
             panic!("the core failed at {at} ns: {failure}");
         }
     }
@@ -308,7 +308,7 @@ fn exchange(rig: &mut Rig, host: &mut HostPort, request: &[u8], answer: &[u8], a
             now - at,
             String::from_utf8_lossy(request),
             String::from_utf8_lossy(&received[from..]),
-            rig.summary("EC32.U100"),
+            rig.summary("P2EC.U100"),
         );
     }
 }
@@ -316,7 +316,7 @@ fn exchange(rig: &mut Rig, host: &mut HostPort, request: &[u8], answer: &[u8], a
 /// What the chip has written on `P62` since its last line end, as the core's
 /// summary says it (`P62 ".B", its line not ended`), if anything.
 fn unended_console(rig: &mut Rig) -> Option<String> {
-    rig.summary("EC32.U100").iter().find_map(|line| {
+    rig.summary("P2EC.U100").iter().find_map(|line| {
         let quoted = line
             .strip_suffix(", its line not ended")?
             .strip_prefix("P62 ")?;
@@ -346,7 +346,7 @@ fn status(rig: &mut Rig, host: &mut HostPort, request: &[u8], at: u64) -> (u64, 
             "the chip wrote no status in {} ns of board time after {:?}; {:?}",
             now - at,
             String::from_utf8_lossy(request),
-            rig.summary("EC32.U100"),
+            rig.summary("P2EC.U100"),
         );
     }
 }
@@ -389,7 +389,7 @@ fn the_boot_rom_takes_the_flashers_ram_load_on_the_debug_header() {
 
     let replied_at = exchange(&mut rig, &mut host, PROBE, VERSION_REPLY, SETTLE_NS);
     let (accepted_at, written) = status(&mut rig, &mut host, &hex_load(&PROGRAM), replied_at);
-    let core = rig.summary("EC32.U100");
+    let core = rig.summary("P2EC.U100");
     assert!(
         written.starts_with('.'),
         "the chip wrote {written:?} after the checksum, not '.': {core:#?}"

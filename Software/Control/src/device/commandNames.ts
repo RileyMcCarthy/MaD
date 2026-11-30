@@ -121,10 +121,15 @@ export function isPeriodicCommand(command: number): boolean {
  * is non-deterministic), and a per-opcode histogram. The histogram makes the
  * project's classic footgun visible at a glance: a program missing its trailing
  * `G122` never signals completion to the firmware.
+ *
+ * `lines` and the histogram count the program as it runs, each repeated block
+ * as many times as it repeats; `bytes` and the hash are of the text as written.
  */
 export function summariseGcode(lines: readonly string[]): Record<string, unknown> {
   const opcodes: Record<string, number> = {};
   let bytes = 0;
+  let runs = 0;
+  let times = 1;
   // FNV-1a: tiny, dependency-free, and only needs to detect difference.
   let hash = 0x811c9dc5;
   for (const line of lines) {
@@ -133,11 +138,21 @@ export function summariseGcode(lines: readonly string[]): Record<string, unknown
       hash ^= line.charCodeAt(i);
       hash = Math.imul(hash, 0x01000193);
     }
+    const repeat = /^\s*O\d+\s+REPEAT\s*\[\s*(\d+)\s*\]/i.exec(line);
+    if (repeat) {
+      times = Number(repeat[1]);
+      continue;
+    }
+    if (/^\s*O\d+\s+ENDREPEAT\b/i.test(line)) {
+      times = 1;
+      continue;
+    }
+    runs += times;
     const op = /^\s*([GM]\d+)/i.exec(line)?.[1]?.toUpperCase();
-    if (op !== undefined) opcodes[op] = (opcodes[op] ?? 0) + 1;
+    if (op !== undefined) opcodes[op] = (opcodes[op] ?? 0) + times;
   }
   return {
-    lines: lines.length,
+    lines: runs,
     bytes,
     hash: (hash >>> 0).toString(16).padStart(8, '0'),
     opcodes,

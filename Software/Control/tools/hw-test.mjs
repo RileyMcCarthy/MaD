@@ -62,10 +62,16 @@ if (!await writeAck(`open ${GID}`, C.MSG_WRITE_TEST_MOVE, Buffer.from(GID, 'lati
   await new Promise((r) => port.close(() => r())); process.exit(2);
 }
 const mv = (g, x, f) => Buffer.from(C.encodeMove({ g, x, f, p: 0 }));
-await writeAck('G90 + G1 X10 F5', C.MSG_WRITE_TEST_MOVE, Buffer.concat([mv(C.GCode.ABSOLUTE, 0, 0), mv(C.GCode.LINEAR_MOVE, 10, 5)]));
-await writeAck('G123 sine 3mm 2Hz x8', C.MSG_WRITE_TEST_WAVEFORM, Buffer.from(C.encodeWaveformMove({ shape: C.WaveformShape.SINE, amplitude: 3, frequency: 2, cycles: 8 })));
-await writeAck('G1 X0 F5', C.MSG_WRITE_TEST_MOVE, mv(C.GCode.LINEAR_MOVE, 0, 5));
-await writeAck('G122 stop', C.MSG_WRITE_TEST_MOVE, mv(C.GCode.STOP, 0, 0));
+// Every upload of program records starts with the program position of its first record.
+const at = (position, ...records) => {
+  const head = Buffer.alloc(4);
+  head.writeUInt32LE(position);
+  return Buffer.concat([head, ...records]);
+};
+await writeAck('G90 + G1 X10 F5', C.MSG_WRITE_TEST_MOVE, at(0, mv(C.GCode.ABSOLUTE, 0, 0), mv(C.GCode.LINEAR_MOVE, 10, 5)));
+await writeAck('G123 sine 3mm 2Hz x8', C.MSG_WRITE_TEST_WAVEFORM, at(2, Buffer.from(C.encodeWaveformMove({ shape: C.WaveformShape.SINE, amplitude: 3, frequency: 2, cycles: 8 }))));
+await writeAck('G1 X0 F5', C.MSG_WRITE_TEST_MOVE, at(3, mv(C.GCode.LINEAR_MOVE, 0, 5)));
+await writeAck('G122 stop', C.MSG_WRITE_TEST_MOVE, at(4, mv(C.GCode.STOP, 0, 0)));
 await writeAck('test_run', C.MSG_WRITE_TEST_RUN, Buffer.from(C.encodeTestRun({ gcodeId: GID, testDataId: 'STKLOG' })));
 
 console.log('[test] running — polling test state:');

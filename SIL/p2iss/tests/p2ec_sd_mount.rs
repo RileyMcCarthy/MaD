@@ -1,7 +1,7 @@
-//! The firmware mounts the card in the P2-EC32MB's own socket, booted off
+//! The firmware mounts the card in the P2-EC's own socket, booted off
 //! the module's own flash, on the ISS inside the module's P2 package.
 //!
-//! The module of `ec32mb_flash_boot.rs` (the vendor netlist, every part a
+//! The module of `p2ec_flash_boot.rs` (the vendor netlist, every part a
 //! node, powered from its `J203` fingers, `S301` set to boot from flash),
 //! with a card in `J301`: the FAT16 card `make sd-image` writes
 //! (`p2iss::sdimage::mad_card`), behind embsim's SD card model. The card
@@ -14,12 +14,12 @@
 //! The oracle is the firmware's own FatFs: flexspin's
 //! `_vfs_open_sdcard()` runs the card's SPI initialisation through the
 //! smart pins and `mount()` reports what it decided, which the firmware
-//! narrates on its debug console. The card's own log says what crossed the
-//! wire.
+//! narrates on its debug console, so this boots the firmware's debug build
+//! (pio env `MaD_debug`). The card's own log says what crossed the wire.
 //!
 //! Stepped: virtual time advances as the engine processes events, so every
 //! assertion is on virtual time and the board's state. Skips, saying why,
-//! when the `MaD` image is absent (`make p2image`);
+//! when the `MaD_debug` image is absent (`make p2image`);
 //! `MAD_REQUIRE_P2_IMAGE` turns the skip into a failure.
 
 use std::path::PathBuf;
@@ -30,10 +30,10 @@ use embsim_board::{
     netlist, Board, Component, EndpointRef, Finding, Harness, JumperState, ModelFacade, Scenario,
     System,
 };
-use embsim_boards::ec32mb::{
-    Ec32mb, FLASH_SELECT_POLE, FLASH_SELECT_SWITCH, NETLIST, P59_PULL_DOWN_POLE, SOCKET_PART,
-};
 use embsim_boards::p2::{P2Package, P2_RESTART_DELAY_NS};
+use embsim_boards::p2ec::{
+    P2Ec, FLASH_SELECT_POLE, FLASH_SELECT_SWITCH, NETLIST, P59_PULL_DOWN_POLE, SOCKET_PART,
+};
 use embsim_core::virtual_clock;
 use embsim_models::sd_card::SdCard;
 use embsim_models::sd_card_component::{SdCardComponent, SD_CARD_PINS_BY_FUNCTION};
@@ -75,20 +75,20 @@ fn rom(name: &str) -> Option<Vec<u8>> {
     .ok()
 }
 
-/// The `MaD` program: `MAD_P2_IMAGE` names a copy kept out of
+/// The `MaD_debug` program: `MAD_P2_DEBUG_IMAGE` names a copy kept out of
 /// `.pio`, else the build's own.
 fn image_path() -> PathBuf {
-    let p = std::env::var_os("MAD_P2_IMAGE").map_or_else(
+    let p = std::env::var_os("MAD_P2_DEBUG_IMAGE").map_or_else(
         || {
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../Firmware/MaDCore/.pio/build/MaD/program")
+                .join("../../Firmware/MaDCore/.pio/build/MaD_debug/program")
         },
         PathBuf::from,
     );
     if !p.exists() && std::env::var_os("MAD_REQUIRE_P2_IMAGE").is_some() {
         panic!(
             "MAD_REQUIRE_P2_IMAGE is set but the P2 image is missing at {}. \
-             Build it with `make p2image` (or `cd Firmware/MaDCore && pio run -e MaD`).",
+             Build it with `make p2image` (or `cd Firmware/MaDCore && pio run -e MaD_debug`).",
             p.display()
         );
     }
@@ -109,9 +109,9 @@ fn logger_mount(console: &str) -> Option<&str> {
 #[test]
 fn the_firmware_mounts_the_card_in_the_modules_socket() {
     behaviour!(Test {
-        id: "p2iss.ec32mb-sd-mount",
+        id: "p2iss.p2ec-sd-mount",
         covers: Some("SIL/p2iss/src/package.rs#P2IssCore"),
-        given: "a P2-EC32MB booting the MaD firmware off its flash, with the instruction-set \
+        given: "a P2-EC booting the MaD firmware's debug build off its flash, with the instruction-set \
                 simulator as its processor and the firmware's FAT16 card in the socket that \
                 shares the flash's four pins",
     });
@@ -157,14 +157,14 @@ fn the_firmware_mounts_the_card_in_the_modules_socket() {
     let package = P2Package::new(core);
     let package_handle = package.handle();
 
-    // embsim's sd-card model in J301, as `Ec32mb::with_card` puts it there,
+    // embsim's sd-card model in J301, as `P2Ec::with_card` puts it there,
     // kept in reach so the test reads what the card was asked.
     let card = SdCardComponent::new(SdCard::with_image(card_image));
     let card_log: Arc<Mutex<SdCard>> = card.card();
     let card_slot = Mutex::new(Some(card));
 
     let p2_slot = Mutex::new(Some(package));
-    let mut registry = Ec32mb::new()
+    let mut registry = P2Ec::new()
         .with_flash_image(flash_image)
         .with_p2(move |_decl| -> Box<dyn Component> {
             Box::new(p2_slot.lock().unwrap().take().expect("one P2 per module"))
@@ -190,26 +190,26 @@ fn the_firmware_mounts_the_card_in_the_modules_socket() {
     .expect("the module builds with a card in its socket");
 
     let system = System::new()
-        .board("EC32", board)
+        .board("P2EC", board)
         .harness(
             Harness::new()
-                .power(ep("CARRIER.5V"), ep("EC32.J203.41"), 5.0)
-                .power(ep("CARRIER.5Vb"), ep("EC32.J203.42"), 5.0)
-                .power(ep("CARRIER.GND"), ep("EC32.J203.43"), 0.0)
-                .power(ep("CARRIER.GNDb"), ep("EC32.J203.44"), 0.0)
-                .power(ep("CARRIER.GNDc"), ep("EC32.J203.45"), 0.0),
+                .power(ep("CARRIER.5V"), ep("P2EC.J203.41"), 5.0)
+                .power(ep("CARRIER.5Vb"), ep("P2EC.J203.42"), 5.0)
+                .power(ep("CARRIER.GND"), ep("P2EC.J203.43"), 0.0)
+                .power(ep("CARRIER.GNDb"), ep("P2EC.J203.44"), 0.0)
+                .power(ep("CARRIER.GNDc"), ep("P2EC.J203.45"), 0.0),
         )
         .scenario(
             Scenario::default()
                 // S301 position 2 (FLASH): P61 reaches the flash's ~CS.
                 .switch(
-                    &format!("EC32.{FLASH_SELECT_SWITCH}"),
+                    &format!("P2EC.{FLASH_SELECT_SWITCH}"),
                     FLASH_SELECT_POLE,
                     JumperState::Closed,
                 )
                 // S301 position 4: boot what the flash holds.
                 .switch(
-                    &format!("EC32.{FLASH_SELECT_SWITCH}"),
+                    &format!("P2EC.{FLASH_SELECT_SWITCH}"),
                     P59_PULL_DOWN_POLE,
                     JumperState::Closed,
                 ),
@@ -259,10 +259,10 @@ fn the_firmware_mounts_the_card_in_the_modules_socket() {
         &reads[..reads.len().min(32)],
         wall.elapsed().as_secs_f64(),
     );
-    eprintln!("ec32mb sd mount: {report}");
+    eprintln!("p2ec sd mount: {report}");
     for finding in system.findings() {
         if matches!(finding, Finding::Contention { .. }) {
-            eprintln!("ec32mb sd mount: {finding}");
+            eprintln!("p2ec sd mount: {finding}");
         }
     }
 

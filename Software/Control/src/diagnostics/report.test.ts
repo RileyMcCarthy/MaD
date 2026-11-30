@@ -5,6 +5,7 @@ import {
   buildIssueFields,
   buildIssueUrl,
   bundleFileName,
+  dataFolderNames,
   environmentBlock,
   ISSUE_PAYLOAD_BYTES,
   ISSUE_URL_MAX,
@@ -782,6 +783,28 @@ describe('failed command bytes in the issue', () => {
       expect(section).toContain(`proto/upload-failed WRITE_TEST_WAVEFORM(8)\n    payload (21 B): ${short}\n`);
       const shownLong = Array.from({ length: ISSUE_PAYLOAD_BYTES }, () => 'ee').join(' ');
       expect(section).toContain(`payload (100 B): ${shownLong} … +${100 - ISSUE_PAYLOAD_BYTES} B`);
+    },
+  );
+});
+
+describe('dataFolderNames', () => {
+  behaviour(
+    {
+      id: 'diag.report-folder-names-from-both-sessions',
+      covers: 'src/diagnostics/report.ts#dataFolderNames',
+      given: 'a report whose previous session opened the data folder old-runs and whose current session opened mad-e2e',
+      expect: {
+        'both-listed': 'the report lists both folder names, the previous session\'s first',
+      },
+      why: {
+        'both-listed': 'the previous session\'s log is published with the report, so the folder names in it are disclosed too',
+      },
+    },
+    () => {
+      const opened = (folder: string) => entry({ cat: 'fs', tag: 'folder-restore', data: { folder } });
+      const previousSession = { id: 's-old', startedAt: 0, updatedAt: 0, closed: true, entries: [opened('old-runs')] };
+      const log = { entries: [opened('mad-e2e'), opened('old-runs')], counters: {}, dropped: 0, startedAt: 0 };
+      expect(dataFolderNames(bundle({ log, previousSession }))).toEqual(['old-runs', 'mad-e2e']);
     },
   );
 });

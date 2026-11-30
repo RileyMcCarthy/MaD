@@ -5,7 +5,7 @@
  * The bridge's adapter must be the programming port: a Prop Plug on header
  * J1, or the P2-EVAL's own USB, whose DTR resets the chip into its boot ROM.
  * The firmware (`pio run -e MaD`, or a release's `MaD-Firmware-<v>.bin`)
- * answers the protocol only on the control port (P30/P32), so this script
+ * answers the protocol only on the control port (P53/P55), so this script
  * does not read the version back: connect a second adapter there and use the
  * Connect page (or hw-read-save-config.mjs over a bridge on that adapter).
  *
@@ -53,7 +53,8 @@ try {
     if (text !== last) console.log(`[hw-flash] ${((Date.now() - started) / 1000).toFixed(1)}s ${text}`);
     last = text;
     if (await page.locator('[data-testid="flash-status"].error').count()) throw new Error(text);
-    if (/Wrote .* bytes to flash/.test(text)) break;
+    // Written and confirmed by the board's version, or sent with no session to ask.
+    if (/^(Wrote .* bytes to flash|Sent .* bytes to the board's flash loader)/.test(text)) break;
     if (Date.now() - started > FLASH_TIMEOUT_MS) throw new Error(`flash did not finish in ${FLASH_TIMEOUT_MS} ms`);
     await page.waitForTimeout(250);
   }

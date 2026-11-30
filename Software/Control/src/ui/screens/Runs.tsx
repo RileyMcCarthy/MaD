@@ -76,9 +76,24 @@ export default function Runs() {
   };
 
   const exportCsv = async (testName: string) => {
+    const { notify } = useStore.getState();
     const run = await dataStore.getTestRun(testName);
+    if (!run) {
+      notify(NotificationType.ERROR, `Cannot export ${testName}: its run record is missing from the data folder.`);
+      await loadRows();
+      return;
+    }
     const csv = await dataStore.readTestCsv(testName);
-    if (run && csv) downloadBlob(`${testName}_export.csv`, buildExportCsv(run, csv));
+    if (csv === null) {
+      // Without its data file the run is no longer downloaded; the data is
+      // still on the machine, so the row offers Download data again.
+      const missing = 'Its data file is missing from the data folder; download it again.';
+      await dataStore.updateTestRun(testName, { status: 'completed', dataFilePath: undefined, errorMessage: missing });
+      notify(NotificationType.ERROR, `Cannot export ${testName}: its data file is missing. Download it again.`);
+      await loadRows();
+      return;
+    }
+    downloadBlob(`${testName}_export.csv`, buildExportCsv(run, csv));
   };
 
   // Deleting rewrites files in the data folder, which can take seconds; the
@@ -98,8 +113,8 @@ export default function Runs() {
     }
   };
 
-  // Manual resolution for runs stuck in "running" (firmware hang, app reload
-  // mid-test): the automatic completion edge can no longer be observed.
+  // Manual resolution for runs stuck in "running" (a firmware hang, or an
+  // ending the app never heard of): the operator says how the run ended.
   const markRun = async (testName: string, status: 'completed' | 'error') => {
     const saved = await dataStore.updateTestRun(
       testName,

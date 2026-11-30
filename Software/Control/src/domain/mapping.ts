@@ -65,6 +65,8 @@ export function configToShared(
     'Servo Kp (1/s)': config.servoKp,
     'Servo Ki (1/s^2)': config.servoKi,
     'Drive Enable Active Low': config.servoEnableActiveLow !== 0,
+    'In-Position Window (um)': config.servoInPositionWindow,
+    'Settling Time (ms)': config.servoSettlingTime,
   };
 }
 
@@ -89,6 +91,8 @@ export function configFromShared(
     servoKp: config['Servo Kp (1/s)'],
     servoKi: config['Servo Ki (1/s^2)'],
     servoEnableActiveLow: config['Drive Enable Active Low'] ? 1 : 0,
+    servoInPositionWindow: config['In-Position Window (um)'],
+    servoSettlingTime: config['Settling Time (ms)'],
   };
 }
 

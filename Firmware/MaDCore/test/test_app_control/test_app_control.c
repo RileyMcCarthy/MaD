@@ -91,6 +91,19 @@ bool HAL_GPIO_getActive(HAL_GPIO_channel_E channel)
     return d_gpio[channel];
 }
 
+/* --- HAL_chargePump: what the last run() asked of the pump --- */
+typedef enum
+{
+    PUMP_UNTOUCHED,
+    PUMP_FED,
+    PUMP_STOPPED,
+} pump_E;
+static pump_E d_pump;
+static int d_pumpInits;
+void HAL_chargePump_init(void) { d_pumpInits++; d_pump = PUMP_UNTOUCHED; }
+void HAL_chargePump_feed(void) { d_pump = PUMP_FED; }
+void HAL_chargePump_stop(void) { d_pump = PUMP_STOPPED; }
+
 /* --- dev_servo (the MOTOR-cog driver app_control gates on) --- */
 static bool d_actuatorReady;
 static bool d_actuatorStalled;
@@ -103,6 +116,12 @@ bool dev_servo_isStalled(dev_servo_channel_E ch)
 {
     TEST_ASSERT_EQUAL_INT(DEV_SERVO_CHANNEL_MAIN, ch);
     return d_actuatorStalled;
+}
+static bool d_actuatorSettlingTimedOut;
+bool dev_servo_isSettlingTimedOut(dev_servo_channel_E ch)
+{
+    TEST_ASSERT_EQUAL_INT(DEV_SERVO_CHANNEL_MAIN, ch);
+    return d_actuatorSettlingTimedOut;
 }
 
 /* --- dev_forceGauge --- */
@@ -152,6 +171,7 @@ static void doubles_reset(void)
     d_watchdogAlive = true;
     d_actuatorReady = true;
     d_actuatorStalled = false;
+    d_actuatorSettlingTimedOut = false;
     d_forceGaugeReady = true;
 
     memset(d_gpio, 0, sizeof(d_gpio));
@@ -161,6 +181,9 @@ static void doubles_reset(void)
     d_nvramGetReturn = true;
     d_nvramGetCalls = 0;
     d_nvramLastChannel = (dev_nvram_channel_t)0;
+
+    d_pump = PUMP_UNTOUCHED;
+    d_pumpInits = 0;
 }
 
 static void control_init(void)
@@ -398,6 +421,37 @@ void test_a_stall_reported_while_disabled_does_not_fault(void)
     app_control_run();
     app_control_run();
     TEST_ASSERT_EQUAL_INT(APP_CONTROL_FAULT_NONE, app_control_getFault());
+}
+
+void test_a_settling_timeout_faults_until_motion_is_disabled(void)
+{
+    VIBES_TEST("control.settling-timeout-is-a-latched-fault",
+               "src/APP/app_control.c#app_control_private_processFaults",
+               "motion enabled, then the drive reporting that the axis did not come into position within the settling time, then that report clearing");
+    VIBES_EXPECT("faults", "the machine faults with a settling timeout and leaves the enabled state");
+    VIBES_EXPECT_WHY("latched",
+                     "the fault stays after the drive stops reporting it",
+                     "disabling the drive is what clears its report, so a fault read from the live report would clear itself and re-enable the machine");
+    VIBES_EXPECT("cleared-by-disable", "asking for motion off clears it, and motion can be enabled again");
+
+    control_init();
+    enableMotion();
+    d_actuatorSettlingTimedOut = true;
+    app_control_run();
+    TEST_ASSERT_EQUAL_INT(APP_CONTROL_FAULT_SERVO_SETTLING_TIMEOUT, app_control_getFault());
+    TEST_ASSERT_EQUAL_INT(APP_CONTROL_STATE_DISABLED, app_control_data.state);
+    TEST_ASSERT_FALSE(app_control_motionEnabled());
+
+    d_actuatorSettlingTimedOut = false;
+    app_control_run();
+    TEST_ASSERT_EQUAL_INT(APP_CONTROL_FAULT_SERVO_SETTLING_TIMEOUT, app_control_getFault());
+
+    TEST_ASSERT_TRUE(app_control_triggerMotionDisabled());
+    app_control_run();
+    TEST_ASSERT_EQUAL_INT(APP_CONTROL_FAULT_NONE, app_control_getFault());
+    TEST_ASSERT_TRUE(app_control_triggerMotionEnabled());
+    app_control_run();
+    TEST_ASSERT_EQUAL_INT(APP_CONTROL_STATE_MANUAL, app_control_data.state);
 }
 
 void test_run_forceGaugeCommunicationFaultWhenNotReady(void)
@@ -877,6 +931,12 @@ static void trip_fault_also(app_control_fault_E fault)
     case APP_CONTROL_FAULT_FORCE_OVERLOAD:
         d_machineForce = 120001;
         break;
+    case APP_CONTROL_FAULT_SERVO_STALL:
+        d_actuatorStalled = true;
+        break;
+    case APP_CONTROL_FAULT_SERVO_SETTLING_TIMEOUT:
+        d_actuatorSettlingTimedOut = true;
+        break;
     case APP_CONTROL_FAULT_NONE:
     case APP_CONTROL_FAULT_COUNT:
     default:
@@ -978,6 +1038,103 @@ void test_m4_first_fault_wins_adjacent_pairs(void)
         trip_fault_also(order[i + 1U]);
         app_control_run();
         TEST_ASSERT_EQUAL_INT(order[i], app_control_getFault());
+    }
+}
+
+/* Every cause healthy again, without resetting the rest of the doubles. */
+static void clear_every_cause(void)
+{
+    d_cogAllRunning = true;
+    d_watchdogAlive = true;
+    d_actuatorReady = true;
+    d_actuatorStalled = false;
+    d_actuatorSettlingTimedOut = false;
+    d_forceGaugeReady = true;
+    d_machineForce = 0;
+    memset(d_gpio, 0, sizeof(d_gpio));
+}
+
+void test_every_fault_latches_until_motion_is_disabled(void)
+{
+    VIBES_TEST("control.every-fault-latches",
+               "src/APP/app_control.c#app_control_private_processFaults",
+               "motion enabled, each fault's cause appearing and then going away in turn, and the operator then asking for motion off");
+    VIBES_EXPECT_WHY("fault-persists",
+                     "with the cause gone the machine still names that fault and stays disabled",
+                     "the request for motion outlives a fault, so a fault that cleared by itself would switch the drive back on with nobody asking, and a stall, a settling timeout or an overload goes away because the drive stopped");
+    VIBES_EXPECT("cleared-by-operator", "the fault clears when the operator asks for motion off");
+    VIBES_EXPECT("needs-fresh-enable", "motion stays off until the operator asks for it again, and that request is accepted");
+    static const app_control_fault_E faults[] = {
+        APP_CONTROL_FAULT_COG,
+        APP_CONTROL_FAULT_WATCHDOG,
+        APP_CONTROL_FAULT_ESD_POWER,
+        APP_CONTROL_FAULT_ESD_SWITCH,
+        APP_CONTROL_FAULT_ESD_UPPER,
+        APP_CONTROL_FAULT_ESD_LOWER,
+        APP_CONTROL_FAULT_SERVO_COMMUNICATION,
+        APP_CONTROL_FAULT_FORCE_GAUGE_COMMUNICATION,
+        APP_CONTROL_FAULT_FORCE_OVERLOAD,
+        APP_CONTROL_FAULT_SERVO_STALL,
+        APP_CONTROL_FAULT_SERVO_SETTLING_TIMEOUT,
+    };
+    TEST_ASSERT_EQUAL_UINT((uint32_t)APP_CONTROL_FAULT_COUNT - 1U, sizeof(faults) / sizeof(faults[0]));
+    for (size_t i = 0; i < sizeof(faults) / sizeof(faults[0]); i++)
+    {
+        control_init();
+        trip_fault_only(APP_CONTROL_FAULT_NONE);
+        enableMotion();
+        trip_fault_also(faults[i]);
+        app_control_run();
+        clear_every_cause();
+        app_control_run();
+        app_control_run();
+        TEST_ASSERT_EQUAL_INT(faults[i], app_control_getFault());
+        TEST_ASSERT_EQUAL_INT(APP_CONTROL_STATE_DISABLED, app_control_data.state);
+        TEST_ASSERT_FALSE(app_control_motionEnabled());
+
+        TEST_ASSERT_TRUE(app_control_triggerMotionDisabled());
+        app_control_run();
+        TEST_ASSERT_EQUAL_INT(APP_CONTROL_FAULT_NONE, app_control_getFault());
+        app_control_run();
+        TEST_ASSERT_FALSE(app_control_motionEnabled());
+
+        TEST_ASSERT_TRUE(app_control_triggerMotionEnabled());
+        app_control_run();
+        TEST_ASSERT_EQUAL_INT(APP_CONTROL_STATE_MANUAL, app_control_data.state);
+    }
+}
+
+void test_every_fault_with_motion_off_follows_its_cause(void)
+{
+    VIBES_TEST("control.every-fault-follows-cause-while-motion-off",
+               "src/APP/app_control.c#app_control_private_processFaults",
+               "a machine with motion off, each fault's cause appearing and then going away in turn");
+    VIBES_EXPECT("faults-while-present", "the machine names the fault while its cause is present");
+    VIBES_EXPECT_WHY("clears-when-gone",
+                     "the fault clears once the cause has gone, with nothing to acknowledge, and motion can be enabled",
+                     "the emergency-stop circuit has no power and the load cell has not answered at start-up, and nothing was moving for them to stop");
+    static const app_control_fault_E faults[] = {
+        APP_CONTROL_FAULT_COG,
+        APP_CONTROL_FAULT_WATCHDOG,
+        APP_CONTROL_FAULT_ESD_POWER,
+        APP_CONTROL_FAULT_ESD_SWITCH,
+        APP_CONTROL_FAULT_ESD_UPPER,
+        APP_CONTROL_FAULT_ESD_LOWER,
+        APP_CONTROL_FAULT_SERVO_COMMUNICATION,
+        APP_CONTROL_FAULT_FORCE_GAUGE_COMMUNICATION,
+        APP_CONTROL_FAULT_FORCE_OVERLOAD,
+    };
+    for (size_t i = 0; i < sizeof(faults) / sizeof(faults[0]); i++)
+    {
+        control_init();
+        trip_fault_only(faults[i]);
+        app_control_run();
+        TEST_ASSERT_EQUAL_INT(faults[i], app_control_getFault());
+
+        clear_every_cause();
+        app_control_run();
+        TEST_ASSERT_EQUAL_INT(APP_CONTROL_FAULT_NONE, app_control_getFault());
+        TEST_ASSERT_TRUE(app_control_triggerMotionEnabled());
     }
 }
 
@@ -1413,6 +1570,98 @@ void test_m4_restriction_priority_chain(void)
  * main
  **********************************************************************/
 
+/**********************************************************************
+ * Charge pump
+ **********************************************************************/
+
+void test_chargePump_runsWhileMotionAllowed(void)
+{
+    VIBES_TEST("control.charge-pump-while-motion-allowed",
+               "src/APP/app_control.c#app_control_run",
+               "a healthy machine, before and after motion is enabled, idle and running a test");
+    VIBES_EXPECT("idle-before-enable", "the charge pump is stopped until motion is enabled");
+    VIBES_EXPECT_WHY("pumps-when-enabled",
+                     "the charge pump is fed on every control tick while motion is enabled, in manual and in a test",
+                     "the safety contactor holds only while the pump keeps coming, so a tick that skips it lets the drive drop out");
+    control_init();
+    TEST_ASSERT_EQUAL_INT(1, d_pumpInits);
+    app_control_run();
+    TEST_ASSERT_EQUAL_INT(PUMP_STOPPED, d_pump);
+
+    enableMotion();
+    TEST_ASSERT_EQUAL_INT(PUMP_FED, d_pump);
+    d_pump = PUMP_UNTOUCHED;
+    app_control_run();
+    TEST_ASSERT_EQUAL_INT(PUMP_FED, d_pump);
+
+    d_testRunning = true;
+    d_pump = PUMP_UNTOUCHED;
+    app_control_run();
+    TEST_ASSERT_EQUAL_INT(APP_CONTROL_STATE_TEST, app_control_data.state);
+    TEST_ASSERT_EQUAL_INT(PUMP_FED, d_pump);
+}
+
+void test_chargePump_runsWhileRestricted(void)
+{
+    VIBES_TEST("control.charge-pump-while-restricted",
+               "src/APP/app_control.c#app_control_run",
+               "motion enabled with the door open");
+    VIBES_EXPECT_WHY("pumps-restricted",
+                     "the charge pump keeps running",
+                     "a restriction slows the machine but leaves it able to move, so the drive stays powered");
+    control_init();
+    enableMotion();
+    d_gpio[HAL_GPIO_ENDSTOP_DOOR] = true;
+    d_pump = PUMP_UNTOUCHED;
+    app_control_run();
+    TEST_ASSERT_EQUAL_INT(APP_CONTROL_STATE_RESTRICTED, app_control_data.state);
+    TEST_ASSERT_EQUAL_INT(PUMP_FED, d_pump);
+}
+
+void test_chargePump_stopsOnMotionOff(void)
+{
+    VIBES_TEST("control.charge-pump-stops-on-motion-off",
+               "src/APP/app_control.c#app_control_run",
+               "a machine with motion enabled whose operator turns motion off");
+    VIBES_EXPECT("stopped", "the charge pump stops on the next control tick");
+    control_init();
+    enableMotion();
+    TEST_ASSERT_TRUE(app_control_triggerMotionDisabled());
+    app_control_run();
+    TEST_ASSERT_EQUAL_INT(PUMP_STOPPED, d_pump);
+}
+
+void test_chargePump_stopsOnEveryFault(void)
+{
+    VIBES_TEST("control.charge-pump-stops-on-fault",
+               "src/APP/app_control.c#app_control_run",
+               "a machine with motion enabled that meets each of its faults in turn");
+    VIBES_EXPECT_WHY("stopped-each",
+                     "each fault stops the charge pump on the tick it is seen",
+                     "the contactor is the stop that does not depend on the firmware still being right, so every reason the machine disables itself opens it too");
+    for (int fault = 0; fault < 9; fault++)
+    {
+        control_init();
+        enableMotion();
+        switch (fault)
+        {
+        case 0: d_cogAllRunning = false; break;
+        case 1: d_watchdogAlive = false; break;
+        case 2: d_gpio[HAL_GPIO_ESD_POWER] = true; break;
+        case 3: d_gpio[HAL_GPIO_ESD_SWITCH] = true; break;
+        case 4: d_gpio[HAL_GPIO_ESD_UPPER] = true; break;
+        case 5: d_gpio[HAL_GPIO_ESD_LOWER] = true; break;
+        case 6: d_actuatorReady = false; break;
+        case 7: d_forceGaugeReady = false; break;
+        default: d_actuatorStalled = true; break;
+        }
+        d_pump = PUMP_UNTOUCHED;
+        app_control_run();
+        TEST_ASSERT_NOT_EQUAL_INT(APP_CONTROL_FAULT_NONE, app_control_getFault());
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PUMP_STOPPED, d_pump, "a fault left the pump running");
+    }
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -1428,7 +1677,10 @@ int main(void)
     RUN_TEST(test_a_stall_stays_reported_after_the_drive_stops_reporting_it);
     RUN_TEST(test_disabling_motion_acknowledges_a_stall);
     RUN_TEST(test_a_stall_reported_while_disabled_does_not_fault);
+    RUN_TEST(test_a_settling_timeout_faults_until_motion_is_disabled);
     RUN_TEST(test_run_forceGaugeCommunicationFaultWhenNotReady);
+    RUN_TEST(test_every_fault_latches_until_motion_is_disabled);
+    RUN_TEST(test_every_fault_with_motion_off_follows_its_cause);
     RUN_TEST(test_run_forceGaugeReadyNeverFaultsHoweverLongItRuns);
     RUN_TEST(test_run_forceGaugeUnreadyFaultsImmediately);
     RUN_TEST(test_run_firstFaultWinsPriority);
@@ -1473,6 +1725,10 @@ int main(void)
     RUN_TEST(test_m4_sample_length_restricts_while_test_running);
     RUN_TEST(test_m4_sample_length_wins_over_sample_tension);
     RUN_TEST(test_m4_restriction_priority_chain);
+    RUN_TEST(test_chargePump_runsWhileMotionAllowed);
+    RUN_TEST(test_chargePump_runsWhileRestricted);
+    RUN_TEST(test_chargePump_stopsOnMotionOff);
+    RUN_TEST(test_chargePump_stopsOnEveryFault);
 
     return UNITY_END();
 }
