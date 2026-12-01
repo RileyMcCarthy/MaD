@@ -11,7 +11,8 @@ that one centre line come
     table(L)         the harness table (docs/harness.md and the README carry it);
     held(L, id)      where the run is tied, for the strain-relief and spacing tests;
     crossings(L)     where two runs that are not one bundle there would touch;
-    wire_lengths(L)  what to buy of each wire, summed from the runs' cut lengths.
+    wire_lengths(L)  what to buy of each wire, summed from the runs' cut lengths;
+    terminations()   the housings, contacts, ferrules and fittings its ends take, counted.
 
     .venv/bin/python harness.py          # rewrites docs/harness.md
 
@@ -37,6 +38,7 @@ Conventions
 """
 
 import math
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path as FilePath
@@ -350,7 +352,8 @@ class Stock:
     """A kind of wire: what the table says of it, the diameter a run of it is modelled at (the
     bundle's envelope, for unsleeved cores), how many cores are laid together and one core's
     diameter (1 and its own, for a jacketed cable), its least bend radius between ties and
-    that of its formed end while the cores are still together (requirement 66)."""
+    that of its formed end while the cores are still together (requirement 66). `copper` is
+    each copper cross-section (mm2) a core may come in, for the stock a ferrule is put on."""
     text: str
     d: float
     n: int
@@ -358,10 +361,13 @@ class Stock:
     bend: float
     form: float
     shielded: bool = False
+    copper: tuple[float, ...] = ()
 
 
 BEND, BEND_SHIELDED, FORM = 6.0, 10.0, 3.0            # x the diameter (requirement 66): tied, shielded, a formed end
 ENVELOPE = {1: 1.0, 2: 2.0, 3: 2.16, 4: 2.42, 5: 2.7, 6: 3.0}     # n round cores bundled: envelope / core diameter
+MOTOR_COPPER = (0.14, 0.34)                           # the motor's leads: UL 1007, 26 to 22 AWG (the motor's record
+                                                      # checks which on arrival)
 # A stripped cable's cores, over their insulation, as drawn: a 26 to 28 AWG core is 0.9 to 1.3. They fan from the jacket's
 # end to a connector inside a bay; no printed part is sized by them.
 ENC_CORE_D = 1.0                                      # one core of the encoder's own cord
@@ -394,7 +400,7 @@ def _group(text: str, n: int, core: float, d: float | None = None) -> Stock:
 def _hookup(n: int, mm2: float) -> Stock:
     core = P.HOOKUP_D[mm2]
     lay = {1: "", 2: ", twisted"}.get(n, ", twisted in pairs" if n % 2 == 0 else ", twisted")
-    return _group(f"{n} x {mm2:g} mm2 hook-up wire ({core:g} mm){lay}", n, core)
+    return replace(_group(f"{n} x {mm2:g} mm2 hook-up wire ({core:g} mm){lay}", n, core), copper=(mm2,))
 
 
 def _jacketed(text: str, d: float, bend: float, shielded: bool = False) -> Stock:
@@ -414,8 +420,8 @@ def _device(key: str, k: Stock, d_max: float) -> dict[str, Stock]:
 
 
 STOCK = {
-    **_device("motor", _group(f"the motor's own 4 leads ({P.MOTOR_LEAD_D:g} mm), twisted as two pairs", 4, P.MOTOR_LEAD_D),
-              largest(ENVELOPE[4] * P.MOTOR_LEAD_D)),
+    **_device("motor", replace(_group(f"the motor's own 4 leads ({P.MOTOR_LEAD_D:g} mm), twisted as two pairs", 4,
+                                      P.MOTOR_LEAD_D), copper=MOTOR_COPPER), largest(ENVELOPE[4] * P.MOTOR_LEAD_D)),
     **_device("encoder", _jacketed(f"the encoder's own shielded cord, {P.ENC_LEAD_D:g} mm ({P.ENC_LEAD_D_MAX:g} mm at the "
                                    "largest), uncut", P.ENC_LEAD_D, P.ENC_LEAD_BEND, shielded=True), P.ENC_LEAD_D_MAX),
     "enc_cores": _group(f"the encoder cord's cores ({ENC_CORE_D:g} mm): A, B, +V, 0 V and the drain, jacket stripped", 5,
@@ -1818,6 +1824,43 @@ def _w14(port: str, k: str):
 
 
 # =====================================================================================
+# Terminations
+# =====================================================================================
+# The housing on each board connector a run is crimped into, by its sourcing record. The Edge v0.3 board's headers
+# (MaD_Edge.kicad_pcb): J4 and J9 Micro-Fit 2 x 3, J5..J8 2 x 2 (43045-0415), J13..J17 1 x 3 (43650-0321), J20 and J21
+# 2 x 5, J2 a Molex SL 70553, J1 and J25 2.54 mm pin headers; the DS2 Addon's J1 and J2 2.54 mm pin headers.
+HOUSING = {"Edge J1": "dupont_1x4", "Edge J2": "sl_housing", "Edge J4": "microfit_6", "Edge J9": "microfit_6",
+           **{f"Edge J{n}": "microfit_4" for n in (5, 6, 7, 8)}, **{f"Edge J{n}": "microfit_1x3" for n in range(13, 18)},
+           "Edge J20": "microfit_10", "Edge J21": "microfit_10", "Edge J25": "dupont_1x3",
+           "DS2 Addon J1": "dupont_1x5", "DS2 Addon J2": "dupont_1x4"}
+WAYS = {"microfit_4": 4, "microfit_6": 6, "microfit_10": 10, "microfit_1x3": 3, "sl_housing": 2, "dupont_1x3": 3,
+        "dupont_1x4": 4, "dupont_1x5": 5}                       # each housing's ways
+CONTACT = {"microfit_4": "microfit_female", "microfit_6": "microfit_female", "microfit_10": "microfit_female",
+           "microfit_1x3": "microfit_female", "sl_housing": "sl_contact", "dupont_1x3": "dupont_contact",
+           "dupont_1x4": "dupont_contact", "dupont_1x5": "dupont_contact"}     # the crimp contact each housing takes
+FERRULE = {0.14: "ferrule_014", 0.34: "ferrule_034", 0.75: "ferrule_075"}    # DIN 46228-4, by the core's copper (mm2)
+FITTINGS = ("ferrule", "quick_connect", "butt_splice", "ring_terminal")      # what a core end is fitted with
+
+
+@dataclass(frozen=True)
+class Crimp:
+    """A run's cores crimped into the housing on board connector `ref` ('Edge J21', 'DS2 Addon
+    J2'), one contact in each of `ways` ('.n' for an Edge pin; the DS2 Addon's and Edge J1's by
+    signal or way)."""
+    ref: str
+    ways: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Fit:
+    """`n` of a run's core ends fitted with `kind` (FITTINGS): a ferrule on each core end in a
+    screw terminal, sized by the core's copper (every size its stock may come in); a 4.8 mm
+    quick-connect receptacle, a butt splice or a ring lug, each its own sourcing record."""
+    kind: str
+    n: int
+
+
+# =====================================================================================
 # The runs
 # =====================================================================================
 @dataclass(frozen=True)
@@ -1828,7 +1871,10 @@ class Run:
     'signal' (load cell, force, encoder), 'motor' (the motor run and the 24 V motor branch),
     'logic' or 'outside'. `spare` is cut length beyond the modelled centre line (slack that
     is stowed, not drawn). A run to the driver is laid for each row of its terminals (ROWS):
-    `rows` gives its ties for each row but the drawn one, and its route takes the row."""
+    `rows` gives its ties for each row but the drawn one, and its route takes the row.
+    `crimps` and `fits` are its ends' terminations, as `connectors` names them: the board
+    housings its cores are crimped into, and what the rest of its core ends are fitted with. A
+    soldered end, a Wago lever and a device's own plug take neither."""
     id: str
     name: str
     src: str
@@ -1842,6 +1888,8 @@ class Run:
     spare: float = 0.0
     shield: str = ""
     rows: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    crimps: tuple[Crimp, ...] = ()
+    fits: tuple[Fit, ...] = ()
 
     @property
     def part(self) -> str:
@@ -1869,7 +1917,7 @@ RUNS: tuple[Run, ...] = (
         "wall at its height to over the upright saddle just east of the driver's motor block, down through it, and each "
         "lead across to its terminal. With the driver's signal block at the east end its motor block is "
         f"{_MOTOR_SHIFT:g} mm further west: the lead goes on along the wall over the first upright saddle to the second",
-        rows={"signal east": ("MOTOR-ARM", "TB-RR-Sa", "RR-S2")}),
+        rows={"signal east": ("MOTOR-ARM", "TB-RR-Sa", "RR-S2")}, fits=(Fit("ferrule", 4),)),
     Run("W2", "Encoder", "encoder's cable gland", "Edge J20 (A .1, B .3, 0 V .5), J25.2 (+V)",
         "the encoder's own cord, uncut; Micro-Fit 2x5 receptacle at J20, 2.54 mm 1x3 housing at J25", "encoder",
         (ENC_GLAND, "ENC-FINGER", PL.RLQ), _w2, "signal",
@@ -1883,12 +1931,14 @@ RUNS: tuple[Run, ...] = (
         "force cable, out of the mouth on it under the hood, diving with it under the rear lids, over the rear bracket's "
         "cut leg and its screw and under the runs that cross the spoke, through the rear-left wall's low notch onto the fin RL-Q on the force cable, where the "
         "jacket ends; the cores go on over the force cable and straight down into J20 and J25",
-        shield="drain to J20.6 only; cut back and sleeved at the encoder's gland"),
+        shield="drain to J20.6 only; cut back and sleeved at the encoder's gland",
+        crimps=(Crimp("Edge J20", (".1", ".3", ".5", ".6")), Crimp("Edge J25", (".2",)))),
     Run("W3", "Load cell leads", "load cell's potted lead exit, at its fixed end", "DS2 Addon J2 (VDDA, VSS, A0, A1)",
         "the cell's own leads, trimmed at J2; 2.54 mm 1x4 crimp housing", "cell",
         ("SAD-C", "DS2-J2"), _w3, "signal",
         "forward beside the cell's sleeve inside the saddle, across the lead clamp, up behind the saddle's +X cheek to the "
-        "tie on the carrier's front wall, over and down into J2"),
+        "tie on the carrier's front wall, over and down into J2",
+        crimps=(Crimp("DS2 Addon J2", ("VDDA", "VSS", "A0", "A1")),)),
     Run("W4", "Force link", "DS2 Addon J1 (3V3, GND, RX, TX)", "Edge J9 (IFG_5V .1, RX .2, TX .4, GND .5)",
         "2.54 mm 1x5 crimp housing; Micro-Fit 2x3 receptacle 43025-0600", "signal",
         ("DS2-J1", "DS2-S", "DS2-R", "TP-T", PL.RLQ, "RL-S1"), _w4, "signal",
@@ -1896,7 +1946,8 @@ RUNS: tuple[Run, ...] = (
         "down the back slot under its -X hook, round behind the encoder's cord and down the back of the cavity, out of the "
         "mouth under the cord, diving with it under the rear lids onto RL-Q, then an S across the rear-left bay to the "
         "saddle between J9 and J19; the cores turn back under that saddle into J9",
-        shield="drain to J9.6 only; cut back and sleeved at the DS2 Addon"),
+        shield="drain to J9.6 only; cut back and sleeved at the DS2 Addon",
+        crimps=(Crimp("DS2 Addon J1", ("3V3", "GND", "RX", "TX")), Crimp("Edge J9", (".1", ".2", ".4", ".5", ".6")))),
     Run("W5a", "Lower ESD switch", "Omron SS-01GL2 C and NC tabs", f"{_X1}: N3, N2",
         "soldered and heat-shrunk; Wago levers", SWITCH_LEAD,
         ("ES-ESD-LO", "TB-RL-Sa", "RR-J2", "RR-J1", "WAG-1", "WAG-2", "WAG-3"), _w5("esd_lo"), "logic",
@@ -1905,14 +1956,18 @@ RUNS: tuple[Run, ...] = (
         "lid's cut-out, west on the top ballast, in through the rear-left notch onto its bridge, east along the wall, "
         + _TO_X1),
     Run("W5b", "Lower soft limit switch", "Omron SS-01GL2 C and NC tabs", "Edge J15.2 (sense), J7.1 (5V_IO)",
-        "soldered and heat-shrunk; Micro-Fit 1x3 receptacles 43645-0300 (pin 3 empty)", SWITCH_LEAD,
+        "soldered and heat-shrunk; Micro-Fit 1x3 receptacle 43645-0300 at J15 (pin 3 empty), 2x2 receptacle 43025-0400 "
+        "at J7 (W11h's housing)", SWITCH_LEAD,
         ("ES-SOFT-LO", "TB-RL-Sa", "TB-RL-E2", "RL-E3", "TB-RL-E5", "TB-RL-E6", "RL-N1"), _w5("soft_lo"), "logic",
         "as W5a to the rear-left bay, round its corner, north along the spoke-side wall over the two signal cables to the "
-        "saddle beside J13..J16; the 5V_IO core on round the next corner to the saddle beside J7 on the rear wall"),
+        "saddle beside J13..J16; the 5V_IO core on round the next corner to the saddle beside J7 on the rear wall",
+        crimps=(Crimp("Edge J15", (".2",)), Crimp("Edge J7", (".1",)))),
     Run("W5c", "Upper soft limit switch", "Omron SS-01GL2 C and NC tabs", "Edge J16.2 (sense), J6.1 (5V_IO)",
-        "soldered and heat-shrunk; Micro-Fit 1x3 receptacles 43645-0300 (pin 3 empty)", SWITCH_LEAD,
+        "soldered and heat-shrunk; Micro-Fit 1x3 receptacle 43645-0300 at J16 (pin 3 empty), 2x2 receptacle 43025-0400 "
+        "at J6 (W11h's housing)", SWITCH_LEAD,
         ("ES-SOFT-HI", "TB-RL-Sa", "TB-RL-E2", "RL-E3", "TB-RL-E5", "TB-RL-E6", "RL-N1", "RL-N2"), _w5("soft_hi"), "logic",
-        "down the slot's rear lane with a fold under the upper brackets, then as W5b; its 5V_IO core to the saddle beside J6"),
+        "down the slot's rear lane with a fold under the upper brackets, then as W5b; its 5V_IO core to the saddle beside J6",
+        crimps=(Crimp("Edge J16", (".2",)), Crimp("Edge J6", (".1",)))),
     Run("W5d", "Upper ESD switch", "Omron SS-01GL2 C and NC tabs", f"{_X1}: N1, N2",
         "soldered and heat-shrunk; Wago levers", SWITCH_LEAD,
         ("ES-ESD-HI", "TB-RL-Sa", "RR-J2", "RR-J1", "WAG-1", "WAG-2", "WAG-3"), _w5("esd_hi"), "logic",
@@ -1923,19 +1978,23 @@ RUNS: tuple[Run, ...] = (
         "floor saddles behind the E-stop and by the notch, over the X beam, west along the rear-right bay's wall, north "
         "along its spoke-side wall at the bridges' height over the driver, down onto the saddle south of the jack and "
         "past the jack through the saddle north of it; the SW core from there into X1, the N1 core on east and down "
-        "past the Wago holder's end onto its shelf"),
+        "past the Wago holder's end onto its shelf",
+        fits=(Fit("ferrule", 2),)),
     Run("W6b", "E-stop NO (firmware sense)", "E-stop's NO contact block", "Edge J13.2 (sense), J5.1 (5V_IO)",
-        "screw terminals with ferrules; Micro-Fit 1x3 receptacles 43645-0300 (pin 3 empty)", "2x0.14",
+        "screw terminals with ferrules; Micro-Fit 1x3 receptacle 43645-0300 at J13 (pin 3 empty), 2x2 receptacle "
+        "43025-0400 at J5 (W11h's housing)", "2x0.14",
         ("FR-F1", "FR-F2", "TB-FR-a", "TB-RR-Sa", "RR-S3", "TB-RR-W2", "TB-RR-W5", "TB-RL-E5", "RL-N1", "RL-N2", "RL-N3"),
         _w6("no"), "logic",
         "with W6a to the rear-right bay's spoke-side wall, on north at the bridges' height, over the spoke at y 140; the "
         "sense core down to the bridge beside J13, the 5V_IO core on from the notch along the rear wall to the saddle "
-        "beside J5"),
+        "beside J5",
+        crimps=(Crimp("Edge J13", (".2",)), Crimp("Edge J5", (".1",))), fits=(Fit("ferrule", 2),)),
     Run("W7", "RESET (NO)", "RESET's contact block", f"{_X1}: N3; K1 A1",
-        "screw terminals with ferrules; a Wago lever and K1's terminal", "2x0.14",
+        "screw terminals with ferrules; a Wago lever, and K1's screw terminal with a ferrule", "2x0.14",
         ("FL-F1", "FL-F2", "TB-FL-a", "TB-RL-Sa", "RR-J2", "RR-J1", "WAG-1", "WAG-2", "WAG-3", "RR-N3"), _w7, "logic",
         "floor saddles behind RESET and by the notch, over the X beam onto the rear-left bay's bridge, east along the "
-        "wall, " + _TO_X1 + "; the A1 core on along the shelf and up to the rear wall's saddle behind K1"),
+        "wall, " + _TO_X1 + "; the A1 core on along the shelf and up to the rear wall's saddle behind K1",
+        fits=(Fit("ferrule", 3),)),
     Run("W8", "Power rocker (ahead of F2)", "rocker's two 4.8 mm tabs", "the 24 V jack's + lug; F2 (rear terminal)",
         "4.8 mm receptacles; a solder lug and a ferrule", "2x0.75",
         ("FL-W1", "FL-W2", "RR-J2", "RR-J1", "WAG-1", "WAG-2", "WAG-3", "RR-N2", "RR-P1"), _w8, "logic",
@@ -1943,15 +2002,19 @@ RUNS: tuple[Run, ...] = (
         "east along the rear-left bay's wall above its saddles (too stiff to dip to the bridges under the notches), "
         + _TO_J2 + "; one core from there on one forming bend into the jack's + lug, the other on past the jack "
         "through the saddle north of it, down onto the Wago holder's shelf and along it to the rear wall's saddle by "
-        "the fuses, east along the rear wall, a quarter turn south onto the post north of F2, and into F2"),
+        "the fuses, east along the rear wall, a quarter turn south onto the post north of F2, and into F2",
+        fits=(Fit("quick_connect", 2), Fit("ferrule", 1))),
     Run("W10", "Step, direction, enable", "Edge J21 (PUL+ .2, PUL- .3, DIR- .4, DIR+ .5, ENA .7, SC_5V .1)",
-        "TB6600 PUL+ PUL- DIR+ DIR- ENA+ ENA-", "Micro-Fit 2x5 receptacle; ferrules", "6x0.14",
+        "TB6600 PUL+ PUL- DIR+ DIR- ENA+ ENA-",
+        "Micro-Fit 2x5 receptacle, its SC_5V core taking W11g's 5 V in a soldered splice under heat-shrink short of J21; "
+        "ferrules", "6x0.14",
         ("TB-RL-E2", "RL-E3", "TB-RL-E5", "TB-RR-W5", "TB-RR-W2", "RR-F1"), _w10, "logic",
         "north along the rear-left bay's spoke-side wall over the two signal cables to the bridge beside J13..J16, over "
         "the spoke at y 140 with the motor-power sense pair, south along the rear-right bay's wall at the bridges' height "
         "and down the bay's corner onto the floor saddle in front of the driver's signal terminals. With the driver's "
         "signal block at the east end, on east along that lane through the first saddle to the second",
-        rows={"signal east": ("TB-RL-E2", "RL-E3", "TB-RL-E5", "TB-RR-W5", "TB-RR-W2", "RR-F1", "RR-G1")}),
+        rows={"signal east": ("TB-RL-E2", "RL-E3", "TB-RL-E5", "TB-RR-W5", "TB-RR-W2", "RR-F1", "RR-G1")},
+        crimps=(Crimp("Edge J21", (".1", ".2", ".3", ".4", ".5", ".7")),), fits=(Fit("ferrule", 6),)),
     Run("W11a", "24 V in", "the 24 V jack's lugs (pin 1 +, pin 2 0 V)", f"F1 (rear terminal); {_X1}: 0 V; TB6600 GND",
         "solder lugs under heat-shrink; ferrules; a Wago lever", "1x0.75",
         ("RR-J1", "RR-J2", "WAG-1", "WAG-2", "WAG-3", "RR-N2", "TB-RR-W2", "RR-F1", "RR-F2"), _w11a, "motor",
@@ -1961,7 +2024,8 @@ RUNS: tuple[Run, ...] = (
         "south through the saddle south of the jack, up to the bridge by the y 40 notch, down the bay's corner and east "
         "along the floor saddles in front of the driver to the one west of its power block. With the driver's signal "
         "block at the east end its power block is by that corner: the 0 V is formed off the bridge into it",
-        rows={"signal east": ("RR-J1", "RR-J2", "WAG-1", "WAG-2", "WAG-3", "RR-N2", "TB-RR-W2")}),
+        rows={"signal east": ("RR-J1", "RR-J2", "WAG-1", "WAG-2", "WAG-3", "RR-N2", "TB-RR-W2")},
+        fits=(Fit("ferrule", 2),)),
     Run("W11b", "Motor branch", "F1 (front terminal)", "K1 11; K1 14 to the inrush resistor; resistor to TB6600 VCC",
         "ferrules; the resistor's leads in butt splices under heat-shrink", "1x0.75",
         ("RR-E1", "RR-F6", "RR-R", "RR-F3"), _w11b, "motor",
@@ -1969,7 +2033,8 @@ RUNS: tuple[Run, ...] = (
         "floor saddle under it; from the resistor (held by its own tie arch) west to the floor saddle east of the "
         "driver's power block. With the driver's signal block at the east end, on west along that lane through two "
         "more saddles to the one east of the power block there",
-        rows={"signal east": ("RR-E1", "RR-F6", "RR-R", "RR-F3", "RR-F2", "RR-G3")}),
+        rows={"signal east": ("RR-E1", "RR-F6", "RR-R", "RR-F3", "RR-F2", "RR-G3")},
+        fits=(Fit("ferrule", 4), Fit("butt_splice", 2))),
     Run("W11c", "Logic wiring in the rear-right bay", "F2 (front terminal); K1 21; K1 A2", f"{_X1}: SW, N3, 0 V; and X1's three links",
         "ferrules; Wago levers", "1x0.34",
         ("RR-E1", "RR-F8", "RR-N3", "WAG-3", "WAG-2", "WAG-1"), _w11c, "logic",
@@ -1977,14 +2042,16 @@ RUNS: tuple[Run, ...] = (
         "TB6600 and K1, north over the DIN rail, up past the end of the Wago holder and west along its shelf; K1 A2 from "
         "the rear wall's saddle behind K1 down onto the shelf; and the links SW a to SW b, 0 V a to 0 V c and 0 V a "
         "to 0 V b, each tied on the shelf between its two Wagos "
-        "(the link from K1 24 to A1 lies along K1's side: it is not drawn)"),
+        "(the link from K1 24 to A1 lies along K1's side: it is not drawn)",
+        fits=(Fit("ferrule", 3),)),
     Run("W11d", "24 V logic feed to the Edge", f"{_X1}: SW, 0 V", "Edge J2 (.1 SW, .2 0 V)",
         "Wago levers; Molex SL 2-way housing", "2x0.34",
         ("WAG-3", "WAG-2", "WAG-1", "RR-J1", "RR-J2", "RL-S1"), _w11d, "logic",
         "along the shelf, west and up past the Wago holder's end, south through the two saddles either side of the "
         "jack and along the spoke-side wall over the driver with the runs that come to X1, through the y 40 notches "
         "over the signal cables, down across the rear-left bay's "
-        "corner to the saddle between J9 and J19"),
+        "corner to the saddle between J9 and J19",
+        crimps=(Crimp("Edge J2", (".1", ".2")),)),
     Run("W11e", "24 V logic feed to the DC-DCs", f"{_X1}: SW, 0 V", "both DC-DC modules' input pins",
         "Wago levers; soldered under heat-shrink", "2x0.34",
         ("WAG-3", "WAG-2", "WAG-1", "RR-J1", "RR-J2", "RL-E3", "TB-RL-E5", "TB-RL-E6", "RL-N1", "RL-N2", "RL-N3", "RL-N4", "CAR-1"),
@@ -1998,34 +2065,45 @@ RUNS: tuple[Run, ...] = (
         "west along the floor saddles in front of the driver, up the bay's corner to the spoke-side wall, north, over the "
         "spoke at y 140 to the bridge beside J17. With the driver's signal block at the east end, formed off the bridge "
         "in the bay's corner into the power block there, as the driver's 0 V is",
-        rows={"signal east": ("TB-RR-W2", "TB-RR-W5", "TB-RL-E5")}),
-    Run("W11g", "Drive-side 5 V and encoder 12 V", "both DC-DC modules' output pins", "Edge J21.1 and .8; J25.1 and .3",
-        "soldered under heat-shrink; crimped into the J21 and J25 housings", "4x0.14",
+        rows={"signal east": ("TB-RR-W2", "TB-RR-W5", "TB-RL-E5")},
+        crimps=(Crimp("Edge J17", (".1", ".2")),), fits=(Fit("ferrule", 2),)),
+    Run("W11g", "Drive-side 5 V and encoder 12 V", "both DC-DC modules' output pins",
+        "Edge J21.1 (through W10's SC_5V core) and .8; J25.1 and .3",
+        "soldered under heat-shrink at the modules; the 5 V core in a soldered splice under heat-shrink onto W10's SC_5V "
+        "core short of J21; crimped into the J21 and J25 housings", "4x0.14",
         ("CAR-1", "RL-N4", "RL-N3", "RL-N2", "RL-N1", "TB-RL-E6", "TB-RL-E5", "RL-E3", "TB-RL-E2"), _w11g, "logic",
         "the 12 V pair from the carrier's top edge, the 5 V pair from the saddle beside it; together east along the "
-        "rear wall, round the corner, south along the spoke-side wall over the two signal cables to the bridge beside J21"),
+        "rear wall, round the corner, south along the spoke-side wall over the two signal cables to the bridge beside J21",
+        crimps=(Crimp("Edge J21", (".8",)), Crimp("Edge J25", (".1", ".3")))),
     Run("W11h", "Loop links on the Edge", "Edge J5.3, J6.3, J7.3 (GND_IO); J8.1 and .3", "Edge J13.1, J16.1, J15.1; J14.2 and .1 (door link)",
-        "in the same Micro-Fit housings as W5b, W5c and W6b", "5x0.14",
+        "Micro-Fit 2x2 receptacles 43025-0400 at J5, J6, J7 (shared with W6b, W5c, W5b) and J8; 1x3 receptacles "
+        "43645-0300 at J13, J16, J15 (shared with W6b, W5c, W5b) and J14 (pin 3 empty)", "5x0.14",
         ("RL-N3", "RL-N2", "RL-N1", "TB-RL-E6", "TB-RL-E5", "RL-E3"), _w11h, "logic",
         "a core from each of J5, J6 and J7 and two from J8 join along the rear wall's saddles, go round the corner to "
-        "the bridge beside J13..J16; J16's core on to the next saddle south"),
+        "the bridge beside J13..J16; J16's core on to the next saddle south",
+        crimps=(Crimp("Edge J5", (".3",)), Crimp("Edge J6", (".3",)), Crimp("Edge J7", (".3",)),
+                Crimp("Edge J8", (".1", ".3")), Crimp("Edge J13", (".1",)), Crimp("Edge J15", (".1",)),
+                Crimp("Edge J16", (".1",)), Crimp("Edge J14", (".1", ".2")))),
     Run("W12b", "CTRL adapter to the Edge", "CP2102N Friend's pads (3V, RX, TX, GND)", "Edge J4 (.1 3V3, .2 TX, .3 RX, .6 GND)",
         "soldered to the pads under heat-shrink; Micro-Fit 2x3 receptacle 43025-0600", "4x0.14",
         ("TB-RL-E5", "TB-RL-E6", "RL-N1", "RL-P2"), _w12b, "logic",
         "out of the usb_block's +X end onto the bridge beside J13..J16, north round the bay's corner onto the rear wall's "
         "first saddle, across the bay past the block's north face and under its arm, onto the post north of J4 heading "
-        "north, and back under into J4"),
+        "north, and back under into J4",
+        crimps=(Crimp("Edge J4", (".1", ".2", ".3", ".6")),)),
     Run("W12d", "PROG ribbon to the Edge", "Prop Plug's 4-way socket", "Edge J1 (the Prop Plug's four ways)",
         "the ribbon's male pins in the Prop Plug's socket; Harwin M20-1060400 housing with M20-1160042 contacts at J1",
         "ribbon", ("TB-RL-E5", "RL-E3", "TB-RL-E2", "RL-S1"), _w12d, "logic",
         "out of the usb_block's +X end onto the bridge beside J13..J16, south along the spoke-side wall over the two "
         "signal cables on the fin to the bridge beside J21, down across the bay's corner onto the saddle between J9 and "
-        "J19, and back under it into J1"),
+        "J19, and back under it into J1",
+        crimps=(Crimp("Edge J1", ("1", "2", "3", "4")),)),
     Run("W13", "Frame bond", "M5 ring lug on the X beam's rear slot", f"{_X1}: 0 V",
         "ring lug under a serrated washer; a Wago lever", "1x0.75",
         ("RL-S2", "RL-S1", "RR-J2", "RR-J1", "WAG-1", "WAG-2"), _w13, "logic",
         "from the saddle beside the lug east along the rear-left bay's wall, low, through the saddle between J9 and "
-        "J19, " + _TO_X1),
+        "J19, " + _TO_X1,
+        fits=(Fit("ring_terminal", 1),)),
     Run("W14a", "24 V lead (outside)", "the 24 V jack, in the jack_block's fin in the rear-right bay", "the brick",
         "the brick's 5.5 x 2.1 mm barrel plug", "brick", ("RR-M1",), _w14("24v", "brick"), "outside",
         "the brick's own lead, as it comes: plugged in along the rear wall inside the rear-right bay, a turn toward the "
@@ -2040,6 +2118,31 @@ RUNS: tuple[Run, ...] = (
 )
 RUN = {r.id: r for r in RUNS}
 KIND = {r.part: "dark" for r in RUNS}          # render material per part name, as the part modules give it
+
+
+def filled() -> dict[str, set[str]]:
+    """Board connector -> the ways the runs' cores are crimped into: a connector two runs share
+    is one housing, and a way both fill would be one contact."""
+    out: dict[str, set[str]] = {}
+    for r in RUNS:
+        for c in r.crimps:
+            out.setdefault(c.ref, set()).update(c.ways)
+    return out
+
+
+def terminations() -> Counter:
+    """{sourcing record: how many} the runs' ends take: a housing on each connector they crimp
+    into and a contact in each way filled, and each fitted core end, a ferrule in every size
+    its stock's copper may come in."""
+    out: Counter = Counter()
+    for ref, ways in filled().items():
+        out[HOUSING[ref]] += 1
+        out[CONTACT[HOUSING[ref]]] += len(ways)
+    for r in RUNS:
+        for f in r.fits:
+            for rid in [FERRULE[mm2] for mm2 in STOCK[r.wire].copper] if f.kind == "ferrule" else [f.kind]:
+                out[rid] += f.n
+    return out
 
 
 @lru_cache(maxsize=None)

@@ -66,7 +66,7 @@ INFO = {
     "load_cell": ("10 kg bar load cell", "A 2 kg (20 N) cell in the same body suits 1-10 N better. Fit it only once the firmware faults on over-force."),
     # column
     "column": ("Column", "40x40 slot-8 light profile, one centred slot per face, measured from a photo (docs/extrusion.md)."),
-    "slot_covers": ("Slot cover strips", "Black 8 mm strip pressed into the column's open slots over the cables, in six pieces: the back slot, the +X slot, the -X slot each side of the switch brackets, and the front slot below and above the rail. Re-cut the -X pieces when a switch bracket is moved."),
+    "slot_covers": ("Slot cover strips", "Black rigid strip pressed into the column's open slots over the cables, its 8.8 mm cap about 0.5 proud of the face, in six pieces: the back slot, the +X slot, the -X slot each side of the switch brackets, and the front slot below and above the rail. Re-cut the -X pieces when a switch bracket is moved."),
     "rail": ("MGN12 rail, 595 or 600 mm", "Down the column's front centre slot, its top end 725 mm above the column's foot whichever length it is, on 24 M3 x 12 into T-nuts. Centred with the printed rail jig."),
     "rail_jig": ("Rail jig", "A tool, not a machine part. A U over the column that holds the rail on its centre line while the rail screws are tightened."),
     # drive
@@ -243,14 +243,9 @@ WIRE_STEP = 0.5            # ... rounded up to this, metres
 TIE_SPARE = 1.5            # zip ties to buy over the tie points the harness uses: some are cut and redone
 ZIP_TIED = ("tie saddle", "tie arch")     # the kinds of station (harness.Station.kind) a zip tie closes
 # Bought parts the model neither draws nor counts: what goes outside the machine, the sense resistor
-# in W11f's heat-shrink, the connectors and contacts on the Edge board's BOM, consumables and tools.
-# Their quantity is the record's own.
+# in W11f's heat-shrink, consumables and tools. Their quantity is the record's own.
 NOT_DRAWN = ("brick_24v", "mains_cord", "usb_c_cable", "usb_microb_cable", "jumper_ribbon", "threadlocker", "r_2k2",
-             "microfit_4", "microfit_6", "microfit_10", "microfit_1x3", "microfit_female",
-             "sl_housing", "sl_contact", "dupont_1x3", "dupont_1x4", "dupont_1x5", "dupont_contact",
-             "quick_connect", "butt_splice", "ferrule_014", "ferrule_034", "ferrule_075", "ferrule_100",
-             "heat_shrink_kit", "heat_shrink_white", "ring_terminal", "tie_290",
-             "petg_charcoal", "petg_light", "paint_black", "drill_3_1", "drill_3_0")
+             "heat_shrink_kit", "heat_shrink_white", "petg_charcoal", "petg_light", "paint_black", "drill_3_1", "drill_3_0")
 TABLED = ("Fasteners", "Nuts and washers")       # the groups the fastener table carries, with where each goes
 
 
@@ -296,8 +291,11 @@ def hardware_counts(L) -> dict[str, Counter]:
 
 def bought_counts(L) -> Counter:
     """{record id: how many the model uses} for every bought part it draws or counts: the
-    vitamins by VITAMIN_RECORDS, the hardware, the wire in metres and the zip ties."""
+    vitamins by VITAMIN_RECORDS, the hardware, the wire in metres, the zip ties (the harness's, and
+    the two long ones that strap the TB6600 down through its four arches) and the harness's
+    terminations."""
     import harness
+    from parts import console
     st = A.static_parts(L) | A._moving_at_zero() | {"belt": V.belt(L.soft_lo)}
     out: Counter = Counter()
     for name, recs in VITAMIN_RECORDS.items():
@@ -309,6 +307,8 @@ def bought_counts(L) -> Counter:
         out[WIRE_RECORDS[wire]] = metres
     held = harness.stations(L)
     out["tie_100"] = sum(held[t].kind in ZIP_TIED for t in {t for r in harness.RUNS for row in harness.ROWS for t in r.tied(row)})
+    out["tie_290"] = len(console.tb6600_arches()) // 2
+    out.update(harness.terminations())
     return out
 
 
@@ -497,21 +497,14 @@ def _unit_price(s, units: int) -> float | None:
     return max(reached)[1] if reached else None
 
 
-def _at_one(r, qty_buy: str, counts: Counter) -> bool:
-    """Whether an order is priced at one of the seller's units for want of a quantity: the model
-    does not count the part and the order names no number."""
-    return not re.match(r"\d+\b", qty_buy) and _pieces(r.id, counts) is None and r.id not in WIRE_RECORDS.values()
-
-
 def _units(r, s, qty_buy: str, counts: Counter) -> int | None:
     """How many of the seller's units an order takes: the number the order (qty_buy) starts with,
-    else the model's count by the piece, else one of a part the model does not count. None for
-    wire whose order names no number."""
+    else the model's count by the piece. None for wire whose order names no number."""
     if m := re.match(r"(\d+)\b", qty_buy):
         return math.ceil(int(m.group(1)) / s.pack)
     if (n := _pieces(r.id, counts)) is not None:
         return math.ceil(n / s.pack)
-    return 1 if _at_one(r, qty_buy, counts) else None
+    return None
 
 
 def line_cost(r, s, qty_buy: str, counts: Counter) -> float | None:
@@ -599,24 +592,20 @@ def budget_build(counts: Counter) -> list[str]:
             out.append(f"| {_md(what)} | {_md(s.seller)} | {_md(s.seller_pn)} | {_md(_order_text(r, s, q, counts))} | "
                        f"{_money(cost)} |")
     out += ["", "### Totals", ""] + totals_markdown(counts).split("\n") + [
-            "", "Each line is its order (the record's, else the model's count in the seller's units, else one of a part "
-            "the model does not count) at the price its primary seller's page showed, at the price break the order "
-            "reaches.", ""]
+            "", "Each line is its order (the record's, else the model's count in the seller's units) at the price its "
+            "primary seller's page showed, at the price break the order reaches.", ""]
     return out
 
 
 def totals_markdown(counts: Counter) -> str:
     """The two totals, saying what neither holds: the README's and where_to_buy.md's."""
     reference, budget, unpriced = build_costs(counts)
-    at_one = [r.name for r in S.RECORDS if _at_one(r, r.qty_buy, counts)]
     return "\n".join([
         f"- **Reference build, the priced lines:** {_money(reference)}",
         f"- **Budget build, the priced lines with every budget option taken:** {_money(budget)} "
         f"({_money(reference - budget)} less)", "",
         "Neither is the whole cost of a machine. Not in either: shipping and tax, and the lines with no price to add "
-        f"({'; '.join(unpriced)}: the project boards are quoted by the PCB house that builds them). Priced at one of "
-        "the seller's units, because the model does not count them and the record names no quantity (the harness's "
-        f"terminations: order what the wiring takes): {'; '.join(at_one)}."])
+        f"({'; '.join(unpriced)}: the project boards are quoted by the PCB house that builds them)."])
 
 
 def buy_rows(L, counts: Counter) -> list[dict]:

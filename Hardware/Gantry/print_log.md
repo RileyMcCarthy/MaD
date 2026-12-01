@@ -33,10 +33,10 @@ Each line names the design state the file came from: if a part's design changes 
 | 2026-11-26 | jack_block | 1 | print_batch_5/jack_block.stl | round 10c tree (whole suite 0 failed) | printed (batch 5, done 2026-11-30) |
 | 2026-11-26 | foot_hood | 1 | print_batch_5/foot_hood.stl | round 10c tree (whole suite 0 failed) | printed (batch 5, done 2026-11-30) |
 | 2026-11-26 | drip_tray | 1 (light grey) | print_batch_5/drip_tray.stl | round 10c tree (whole suite 0 failed) | printed (batch 5, done 2026-11-30) |
-| 2026-11-27 | endstop_soft_lo | 1 | print_batch_6/endstop_soft_lo.stl | round 10d tree (whole suite 0 failed) — REPRINT, replaces the batch 3 copy | released (batch 6) |
-| 2026-11-27 | endstop_soft_hi | 1 | print_batch_6/endstop_soft_hi.stl | round 10d tree (whole suite 0 failed) | released (batch 6) |
-| 2026-11-27 | top_plate_nx | 1 | print_batch_6/top_plate_nx.stl | round 10d tree (whole suite 0 failed) | released (batch 6) |
-| 2026-11-27 | rl_carrier | 1 | print_batch_6/rl_carrier.stl | round 10d tree (whole suite 0 failed) | released (batch 6) |
+| 2026-11-27 | endstop_soft_lo | 1 | print_batch_6/endstop_soft_lo.stl | round 10d tree (whole suite 0 failed) — REPRINT, replaces the batch 3 copy | printed (batch 6, done 2026-11-30) |
+| 2026-11-27 | endstop_soft_hi | 1 | print_batch_6/endstop_soft_hi.stl | round 10d tree (whole suite 0 failed) | printed (batch 6, done 2026-11-30) |
+| 2026-11-27 | top_plate_nx | 1 | print_batch_6/top_plate_nx.stl | round 10d tree (whole suite 0 failed) | printed (batch 6, done 2026-11-30) |
+| 2026-11-27 | rl_carrier | 1 | print_batch_6/rl_carrier.stl | round 10d tree (whole suite 0 failed) | printed (batch 6, done 2026-11-30) |
 | 2026-11-29 | upper_grip | 1 | print_batch_7/upper_grip.stl | round 11 tree, unchanged by it — REPRINT, replaces the batch 2 copy (no hand work) | released (batch 7) |
 | 2026-11-29 | belt_clamp | 1 | print_batch_7/belt_clamp.stl | round 11 tree, unchanged by it — REPRINT, replaces the batch 2 copy (no hand work) | released (batch 7) |
 | 2026-11-29 | grip_knob | 2 (light grey) | print_batch_7/grip_knob.stl | round 11 tree, unchanged by it — REPRINT, replaces the batch 1 copies (no glue) | released (batch 7) |
@@ -57,6 +57,7 @@ Each line names the design state the file came from: if a part's design changes 
 | 2026-11-30 | usb_plate | 1 | print_batch_9/usb_plate.stl | round 12 tree (whole suite 1116 passed, 0 failed) | released (batch 9) |
 | 2026-11-30 | encoder_cover | 1 | print_batch_10/encoder_cover.stl | round 13 tree (whole suite 1127 passed, 0 failed) | released (batch 10) |
 | 2026-11-30 | motor_cover | 1 | print_batch_10/motor_cover.stl | round 13 tree (whole suite 1127 passed, 0 failed) | released (batch 10) |
+| 2026-11-30 | foot_hood | 1 | print_batch_11/foot_hood.stl | round 14 tree — REPRINT, replaces the batch 5 copy | released (batch 11) |
 
 Not yet printed: everything else (see README, "Print list").
 
@@ -66,6 +67,7 @@ A printed or released part whose design has changed since its file was made. "Us
 
 | Part | What changed | Printed copy | Hand work |
 |---|---|---|---|
+| foot_hood | The brow over the back slot's mouth is cut back to stand a FIT off the bought cover strip, which stands 0.5 proud of the face (-4.3 mm3) | **reprint** | The printed copy's brow hits the back strip on the way on and off: reprint it (batch 11) |
 | endstop_soft_lo | Tie saddle moved from the port end to between the two M2 nuts, with posts either side of the screw line; end lip part of the outline; square inside corners at the lead's way; peaked trap roofs; S mark and arrow redrawn; lead line against the side wall | **reprint** | The printed copy's upper nut cannot go straight in. It may be tried once by sliding the nut in flat behind the bar; otherwise reprint |
 | endstop_esd_lo | Saddle posts moved either side of the screw line (bar still at the open end); peaked trap roofs; E mark and arrow redrawn; square inside corners at the lead's way; lead line against the side wall | usable as it is | None: tilt the lower nut in past the post and pull it home with the screw. The mark may read faint |
 | upper_grip | Cell pad is one flat bridge (the two lands and the 0.4 relief are gone) with a 0.2 skin over the two M4 holes; slot and stop lead-ins mitred; tie-nut traps have a peaked roof; washer slit 0.1 taller | usable with hand work | Scrape the two lands flat and level with each other, run a 4.5 mm drill through the two M4 holes, nick off the four whiskers at the stop corners, try an M3 nut in each tie trap and pare the roof if it will not enter |
@@ -80,4 +82,4 @@ A printed or released part whose design has changed since its file was made. "Us
 | end_closure (3), end_closure_front | Each peg 5.8 mm square instead of 5.9: its two inward faces stand 0.1 further from the profile's corner, so it clears the corner chambers of an 80/20 40-4040-LITE (1.5 wall, 6.2 chamber). The crush ribs stay on the outward faces, centred on the narrower face (-37.0 mm3, +0.4 mm3 where a rib moved 0.05 along its face) | usable as it is on the measured extrusion | On an 80/20 LITE, if a closure will not go on, file 0.1 mm off each peg's two inward faces |
 | navkey_mask | The NavKey is gone from the machine: the part is no longer used | spare | None |
 
-Unchanged since they were printed or released: rail_jig, align_gauge, foot, wago_holder, motor_lead_arm, lead_clamp, lead_grommet, motor_bracket, motor_plate, endstop_esd_hi, jack_block, foot_hood, drip_tray, endstop_soft_hi, top_plate_nx, rl_carrier, batch 6's endstop_soft_lo, batch 7's upper_grip, belt_clamp and grip_knob, and batch 8's head_cap, cable_cover, idler_bracket, idler_guard, encoder_plate, encoder_ring, tray_fl, lid_fl and usb_block.
+Unchanged since they were printed or released: rail_jig, align_gauge, foot, wago_holder, motor_lead_arm, lead_clamp, lead_grommet, motor_bracket, motor_plate, endstop_esd_hi, jack_block, drip_tray, endstop_soft_hi, top_plate_nx, rl_carrier, batch 6's endstop_soft_lo, batch 7's upper_grip, belt_clamp and grip_knob, and batch 8's head_cap, cable_cover, idler_bracket, idler_guard, encoder_plate, encoder_ring, tray_fl, lid_fl and usb_block.

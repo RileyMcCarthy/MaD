@@ -1011,10 +1011,11 @@ def test_the_strip_leaves_open_what_strip_gaps_says_and_lies_over_no_lead(L, sta
     assert any(b == pytest.approx(E.bracket_z("soft_lo", 300.0)[0] - g) for _, b in moved)
     assert any(a == pytest.approx(E.bracket_z("soft_lo", 300.0)[1] + g) for a, _ in moved)
     w, t = P.SLOT_COVER
+    cw, proud = P.SLOT_COVER_CAP
     near = sum((box(E.XF - 1.0, E.XF + t + 1.0, -w / 2 - 1.0, w / 2 + 1.0, a - 1.0, b + 1.0) for a, b in pieces[1:]),
                box(E.XF - 1.0, E.XF + t + 1.0, -w / 2 - 1.0, w / 2 + 1.0, pieces[0][0], pieces[0][1] + 1.0))
     strips = statics["slot_covers"] & near
-    assert strips.volume == pytest.approx(sum(w * t * (b - a) for a, b in pieces), rel=1e-6)
+    assert strips.volume == pytest.approx(sum((w * t + cw * proud) * (b - a) for a, b in pieces), rel=1e-6)
     assert [n for n, c in cores.items() if (c & near).volume > 1e-6] == []
     # behind a hook by the bracket's end: in the gap between the bracket and the strip no core lies in the mouth's width
     for k in E.ORDER:

@@ -1,4 +1,4 @@
-# The extrusion, measured from Riley's photo
+# The extrusion, measured from a photo
 
 ![measured](extrusion_photo_measured.png)
 
@@ -37,8 +37,8 @@ It is a **40 × 40 mm, slot 8, light-type** profile with one slot centred on eac
 ## What the photo can't tell
 
 - **The centre.** The coin hides everything within 9.5 mm of the middle. The model assumes a 12 mm hub with a 6.8 mm bore. Nothing in the design depends on it.
-- **Slot depth on the centre line.** It is open to at least 10.5 mm (the coin's edge). Screw tips are kept to 12.2 mm. Check with a depth gauge or an M5 screw: it should go in at least 13 mm.
-- **Weight.** Weigh a cut length and put the kg/m in `params.EXT_KG_PER_M`.
+- **Slot depth on the centre line.** It is open to at least 10.5 mm (the coin's edge) and drawn open to 12.2. No screw's tip goes deeper than 10.5 mm (`test_fit`), so nothing depends on the rest. Check with an M5 and a T-nut: it should go in at least 10.5 mm, the extrusion's arrival check.
+- **Weight.** Weigh a cut length. The model weighs this section, 1.38 kg/m, near the light end of the extrusion's arrival check (1.35 and up): a heavier bar tips later but weighs the machine more (80/20's 40-4040-LITE, listed at 1.78 kg/m, takes it to about 9.8 kg against requirement 16's 9.5; see the README's Tipping section).
 
 ## The photo isn't square-on, and how that is handled
 

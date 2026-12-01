@@ -9,7 +9,7 @@ Written by `viewer_export.py --readme` from `sourcing.py`, one record per bought
 - **Defined by:** 80/20 40-4040-LITE (40 series light, 8 mm slot; 1.78 kg/m) (80/20 40-4040-LITE)
 - **Drawing:** https://8020.net/40-4040-lite.html (read 2026-11-29)
 - **Quantity:** 5; 2 x 1 m bars: cut 800 from one; 340 + 150 + 150 + 140 from the other (four kerfs, under 1000)
-- **Also accepted:** the measured light 4040 (docs/extrusion.md): the section the printed parts are drawn to, Riley's; it passes every check
+- **Also accepted:** the measured light 4040 (docs/extrusion.md): the section the printed parts are drawn to (1.38 kg/m); it passes every check
 - **The other seller:** McMaster-Carr: 6575N406 is another section: its corner chambers (about 5.7) are smaller than the end closures' pegs take (2026-11-29)
 - **Note:** The printed parts are drawn for the section measured (docs/extrusion.md); 80/20's light 40 passes its bands. Saw the bars square and deburr the ends.
 
@@ -25,7 +25,7 @@ Check:
 - an M5 goes this far into the slot (no screw's tip goes deeper) (at least 10.5; modelled as SLOT_DEPTH): on arrival. Run a screw in with a T-nut and measure. Outside it: Shallower: put an M5 washer under each head that bottoms.
 - corner chamber outer wall (1.5 to 1.8; modelled as EXT_WALL): on arrival. Calipers on the cut end. Outside it: Thicker: the closures' crush ribs do not enter, pare them; thinner: the closures sit loose, a drop of glue on each peg.
 - corner chamber across (at least 6.2; modelled as CORNER_CAVITY): on arrival. Calipers on the cut end. Outside it: Smaller: pare the closures' pegs on their two inward faces until they enter.
-- mass per metre (the tipping force needs it) (at least 1.35; modelled as EXT_KG_PER_M): on arrival. Weigh a measured piece. Outside it: Lighter: the tipping margin is smaller than the README's; weigh the built machine and rework the Tipping section's figure.
+- mass per metre (the tipping force is modelled at the light end: a heavier bar tips later) (at least 1.35; modelled as EXT_KG_PER_M): on arrival. Weigh a measured piece. Outside it: Lighter: the tipping margin is smaller than the README's; weigh the built machine and rework the Tipping section's figure.
 
 ### T-nut, slot 8, 40 series, M5, hammer-head, 3 mm boss
 
@@ -148,7 +148,8 @@ Check:
 | alternative | [Amazon](https://www.amazon.com/s?k=8+mm+slot+cover+strip+40+series+black) | search "8 mm slot cover strip 40 series black" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
-- how deep the strip reaches into the slot mouth (behind it the encoder's cord, 7 mm at the most, keeps its air): 5537T25's drawing scales to about 3.3 (at most 2.9; modelled as SLOT_COVER_IN_MAX): on arrival. Calipers on a fitted piece. Outside it: Deeper: on the back slot's pieces, where the cord runs, trim both legs back to 2.9 with a knife along a straightedge.
+- how deep the strip reaches into the slot mouth: 5537T25's drawing scales to about 3.3 (at most 2.9; modelled as SLOT_COVER_IN_MAX): on arrival. Calipers on a fitted piece. Outside it: Deeper: trim both legs of every piece back to 2.9 with a knife along a straightedge.
+- how deep the back piece and the lower -X piece reach into the slot mouth (cables turn out of the mouth just under each: the encoder's cord, 7 mm at the most, under the back piece; the switch leads under the -X piece): 5537T25's drawing scales to about 3.3 (at most 1.8; modelled as SLOT_COVER_IN_CABLE): on arrival. Calipers on a fitted piece. Outside it: Deeper: trim both legs of those two pieces back to 1.8 along their whole length with a knife along a straightedge, then press each in and see that it still holds.
 
 ## Motion
 
@@ -165,7 +166,7 @@ Check:
 | primary | [Digi-Key](https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-12-H-Z1-HM/16622980) | 4433-MGN-12-H-Z1-HM-ND + 4433-MGN-R12-R635-HM-ND | block and 635 mm rail |  | 2026-11-29 | $59.00 block + $265 rail | block 96; about 20 days | Digi-Key Marketplace, ships from Midwest Machine Tool Supply; the proposer's read; the verifier's re-read was refused (403). Rail: https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-R12-R635-HM/16623239 |
 | alternative | [Amazon](https://www.amazon.com/s?k=HIWIN+MGN12H+block+MGNR12+rail) | search "HIWIN MGN12H block MGNR12 rail" | each |  | a search, not opened |  | not confirmed |  |
 | budget | [Zyltech](https://www.zyltech.com/zyltech-mgn12-h-type-linear-rail-with-single-or-double-carriage-block/) | HW-MGN12 | 1000 mm rail and one MGN12H block |  | 2026-11-30 | $62.45 for 1000 mm and one block | 7 | 'grade C', H and N +/- 40 microns, hole spacing 25, block '27x45mm', M3 on 20 x 20 |
-| budget backup | [RobotDigg](https://www.robotdigg.com/product/766/Quality-440C-SUS-MGN12-linear-rail-with-carriage) | 766 | each |  | 2026-11-30 | $32 for a 600 mm rail and carriage | not confirmed | 440C; '1 piece long body MGN12 carriage'; no dimensions stated; ships from China |
+| budget backup | [RobotDigg](https://www.robotdigg.com/product/766/Quality-440C-SUS-MGN12-linear-rail-with-carriage) | 766 | 600 mm rail and one MGN12H block |  | 2026-11-30 | $32 for a 600 mm rail and carriage | not confirmed | 440C; '1 piece long body MGN12 carriage'; no dimensions stated; ships from China. A 600 mm rail: the 1000 mm cut does not apply. Count 24 holes and measure the end holes: 12.5 from each end is the model's 600 rail as it comes; unequal ends, each 10 or more, are cut to 10 past their end holes, to 595; an end under 10 or another hole count: return it |
 
 Check:
 - hole pitch (HIWIN's MGNR12: 25) (one of 25): on arrival. Tape along ten holes. Outside it: Another pitch does not meet the rail jig's holes: return it.
@@ -196,6 +197,7 @@ Check:
 - rated current (NEMA_RATED_MIN) (at least 1.6; modelled as NEMA_RATED_A): before ordering. The maker's data. Outside it: Buy the part by another listing.
 - phase resistance (NEMA_R_MAX) (at most 2; modelled as NEMA_R_PHASE): before ordering. The maker's data. Outside it: Buy the part by another listing.
 - each lead's diameter over its insulation (at most 1.6; modelled as MOTOR_LEAD_D): on arrival. Calipers. Outside it: A fatter lead: open the grommet's slit with a knife.
+- each lead's gauge, printed on its insulation: 26 AWG takes the 0.14 mm2 ferrules at the driver, 22 AWG the 0.34 (four of each are on the buy list) (one of 22 AWG, 26 AWG): on arrival. Read the print on a lead. Outside it: Another gauge: buy four DIN 46228-4 ferrules of its cross-section (0.25 mm2 for 24 AWG) for the driver's terminals.
 - the leads' length as they come (at least 380): on arrival. Tape measure. Outside it: Shorter: butt-splice 22 AWG hook-up wire to each lead inside the rear-right bay (the splices are on the buy list).
 
 Not this: LDO-42STH40-1684AC (RSS9T) pinion version.
@@ -819,9 +821,9 @@ Check:
 ### Molex Micro-Fit 3.0 receptacle housing, 2 x 2, 43025-0400
 
 - **Defined by:** Molex 43025-0400 (Molex 43025-0400)
-- **Quantity:** see note
+- **Quantity:** 4
 - **The other seller:** McMaster-Carr: not sold (2026-11-29)
-- **Note:** Edge field connectors.
+- **Note:** Edge J5 to J8.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -831,9 +833,9 @@ Check:
 ### Molex Micro-Fit 3.0 receptacle housing, 2 x 3, 43025-0600
 
 - **Defined by:** Molex 43025-0600 (Molex 43025-0600)
-- **Quantity:** see note
+- **Quantity:** 2
 - **The other seller:** McMaster-Carr: not sold (2026-11-29)
-- **Note:** Edge field connectors, the J4 lead among them.
+- **Note:** Edge J4 and J9.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -843,7 +845,7 @@ Check:
 ### Molex Micro-Fit 3.0 receptacle housing, 2 x 5, 43025-1000
 
 - **Defined by:** Molex 43025-1000 (Molex 43025-1000)
-- **Quantity:** see note
+- **Quantity:** 2
 - **The other seller:** McMaster-Carr: not sold (2026-11-29)
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
@@ -854,7 +856,7 @@ Check:
 ### Molex Micro-Fit 3.0 receptacle housing, 1 x 3, 43645-0300
 
 - **Defined by:** Molex 43645-0300 (Molex 43645-0300)
-- **Quantity:** see note
+- **Quantity:** 5
 - **The other seller:** McMaster-Carr: not sold (2026-11-29)
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
@@ -865,7 +867,7 @@ Check:
 ### Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG
 
 - **Defined by:** Molex 43030-0010 (Molex 43030-0010)
-- **Quantity:** 100
+- **Quantity:** 38; 100
 - **The other seller:** McMaster-Carr: not sold (2026-11-29)
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
@@ -875,10 +877,10 @@ Check:
 
 Not this: 43030-0001 / 43030-0007 (20-24 AWG).
 
-### Molex SL housing 50-57-9402 (DS2 Addon J2)
+### Molex SL housing 50-57-9402 (Edge J2)
 
 - **Defined by:** Molex 50-57-9402 (Molex 50-57-9402)
-- **Quantity:** see note
+- **Quantity:** 1
 - **The other seller:** McMaster-Carr: not sold (2026-11-29)
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
@@ -886,10 +888,10 @@ Not this: 43030-0001 / 43030-0007 (20-24 AWG).
 | primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM2900-ND) | WM2900-ND | each |  | 2026-11-29 | $0.32 each | 84,448 |  |
 | alternative | [Amazon](https://www.amazon.com/s?k=Molex+50-57-9402+SL+2+position+housing) | search "Molex 50-57-9402 SL 2 position housing" | each |  | a search, not opened |  | not confirmed |  |
 
-### Molex SL crimp contact 16-02-0103 (DS2 Addon J2)
+### Molex SL crimp contact 16-02-0103 (Edge J2)
 
 - **Defined by:** Molex 16-02-0103 (Molex 16-02-0103)
-- **Quantity:** 10
+- **Quantity:** 2; 10
 - **The other seller:** McMaster-Carr: not sold (2026-11-29)
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
@@ -900,7 +902,7 @@ Not this: 43030-0001 / 43030-0007 (20-24 AWG).
 ### 2.54 mm crimp housing 1 x 3
 
 - **Defined by:** Harwin M20-1060300 (Harwin M20-1060300)
-- **Quantity:** see note
+- **Quantity:** 1
 - **The other seller:** McMaster-Carr: not sold (2026-11-29)
 - **Note:** Do not mix a kit's contacts with Harwin housings.
 
@@ -912,7 +914,7 @@ Not this: 43030-0001 / 43030-0007 (20-24 AWG).
 ### 2.54 mm crimp housing 1 x 4
 
 - **Defined by:** Harwin M20-1060400 (Harwin M20-1060400)
-- **Quantity:** see note
+- **Quantity:** 2
 - **The other seller:** McMaster-Carr: not sold (2026-11-29)
 - **Note:** Do not mix a kit's contacts with Harwin housings.
 
@@ -924,7 +926,7 @@ Not this: 43030-0001 / 43030-0007 (20-24 AWG).
 ### 2.54 mm crimp housing 1 x 5
 
 - **Defined by:** Harwin M20-1060500 (Harwin M20-1060500)
-- **Quantity:** see note
+- **Quantity:** 1
 - **The other seller:** McMaster-Carr: not sold (2026-11-29)
 - **Note:** Do not mix a kit's contacts with Harwin housings. Order it first: back-ordered.
 
@@ -936,7 +938,7 @@ Not this: 43030-0001 / 43030-0007 (20-24 AWG).
 ### 2.54 mm crimp contact, female
 
 - **Defined by:** Harwin M20-1160042 (Harwin M20-1160042)
-- **Quantity:** 25
+- **Quantity:** 15; 25
 - **The other seller:** McMaster-Carr: not sold (2026-11-29)
 - **Note:** Sleeve 28 AWG cores.
 
@@ -948,7 +950,7 @@ Not this: 43030-0001 / 43030-0007 (20-24 AWG).
 ### Quick-connect receptacle 0.187 x 0.032 in, fully insulated, 22-18 AWG, red
 
 - **Defined by:** TE 2-520193-2 (TE Connectivity 2-520193-2)
-- **Quantity:** see note
+- **Quantity:** 2
 - **The other seller:** McMaster-Carr: its 0.187 x 0.032 female, 7060K302, is insulated on the barrel only (2026-11-29)
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
@@ -961,55 +963,45 @@ Not this: 0.020 in tab quick-connect; barrel-insulated quick-connect.
 ### Butt splice 22-16 AWG, red
 
 - **Defined by:** TE 320559 (TE Connectivity 320559)
-- **Quantity:** see note
+- **Quantity:** 2
 - **Also accepted:** McMaster-Carr 7227K22: nylon, fully insulated, 22-18 AWG, red
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
 | primary | [Digi-Key](https://www.digikey.com/en/products/detail/te-connectivity-amp-connectors/320559/20588) | A1069-ND | each |  | 2026-11-29 | $1.31 at 1, $1.115 at 10 | 24,209 |  |
-| alternative | [McMaster-Carr](https://www.mcmaster.com/7227K22) | 7227K22 | pack of 50 |  | 2026-11-29 | $17.09 per pack of 50 | not confirmed |  |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/7227K22) | 7227K22 | pack of 50 | 1 x pack of 50 | 2026-11-29 | $17.09 per pack of 50 | not confirmed |  |
 
 ### Ferrule DIN 46228-4, 0.14 mm2, grey
 
 - **Defined by:** DIN 46228-4 insulated, 0.14 mm2 (Phoenix Contact 3203011)
-- **Quantity:** see note
+- **Quantity:** 19
 - **Note:** Pull-test every 0.14.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
 | primary | [Digi-Key](https://www.digikey.com/en/products/detail/phoenix-contact/3203011/3596771) | 277-7433-ND | each |  | 2026-11-29 | $0.38 each | 26,459 |  |
-| alternative | [McMaster-Carr](https://www.mcmaster.com/7950K151) | 7950K151 | pack of 100 |  | 2026-11-29 | $14.03 per pack of 100 | not confirmed | 28-26 AWG, grey |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/7950K151) | 7950K151 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $14.03 per pack of 100 | not confirmed | 28-26 AWG, grey |
 
 ### Ferrule DIN 46228-4, 0.34 mm2
 
 - **Defined by:** DIN 46228-4 insulated, 0.34 mm2 (Phoenix Contact 3203066)
-- **Quantity:** see note
+- **Quantity:** 7
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
 | primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=277-2160-ND) | 277-2160-ND | each |  | 2026-11-29 | $0.32 each | 122,706 |  |
-| alternative | [McMaster-Carr](https://www.mcmaster.com/7950K15) | 7950K15 | pack of 100 |  | 2026-11-29 | $7.08 per pack of 100 | not confirmed | 22-20 AWG, grey |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/7950K15) | 7950K15 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $7.08 per pack of 100 | not confirmed | 22-20 AWG, grey |
 
 ### Ferrule DIN 46228-4, 0.75 mm2 (18 AWG)
 
 - **Defined by:** DIN 46228-4 insulated, 0.75 mm2 (Phoenix Contact 3200519)
-- **Quantity:** see note
-- **The other seller:** McMaster-Carr: sizes its DIN 46228-4 ferrules by AWG and names no mm2; its 18 AWG ones (7950K71-74 red, 7950K154-155 yellow) are what the 1.0 mm2 record buys; none is offered as 0.75 mm2 (2026-11-30)
+- **Quantity:** 7
+- **The other seller:** McMaster-Carr: sizes its DIN 46228-4 ferrules by AWG and names no mm2; its 18 AWG ones (7950K71-74 red, 7950K154-155 yellow) are 1.0 mm2 by their colour codes; none is offered as 0.75 mm2 (2026-11-30)
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
 | primary | [Digi-Key](https://www.digikey.com/en/products/detail/phoenix-contact/3200519/349935) | 277-2186-ND | each |  | 2026-11-29 | $0.18 each | 74,657 |  |
 | alternative | [Amazon](https://www.amazon.com/s?k=DIN+46228-4+insulated+wire+ferrule+0.75+mm2) | search "DIN 46228-4 insulated wire ferrule 0.75 mm2" | each |  | a search, not opened |  | not confirmed |  |
-
-### Ferrule DIN 46228-4, 1.0 mm2 (18 AWG if needed)
-
-- **Defined by:** DIN 46228-4 insulated, 1.0 mm2 (Phoenix Contact 3200030)
-- **Quantity:** see note
-
-| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
-|---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/detail/phoenix-contact/3200030/349907) | 277-2188-ND | each |  | 2026-11-29 | $0.18 each | 328,850 |  |
-| alternative | [McMaster-Carr](https://www.mcmaster.com/7950K72) | 7950K72 | pack of 100 |  | 2026-11-30 | $7.52 per pack of 100 | not confirmed | for one 18 AWG wire, red, 0.31 in pin, UL Listed |
 
 ### Heat-shrink 2:1 polyolefin assortment 1.5-6.5 mm
 
@@ -1034,13 +1026,13 @@ Not this: 0.020 in tab quick-connect; barrel-insulated quick-connect.
 ### Ring terminal #10 / M5, 22-18 AWG, red
 
 - **Defined by:** Panduit PV18-10R (Panduit PV18-10R)
-- **Quantity:** see note
+- **Quantity:** 1
 - **Also accepted:** McMaster-Carr 7113K98: #10, 22-18 AWG, red vinyl
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
 | primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=298-10080-ND) | 298-10080-ND | each |  | 2026-11-29 | $0.79 at 1 | 15,518 | PV18-10R-CY: -CY is the packaging |
-| alternative | [McMaster-Carr](https://www.mcmaster.com/7113K98) | 7113K98 | pack of 100 |  | 2026-11-29 | $29.94 per pack of 100 | not confirmed |  |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/7113K98) | 7113K98 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $29.94 per pack of 100 | not confirmed |  |
 
 ### Cable tie nylon, 4 in (102 mm) x 0.10 in (2.5 mm), 18 lbf, black
 
@@ -1056,13 +1048,14 @@ Not this: 0.020 in tab quick-connect; barrel-insulated quick-connect.
 ### Cable tie nylon 6.6, 290 x 3.6 mm
 
 - **Defined by:** Panduit PLT3I-C0 (Panduit PLT3I-C0)
-- **Quantity:** see note
+- **Quantity:** 2
 - **Also accepted:** McMaster-Carr 7130K727: 356 x 3.56 x 1.27, black, 40 lbf
+- **Note:** Two strap the TB6600 down through its four arches.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
 | primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=298-1052-ND) | 298-1052-ND | each |  | 2026-11-29 | $0.66 at 1, $0.568 at 100 | 10,336 |  |
-| alternative | [McMaster-Carr](https://www.mcmaster.com/7130K727) | 7130K727 | pack of 100 |  | 2026-11-29 | $14.00 per pack of 100 | not confirmed |  |
+| alternative | [McMaster-Carr](https://www.mcmaster.com/7130K727) | 7130K727 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $14.00 per pack of 100 | not confirmed |  |
 
 Check:
 - tie width 3.5-3.7 mm: the arches' tunnel takes the widest (at least 3.7; modelled as TIE_TUNNEL[0]): before ordering. The listing. Outside it: Buy the part by another listing.
@@ -1346,7 +1339,7 @@ Not this: DIN 557 square nut.
 | alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=H767-ND) | H767-ND | each |  | 2026-11-29 | $0.0194 at 100 | 42,833 | B&F MFWZ 003, zinc, listed 0.53 thick |
 
 Check:
-- nominal thickness 0.5 (a 0.8 does not enter the slit) (at most 0.5): before ordering. The listing. Outside it: Buy the part by another listing.
+- thickness, as listed (the grip's 0.9 slit takes up to 0.6; a 0.8 does not enter it) (0.4 to 0.6): before ordering. The listing. Outside it: Buy the part by another listing.
 
 ### M3 washer 9 x 0.8 (DIN rail screws)
 
@@ -1544,7 +1537,7 @@ Grouped by shop; a budget part is marked. Without a budget option its line moves
 | 3.1 mm HSS jobber drill | McMaster-Carr | 2958A62 | 1 | $2.87 |
 | 3.0 mm HSS jobber drill | McMaster-Carr | 2951A129 | 1 | $1.76 |
 
-#### Digi-Key: 52 lines, $746.64 priced
+#### Digi-Key: 51 lines, $763.00 priced
 
 | What | Seller | Part number | Order | Line |
 |---|---|---|---|---|
@@ -1581,25 +1574,24 @@ Grouped by shop; a budget part is marked. Without a budget option its line moves
 | Male/male jumper ribbon, 2.54 mm, 28 AWG, 300 mm (W12d: 4 ways) | Digi-Key | 1528-1965-ND | 1 | $3.95 |
 | USB A to USB-C data cable (CTRL) | Digi-Key | 1528-4474-ND | 1 | $4.95 |
 | Shielded cable 6 x 28 AWG foil + drain, 3.25 mm (the force cable) | Digi-Key | 216-78106SL199-DS-ND | 5 x foot | $33.77 |
-| Molex Micro-Fit 3.0 receptacle housing, 2 x 2, 43025-0400 | Digi-Key | WM1784-ND | 1 | $0.42 |
-| Molex Micro-Fit 3.0 receptacle housing, 2 x 3, 43025-0600 | Digi-Key | WM1785-ND | 1 | $0.51 |
-| Molex Micro-Fit 3.0 receptacle housing, 2 x 5, 43025-1000 | Digi-Key | WM1787-ND | 1 | $0.75 |
-| Molex Micro-Fit 3.0 receptacle housing, 1 x 3, 43645-0300 | Digi-Key | WM1846-ND | 1 | $0.42 |
+| Molex Micro-Fit 3.0 receptacle housing, 2 x 2, 43025-0400 | Digi-Key | WM1784-ND | 4 | $1.68 |
+| Molex Micro-Fit 3.0 receptacle housing, 2 x 3, 43025-0600 | Digi-Key | WM1785-ND | 2 | $1.02 |
+| Molex Micro-Fit 3.0 receptacle housing, 2 x 5, 43025-1000 | Digi-Key | WM1787-ND | 2 | $1.50 |
+| Molex Micro-Fit 3.0 receptacle housing, 1 x 3, 43645-0300 | Digi-Key | WM1846-ND | 5 | $2.10 |
 | Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG | Digi-Key | WM1838-ND | 100 | $14.56 |
-| Molex SL housing 50-57-9402 (DS2 Addon J2) | Digi-Key | WM2900-ND | 1 | $0.32 |
-| Molex SL crimp contact 16-02-0103 (DS2 Addon J2) | Digi-Key | WM2512-ND | 10 | $2.12 |
+| Molex SL housing 50-57-9402 (Edge J2) | Digi-Key | WM2900-ND | 1 | $0.32 |
+| Molex SL crimp contact 16-02-0103 (Edge J2) | Digi-Key | WM2512-ND | 10 | $2.12 |
 | 2.54 mm crimp housing 1 x 3 | Digi-Key | 952-2228-ND | 1 | $0.15 |
-| 2.54 mm crimp housing 1 x 4 | Digi-Key | 952-2229-ND | 1 | $0.22 |
+| 2.54 mm crimp housing 1 x 4 | Digi-Key | 952-2229-ND | 2 | $0.44 |
 | 2.54 mm crimp housing 1 x 5 | Digi-Key | 952-2230-ND | 1 | $0.24 |
 | 2.54 mm crimp contact, female | Digi-Key | 952-M20-1160042CT-ND | 25 | $2.00 |
-| Quick-connect receptacle 0.187 x 0.032 in, fully insulated, 22-18 AWG, red | Digi-Key | A27806CT-ND | 1 | $0.31 |
-| Butt splice 22-16 AWG, red | Digi-Key | A1069-ND | 1 | $1.31 |
-| Ferrule DIN 46228-4, 0.14 mm2, grey | Digi-Key | 277-7433-ND | 1 | $0.38 |
-| Ferrule DIN 46228-4, 0.34 mm2 | Digi-Key | 277-2160-ND | 1 | $0.32 |
-| Ferrule DIN 46228-4, 0.75 mm2 (18 AWG) | Digi-Key | 277-2186-ND | 1 | $0.18 |
-| Ferrule DIN 46228-4, 1.0 mm2 (18 AWG if needed) | Digi-Key | 277-2188-ND | 1 | $0.18 |
+| Quick-connect receptacle 0.187 x 0.032 in, fully insulated, 22-18 AWG, red | Digi-Key | A27806CT-ND | 2 | $0.62 |
+| Butt splice 22-16 AWG, red | Digi-Key | A1069-ND | 2 | $2.62 |
+| Ferrule DIN 46228-4, 0.14 mm2, grey | Digi-Key | 277-7433-ND | 19 | $7.22 |
+| Ferrule DIN 46228-4, 0.34 mm2 | Digi-Key | 277-2160-ND | 7 | $2.24 |
+| Ferrule DIN 46228-4, 0.75 mm2 (18 AWG) | Digi-Key | 277-2186-ND | 7 | $1.26 |
 | Ring terminal #10 / M5, 22-18 AWG, red | Digi-Key | 298-10080-ND | 1 | $0.79 |
-| Cable tie nylon 6.6, 290 x 3.6 mm | Digi-Key | 298-1052-ND | 1 | $0.66 |
+| Cable tie nylon 6.6, 290 x 3.6 mm | Digi-Key | 298-1052-ND | 2 | $1.32 |
 
 #### Zyltech: 2 lines, $111.68 priced
 
@@ -1626,9 +1618,9 @@ Grouped by shop; a budget part is marked. Without a budget option its line moves
 
 ### Totals
 
-- **Reference build, the priced lines:** $1,733.87
-- **Budget build, the priced lines with every budget option taken:** $1,418.98 ($314.89 less)
+- **Reference build, the priced lines:** $1,750.23
+- **Budget build, the priced lines with every budget option taken:** $1,435.34 ($314.89 less)
 
-Neither is the whole cost of a machine. Not in either: shipping and tax, and the lines with no price to add (MaD Edge v0.3 board; DS2 Addon board: the project boards are quoted by the PCB house that builds them). Priced at one of the seller's units, because the model does not count them and the record names no quantity (the harness's terminations: order what the wiring takes): Molex Micro-Fit 3.0 receptacle housing, 2 x 2, 43025-0400; Molex Micro-Fit 3.0 receptacle housing, 2 x 3, 43025-0600; Molex Micro-Fit 3.0 receptacle housing, 2 x 5, 43025-1000; Molex Micro-Fit 3.0 receptacle housing, 1 x 3, 43645-0300; Molex SL housing 50-57-9402 (DS2 Addon J2); 2.54 mm crimp housing 1 x 3; 2.54 mm crimp housing 1 x 4; 2.54 mm crimp housing 1 x 5; Quick-connect receptacle 0.187 x 0.032 in, fully insulated, 22-18 AWG, red; Butt splice 22-16 AWG, red; Ferrule DIN 46228-4, 0.14 mm2, grey; Ferrule DIN 46228-4, 0.34 mm2; Ferrule DIN 46228-4, 0.75 mm2 (18 AWG); Ferrule DIN 46228-4, 1.0 mm2 (18 AWG if needed); Ring terminal #10 / M5, 22-18 AWG, red; Cable tie nylon 6.6, 290 x 3.6 mm.
+Neither is the whole cost of a machine. Not in either: shipping and tax, and the lines with no price to add (MaD Edge v0.3 board; DS2 Addon board: the project boards are quoted by the PCB house that builds them).
 
-Each line is its order (the record's, else the model's count in the seller's units, else one of a part the model does not count) at the price its primary seller's page showed, at the price break the order reaches.
+Each line is its order (the record's, else the model's count in the seller's units) at the price its primary seller's page showed, at the price break the order reaches.

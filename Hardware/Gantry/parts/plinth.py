@@ -93,8 +93,9 @@ PRINT_BAND = 0.1                      # what a printed opening may be out, eithe
 FRONT_LID_Y0 = -130.0                 # front lid's plan outline before its 45 deg front cut
 LID_NOSE = 0.8                        # a front lid's 45 deg edge would run out to a feather on the print's last layer: it
                                       # ends in a vertical nose this tall instead (four layers: a wall, for an edge that is handled)
-HOOD_NOSE = 0.6                       # ... and so does the lean of the hood's brow (three layers: what the roof's thickness
-                                      # leaves it under the skin)
+HOOD_NOSE = 0.6                       # ... and so does the lean of the hood's brow, a FIT off the column's face (three layers:
+                                      # what the roof's thickness leaves it under the skin); over the mouth it stands back to a
+                                      # FIT off the strip's cap, the cap's height taller
 REST_GAP = 11.0                       # between the two rests of a pair
 REST_W = 4.0                          # rest thickness, normal to the bevel
 REST_RIB = 4.0                        # ... and its rib's width, along the lid's edge
@@ -962,7 +963,7 @@ def lid_fitting(qx: int, qy: int) -> list[Location]:
     its pins.
 
     Front lids (one side M3): bring the lid in from the side with its rear edge up
-    FRONT_LID_FIT[0] degrees (about 19 mm), 8 mm above the walls and 2 mm back: the right
+    FRONT_LID_FIT[0] degrees (about 19 mm), 8 mm above the walls and 1.75 mm back: the right
     one passes under the motor bracket, and neither can go further back, for the column.
     Set its front edge down on the rests, push it forward under the land, lower the rear
     edge onto its pins. The right one goes on first: the left one's strip comes down over
@@ -1139,7 +1140,7 @@ def foot_hood() -> Part:
     The outer REVEAL_DEPTH of its walls and roof is the skin that shows: a REVEAL over the
     deck and a REVEAL off the column, like every housing joint. The inner part is a liner.
     Its two front ends bear on the column's face beside the slot's mouth (the hood's stop),
-    its roof's edge leans on to a FIT off the cover strip (at 45 degrees, so it prints), and
+    its roof's edge leans on to a FIT off the cover strip's cap (at 45 degrees, so it prints), and
     below the skin it goes on down into the rear lids' cut-out. No straight line leads past
     it to a cable, from the side, from behind or down either joint.
 
@@ -1156,14 +1157,14 @@ def foot_hood() -> Part:
     shell = _chamfer(shell, lambda e: abs(e.center().Z - z0) < 1e-6, P.C_FOOT)
     shell = _chamfer(shell, lambda e: abs(e.center().Z - z1) < 1e-6, P.C_EDGE)
     xl, yl, foot = x1 - d, y1 - d, ZD - deep                                     # the liner's outer faces and its foot
-    # the roof's edge leans from the skin's face to the column's. Over the mouth it stops a FIT off the strip in a nose
+    # the roof's edge leans from the skin's face to the column's. Over the mouth it stops a FIT off the strip's cap in a nose
     # down to the roof's underside; at the liner's two ends it runs on to their faces
     lean = z1 - t + HOOD_NOSE + (y0 - H - f)
     brow = [(H, foot), (yl, foot), (yl, z1 - d), (y0 + 0.5, z1 - d), (y0 + 0.5, lean), (y0, lean), (H, lean - (y0 - H))]
     liner = _yz(brow, -xl, xl) & _plan([(-xl, H), (xl, H), (xl, yl), (-xl, yl)], [0.0, 0.0, P.R_S, P.R_S], foot, z1)
     liner = _chamfer(liner, lambda e: abs(e.center().Z - foot) < 1e-6 and e.center().Y > H + 1e-6, lead)   # not on the column
     part = shell + liner - box(-(x1 - t), x1 - t, H - 1.0, y1 - t, foot - 1.0, z1 - t)
-    part -= box(-(x1 - t), x1 - t, H - 1.0, H + f, z1 - t - 0.1, z1)             # over the mouth, a FIT off the strip
+    part -= box(-(x1 - t), x1 - t, H - 1.0, H + P.SLOT_COVER_CAP[1] + f, z1 - t - 0.1, z1)   # over the mouth, a FIT off the cap
     crest = rh - 0.01                                      # drawn just short of the lids' faces: the print's fat is the crush
     ym = (y0 + yl) / 2
     for s in (-1, 1):                                      # one on each side and one each side of the rear: two a lid

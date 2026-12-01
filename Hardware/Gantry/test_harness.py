@@ -7,6 +7,10 @@ cable, and written up in docs/harness.md from the same records.
 """
 
 import math
+import re
+from collections import Counter
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from build123d import Plane, Vector, Vertex
@@ -16,6 +20,7 @@ import hardware as HW
 import harness as H
 import params as P
 import parts
+import sourcing as S
 import vitamins as V
 import vitamins_console as VC
 import vitamins_plinth as VP
@@ -1077,3 +1082,79 @@ def test_every_device_lead_ends_in_a_plug_a_lever_or_a_screw_terminal(L, reliefs
     assert runs["0V a"] == ["W11c"] * 3 and runs["0V b"] == ["W11c", "W11d", "W11e"] and runs["0V c"] == ["W11a", "W11c", "W13"]
     doc = H.document(L)
     assert "Mark both ends" in doc and all(f"| {cell} | {name} |" in doc for name, cell in H.WAGO.items())
+
+
+EDGE_PCB = Path(__file__).parent.parent / "EdgeBoard" / "KiCad" / "MaD_Edge.kicad_pcb"
+FITTED = {"ferrule": "ferrule", "quick_connect": "4.8 mm receptacles", "butt_splice": "butt splices",
+          "ring_terminal": "ring lug"}     # how a run's connectors name each fitting
+
+
+def _edge_headers() -> dict[str, dict[str, str]]:
+    """The Edge v0.3 board's connectors: ref -> {pad: net}, its numbered pads only."""
+    out = {}
+    for fp in EDGE_PCB.read_text().split("\n\t(footprint ")[1:]:
+        ref = re.search(r'\(property "Reference" "([^"]+)"', fp).group(1)
+        pads = {}
+        for pad in fp.split("\n\t\t(pad ")[1:]:
+            name, net = re.match(r'"([^"]*)"', pad).group(1), re.search(r'\(net (?:\d+ )?"([^"]*)"', pad)
+            if name.isdigit():
+                pads[name] = net.group(1) if net else ""
+        out[ref] = pads
+    return out
+
+
+def test_each_runs_crimps_and_fittings_are_what_its_connectors_name_on_the_boards_headers():
+    """Requirement 70, the terminations. Each housing a run is crimped into is named at its ends
+    with the ways it fills, an Edge housing has the ways its header on the Edge v0.3 board has
+    pads (J5..J8 are 2 x 2, J13..J17 1 x 3), and a Micro-Fit part number a run names is its
+    housing's at that header. No way takes two runs' cores: a 26-30 AWG contact takes one core,
+    so two feeds to one way (W10's and W11g's 5 V at J21.1) meet in a splice before it. Each
+    fitting is the kind the run's ends name, every screw terminal they name takes a ferrule, and
+    a ferrule's stock says its copper."""
+    headers = _edge_headers()
+    owner: dict[tuple[str, str], list[str]] = {}
+    for r in H.RUNS:
+        text = " ".join((r.src, r.dst, r.connectors, r.shield))
+        crimped = any(w in r.connectors for w in ("Micro-Fit", "crimp", "SL ", "housing"))
+        assert crimped == bool(r.crimps), r.id
+        for c in r.crimps:
+            board, ref = c.ref.rsplit(" ", 1)
+            assert board in text and re.search(rf"\b{ref}\b", text), (r.id, c.ref)
+            assert all(w in text for w in c.ways if not w.isdigit()), (r.id, c.ref)      # Edge J1's ways go unnamed
+            ways = H.WAYS[H.HOUSING[c.ref]]
+            numbered = [w.lstrip(".") for w in c.ways if re.fullmatch(r"\.?\d+", w)]
+            assert len(c.ways) <= ways and all(1 <= int(w) <= ways for w in numbered), (r.id, c.ref)
+            if board == "Edge":
+                assert len(headers[ref]) == ways and set(numbered) <= set(headers[ref]), (r.id, c.ref)
+            for w in c.ways:
+                owner.setdefault((c.ref, w), []).append(r.id)
+        named = set(re.findall(r"\b43\d{3}-\d{4}\b", r.connectors))
+        if named:
+            assert named == {S.record(H.HOUSING[c.ref]).maker_pn for c in r.crimps
+                             if H.HOUSING[c.ref].startswith("microfit")}, r.id
+        for f in r.fits:
+            assert f.kind in H.FITTINGS and f.n > 0 and FITTED[f.kind] in r.connectors, (r.id, f.kind)
+            copper = H.STOCK[r.wire].copper
+            assert f.kind != "ferrule" or (copper and set(copper) <= set(H.FERRULE)), r.id
+        assert ("ferrule" in r.connectors) == any(f.kind == "ferrule" for f in r.fits), r.id
+        assert all("ferrule" in end for end in r.connectors.split(";") if "terminal" in end), r.id   # each screw terminal
+    assert {k: v for k, v in owner.items() if len(v) > 1} == {}
+    assert headers["J21"]["1"].endswith("SC_5V") and [w for w, n in headers["J21"].items() if n.endswith("SC_5V")] == ["1"]
+    assert "splice" in H.RUN["W10"].connectors and "splice" in H.RUN["W11g"].connectors
+    assert sorted(H.HOUSING) == sorted(H.filled())
+
+
+def test_the_terminations_are_counted_from_the_runs_ends(monkeypatch):
+    """A housing a connector, a contact a way filled, and each fitting on its record, a ferrule
+    sized by its stock's copper: the motor's leads take four of each size they may come in.
+    Adding a ferrule end to a run adds one to the buy list's count."""
+    t = H.terminations()
+    assert t["microfit_10"] == 2 and t["microfit_female"] == sum(
+        len(w) for ref, w in H.filled().items() if H.CONTACT[H.HOUSING[ref]] == "microfit_female")
+    assert set(H.STOCK["motor"].copper) == set(H.MOTOR_COPPER) == {0.14, 0.34}
+    w1 = Counter({H.FERRULE[mm2]: 4 for mm2 in H.MOTOR_COPPER})
+    monkeypatch.setattr(H, "RUNS", tuple(r for r in H.RUNS if r.id != "W1"))
+    assert t - H.terminations() == w1
+    monkeypatch.setattr(H, "RUNS", tuple(replace(r, fits=r.fits + (H.Fit("ferrule", 1),)) if r.id == "W13" else r
+                                         for r in H.RUN.values()))
+    assert H.terminations() - t == Counter({"ferrule_075": 1})

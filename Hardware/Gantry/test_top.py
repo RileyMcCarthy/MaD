@@ -2275,18 +2275,86 @@ def test_every_open_column_slot_carries_a_cover_strip_the_fronts_too(L, statics)
     assert parts.KIND["slot_covers"] == "dark"
     strips = statics["slot_covers"]
     assert len(strips.solids()) == sum(len(v) for v in runs.values()) == 6
-    # each strip closes its slot's mouth, flush with the face
+    # each strip closes its slot's mouth, its legs in the mouth and its cap wider than it, standing proud of the face
     w, t = P.SLOT_COVER
-    assert 0.0 < P.SLOT_OPEN - w <= 0.3
+    cw, proud = P.SLOT_COVER_CAP
+    assert 0.0 < P.SLOT_OPEN - w <= 0.3 and cw > P.SLOT_OPEN
     bb = strips.bounding_box()
-    assert (bb.min.X, bb.max.X, bb.min.Y, bb.max.Y) == pytest.approx((-P.HALF, P.HALF, -P.HALF, P.HALF))
+    out = P.HALF + proud
+    assert (bb.min.X, bb.max.X, bb.min.Y, bb.max.Y) == pytest.approx((-out, out, -out, out))
     assert bb.min.Z == pytest.approx(P.WALL_TOP) and bb.max.Z == pytest.approx(c - g)
+    assert strips.volume == pytest.approx((w * t + cw * proud) * sum(b - a for v in runs.values() for a, b in v), rel=1e-6)
     rest = {k: v for k, v in statics.items() if k != "slot_covers"}
     assert _hits(strips, rest) == []
     for cz in (L.hard_lo, (L.soft_lo + L.soft_hi) / 2, L.hard_hi):
         assert _hits(strips, A.moving_parts(cz)) == []
     for f in A.rail_fasteners():                                     # no strip over a rail screw
         assert runs["front"][0][1] < f.head[2] < runs["front"][1][0]
+
+
+def test_the_bought_strip_stands_proud_and_clears_every_part_at_both_ends_of_its_depth(L, statics):
+    """5537T25 is rigid and stands SLOT_COVER_CAP[1] proud of the face. Drawn that way, with its
+    legs as deep as the drawn strip and as SLOT_COVER_IN_MAX, every piece clears every part
+    that sits on or over its slot, and the carriage's travel. At the back the foot hood's brow
+    stands a FIT off the cap over the mouth, so the hood goes straight on and off past the
+    back piece at every height of its push."""
+    runs = frame.slot_cover_runs(L)
+    rest = {k: v for k, v in statics.items() if k != "slot_covers"}
+    moving = [A.moving_parts(cz) for cz in (L.hard_lo, (L.soft_lo + L.soft_hi) / 2, L.hard_hi)]
+    for depth in (P.SLOT_COVER[1], P.SLOT_COVER_IN_MAX):
+        for face, v in runs.items():
+            for a, b in v:
+                piece = frame.strip_section(face, a, b, depth)
+                assert _hits(piece, rest) == [], (face, a, depth)
+                assert all(_hits(piece, m) == [] for m in moving), (face, a, depth)
+    hood = statics["foot_hood"]
+    back = frame.strip_section("back", *runs["back"][0])
+    for dz in (0.0, 0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 15.0, 20.0, 25.0):
+        assert (Pos(0.0, 0.0, dz) * hood).distance_to(back) >= P.FIT - 1e-6, dz
+
+
+def test_only_the_pieces_cables_turn_out_under_are_trimmed_and_every_piece_leaves_every_cable_its_air(L):
+    """Every strip piece, against every cable at both sizes. The pieces cables turn out of the
+    mouth just under (frame.cable_pieces: the back piece over the encoder's cord and the
+    lower -X piece over the switch leads) leave each cable CABLE_AIR with legs
+    SLOT_COVER_IN_CABLE deep, but not with legs as deep as SLOT_COVER_IN_MAX, and the
+    tightest of them not with legs a tenth deeper. Every other piece leaves each cable its air
+    with legs SLOT_COVER_IN_MAX deep and as deep as 5537T25's drawing scales to."""
+    import re
+
+    import numpy as np
+
+    import harness as HN
+    import sourcing as S
+    w, cw, proud = P.SLOT_COVER[0], *P.SLOT_COVER_CAP
+    pts = np.array([(*p, HN.STOCK[s.stock].d / 2) for big in (False, True) for ch in HN.chains(L, big).values()
+                    for chain in ch for s in chain for p in s.points(0.05)])
+    across = {"front": (0, 1, -1), "back": (0, 1, 1), "nx": (1, 0, -1), "px": (1, 0, 1)}   # along the face, out, sign
+
+    def air(face, z0, z1, depth):
+        u, n, sign = across[face]
+        local = np.column_stack((pts[:, u], sign * pts[:, n], pts[:, 2]))
+        out = np.inf
+        for half, a, b in ((cw / 2, P.HALF, P.HALF + proud), (w / 2, P.HALF - depth, P.HALF)):
+            lo, hi = np.array((-half, a, z0)), np.array((half, b, z1))
+            out = np.minimum(out, np.linalg.norm(np.maximum(np.maximum(lo - local, 0.0), local - hi), axis=1))
+        return float(np.min(out - pts[:, 3]))
+
+    (drawing,) = [float(re.search(r"scales to about ([\d.]+)", c.what)[1]) for c in S.record("slot_cover").checks
+                  if c.param == "SLOT_COVER_IN_MAX"]
+    assert P.SLOT_COVER[1] < P.SLOT_COVER_IN_CABLE < P.SLOT_COVER_IN_MAX < drawing
+    runs = frame.slot_cover_runs(L)
+    cable = frame.cable_pieces(L)
+    assert cable == [("back", *runs["back"][0]), ("nx", *runs["nx"][0])]
+    for face, v in runs.items():
+        for z0, z1 in v:
+            if (face, z0, z1) in cable:
+                assert air(face, z0, z1, P.SLOT_COVER_IN_CABLE) >= top.CABLE_AIR, (face, z0)
+                assert air(face, z0, z1, P.SLOT_COVER_IN_MAX) < top.CABLE_AIR, (face, z0)
+            else:
+                for depth in (P.SLOT_COVER_IN_MAX, drawing):
+                    assert air(face, z0, z1, depth) >= top.CABLE_AIR, (face, z0, depth)
+    assert min(air(*piece, P.SLOT_COVER_IN_CABLE + 0.1) for piece in cable) < top.CABLE_AIR
 
 
 def test_the_strips_run_down_into_the_plinth_at_the_columns_foot(L, statics):

@@ -417,7 +417,7 @@ FRONT_LID_SCREW_Y = -60.0            # M3 through the outer side wall, z 35
 # How each lid goes on (requirement 22; test_plinth sweeps it). A front lid can move back only until its strip
 # meets the column, and the right-hand lids pass under the motor bracket (z 75), so nothing hangs deep or hooks far.
 REAR_LID_FIT = (4.0, 5.0, 10.0)      # rear edge raised this many degrees; set down this far back; carried in this high
-FRONT_LID_FIT = (10.0, 2.25, 8.0)    # the same for a front lid (it comes in from the side)
+FRONT_LID_FIT = (10.0, 1.75, 8.0)    # the same for a front lid (it comes in from the side)
 LID_APRON = (23.5, -47.0, 19.0)      # the right-hand lids' edge beside the column's +X face stands back to this x
                                      # between these y, for the motor bracket's apron (x 20..22.4, y -45..17, 1 mm
                                      # above the deck): a lid under it could not lift. The motor turret covers the gap.
@@ -610,12 +610,18 @@ COVER_KEY = (SLOT_OPEN - 2 * FIT, 2.5, 5.0)   # key into the back-slot mouth ins
 RAIL_JIG = (50.0, 40.2, 12.05, 5.0, 15.0)   # rail jig: length, inner width (column), rail channel, wall, leg reach
                                    # (the legs bear on the side faces' flats, y -15.5..-5): the inner width is the
                                    # column across its flats, 40.0 as measured, + 0.2
-# 8 mm slot cover strip (req 51): a soft black slot-8 cover profile, flush with the face. Its section is on no drawing,
-# so nothing printed is sized by it: the cable cover's tail is as long as the deepest strip needs (SLOT_COVER_IN_MAX), and
-# a shallower one only leaves the cord more room.
-SLOT_COVER = (8.0, 1.5)            # width, how far it reaches into the slot mouth: the strip drawn
+# 8 mm slot cover strip (req 51): McMaster 5537T25, rigid, a cap on the face over legs in the slot mouth. How deep its
+# legs reach is on no drawing, so nothing printed is sized by it: the cable cover's tail is as long as the deepest strip
+# needs (SLOT_COVER_IN_MAX), and a shallower one only leaves the cord more room.
+SLOT_COVER = (8.0, 1.5)            # its legs: width, how far they reach into the slot mouth: the strip drawn
+SLOT_COVER_CAP = (8.8, 0.5)        # its cap: width (5537T25's drawing), how far it stands proud of the face (sourcing)
 SLOT_COVER_IN_MAX = 2.9            # the deepest a strip may reach in: behind it the largest cord still has its air to the
-                                   # floor the slot is seen to have (test_top)
+                                   # floor the slot is seen to have. Every piece but those a cable turns out of the mouth
+                                   # under (SLOT_COVER_IN_CABLE) keeps each cable its air at this depth (test_top)
+SLOT_COVER_IN_CABLE = 1.8          # the deepest a piece a cable turns out of the mouth under may reach in
+                                   # (frame.cable_pieces: the back piece, over the encoder's cord, and the lower -X piece,
+                                   # over the switch leads); deeper legs leave the largest cord less than its air (test_top).
+                                   # Trim those pieces' legs to this
 SLOT_COVER_GAP = 1.0               # strip end to whatever sits on that slot
 SLOT_COVER_MIN = 20.0              # shorter runs are left open
 FOOT_STRIP_STOP = DECK_Z + 7.6     # the back strip's foot: the foot hood's roof stands a shell over it, 9 mm over the deck.

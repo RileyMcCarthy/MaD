@@ -296,7 +296,7 @@ def rail_jig_bearing(z: float | None = None) -> dict[str, tuple[tuple[float, ...
 
 
 # =====================================================================================
-# Slot cover strips (bought; drawn as an envelope)
+# Slot cover strips (bought)
 # =====================================================================================
 def back_slot_exit() -> tuple[float, float]:
     """(z where the encoder's cord's bend out of the back slot starts, z below which the mouth
@@ -326,11 +326,44 @@ def side_slot_exit() -> float:
     return level + r - math.sqrt((r - d / 2) ** 2 - (r - out) ** 2) + CABLE_AIR
 
 
+def cable_exits() -> dict[str, float]:
+    """Face -> z below which that slot's mouth stays open at the column's foot because cables
+    turn out of it there: the encoder's cord and the force cable out of the back slot
+    (back_slot_exit), the switch leads out of the -X slot (side_slot_exit)."""
+    return {"back": back_slot_exit()[1], "nx": side_slot_exit()}
+
+
+def cable_pieces(L) -> list[tuple[str, float, float]]:
+    """(face, z0, z1) of each strip piece that cables turn out of the mouth just under: the
+    piece that starts at a cable exit. Its legs reach in no deeper than SLOT_COVER_IN_CABLE;
+    every other piece's may reach SLOT_COVER_IN_MAX."""
+    exits = cable_exits()
+    return [(face, z0, z1) for face, runs in slot_cover_runs(L).items() for z0, z1 in runs
+            if face in exits and z0 == exits[face]]
+
+
 @lru_cache(maxsize=1)
 def _drive_spans() -> tuple[tuple[float, float], ...]:
     """(z0, z1) of the motor bracket and of the idler bracket on the column's +X slot."""
     from . import drive as D
     return tuple((bb.min.Z, bb.max.Z) for bb in (D.motor_bracket().bounding_box(), D.idler_bracket().bounding_box()))
+
+
+def strip_section(face: str, z0: float, z1: float, depth: float | None = None) -> Part:
+    """What a strip from z0 to z1 fills on one face: its cap, SLOT_COVER_CAP wide and standing
+    proud of the face, over its legs in the slot mouth, `depth` in (default: the strip drawn)."""
+    w, t = P.SLOT_COVER
+    cw, proud = P.SLOT_COVER_CAP
+    t = t if depth is None else depth
+    out = []
+    for half, a, b in ((cw / 2, H, H + proud), (w / 2, H - t, H)):
+        if face in ("front", "back"):
+            s = -1 if face == "front" else 1
+            out.append(box(-half, half, *sorted((s * a, s * b)), z0, z1))
+        else:
+            s = -1 if face == "nx" else 1
+            out.append(box(*sorted((s * a, s * b)), -half, half, z0, z1))
+    return out[0] + out[1]
 
 
 def slot_cover_runs(L, at: dict[str, float] | None = None) -> dict[str, list[tuple[float, float]]]:
@@ -351,7 +384,7 @@ def slot_cover_runs(L, at: dict[str, float] | None = None) -> dict[str, list[tup
     from . import endstops as E
     from .top import cover_tail
     c, g = L.column_h, P.SLOT_COVER_GAP
-    foot = {"front": P.WALL_TOP, "px": P.WALL_TOP, "nx": side_slot_exit(), "back": back_slot_exit()[1]}
+    foot = {"front": P.WALL_TOP, "px": P.WALL_TOP, **cable_exits()}
     blocked = {
         "front": [(P.RAIL_TOP_Z - P.RAIL_LEN, P.RAIL_TOP_Z), (c, c)],      # the rail hangs from its top end, at either length
         "back": [(cover_tail(c)["foot"], c)],
@@ -386,20 +419,10 @@ def slot_channels(L) -> dict[str, tuple[float, float, float, float, float, float
 
 
 def slot_covers(L) -> Part:
-    """8 mm black slot cover strip, pressed into the column's slot mouths over the cables,
-    flush with the faces (slot_cover_runs). SLOT_COVER is an envelope: the strip's section
-    is on no drawing, and nothing printed is sized by it (params.SLOT_COVER_IN_MAX). Cut to
-    length with a knife."""
-    w, t = P.SLOT_COVER
-    strips = []
-    for face, runs in slot_cover_runs(L).items():
-        for z0, z1 in runs:
-            if face in ("front", "back"):
-                s = -1 if face == "front" else 1
-                strips.append(box(-w / 2, w / 2, s * (H - t), s * H, z0, z1))
-            else:
-                s = -1 if face == "nx" else 1
-                strips.append(box(s * (H - t), s * H, -w / 2, w / 2, z0, z1))
+    """8 mm black slot cover strip, pressed into the column's slot mouths over the cables, its
+    cap standing proud of the faces (slot_cover_runs, strip_section). Cut to length with a
+    knife."""
+    strips = [strip_section(face, z0, z1) for face, runs in slot_cover_runs(L).items() for z0, z1 in runs]
     return sum(strips[1:], strips[0])
 
 

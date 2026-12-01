@@ -121,10 +121,22 @@ def _teeth(row):
     return body + extrude(Plane.XZ.offset(-10.0) * one, amount=20.0, dir=(0, -1, 0))
 
 
-def _rib(high):
-    """A block with a rib of the crush rib's width up its +X wall, `high` out."""
-    rw = P.CLOSURE_RIB[0]
-    return box(*BLOCK, 0.0, 10.0) + _prism_z([(19.9, 10.0 - rw / 2), (19.9, 10.0 + rw / 2), (20.0 + high, 10.0)], 2.0, 7.0)
+def _rib(high, wide=P.CLOSURE_RIB[0]):
+    """A block with a rib `wide` at its foot (the crush rib's width) up its +X wall, `high` out."""
+    return box(*BLOCK, 0.0, 10.0) + _prism_z([(19.9, 10.0 - wide / 2), (19.9, 10.0 + wide / 2), (20.0 + high, 10.0)], 2.0, 7.0)
+
+
+def _not_a_rib(what):
+    """Something as far out as a crush rib up a block's +X wall that is no crush rib: an upright
+    fin with a square end; a ridge as high as the rib and half as wide; or the rib's own
+    section cut into the wall, a groove."""
+    rw, _, rh = P.CLOSURE_RIB
+    block = box(*BLOCK, 0.0, 10.0)
+    if what == "fin":
+        return block + box(20.0, 20.0 + rh, 10.0 - 0.3, 10.0 + 0.3, 2.0, 7.0)
+    if what == "spike":
+        return _rib(rh, rw / 2)
+    return block - _prism_z([(20.1, 10.0 - rw / 2), (20.1, 10.0 + rw / 2), (20.0 - rh, 10.0)], 2.0, 7.0)
 
 
 def _rib_off_raster(fin):
@@ -284,6 +296,19 @@ def test_a_crush_ribs_crest_read_as_a_thin_wall_is_named_by_its_two_flanks():
     assert out["thin_walls"] and [f for f in PR.judge("case", out)[0] if f["kind"] == "thin_wall"] == []
     out = PR.check_shape(_rib_off_raster(True))
     assert out["thin_walls"] and [f for f in PR.judge("case", out)[0] if f["kind"] == "thin_wall"] != []
+    assert "CRUSH_RIB" not in {r for _, r in PR.judge("case", out)[1]}
+
+
+@pytest.mark.parametrize("what", ["fin", "spike", "groove"])
+def test_a_crush_ribs_faces_are_its_two_flanks_and_their_ends_and_nothing_its_size(what):
+    """CRUSH_RIB names a flank by its mirror image, the two leaning apart from the crest at the
+    rib's own angle. An upright fin's sides are parallel, a ridge half the rib's width meets at
+    a crest far sharper, and a groove's sides lean toward each other: none of their narrow faces
+    is a crush rib's, and they stand."""
+    out = PR.check_shape(_not_a_rib(what))
+    stands, named = PR.judge("case", out)
+    assert "CRUSH_RIB" not in {r for _, r in named}
+    assert [f for f in stands if f["kind"] == "small_face" and f["class"] == "wall"] != []
 
 
 def test_a_thin_wall_with_no_corner_at_its_end_has_no_corner_angle():

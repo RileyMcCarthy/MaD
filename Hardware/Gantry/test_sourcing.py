@@ -23,6 +23,7 @@ import hardware as HW
 import params as P
 import sourcing as S
 import viewer_export as VE
+from parts import console
 
 
 @pytest.fixture(scope="module")
@@ -291,6 +292,7 @@ def test_each_arrival_band_is_the_range_the_printed_parts_are_built_for(L):
         ("encoder", "ENC_SHAFT_L"): P.ENC_SHAFT_L_RANGE,
         ("encoder", "ENC_LEAD_D_MAX"): (None, P.ENC_LEAD_D_MAX),
         ("slot_cover", "SLOT_COVER_IN_MAX"): (None, P.SLOT_COVER_IN_MAX),
+        ("slot_cover", "SLOT_COVER_IN_CABLE"): (None, P.SLOT_COVER_IN_CABLE),
         ("motor", "MOTOR_LEAD_D"): (None, P.MOTOR_LEAD_MOST),
         ("estop", "XB5_BEHIND"): (None, P.XB5_BEHIND_MAX),
         ("reset_button", "XB5_BEHIND"): (None, P.XB5_BEHIND_MAX),
@@ -482,9 +484,9 @@ def test_every_screw_t_nut_nut_and_washer_the_model_counts_has_a_record(L):
 
 
 def test_every_record_is_counted_by_the_model_or_says_what_to_buy(counts):
-    """A record the model draws or counts takes its quantity from the model; the rest (what
-    goes outside the machine, connectors and contacts on the Edge board's BOM, consumables and
-    tools) carry their own, and are named in VE.NOT_DRAWN so a record cannot drop out unseen."""
+    """A record the model draws or counts takes its quantity from the model (the harness's
+    terminations among them); the rest (what goes outside the machine, consumables and tools)
+    carry their own, and are named in VE.NOT_DRAWN so a record cannot drop out unseen."""
     for r in S.RECORDS:
         if r.id in VE.NOT_DRAWN:
             assert counts.get(r.id, 0) == 0, r.id
@@ -575,3 +577,126 @@ def test_the_block_length_band_is_what_the_carriage_takes_and_no_more(L):
                 assert A.clashes({"mgn_carriage": V.mgn_carriage(cz)}, world) == [], (car_l, cz)
     finally:
         P.CAR_L = saved
+
+
+def test_the_m3_washer_band_fits_the_grips_slit_and_the_din_rail_stack_at_both_ends(L):
+    """McMaster lists its ISO 7089 M3 at 0.4 to 0.6 thick and Digi-Key's B&F at 0.53; the band takes
+    both. The thickness counts in two places. The grip's ties: the nut's washer slides into the
+    TIE_SLIT slit and the head's sets the head off the back wall. At 0.6 the slit, printed PRINT_BAND
+    tight, still leaves a lid nut's fit round it (a 0.8 does not enter), the tie has two pitches past
+    its nut, the knob's face stays 2 mm off the head washers and the knob turns clear of the heads;
+    at 0.4 the tie's tip is still under the fixed jaw's face. The DIN rail's screws, on the
+    ISO 7093-1 under it: at both thin ends the tip stays inside the floor, and at 0.6 the screw still
+    runs through its nut with the large washer at the 1.2 its record allows."""
+    import dataclasses
+    from parts import console as C, grip as G, plinth as PL
+    lo, hi = _band("washer_m3", "")
+    assert lo <= 0.4 and 0.6 <= hi
+    room = G.TIE_SLIT - PL.PRINT_BAND
+    assert room - hi >= PL.LID_NUT_FIT - 1e-9 and room - 0.8 < PL.LID_NUT_FIT
+    for t in (lo, hi):
+        head = G.BACK0 - t
+        tip, nut_far = head + G.TIE_L, G.TIE_SEAT_X + t + P.NUT_H["M3"]
+        assert tip - nut_far >= G.TIE_THREAD_PAST - 1e-9 and tip <= G.FX1 - 0.5, t
+        assert head - (G.knob_head_x(0.0) + G.KNOB_HEAD_SINK) >= 2.0 - 1e-9, t
+    out = hi - G.TIE_WASHER_T
+    for opening in (0.0, P.JAW_TRAVEL):
+        knob = G.grip_knob_local(opening)
+        for f in G._grip_fasteners(opening):
+            if f.size == "M3":
+                moved = dataclasses.replace(f, head=(f.head[0] - out, f.head[1], f.head[2]))
+                assert (knob & HW.screw(moved)).volume < 1e-6, opening
+    big_lo, _ = _band("washer_m3_large", "")
+    yc = P.DIN_RAIL[2]
+    web = P.DIN_SCREW_STACK - sum(t for _, t in P.DIN_WASHERS)
+    for f in [f for f in C.tray_features(1, 1)[2] if f.head[0] in P.DIN_RAIL_SCREW_X and f.head[1] == yc]:
+        floor_top, nut_top = f.head[2] - P.DIN_SCREW_STACK, f.head[2] - f.nut_at
+        assert floor_top + web + big_lo + lo - f.length >= P.FLOOR_Z0 - 1e-9
+        assert floor_top + web + 1.2 + hi - f.length <= nut_top - P.NUT_H["M3"] + 1e-9
+
+
+def test_the_budget_rails_backup_is_a_600_rail_that_needs_only_its_end_holes_checked():
+    """RobotDigg sells a 600 mm rail, not the 1000 the budget's own seller cuts from. 24 holes on a
+    25 pitch leave 25 mm of ends: equal, they are the model's 600 rail; unequal and each 10 or more,
+    they cut to the 595 rail's 10."""
+    b = S.record("rail_mgn12").budget
+    assert "1000" in b.primary.unit and b.backup.unit.startswith("600 mm rail")
+    assert "the 1000 mm cut does not apply" in b.backup.notes and "595" in b.backup.notes
+    ends = 600.0 - (P.RAIL_HOLES - 1) * P.RAIL_PITCH
+    assert P.RAIL_HOLES == 24 and ends / 2 == P.RAIL_END == 12.5 and 600.0 in P.RAIL_LENGTHS
+    assert (P.RAIL_HOLES - 1) * P.RAIL_PITCH + 2 * P.RAIL_END_MIN == min(P.RAIL_LENGTHS) == 595.0
+
+
+def test_the_harness_terminations_are_on_the_buy_list_at_the_harness_count(counts):
+    """The housings, contacts, ferrules and fittings the harness's ends take (harness.terminations,
+    from each run's crimps and fits) are on the buy list at that count, inside the order a record
+    names. The motor's leads come 26 or 22 AWG: four ferrules of each size are bought, and the
+    motor's arrival check reads which to use. Every record has a number to order: the model's
+    count, or its own."""
+    import harness as H
+    t = H.terminations()
+    for rid, n in t.items():
+        assert counts[rid] == n, rid
+        if S.record(rid).qty_buy:
+            assert int(S.record(rid).qty_buy) >= n, rid
+    assert t["microfit_10"] == 2 and t["microfit_4"] == 4 and t["microfit_1x3"] == 5 and t["microfit_female"] == 38
+    assert t["ferrule_014"] == 19 and t["ferrule_034"] == 7 and t["butt_splice"] == 2
+    awg = {0.14: "26 AWG", 0.34: "22 AWG"}
+    (gauge,) = [c for c in S.record("motor").checks if c.what.startswith("each lead's gauge")]
+    assert gauge.accepted == frozenset(awg[mm2] for mm2 in H.MOTOR_COPPER) and gauge.when == "on arrival"
+    for mm2 in H.MOTOR_COPPER:
+        assert re.search(rf"{awg[mm2]}( takes)? the {mm2:g}\b", gauge.what), mm2
+    assert counts["tie_290"] == len(console.tb6600_arches()) // 2 == 2
+    assert [r.id for r in S.RECORDS if not re.match(r"\d+\b", r.qty_buy) and VE._pieces(r.id, counts) is None
+            and r.id not in VE.WIRE_RECORDS.values()] == []
+
+
+def test_the_extrusion_is_weighed_near_the_light_end_and_the_readme_quotes_80_20s_bar(L):
+    """The tipping force is modelled at the measured 1.38 kg/m, inside the extrusion's mass check:
+    a lighter bar tips sooner, a heavier one later, so the check's light end is the case it
+    guards. 80/20 lists its 40-4040-LITE at 1.78 kg/m; the README quotes what that bar gives."""
+    import test_plinth as TP
+    import vitamins_plinth as VP
+    r = S.record("extrusion_4040")
+    listed = float(re.search(r"([\d.]+) kg/m", r.defined_by).group(1))
+    (c,) = [c for c in r.checks if c.param == "EXT_KG_PER_M"]
+    assert c.accepted[0] <= P.EXT_KG_PER_M < listed and "Riley" not in str(r.equivalents)
+    masses = TP.mass_table(A.static_parts(L) | A.moving_parts(L.soft_hi))
+
+    def tip(kg):
+        return VP.tip_report(masses, alu=kg / P.EXT_KG_PER_M)["with"]
+    light, model, heavy = tip(c.accepted[0]), tip(P.EXT_KG_PER_M), tip(listed)
+    assert min(light["forces"].values()) < min(model["forces"].values()) < min(heavy["forces"].values())
+    readme = (A.OUT.parent / "README.md").read_text()
+    f, a, kg = min(heavy["forces"].values()), heavy["angle"], heavy["total"]
+    assert f"minimum is {f:.1f} N at {a:.1f}°" in readme and f"weighs about {kg:.1f} kg" in readme
+    assert f"tipping force is {f:.1f} N" in readme
+
+
+def _slug(heading: str) -> str:
+    """A heading's anchor as GitHub writes it."""
+    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
+
+
+def test_every_link_in_the_readmes_and_docs_reaches_a_file_and_a_heading_that_exist():
+    """Every Markdown link reaches its file and its #anchor, and a section named in quotes ('under
+    "Name"', 'see "Name"') is a heading of the main README."""
+    root = A.OUT.parent
+    files = [root / "README.md", root / "print_now" / "README.md", *sorted(root.glob("print_batch_*/README.md")),
+             *sorted((root / "docs").glob("*.md"))]
+    heads = {}
+    for f in files:
+        text = re.sub(r"```.*?```", "", f.read_text(), flags=re.S)
+        heads[f.resolve()] = {_slug(h) for h in re.findall(r"^#+\s+(.*)$", text, re.M)}
+    bad = []
+    for f in files:
+        for path, anchor in re.findall(r"\]\(([^)\s#]*)(?:#([^)\s]+))?\)", f.read_text()):
+            if path.startswith(("http:", "https:", "mailto:")):
+                continue
+            target = (f.parent / path).resolve() if path else f.resolve()
+            if not target.exists() or (anchor and anchor not in heads.get(target, set())):
+                bad.append((f.name, path, anchor))
+        for name in re.findall(r'(?:under|see) "([^"]+)"', f.read_text()):
+            if _slug(name) not in heads[(root / "README.md").resolve()]:
+                bad.append((f.name, name, ""))
+    assert bad == []

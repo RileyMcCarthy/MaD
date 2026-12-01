@@ -381,40 +381,72 @@ def serration(name, f, out):
             and _repeats(f, [r for r in out["faces"] if r["tags"]], box, same, P.SERRATION_PITCH))
 
 
-def _rib_flank(f: dict, out: dict) -> bool:
-    """One of the two flanks of a crush rib: a flat vertical face no further out than the rib is
-    high and no wider than half its width, with its mirror image beside it on the same crest."""
+RIB_SINK = 0.1                  # a crush rib's foot is drawn on the face it stands on or this far into it, to fuse with it
+
+
+def _union(a: dict, b: dict) -> list[float]:
+    """The box round two faces."""
+    return [min(a["bbox"][k], b["bbox"][k]) for k in range(3)] + [max(a["bbox"][k], b["bbox"][k]) for k in range(3, 6)]
+
+
+def _inside(box, outer, grow: float) -> bool:
+    """A box lies inside another grown by `grow`."""
+    return all(box[k] >= outer[k] - grow and box[k + 3] <= outer[k + 3] + grow for k in range(3))
+
+
+def _touch(a, b) -> bool:
+    """Two boxes meet."""
+    return all(a[k] <= b[k + 3] + 1e-3 and b[k] <= a[k + 3] + 1e-3 for k in range(3))
+
+
+def _plan_normal(r: dict) -> tuple[float, float]:
+    """An upright face's normal in plan, of unit length."""
+    nx, ny = r["n_mean"][:2]
+    n = math.hypot(nx, ny)
+    return nx / n, ny / n
+
+
+def rib_flanks(a: dict, b: dict) -> bool:
+    """Faces a and b are a crush rib's two flanks: flat, upright, alike, and side by side the
+    rib's whole length; they meet in its crest and lean apart from it (a ridge, not a groove), at
+    the crest angle of a triangle as wide at its foot as the rib and as tall as the rib is high,
+    or up to RIB_SINK taller. Together they stand no further out than the rib is high and are no
+    wider than it is wide. An upright fin's sides are parallel: no crest, so no flanks."""
     rw, _, rh = P.CLOSURE_RIB
-    e = sorted(_extents(f["bbox"]))
-    if f["type"] != "PLANE" or f["class"] != "wall" or e[0] > rh + 1e-3 or e[1] > rw / 2 + 1e-3:
+    if (a["i"] == b["i"] or any(r["type"] != "PLANE" or r["class"] != "wall" for r in (a, b))
+            or abs(a["area"] - b["area"]) > 1e-3 or any(abs(a["bbox"][k] - b["bbox"][k]) > 1e-3 for k in (2, 5))):
         return False
-    for g in out["faces"]:
-        if g["i"] == f["i"] or g["type"] != "PLANE" or g["class"] != "wall" or abs(g["area"] - f["area"]) > 1e-3:
-            continue
-        u = [min(f["bbox"][k], g["bbox"][k]) for k in range(3)] + [max(f["bbox"][k], g["bbox"][k]) for k in range(3, 6)]
-        eu = sorted(_extents(u))
-        if eu[0] <= rh + 1e-3 and eu[1] <= rw + 1e-3 and abs(eu[2] - e[2]) <= 1e-3 and eu[1] > e[1] + 1e-3:
-            return True
-    return False
+    u = _union(a, b)
+    out, wide = sorted(_extents(u)[:2])
+    if out > rh + 1e-3 or wide > rw + 1e-3 or not _touch(a["bbox"], b["bbox"]):
+        return False
+    na, nb = (_plan_normal(r) for r in (a, b))
+    ca, cb = (((r["bbox"][0] + r["bbox"][3]) / 2, (r["bbox"][1] + r["bbox"][4]) / 2) for r in (a, b))
+    apart = (ca[0] - cb[0]) * (na[0] - nb[0]) + (ca[1] - cb[1]) * (na[1] - nb[1]) > 0
+    half = 90.0 - math.degrees(math.acos(max(-1.0, min(1.0, na[0] * nb[0] + na[1] * nb[1])))) / 2   # half the crest's angle
+    blunt, sharp = (math.degrees(math.atan2(rw / 2, high)) for high in (rh, rh + RIB_SINK))
+    return apart and sharp - 0.5 <= half <= blunt + 0.5
+
+
+def _rib_pairs(out: dict, box, grow: float) -> list[list[float]]:
+    """The box round each crush rib whose two flanks meet `box` grown by `grow`."""
+    walls = [r for r in _faces_in(out, box, grow) if r["type"] == "PLANE" and r["class"] == "wall"]
+    return [_union(a, b) for k, a in enumerate(walls) for b in walls[k + 1:] if rib_flanks(a, b)]
 
 
 @rule("CRUSH_RIB", ("small_face", "thin_wall"),
       "a crush rib (CLOSURE_RIB): a ridge 0.8 wide and 0.2 high up a wall, which the fit squeezes so a peg or a liner "
-      "holds without glue. It is a bump on the wall's own line; filing it sets the fit. Its faces, and its crest where "
-      "the raster reads it as a thin wall: one bounded by the rib's two flanks, which lean together to meet there")
+      "holds without glue. It is a bump on the wall's own line; filing it sets the fit. Its two flanks, its two ends, "
+      "and its crest where the raster reads it as a thin wall: one whose sides are the two flanks and nothing else")
 def crush_rib(name, f, out):
     if f["kind"] == "thin_wall":
-        sides = {(i, nx, ny) for _, i, nx, ny, _ in f["sides"]}
-        if len({i for i, _, _ in sides}) != 2 or len(sides) != 2:
-            return False
-        (i, ax, ay), (j, bx, by) = sorted(sides)
-        return ax * bx + ay * by > -1.0 + 1e-3 and all(_rib_flank(out["faces"][k], out) for k in (i, j))
-    if _rib_flank(f, out):
-        return True
-    rw, _, rh = P.CLOSURE_RIB
-    e = sorted(_extents(f["bbox"]))
-    ends = f["type"] == "PLANE" and f["class"] in ("up", "ceiling") and e[0] <= 1e-3 and e[1] <= rh + 1e-3 and e[2] <= rw + 1e-3
-    return ends and sum(1 for r in _faces_in(out, tuple(f["bbox"]), 0.01) if _rib_flank(r, out)) == 2
+        sides = sorted({i for _, i, *_ in f["sides"]})
+        return len(sides) == 2 and rib_flanks(*(out["faces"][i] for i in sides))
+    if f["class"] == "wall":
+        return any(rib_flanks(f, g) for g in _faces_in(out, tuple(f["bbox"]), 0.01))
+    end = f["type"] == "PLANE" and f["class"] in ("up", "ceiling") and min(_extents(f["bbox"])) <= 1e-3
+    return end and any(_inside(f["bbox"], rib, 1e-3) and (abs(f["bbox"][2] - rib[2]) <= 1e-3 or abs(f["bbox"][5] - rib[5]) <= 1e-3)
+                       for rib in _rib_pairs(out, tuple(f["bbox"]), 0.01))
 
 
 def slope_run(f: dict, out: dict) -> str | None:

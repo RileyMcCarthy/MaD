@@ -221,7 +221,7 @@ RECORDS: tuple[Record, ...] = (
         "maker_pn", "80/20 40-4040-LITE (40 series light, 8 mm slot; 1.78 kg/m)", maker="80/20", maker_pn="40-4040-LITE",
         drawing="https://8020.net/40-4040-lite.html", drawing_read=READ,
         equivalents=(Equivalent("the measured light 4040 (docs/extrusion.md)",
-                                "the section the printed parts are drawn to, Riley's; it passes every check"),),
+                                "the section the printed parts are drawn to (1.38 kg/m); it passes every check"),),
         qty_buy="2 x 1 m bars: cut 800 from one; 340 + 150 + 150 + 140 from the other (four kerfs, under 1000)",
         used_by=("EXT", "EXT_R", "SLOT_OPEN", "SLOT_LIP", "SLOT_HOOK_W", "SLOT_SKIN", "SLOT_CAVITY_W", "SLOT_DEPTH",
                  "CORNER_CAVITY", "EXT_WALL", "EXT_KG_PER_M", "vitamins.extrusion_section"),
@@ -251,8 +251,8 @@ RECORDS: tuple[Record, ...] = (
                 Check("corner chamber across", "CORNER_CAVITY", (6.2, None), "on arrival",
                       "calipers on the cut end",
                       "smaller: pare the closures' pegs on their two inward faces until they enter"),
-                Check("mass per metre (the tipping force needs it)", "EXT_KG_PER_M", (1.35, None), "on arrival",
-                      "weigh a measured piece",
+                Check("mass per metre (the tipping force is modelled at the light end: a heavier bar tips later)",
+                      "EXT_KG_PER_M", (1.35, None), "on arrival", "weigh a measured piece",
                       "lighter: the tipping margin is smaller than the README's; weigh the built machine and rework the"
                       " Tipping section's figure")),
         verified="maker's page",
@@ -373,17 +373,22 @@ RECORDS: tuple[Record, ...] = (
         "McMaster-Carr 5537T25 dust cover for 30/40 mm single rail, 8 mm slot, black, 6 ft (its drawing: cap 8.8 wide, "
         "3.8 overall)", drawing="https://www.mcmaster.com/5537T25", drawing_read=READ,
         qty_buy="2 x 6 ft, cut into the model's pieces",
-        used_by=("SLOT_COVER", "SLOT_COVER_IN_MAX", "SLOT_COVER_GAP", "SLOT_COVER_MIN"),
+        used_by=("SLOT_COVER", "SLOT_COVER_CAP", "SLOT_COVER_IN_MAX", "SLOT_COVER_IN_CABLE", "SLOT_COVER_GAP",
+                 "SLOT_COVER_MIN"),
         primary=mcmaster("5537T25", "$3.80 each", unit="6 ft strip",
                          notes="the colour listing 5537T319 reads 'same as 5537T25' with black chosen"),
         alternative=amazon_search("8 mm slot cover strip 40 series black"),
         not_sold_by="Digi-Key: 80/20 40-2823 is not listed; its one 40-series cover, 80/20 40-2877, is a $168.58 box "
                     "of unstated length, not stocked (2026-11-29)",
-        checks=(Check("how deep the strip reaches into the slot mouth (behind it the encoder's cord, 7 mm at the most, "
-                      "keeps its air): 5537T25's drawing scales to about 3.3", "SLOT_COVER_IN_MAX", (None, 2.9),
-                      "on arrival", "calipers on a fitted piece",
-                      "deeper: on the back slot's pieces, where the cord runs, trim both legs back to 2.9 with a knife "
-                      "along a straightedge"),),
+        checks=(Check("how deep the strip reaches into the slot mouth: 5537T25's drawing scales to about 3.3",
+                      "SLOT_COVER_IN_MAX", (None, 2.9), "on arrival", "calipers on a fitted piece",
+                      "deeper: trim both legs of every piece back to 2.9 with a knife along a straightedge"),
+                Check("how deep the back piece and the lower -X piece reach into the slot mouth (cables turn out of "
+                      "the mouth just under each: the encoder's cord, 7 mm at the most, under the back piece; the "
+                      "switch leads under the -X piece): 5537T25's drawing scales to about 3.3",
+                      "SLOT_COVER_IN_CABLE", (None, 1.8), "on arrival", "calipers on a fitted piece",
+                      "deeper: trim both legs of those two pieces back to 1.8 along their whole length with a knife "
+                      "along a straightedge, then press each in and see that it still holds")),
         verified="distributor page",
         note="Rigid, and stands about 0.5 proud of the face."),
 
@@ -436,8 +441,11 @@ RECORDS: tuple[Record, ...] = (
                     "block/", "$62.45 for 1000 mm and one block", "7", unit="1000 mm rail and one MGN12H block",
                     notes="'grade C', H and N +/- 40 microns, hole spacing 25, block '27x45mm', M3 on 20 x 20"),
             shop("RobotDigg", "766", "https://www.robotdigg.com/product/766/Quality-440C-SUS-MGN12-linear-rail-with-carriage",
-                 "$32 for a 600 mm rail and carriage", notes="440C; '1 piece long body MGN12 carriage'; no dimensions "
-                                                             "stated; ships from China"),
+                 "$32 for a 600 mm rail and carriage", unit="600 mm rail and one MGN12H block",
+                 notes="440C; '1 piece long body MGN12 carriage'; no dimensions stated; ships from China. A 600 mm "
+                       "rail: the 1000 mm cut does not apply. Count 24 holes and measure the end holes: 12.5 from each "
+                       "end is the model's 600 rail as it comes; unequal ends, each 10 or more, are cut to 10 past "
+                       "their end holes, to 595; an end under 10 or another hole count: return it"),
             "the preload and accuracy class, published load and life ratings, a maker's traceable drawing, and blocks "
             "that rock alike: a generic block can fail the 0.010 rock check",
             "a builder who wants the stated alignment and stiffness without sorting parts, or who has no dial indicator",
@@ -486,6 +494,11 @@ RECORDS: tuple[Record, ...] = (
                       "buy the part by another listing"),
                 Check("each lead's diameter over its insulation", "MOTOR_LEAD_D", (None, 1.6), "on arrival", "calipers",
                       "a fatter lead: open the grommet's slit with a knife"),
+                Check("each lead's gauge, printed on its insulation: 26 AWG takes the 0.14 mm2 ferrules at the driver, "
+                      "22 AWG the 0.34 (four of each are on the buy list)", "", frozenset({"26 AWG", "22 AWG"}),
+                      "on arrival", "read the print on a lead",
+                      "another gauge: buy four DIN 46228-4 ferrules of its cross-section (0.25 mm2 for 24 AWG) for the "
+                      "driver's terminals"),
                 Check("the leads' length as they come", "", (380.0, None), "on arrival", "tape measure",
                       "shorter: butt-splice 22 AWG hook-up wire to each lead inside the rear-right bay (the splices are on the buy list)")),
         not_this=("LDO-42STH40-1684AC (RSS9T) pinion version",), verified="datasheet",
@@ -1080,13 +1093,13 @@ RECORDS: tuple[Record, ...] = (
         maker="Molex", maker_pn="43025-0400",
         primary=digikey("WM1784-ND", "", "$0.42 each", "206,168"),
         alternative=amazon_search("Molex Micro-Fit 3.0 43025-0400 receptacle housing"),
-        not_sold_by=NOT_AT_MCMASTER, verified="distributor page", note="Edge field connectors."),
+        not_sold_by=NOT_AT_MCMASTER, verified="distributor page", note="Edge J5 to J8."),
     Record(
         "microfit_6", "Wiring", "Molex Micro-Fit 3.0 receptacle housing, 2 x 3, 43025-0600", "maker_pn", "Molex 43025-0600",
         maker="Molex", maker_pn="43025-0600",
         primary=digikey("WM1785-ND", "", "$0.51 each", "146,671"),
         alternative=amazon_search("Molex 43025-0600 Micro-Fit 3.0 housing"),
-        not_sold_by=NOT_AT_MCMASTER, verified="distributor page", note="Edge field connectors, the J4 lead among them."),
+        not_sold_by=NOT_AT_MCMASTER, verified="distributor page", note="Edge J4 and J9."),
     Record(
         "microfit_10", "Wiring", "Molex Micro-Fit 3.0 receptacle housing, 2 x 5, 43025-1000", "maker_pn", "Molex 43025-1000",
         maker="Molex", maker_pn="43025-1000",
@@ -1107,13 +1120,13 @@ RECORDS: tuple[Record, ...] = (
         not_sold_by=NOT_AT_MCMASTER,
         not_this=("43030-0001 / 43030-0007 (20-24 AWG)",), verified="distributor page"),
     Record(
-        "sl_housing", "Wiring", "Molex SL housing 50-57-9402 (DS2 Addon J2)", "maker_pn", "Molex 50-57-9402", maker="Molex",
+        "sl_housing", "Wiring", "Molex SL housing 50-57-9402 (Edge J2)", "maker_pn", "Molex 50-57-9402", maker="Molex",
         maker_pn="50-57-9402",
         primary=digikey("WM2900-ND", "", "$0.32 each", "84,448"),
         alternative=amazon_search("Molex 50-57-9402 SL 2 position housing"),
         not_sold_by=NOT_AT_MCMASTER, verified="distributor page"),
     Record(
-        "sl_contact", "Wiring", "Molex SL crimp contact 16-02-0103 (DS2 Addon J2)", "maker_pn", "Molex 16-02-0103", maker="Molex",
+        "sl_contact", "Wiring", "Molex SL crimp contact 16-02-0103 (Edge J2)", "maker_pn", "Molex 16-02-0103", maker="Molex",
         maker_pn="16-02-0103", qty_buy="10",
         primary=digikey("WM2512-ND", "", "$0.25 at 1, $0.212 at 10", "222,262"),
         alternative=amazon_search("Molex 16-02-0103 SL crimp contact"),
@@ -1180,15 +1193,7 @@ RECORDS: tuple[Record, ...] = (
                         "$0.18 each", "74,657"),
         alternative=amazon_search("DIN 46228-4 insulated wire ferrule 0.75 mm2"),
         not_sold_by="McMaster-Carr: sizes its DIN 46228-4 ferrules by AWG and names no mm2; its 18 AWG ones (7950K71-74 "
-                    "red, 7950K154-155 yellow) are what the 1.0 mm2 record buys; none is offered as 0.75 mm2 (2026-11-30)",
-        verified="distributor page"),
-    Record(
-        "ferrule_100", "Wiring", "Ferrule DIN 46228-4, 1.0 mm2 (18 AWG if needed)", "standard", "DIN 46228-4 insulated, 1.0 mm2",
-        maker="Phoenix Contact", maker_pn="3200030",
-        primary=digikey("277-2188-ND", "https://www.digikey.com/en/products/detail/phoenix-contact/3200030/349907",
-                        "$0.18 each", "328,850"),
-        alternative=mcmaster("7950K72", "$7.52 per pack of 100", 100, "pack of 100", read=REREAD,
-                             notes="for one 18 AWG wire, red, 0.31 in pin, UL Listed"),
+                    "red, 7950K154-155 yellow) are 1.0 mm2 by their colour codes; none is offered as 0.75 mm2 (2026-11-30)",
         verified="distributor page"),
     Record(
         "heat_shrink_kit", "Wiring", "Heat-shrink 2:1 polyolefin assortment 1.5-6.5 mm", "standard", "UL 224 polyolefin 2:1",
@@ -1228,7 +1233,7 @@ RECORDS: tuple[Record, ...] = (
         checks=(Check("tie width 3.5-3.7 mm: the arches' tunnel takes the widest", "TIE_TUNNEL[0]", (3.7, None), "before ordering",
                       "the listing",
                       "buy the part by another listing"),),
-        verified="distributor page"),
+        verified="distributor page", note="Two strap the TB6600 down through its four arches."),
 
     # --- Fasteners -----------------------------------------------------------------------
     _iso_screw("m2x16", "M2", 16, "91290A047", "$14.20 per pack of 100"),
@@ -1321,8 +1326,8 @@ RECORDS: tuple[Record, ...] = (
            primary=mcmaster("91166A210", "$2.97 per pack of 100", 100, "pack of 100",
                             notes="zinc; black-oxide 98269A420 for the eight under the tie heads that show"),
            alternative=digikey("H767-ND", "", "$0.0194 at 100", "42,833", notes="B&F MFWZ 003, zinc, listed 0.53 thick"),
-           checks=(Check("nominal thickness 0.5 (a 0.8 does not enter the slit)", "", (None, 0.5), "before ordering",
-                         "the listing",
+           checks=(Check("thickness, as listed (the grip's 0.9 slit takes up to 0.6; a 0.8 does not enter it)", "",
+                         (0.4, 0.6), "before ordering", "the listing",
                          "buy the part by another listing"),),
            verified="distributor page"),
     Record("washer_m3_large", "Nuts and washers", "M3 washer 9 x 0.8 (DIN rail screws)", "standard", "ISO 7093-1 M3",

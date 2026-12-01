@@ -13,4 +13,4 @@ These are settled: the design work still going on does not touch them. Every fil
 
 **Settings:** PETG, 0.2 mm layers, 4 walls, 40 % infill, no supports. Give the end closures and the feet 4 walls so they print solid.
 
-**Before printing the rest,** measure the parts listed under "Measure before printing" in the main README. The other parts depend on those numbers.
+**Nothing waits on a measurement.** Every printed part takes the whole band its bought parts are held to on arrival: see [Arrival checks](../README.md#arrival-checks) in the main README.

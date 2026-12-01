@@ -274,7 +274,7 @@
    "name": "slot_covers",
    "kind": "dark",
    "title": "Slot cover strips",
-   "what": "Black 8 mm strip pressed into the column's open slots over the cables, in six pieces: the back slot, the +X slot, the -X slot each side of the switch brackets, and the front slot below and above the rail. Re-cut the -X pieces when a switch bracket is moved.",
+   "what": "Black rigid strip pressed into the column's open slots over the cables, its 8.8 mm cap about 0.5 proud of the face, in six pieces: the back slot, the +X slot, the -X slot each side of the switch brackets, and the front slot below and above the rail. Re-cut the -X pieces when a switch bracket is moved.",
    "fasteners": "",
    "moving": false,
    "source": "",
@@ -1894,7 +1894,7 @@
    "name": "cable_w11g",
    "kind": "dark",
    "title": "W11g: Drive-side 5 V and encoder 12 V",
-   "what": "both DC-DC modules' output pins to Edge J21.1 and .8; J25.1 and .3. 4 x 0.14 mm2 hook-up wire (1.3 mm), twisted in pairs; cut 350 mm. Route: the 12 V pair from the carrier's top edge, the 5 V pair from the saddle beside it; together east along the rear wall, round the corner, south along the spoke-side wall over the two signal cables to the bridge beside J21. Held at: CAR-1, RL-N4, RL-N3, RL-N2, RL-N1, TB-RL-E6, TB-RL-E5, RL-E3, TB-RL-E2.",
+   "what": "both DC-DC modules' output pins to Edge J21.1 (through W10's SC_5V core) and .8; J25.1 and .3. 4 x 0.14 mm2 hook-up wire (1.3 mm), twisted in pairs; cut 350 mm. Route: the 12 V pair from the carrier's top edge, the 5 V pair from the saddle beside it; together east along the rear wall, round the corner, south along the spoke-side wall over the two signal cables to the bridge beside J21. Held at: CAR-1, RL-N4, RL-N3, RL-N2, RL-N1, TB-RL-E6, TB-RL-E5, RL-E3, TB-RL-E2.",
    "fasteners": "",
    "moving": false,
    "source": "",
@@ -3103,25 +3103,25 @@
   {
    "group": "Wiring",
    "what": "Molex Micro-Fit 3.0 receptacle housing, 2 x 2, 43025-0400",
-   "qty": "",
+   "qty": "4",
    "defined": "Molex 43025-0400",
    "from": "Digi-Key WM1784-ND / Amazon search",
    "budget": "",
-   "note": "Edge field connectors."
+   "note": "Edge J5 to J8."
   },
   {
    "group": "Wiring",
    "what": "Molex Micro-Fit 3.0 receptacle housing, 2 x 3, 43025-0600",
-   "qty": "",
+   "qty": "2",
    "defined": "Molex 43025-0600",
    "from": "Digi-Key WM1785-ND / Amazon search",
    "budget": "",
-   "note": "Edge field connectors, the J4 lead among them."
+   "note": "Edge J4 and J9."
   },
   {
    "group": "Wiring",
    "what": "Molex Micro-Fit 3.0 receptacle housing, 2 x 5, 43025-1000",
-   "qty": "",
+   "qty": "2",
    "defined": "Molex 43025-1000",
    "from": "Digi-Key WM1787-ND / Amazon search",
    "budget": "",
@@ -3130,7 +3130,7 @@
   {
    "group": "Wiring",
    "what": "Molex Micro-Fit 3.0 receptacle housing, 1 x 3, 43645-0300",
-   "qty": "",
+   "qty": "5",
    "defined": "Molex 43645-0300",
    "from": "Digi-Key WM1846-ND / Amazon search",
    "budget": "",
@@ -3139,7 +3139,7 @@
   {
    "group": "Wiring",
    "what": "Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG",
-   "qty": "100",
+   "qty": "38; 100",
    "defined": "Molex 43030-0010",
    "from": "Digi-Key WM1838-ND / Amazon search",
    "budget": "",
@@ -3147,8 +3147,8 @@
   },
   {
    "group": "Wiring",
-   "what": "Molex SL housing 50-57-9402 (DS2 Addon J2)",
-   "qty": "",
+   "what": "Molex SL housing 50-57-9402 (Edge J2)",
+   "qty": "1",
    "defined": "Molex 50-57-9402",
    "from": "Digi-Key WM2900-ND / Amazon search",
    "budget": "",
@@ -3156,8 +3156,8 @@
   },
   {
    "group": "Wiring",
-   "what": "Molex SL crimp contact 16-02-0103 (DS2 Addon J2)",
-   "qty": "10",
+   "what": "Molex SL crimp contact 16-02-0103 (Edge J2)",
+   "qty": "2; 10",
    "defined": "Molex 16-02-0103",
    "from": "Digi-Key WM2512-ND / Amazon search",
    "budget": "",
@@ -3166,7 +3166,7 @@
   {
    "group": "Wiring",
    "what": "2.54 mm crimp housing 1 x 3",
-   "qty": "",
+   "qty": "1",
    "defined": "Harwin M20-1060300",
    "from": "Digi-Key 952-2228-ND / Amazon search",
    "budget": "",
@@ -3175,7 +3175,7 @@
   {
    "group": "Wiring",
    "what": "2.54 mm crimp housing 1 x 4",
-   "qty": "",
+   "qty": "2",
    "defined": "Harwin M20-1060400",
    "from": "Digi-Key 952-2229-ND / Amazon search",
    "budget": "",
@@ -3184,7 +3184,7 @@
   {
    "group": "Wiring",
    "what": "2.54 mm crimp housing 1 x 5",
-   "qty": "",
+   "qty": "1",
    "defined": "Harwin M20-1060500",
    "from": "Digi-Key 952-2230-ND / Amazon search",
    "budget": "",
@@ -3193,7 +3193,7 @@
   {
    "group": "Wiring",
    "what": "2.54 mm crimp contact, female",
-   "qty": "25",
+   "qty": "15; 25",
    "defined": "Harwin M20-1160042",
    "from": "Digi-Key 952-M20-1160042CT-ND / Amazon search",
    "budget": "",
@@ -3202,7 +3202,7 @@
   {
    "group": "Wiring",
    "what": "Quick-connect receptacle 0.187 x 0.032 in, fully insulated, 22-18 AWG, red",
-   "qty": "",
+   "qty": "2",
    "defined": "TE 2-520193-2",
    "from": "Digi-Key A27806CT-ND / Amazon search",
    "budget": "",
@@ -3211,7 +3211,7 @@
   {
    "group": "Wiring",
    "what": "Butt splice 22-16 AWG, red",
-   "qty": "",
+   "qty": "2",
    "defined": "TE 320559",
    "from": "Digi-Key A1069-ND / McMaster-Carr 7227K22",
    "budget": "",
@@ -3220,7 +3220,7 @@
   {
    "group": "Wiring",
    "what": "Ferrule DIN 46228-4, 0.14 mm2, grey",
-   "qty": "",
+   "qty": "19",
    "defined": "DIN 46228-4 insulated, 0.14 mm2",
    "from": "Digi-Key 277-7433-ND / McMaster-Carr 7950K151",
    "budget": "",
@@ -3229,7 +3229,7 @@
   {
    "group": "Wiring",
    "what": "Ferrule DIN 46228-4, 0.34 mm2",
-   "qty": "",
+   "qty": "7",
    "defined": "DIN 46228-4 insulated, 0.34 mm2",
    "from": "Digi-Key 277-2160-ND / McMaster-Carr 7950K15",
    "budget": "",
@@ -3238,18 +3238,9 @@
   {
    "group": "Wiring",
    "what": "Ferrule DIN 46228-4, 0.75 mm2 (18 AWG)",
-   "qty": "",
+   "qty": "7",
    "defined": "DIN 46228-4 insulated, 0.75 mm2",
    "from": "Digi-Key 277-2186-ND / Amazon search",
-   "budget": "",
-   "note": ""
-  },
-  {
-   "group": "Wiring",
-   "what": "Ferrule DIN 46228-4, 1.0 mm2 (18 AWG if needed)",
-   "qty": "",
-   "defined": "DIN 46228-4 insulated, 1.0 mm2",
-   "from": "Digi-Key 277-2188-ND / McMaster-Carr 7950K72",
    "budget": "",
    "note": ""
   },
@@ -3274,7 +3265,7 @@
   {
    "group": "Wiring",
    "what": "Ring terminal #10 / M5, 22-18 AWG, red",
-   "qty": "",
+   "qty": "1",
    "defined": "Panduit PV18-10R",
    "from": "Digi-Key 298-10080-ND / McMaster-Carr 7113K98",
    "budget": "",
@@ -3292,11 +3283,11 @@
   {
    "group": "Wiring",
    "what": "Cable tie nylon 6.6, 290 x 3.6 mm",
-   "qty": "",
+   "qty": "2",
    "defined": "Panduit PLT3I-C0",
    "from": "Digi-Key 298-1052-ND / McMaster-Carr 7130K727",
    "budget": "",
-   "note": ""
+   "note": "Two strap the TB6600 down through its four arches."
   },
   {
    "group": "Fasteners",

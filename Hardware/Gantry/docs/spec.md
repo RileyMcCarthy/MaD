@@ -418,7 +418,7 @@ Envelopes:
 - Rubber foot: Ø25 x 10.
 - End cap: 40 x 40 x 4.
 - Ballast: box.
-- Slot cover strip: 8 wide, flush.
+- Slot cover strip: a cap 8.8 wide standing about 0.5 proud of the face, its legs 8 wide in the mouth.
 
 11. ELECTRICAL CHAIN (for the harness drawing; the CAD shows only the parts and connectors)
 - Supply: brick +24 V into the inlet, then F1 (T5A), giving node P.

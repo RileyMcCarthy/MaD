@@ -1106,7 +1106,7 @@ def test_the_sweep_catches_a_lid_put_on_the_documented_old_way(world):
 
 
 def test_the_fitting_motions_are_the_documented_ones():
-    assert P.REAR_LID_FIT == (4.0, 5.0, 10.0) and P.FRONT_LID_FIT == (10.0, 2.25, 8.0)
+    assert P.REAR_LID_FIT == (4.0, 5.0, 10.0) and P.FRONT_LID_FIT == (10.0, 1.75, 8.0)
     # a front lid can go back only until its strip meets the column: its slide is less than the gap it opens
     th, back, up = P.FRONT_LID_FIT
     depth = -21.0 - PL.FRONT_PIVOT[0]                                # pivot -> the lid's rear edge
@@ -1604,8 +1604,8 @@ def test_the_hood_is_the_covers_shell_a_reveal_over_the_deck_and_off_the_column_
     side, R4 on the two edges away from the column, C1 round its roof and C0.6 round its
     skirt, like the turret. The outer REVEAL_DEPTH of its walls and roof is the skin: a
     REVEAL over the deck and a REVEAL off the column. The inner part is a liner that goes on
-    down past the deck's top and forward to the column's face (to a FIT off the cover strip
-    under the roof), so neither joint gives a view of the cables. The roof's underside is
+    down past the deck's top and forward to the column's face (to a FIT off the cover strip's
+    cap under the roof), so neither joint gives a view of the cables. The roof's underside is
     level with the foot of the back slot's cover strip: the strip's cut end stands behind
     the roof."""
     hood = prints[PL.HOOD]
@@ -1639,14 +1639,16 @@ def test_the_hood_is_the_covers_shell_a_reveal_over_the_deck_and_off_the_column_
     rear = box(-xi + 1.5, xi - 1.5, yi + e, yl - e, ZD - 1.0, z1 - 1.1)
     assert (hood & rear).volume == pytest.approx(rear.volume, rel=1e-6)
     assert bb.min.Y == pytest.approx(h)                                      # its two front ends reach the column's face
-    # the roof's edge: a 45 degree lean from the skin's face, ending over the mouth in a nose a FIT off the strip, three
-    # layers tall down to the roof's underside (printed roof-down, no layer of it thins out to nothing); at the liner's
-    # two ends the lean runs on to the column's face, so no ledge is left on them
+    # the roof's edge: a 45 degree lean from the skin's face, three layers over the roof's underside a FIT off the face
+    # (printed roof-down, no layer of it thins out to nothing), ending over the mouth in a nose a FIT off the strip's cap,
+    # so the hood goes on and off past it; at the liner's two ends the lean runs on to the column's face, so no ledge is
+    # left on them
+    proud = P.SLOT_COVER_CAP[1]
     assert PL.HOOD_NOSE == pytest.approx(0.6) and PL.HOOD_NOSE / 0.2 == pytest.approx(3.0)
-    brow = box(-xi + e, xi - e, h + f + e, y0, z1 - t + e, z1 - t + PL.HOOD_NOSE - e)
+    brow = box(-xi + e, xi - e, h + proud + f + e, y0, z1 - t + e, z1 - t + PL.HOOD_NOSE + proud - e)
     assert (hood & brow).volume == pytest.approx(brow.volume, rel=1e-6)
-    assert _vol(hood, -xi + e, xi - e, h - 1.0, h + f - e, z1 - t + e, z1 + 1.0) < 1e-9   # ... a FIT off the strip
-    for u in (0.2, 0.5):                                                    # the lean itself, at 45 degrees
+    assert _vol(hood, -xi + e, xi - e, h - 1.0, h + proud + f - e, z1 - t + e, z1 + 1.0) < 1e-9   # ... a FIT off the cap
+    for u in (0.05, y0 - h - proud - f - 0.05):                             # the lean itself, at 45 degrees, to the nose
         assert hood.is_inside(Vector(0.0, y0 - u, lean - u - 0.05)) and not hood.is_inside(Vector(0.0, y0 - u, lean - u + 0.05))
     for sx in (-1, 1):
         xm = sx * (xi + xl) / 2
