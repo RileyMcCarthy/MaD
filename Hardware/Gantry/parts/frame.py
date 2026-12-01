@@ -435,8 +435,10 @@ KIND = {"column": "alu", "rail_jig": "printed", "slot_covers": "dark"}
 
 
 def assembly_parts(L) -> dict[str, Part]:
+    """The column, cut to layout L, and its slot covers."""
     return {"column": V.column(L.column_h), "slot_covers": slot_covers(L)}
 
 
 def print_parts(L) -> dict[str, Part]:
+    """The rail jig: a tool, in no assembly."""
     return {"rail_jig": rail_jig()}

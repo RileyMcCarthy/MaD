@@ -26,12 +26,9 @@ import vitamins_console as VC
 import vitamins_plinth as VP
 from geom import box
 from parts import console as C, drive as D, endstops as E, frame as FR, plinth as PL, top as T
+from conftest import END_FREE, END_REACH, KEEP_OFF, TIE_SPAN
 
-END_REACH = 40.0              # requirement 64: a tie this close to each end, in a straight line ...
-END_FREE = 80.0               # ... and no more cable than this between that tie and the end
-TIE_SPAN = 120.0              # requirement 65: ties no further apart than this along the way
 QUIET = 30.0                  # requirement 67: signal runs keep this far from the motor run and the motor branch
-KEEP_OFF = 5.0                # requirement 68: clear of everything that moves
 OVERLAP = 0.1                 # mm3: two solids that share less than this only touch
 TANGENT = 1.0                 # degrees: two pieces of one cable meet this straight (requirement 66)
 TIE_100_GIRTH = math.pi * 22.0 - 5.0    # the loop a 100 x 2.5 mm tie closes (a 22 mm bundle, Panduit PLT1M), 5 mm in hand
@@ -45,16 +42,6 @@ CUT = {"W1": 330, "W2": 1010, "W3": 130, "W4": 1150, "W5a": 1420, "W5b": 1300, "
        "W6a": 530, "W6b": 620, "W7": 690, "W8": 640, "W10": 470, "W11a": 580, "W11b": 250, "W11c": 850,
        "W11d": 410, "W11e": 580, "W11f": 390, "W11g": 350, "W11h": 200, "W12b": 240, "W12d": 280,
        "W13": 430, "W14a": 140, "W14b": 110, "W14c": 110}
-
-
-@pytest.fixture(scope="module")
-def L():
-    return A.layout()
-
-
-@pytest.fixture(scope="module")
-def statics(L):
-    return A.static_parts(L)
 
 
 @pytest.fixture(scope="module")
@@ -158,7 +145,9 @@ def test_a_corner_is_rounded_tangent_to_both_legs_at_the_radius_asked():
 
 def test_a_route_whose_legs_are_too_short_for_its_bends_does_not_build():
     """A bend cannot hide in a leg that has no room for it: the route is refused, so no run
-    in the model has a bend tighter than it was asked for."""
+    in the model has a bend tighter than it was asked for.
+
+    Requirement 66 (bends)."""
     with pytest.raises(H.RouteError):
         H.rounded([(0, 0, 0), (10, 0, 0), (10, 10, 0), (20, 10, 0)], 8.0)
     exact = H.rounded([(0, 0, 0), (16, 0, 0), (16, 16, 0), (32, 16, 0)], 8.0)
@@ -172,7 +161,9 @@ def test_a_part_modules_own_path_is_taken_as_its_lines_and_arcs(L, chains):
     the hand-over, three arcs with a straight after each; it is the line the drive samples for
     its own parts. The brackets' centre lines come
     as points; fitted() recovers the lines and arcs they were sampled from, so their bend is
-    read from the arc, not guessed; a switch lead's two cores are read one by one."""
+    read from the arc, not guessed; a switch lead's two cores are read one by one.
+
+    Requirement 66 (bends)."""
     pod = chains["W2"][0][0].segs[:6]
     assert [type(s).__name__ for s in pod] == ["Arc", "Line", "Arc", "Line", "Arc", "Line"]
     assert all(a.r == P.ENC_LEAD_BEND for a in pod if isinstance(a, H.Arc)) and _kinks(pod) < TANGENT
@@ -974,7 +965,10 @@ def test_each_rows_driver_runs_are_tied_on_that_rows_saddles_and_cut_for_the_lon
     along the bar of a saddle west of the block (it needs its least bend clear of the corner and
     a clear length before the bar's middle), and the block is within a formed end of that
     bridge, so the 0 V and the sense pair are formed off it. Each run is cut for the row that
-    needs more."""
+    needs more.
+
+    Requirements 63 (the harness is part of the model), 64 (strain relief at every end) and 65 (held
+    along the way)."""
     names = {row: C.TB6600_STATIONS[row] for row in H.ROWS}
     west, east = H.ROWS
     assert H.RUN["W1"].tied(west)[-1] == names[west]["motor"] and H.RUN["W1"].tied(east)[-1] == names[east]["motor"]
@@ -1147,7 +1141,9 @@ def test_each_runs_crimps_and_fittings_are_what_its_connectors_name_on_the_board
 def test_the_terminations_are_counted_from_the_runs_ends(monkeypatch):
     """A housing a connector, a contact a way filled, and each fitting on its record, a ferrule
     sized by its stock's copper: the motor's leads take four of each size they may come in.
-    Adding a ferrule end to a run adds one to the buy list's count."""
+    Adding a ferrule end to a run adds one to the buy list's count.
+
+    Requirements 70 (wiring service) and 71 (bought from McMaster-Carr or Digi-Key)."""
     t = H.terminations()
     assert t["microfit_10"] == 2 and t["microfit_female"] == sum(
         len(w) for ref, w in H.filled().items() if H.CONTACT[H.HOUSING[ref]] == "microfit_female")

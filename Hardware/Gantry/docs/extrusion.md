@@ -6,33 +6,33 @@ The photo ([extrusion_photo.jpg](extrusion_photo.jpg)) looks down the end of the
 
 ## Result
 
-It is a **40 × 40 mm, slot 8, light-type** profile with one slot centred on each face. The corners are hollow square chambers and the middle is four thin diagonal webs. That is the common "EU 4040 light" section, not the heavier Misumi HFS8-4040 the model assumed.
+It is a **40 × 40 mm, slot 8, light-type** profile with one slot centred on each face. The corners are hollow square chambers and the middle is four thin diagonal webs: the common "EU 4040 light" section.
 
-| Feature | Measured | Model before | Model now |
-|---|---|---|---|
-| Outside | 39.5–40.4 mm by the coin: the 40 series | 40.0 | 40.0 |
-| Squareness | sides agree within 0.7%, diagonals within 0.2% | — | — |
-| Outer corner radius | 4.4–4.6 mm | sharp | 4.5 |
-| Slot opening, between the hook tips | 8.0, 8.0, 8.1, 8.3 mm on the four faces | 8.2 | 8.1 |
-| Lip: face to the underside of the hooks | 4.5–4.75 mm | 4.3 | 4.6 |
-| Hook width | 2.6–2.9 mm | a full ledge | 2.65 |
-| Cavity behind the hooks | 20.1–20.3 mm wide | 16.5 | 20.2 |
-| Corner chambers | 6.5 mm square, walls 1.6–1.8 mm | 6.0, walls 2.2 | 6.5, walls 1.7 |
-| Diagonal webs | 2.0–2.1 mm | none (solid) | 2.05 |
-| Cavity across, by depth | 20.2 mm from 4.75 to 8.5 deep, then 37.10 − 2.00 × depth (19.1 at 9.0, 17.0 at 10.0, 16.1 at 10.5) | — | the webs at 45° |
-| Aluminium area | 500–530 mm² | 757 mm² | 509 mm² |
-| Weight | about 1.4 kg/m | 2.05 kg/m | 1.38 kg/m |
+| Feature | Measured | Model |
+|---|---|---|
+| Outside | 39.5–40.4 mm by the coin: the 40 series | 40.0 |
+| Squareness | sides agree within 0.7%, diagonals within 0.2% | square |
+| Outer corner radius | 4.4–4.6 mm | 4.5 |
+| Slot opening, between the hook tips | 8.0, 8.0, 8.1, 8.3 mm on the four faces | 8.1 |
+| Lip: face to the underside of the hooks | 4.5–4.75 mm | 4.6 |
+| Hook width | 2.6–2.9 mm | 2.65 |
+| Cavity behind the hooks | 20.1–20.3 mm wide | 20.2 |
+| Corner chambers | 6.5 mm square, walls 1.6–1.8 mm | 6.5, walls 1.7 |
+| Diagonal webs | 2.0–2.1 mm | 2.05 |
+| Cavity across, by depth | 20.2 mm from 4.75 to 8.5 deep, then 37.10 − 2.00 × depth (19.1 at 9.0, 17.0 at 10.0, 16.1 at 10.5) | the webs at 45° |
+| Aluminium area | 500–530 mm² | 509 mm² |
+| Weight | about 1.4 kg/m | 1.38 kg/m |
 
 ![model over photo](extrusion_model_overlay.png)
 
-## What changed in the design because of it
+## What it means for the design
 
-- **Screw lengths.** The lip is 0.3 mm deeper, so a screw needs 0.3 mm more reach to fully engage its T-nut. `hardware.tnut_length` picks stock lengths from the new value.
-- **T-nuts.** The nut bears only on two hooks, each about 2.6 mm wide. Buy 40-series slot-8 nuts (drop-in or hammer-head, at least 11 mm across). A 2020 or slot-6 nut would pull through. The four limit-switch brackets are the exception: they take a narrow roll-in nut with a spring leaf, no wider than 12 mm, because their leads lie in the slot beside it.
+- **Screw lengths.** A screw into a slot reaches through the 4.6 mm lip to take its whole T-nut. `hardware.tnut_length` picks stock lengths from the lip, and `test_fit` checks each at both ends of the measured band.
+- **T-nuts.** The nut bears only on two hooks, each about 2.6 mm wide. Buy 40-series slot-8 nuts (drop-in or hammer-head, at least 11 mm across). A 2020 or slot-6 nut pulls through. The four limit-switch brackets are the exception: they take a narrow roll-in nut with a spring leaf, no wider than 12 mm, because their leads lie in the slot beside it.
 - **The rail's M3 nuts.** The 80/20 13179 is drawn from the maker's table: it lies along the slot, its 8.0 mm neck in the mouth, its 14.3 mm wings on the hooks, and its V bottom (45° flanks) runs down between the webs. Pulled up, its bottom is 10.3 mm deep on the centre line, where the cavity is still 16.5 wide; at 8.5 deep the nut is about 6.5 wide against 20.2. `test_fit` checks every T-nut against the cavity's width at each depth it reaches.
-- **Weight.** The column and cross are about a third lighter than the model assumed, so the tipping model needs more ballast than it showed.
+- **Weight.** At 1.38 kg/m the frame is light, so the machine needs its 2.0 kg of steel ballast to meet the tipping requirement (README, [Tipping](../README.md#tipping)).
 - **End closures.** The centre bore can't be seen, so printed end closures locate in the four corner chambers, which are measured.
-- **Looks.** The renders now show the real rounded corners and hooked slots.
+- **Looks.** The renders show the real rounded corners and hooked slots.
 
 ## What the photo can't tell
 
@@ -70,4 +70,4 @@ So the coin fixes the absolute size to about ±1.2%: the outside is 39.5–40.4 
 6. **Cavity by depth.** On the squared-up penny photo ([extrusion_photo_measured.png](extrusion_photo_measured.png), 18.3 px/mm) the cavity's width was read across its half-brightness edges at each depth from the face: 20.2 mm from 4.75 to 8.5 deep between the chamber walls, then narrowing at 1.0 mm a side per mm where the diagonal webs close it: width = 37.10 − 2.00 × depth. The coin hides only the centre line, so the webs' run is seen; only the floor on the centre line is not.
 7. **Area.** Bright unsaturated pixels inside the square are counted: 370–404 mm² outside the coin, plus 110–145 mm² assumed under it.
 
-The scripts are short numpy and scipy programs; the numbers above are their output.
+The scripts are short numpy and scipy programs in [extrusion_analysis/](extrusion_analysis/); the numbers above are their output.

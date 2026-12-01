@@ -1,16 +1,20 @@
-"""Bought parts as envelopes, placed in assembly coordinates.
+"""Bought parts, placed in assembly coordinates.
 
-These exist for the fit checks and the renders, not for manufacture: each is the
-outer envelope from its datasheet, so a clash with one is a real clash.
+These exist for the fit checks and the renders, not for manufacture. A part the repo has
+its maker's model for (models/) is that model; every other is the outer envelope from its
+datasheet, so a clash with one is a real clash. The *_envelope solids stand in for a model
+where a check needs a closed solid.
 """
 
 import math
+import re
 from functools import lru_cache
 from pathlib import Path
 
-from build123d import Compound, Location, Part, Polygon, Pos, Rectangle, RectangleRounded, RegularPolygon, Circle, Rot, extrude, import_step
+from build123d import (Circle, Compound, Location, Part, Plane, Polygon, Pos, Rectangle, RectangleRounded,
+                       RegularPolygon, Rot, extrude, import_step)
 
-from geom import box, cyl_x, cyl_y
+from geom import box, cyl_x, cyl_y, cyl_z
 import params as P
 
 H = P.HALF
@@ -21,19 +25,18 @@ MODELS = Path(__file__).parent / "models"
 # Each entry: the file, then how to bring the model's own frame into the machine's.
 # The transforms come from the models' geometry (see README, "Bought-part models").
 @lru_cache(maxsize=None)
-def _model(rel: str) -> Part | None:
+def _model(rel: str) -> Part:
     f = MODELS / rel
-    if not f.exists():
-        return None
+    if not f.is_file():
+        raise FileNotFoundError(f"bought-part model {f} is missing")
     m = import_step(str(f))
     # A STEP of one bare solid is put in a compound: a Part wrapped straight round a solid reads a volume of 0 and
     # cuts nothing, so no clash check would see it.
     return m if isinstance(m, Part) else Part(Compound(children=m.solids()).wrapped)
 
 
-def _placed(rel: str, rot: Rot, at: tuple[float, float, float], fallback) -> Part:
-    m = _model(rel)
-    return Pos(*at) * (rot * m) if m is not None else fallback()
+def _placed(rel: str, rot: Rot, at: tuple[float, float, float]) -> Part:
+    return Pos(*at) * (rot * _model(rel))
 
 
 # --- frame: Riley's 4040, slot 8 ---------------------------------------------------
@@ -98,8 +101,7 @@ def mgn_carriage(zc: float) -> Part:
              - box(x - P.RAIL_W / 2 - 0.5, x + P.RAIL_W / 2 + 0.5, P.FRONT, P.RAIL_TOP_Y - 0.5, zc, zc + P.CAR_L)
 
 
-# --- drive -----------------------------------------------------------------------
-# --- Pulleys, motor, idler shaft, bearings, coupler, encoder positions ---------------
+# --- drive: pulleys, motor, idler shaft, bearings, coupler, encoder ----------------
 def pulley_span(hub_side: int = +1) -> tuple[float, float, float, float]:
     """(flange0, flange1, hub0, hub1) x of a stock 20T GT2 pulley whose belt is centred on
     BELT_X: two 1 mm flanges round the 7 mm tooth band, then a PULLEY_HUB_L hub."""
@@ -125,7 +127,6 @@ def pulley(z: float, hub_side: int = +1) -> Part:
     p += cyl_x(f0, x0, P.PULLEY_Y, z, P.PULLEY_FLANGE_D) + cyl_x(x1, f1, P.PULLEY_Y, z, P.PULLEY_FLANGE_D)
     p += cyl_x(h0, h1, P.PULLEY_Y, z, P.PULLEY_HUB_D)
     (gx, gy, gz), _ = pulley_grub(z, hub_side)
-    from geom import cyl_z
     return p - cyl_z(gz - 1.0, gz + 1.0, gx, gy, 3.0)          # the grub's socket, 1 mm down in the hub
 
 
@@ -136,8 +137,8 @@ def motor() -> Part:
     """step.parts NEMA17, 40 mm body (MIT): face at z = 40, shaft along +Z. Shaft -> -X.
     The model has no leads. They leave one side of the body's rear end: fit the motor with that
     side down, so they drop through the plinth deck inside the turret (params.MOTOR_LEAD_WINDOW)."""
-    return _placed("nema17/nema17_l0040.step", Rot(0, -90, 0), (MOTOR_FACE_X + 40.0, P.PULLEY_Y, P.MOTOR_Z),
-                   motor_envelope) + motor_socket()
+    at = (MOTOR_FACE_X + 40.0, P.PULLEY_Y, P.MOTOR_Z)
+    return _placed("nema17/nema17_l0040.step", Rot(0, -90, 0), at) + motor_socket()
 
 
 def motor_socket() -> Part:
@@ -194,8 +195,8 @@ GLAND_ENDS = tuple((out, along) for out in GLAND_OUT_RANGE for along in GLAND_AL
 def encoder(clock: float = P.ENC_OUTLET_CLOCK) -> Part:
     """E38S6G5 model: shaft along +Y from y = 0 (the boss face). Shaft -> -X. The model has no
     cable gland: encoder_gland adds the one drawn, clocked `clock` degrees above the rear horizontal."""
-    return _placed("encoder/e38s6g5_600b_g24n.step", Rot(0, 0, 90), (ENC_BOSS_FACE, P.PULLEY_Y, P.IDLER_Z),
-                   encoder_envelope) + encoder_gland(clock)
+    at = (ENC_BOSS_FACE, P.PULLEY_Y, P.IDLER_Z)
+    return _placed("encoder/e38s6g5_600b_g24n.step", Rot(0, 0, 90), at) + encoder_gland(clock)
 
 
 def encoder_gland(clock: float = P.ENC_OUTLET_CLOCK, gland: tuple[float, float] = GLAND, af: float = P.ENC_GLAND_AF) -> Part:
@@ -227,13 +228,6 @@ def encoder_envelope() -> Part:
     return cyl_x(ENC_BODY_FACE, ENC_BODY_FACE + P.ENC_L, y, z, P.ENC_D) + \
         cyl_x(ENC_BOSS_FACE, ENC_BODY_FACE, y, z, P.ENC_BOSS_D) + \
         cyl_x(ENC_SHAFT_TIP, ENC_BOSS_FACE, y, z, P.ENC_SHAFT_D)
-
-
-def enc_hole_points(pcd: float = P.ENC_FACE_PCD):
-    r = pcd / 2
-    for a in P.ENC_FACE_HOLE_ANGLES:
-        t = math.radians(a)
-        yield P.PULLEY_Y + r * math.cos(t), P.IDLER_Z + r * math.sin(t)
 
 
 def belt(cz: float) -> Part:
@@ -272,7 +266,7 @@ def load_cell(z0: float) -> Part:
     mx, my, mz = _CELL_MID
     # Rot(90,0,0) takes (x, y, z) to (x, -z, y); put the bar's middle on the cell's middle.
     at = (P.CELL_X - mx, (free + fixed) / 2 + mz, z0 + P.CELL_W / 2 - my)
-    return _placed("load_cell/loadcell_bar_10kg.stp", Rot(90, 0, 0), at, lambda: load_cell_envelope(z0))
+    return _placed("load_cell/loadcell_bar_10kg.stp", Rot(90, 0, 0), at)
 
 
 def load_cell_envelope(z0: float) -> Part:
@@ -290,7 +284,6 @@ def load_cell_envelope(z0: float) -> Part:
 # the roller; the machine has x = SW_HX + v.
 SW_HX = P.FIN_X0 - P.SW_FULL                       # hole centre line: the flank holds the crown at SW_FULL
 SW_X0 = SW_HX - P.SW_HOLE_BASE                     # terminal face
-SW_X1 = SW_X0 + P.SW_H                             # body top (pivot end)
 SW_Y1 = P.FRONT - 1.4                              # body's +Y face, on the bracket wall (fin ends at FRONT - 1)
 SW_Y = SW_Y1 - P.SW_T / 2                          # body centre = roller centre
 _SW_PIVOT = (2.0, P.SW_H - P.SW_HOLE_BASE - 0.2)   # (u, v) of the lever's hinge, in the case top
@@ -309,14 +302,13 @@ def switch_holes(z_roller: float, body: int) -> list[tuple[float, float]]:
 
 def switch_body(z_roller: float, body: int) -> Part:
     """The case and its solder tabs, with the two M2 holes."""
-    from build123d import Plane as _Pl, Polygon as _Poly
     hx = SW_HX
     step_u = 9.5
     pts = [(0.0, -P.SW_HOLE_BASE), (P.SW_L, -P.SW_HOLE_BASE), (P.SW_L, P.SW_H_ROLLER_END - P.SW_HOLE_BASE),
            (step_u + 0.8, P.SW_H_ROLLER_END - P.SW_HOLE_BASE), (step_u, P.SW_H - P.SW_HOLE_BASE),
            (0.0, P.SW_H - P.SW_HOLE_BASE)]
     xz = [(hx + v, _sw_z(z_roller, body, u)) for u, v in pts]
-    face = _Pl.XZ.offset(-(SW_Y - P.SW_T / 2)) * _Poly(*xz, align=None)
+    face = Plane.XZ.offset(-(SW_Y - P.SW_T / 2)) * Polygon(*xz, align=None)
     b = extrude(face, amount=P.SW_T, dir=(0, 1, 0))
     for x, z in switch_holes(z_roller, body):
         b -= cyl_y(SW_Y - P.SW_T, SW_Y + P.SW_T, x, z, P.SW_HOLE_D)
@@ -334,7 +326,6 @@ def switch_roller(z_roller: float, push: float = 0.0) -> Part:
 
 def switch_lever(z_roller: float, body: int, push: float = 0.0) -> Part:
     """The hinged strip from the pivot to the roller axle, and its fork either side of the roller."""
-    from build123d import Plane as _Pl, Polygon as _Poly
     pu, pv = _SW_PIVOT
     av = P.SW_FP - push - P.ROLLER_D / 2                      # axle, in v
     a = (SW_HX + av, z_roller)
@@ -344,7 +335,7 @@ def switch_lever(z_roller: float, body: int, push: float = 0.0) -> Part:
     ox, oz = -dz / n * 0.3, dx / n * 0.3                      # 0.6 thick strip
     strip = [(p[0] - ox, p[1] - oz), (a[0] - ox, a[1] - oz), (a[0] + ox, a[1] + oz), (p[0] + ox, p[1] + oz)]
     w = P.ROLLER_W / 2 + 0.6
-    lever = extrude(_Pl.XZ.offset(-(SW_Y - w)) * _Poly(*strip, align=None), amount=2 * w, dir=(0, 1, 0))
+    lever = extrude(Plane.XZ.offset(-(SW_Y - w)) * Polygon(*strip, align=None), amount=2 * w, dir=(0, 1, 0))
     for s in (-1, 1):                                          # fork cheeks round the axle
         y0 = SW_Y + s * (P.ROLLER_W / 2 + 0.1)
         lever += cyl_y(y0, y0 + s * 0.5, a[0], a[1], 2.6)
@@ -375,52 +366,44 @@ def _board_xy(kx: float, ky: float) -> tuple[float, float]:
 @lru_cache(maxsize=1)
 def board_pcb() -> dict:
     """Footprints read from the KiCad board: {'holes': [(kx, ky)], 'headers': {ref: [(kx, ky), ...]}}
-    (through-hole pin centres). Falls back to the values measured from it on 2026-11-07."""
-    try:
-        import re
-        tok = re.findall(r'\(|\)|"(?:[^"\\]|\\.)*"|[^\s()]+', _BOARD_PCB.read_text())
+    (through-hole pin centres)."""
+    tok = re.findall(r'\(|\)|"(?:[^"\\]|\\.)*"|[^\s()]+', _BOARD_PCB.read_text())
 
-        def parse(i):
-            out = []
-            while i < len(tok):
-                t = tok[i]
-                if t == "(":
-                    sub, i = parse(i + 1)
-                    out.append(sub)
-                elif t == ")":
-                    return out, i + 1
-                else:
-                    out.append(t.strip('"'))
-                    i += 1
-            return out, i
+    def parse(i):
+        out = []
+        while i < len(tok):
+            t = tok[i]
+            if t == "(":
+                sub, i = parse(i + 1)
+                out.append(sub)
+            elif t == ")":
+                return out, i + 1
+            else:
+                out.append(t.strip('"'))
+                i += 1
+        return out, i
 
-        tree = parse(0)[0][0]
-        kids = lambda n, k: [c for c in n if isinstance(c, list) and c and c[0] == k]  # noqa: E731
-        holes, headers = [], {}
-        for fp in kids(tree, "footprint"):
-            at = kids(fp, "at")[0]
-            x, y, r = float(at[1]), float(at[2]), (float(at[3]) if len(at) > 3 else 0.0)
-            c, s = math.cos(math.radians(r)), math.sin(math.radians(r))
-            pads = []
-            for p in kids(fp, "pad"):
-                if p[2] != "thru_hole":
-                    continue
-                pa = kids(p, "at")[0]
-                px, py = float(pa[1]), float(pa[2])
-                pads.append((round(x + c * px + s * py, 3), round(y - s * px + c * py, 3)))   # KiCad: y down, CW
-            if "MountingHole" in fp[1]:
-                holes += pads
-            elif "PinHeader" in fp[1]:
-                ref = [q[2] for q in kids(fp, "property") if q[1] == "Reference"][0]
-                headers[ref] = pads
-        assert len(holes) == 2 and headers
-        return {"holes": sorted(holes), "headers": headers}
-    except Exception:            # the KiCad project isn't next to us: what it said on 2026-11-07
-        row = lambda x0, y0, dx, dy, n: [(round(x0 + k * dx, 3), round(y0 + k * dy, 3)) for k in range(n)]  # noqa: E731
-        return {"holes": [(116.713, 91.44), (156.313, 91.44)],
-                "headers": {"J1": row(133.35, 93.98, -2.54, 0, 5), "J3": row(147.32, 93.98, -2.54, 0, 3),
-                            "J2": row(115.57, 83.82, 0, -2.54, 4), "J5": row(157.48, 78.74, 0, 2.54, 2),
-                            "J4": row(138.43, 72.39, -2.54, 0, 2)}}
+    tree = parse(0)[0][0]
+    kids = lambda n, k: [c for c in n if isinstance(c, list) and c and c[0] == k]  # noqa: E731
+    holes, headers = [], {}
+    for fp in kids(tree, "footprint"):
+        at = kids(fp, "at")[0]
+        x, y, r = float(at[1]), float(at[2]), (float(at[3]) if len(at) > 3 else 0.0)
+        c, s = math.cos(math.radians(r)), math.sin(math.radians(r))
+        pads = []
+        for p in kids(fp, "pad"):
+            if p[2] != "thru_hole":
+                continue
+            pa = kids(p, "at")[0]
+            px, py = float(pa[1]), float(pa[2])
+            pads.append((round(x + c * px + s * py, 3), round(y - s * px + c * py, 3)))   # KiCad: y down, CW
+        if "MountingHole" in fp[1]:
+            holes += pads
+        elif "PinHeader" in fp[1]:
+            ref = [q[2] for q in kids(fp, "property") if q[1] == "Reference"][0]
+            headers[ref] = pads
+    assert len(holes) == 2 and headers
+    return {"holes": sorted(holes), "headers": headers}
 
 
 def board_headers() -> dict[str, list[tuple[float, float]]]:
@@ -430,15 +413,11 @@ def board_headers() -> dict[str, list[tuple[float, float]]]:
 
 def board(z0: float) -> Part:
     """The DS2 Addon, components down (parts.top.ds2_board turns it over onto its carrier): z0
-    is the laminate's lower (component-side) face, the solder side is at z0 + BOARD_T. Pin headers (2.54 mm, vertical) are drawn from
-    the KiCad footprints: 2.5 plastic + pins to 8.5 below the board, 3 mm tails above."""
-    x_hi = P.BOARD_W / 2
-
-    def env():
-        return box(-x_hi, x_hi, P.BOARD_Y0, P.BOARD_Y0 + P.BOARD_L, z0, z0 + P.BOARD_T)
-
-    at = (-_BOARD_CORNER[1] - x_hi, P.BOARD_Y0 - _BOARD_CORNER[0], z0 + P.BOARD_T)
-    b = _placed("ds2_addon/ds2_addon.step", Rot(0, 180, 0) * Rot(0, 0, 90), at, env)
+    is the laminate's lower (component-side) face, the solder side is at z0 + BOARD_T. Pin
+    headers (2.54 mm, vertical) are drawn from the KiCad footprints: 2.5 plastic + pins to 8.5
+    below the board, 3 mm tails above."""
+    at = (-_BOARD_CORNER[1] - P.BOARD_W / 2, P.BOARD_Y0 - _BOARD_CORNER[0], z0 + P.BOARD_T)
+    b = _placed("ds2_addon/ds2_addon.step", Rot(0, 180, 0) * Rot(0, 0, 90), at)
     # The project links no 3D models for its parts: header stand-ins at the real footprints.
     for pins in board_headers().values():
         xs, ys = [p[0] for p in pins], [p[1] for p in pins]
@@ -456,13 +435,3 @@ def board_holes() -> list[tuple[float, float]]:
 
 def counts_per_mm() -> float:
     return 4 * P.ENC_PPR / (P.PULLEY_TEETH * P.GT2_PITCH)
-
-
-
-
-# --- TB6600 driver (CONSOLE + ELECTRONICS package) ---------------------------------------
-# Stage 2: the TB6600 lies fins-down in the plinth's RR bay at params.TB6600_BOX; its pose
-# lives in vitamins_console.tb6600(). This name stays for older callers.
-def driver() -> Part:
-    from vitamins_console import tb6600
-    return tb6600()

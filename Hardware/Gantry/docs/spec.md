@@ -1,8 +1,6 @@
 # MaD mechanics: stage-2 spec (Cross Plinth)
 
-This is the spec the Cross Plinth was built to (2026-11-07). It was chosen from three concepts by a judge step.
-Later rounds amend it: see `requirements.md` for the current numbered requirements and `review_2026-11-08_findings.json` for the verified review.
-Where they differ, `requirements.md` and the README win. Three sections here are superseded: 5 (the lids' drops, legs, tongues and motions), 11 (the wiring: wrong for the Edge v0.3 board) and 12 (the BOM).
+This is the record of the spec the Cross Plinth concept was chosen and first built to, on 2026-11-07, kept as it was written. It is not the current design and is not kept up to date: many of its parts, numbers and wiring differ from the machine (the brick, the E-stop's contacts and ring, the sense inputs, the lids, the BOM among them). The current design is the model, [the README](../README.md) and the numbered requirements in [requirements.md](requirements.md), which grew from section "Requirements" below; [review_2026-11-08_findings.json](review_2026-11-08_findings.json) holds the review that amended them. Where this file differs from those, they hold.
 
 ## Why this concept
 

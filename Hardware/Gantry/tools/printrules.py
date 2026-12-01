@@ -47,7 +47,6 @@ import params as P      # noqa: E402
 import printcheck as PC  # noqa: E402
 
 CACHE = HERE / ".printcheck"
-SMALL_TAGS = ("sliver_width", "sliver_height", "step_under_layer", "tiny_area")
 CLASSES = ("bed", "wall", "up", "overhang<=45", "overhang>45", "ceiling", "hole", "hole_flank", "round_under")
 
 

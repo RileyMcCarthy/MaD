@@ -1,9 +1,8 @@
-"""Bought parts for the console and the electronics bays (stage 2, spec 4 and 10).
+"""Bought parts for the console and the electronics bays.
 
 Real models where the repo has one (MaD Edge v0.3, TB6600); everything else is an envelope
 of its maker's drawing, and where a maker leaves a number open, params gives the range the
-printed parts take. A model dropped into models/<name>/ later is picked up by `_placed`,
-but its pose must then be checked against the envelope.
+printed parts take.
 
 The front controls sit on the 45-degree bevel. They are built in a bevel frame:
 u = +X, v = up the slant, w = out of the outer bevel face (w = 0 on the outer surface,
@@ -18,7 +17,7 @@ from build123d import Cylinder, Location, Part, Plane, Pos, Rot, Vector
 
 from geom import box, cyl_x
 import params as P
-from vitamins import _model, _placed
+from vitamins import MODELS, _placed
 
 SQ = math.sqrt(0.5)
 N_OUT = Vector(0.0, -SQ, SQ)        # out of the bevel face
@@ -176,12 +175,12 @@ def edge_board_envelope() -> Part:
 @lru_cache(maxsize=1)
 def edge_board() -> Part:
     """models/mad_edge_v03/mad_edge.step: kicad-cli (KiCad 9.0.6) `pcb export step --subst-models`
-    of origin/main's Hardware/EdgeBoard/KiCad/MaD_Edge.kicad_pcb (v0.3, #309). J4, J14 and SW1
+    of origin/main's Hardware/EdgeBoard/KiCad/MaD_Edge.kicad_pcb (v0.3). J4, J14 and SW1
     name 3D models the stock KiCad library lacks; the export used the project's own Micro-Fit
     STEPs (with J9's and J15's transforms) and KiCad 9's PTS645 SMT model for them. It includes
     the J3 card-edge socket, not the P2."""
     x, y, z, a = P.EDGE_POSE
-    return _placed(P.EDGE_MODEL, Rot(0, 0, a), (x + P.EDGE_DX, y, z), edge_board_envelope)
+    return _placed(P.EDGE_MODEL, Rot(0, 0, a), (x + P.EDGE_DX, y, z))
 
 
 def edge_holes() -> list[tuple[float, float]]:
@@ -205,7 +204,6 @@ def p2_top() -> float:
 
 # --- RL: the host ports' boards, held by the usb_block over the Edge ----------------------------
 SOCKET_X = P.USB_SOCKET_X + WALL                     # the socket plate's inner face: each board's front edge bears on it
-HOST_PORT = {"ctrl_adapter": "ctrl", "prop_plug": "prog"}
 
 
 @dataclass(frozen=True)
@@ -369,11 +367,6 @@ def dcdc_12v() -> Part:
 
 
 # --- RR: TB6600, DIN rail, K1, F1, F2, inrush resistor, Wagos, the 24 V jack ----------------
-def tb6600_envelope() -> Part:
-    x0, x1, y0, y1, z0, z1 = P.TB6600_BOX
-    return box(x0, x1, y0, y1, z0, z1)
-
-
 @lru_cache(maxsize=1)
 def tb6600() -> Part:
     """models/tb6600 (length along model Y +-48, depth model X -30.5..40 with every terminal
@@ -394,7 +387,7 @@ def tb6600() -> Part:
     from a drawing (params.TB6600_TERMINAL_X): the bay takes the row either way round
     (tb6600_terminal_x)."""
     x0, x1, y0, y1, z0, z1 = P.TB6600_BOX
-    return _placed("tb6600/tb6600.step", Rot(0, 0, -90), ((x0 + x1) / 2, y0 + 40.0, z0 + 12.0), tb6600_envelope)
+    return _placed("tb6600/tb6600.step", Rot(0, 0, -90), ((x0 + x1) / 2, y0 + 40.0, z0 + 12.0))
 
 
 def tb6600_terminal_x(order: str) -> dict[str, tuple[float, float]]:
@@ -565,14 +558,5 @@ def dc_inlet() -> Part:
 
 def models_used() -> dict[str, bool]:
     """Which parts here come from a real downloaded model."""
-    return {"mad_edge": _model(P.EDGE_MODEL) is not None,
-            "tb6600": _model("tb6600/tb6600.step") is not None}
+    return {"mad_edge": (MODELS / P.EDGE_MODEL).is_file(), "tb6600": (MODELS / "tb6600/tb6600.step").is_file()}
 
-
-__all__ = ["bevel_plane", "on_bevel", "bevel_point", "estop", "estop_block", "estop_legend", "estop_legend_local",
-           "reset_button", "reset_block", "rocker", "edge_board",
-           "edge_holes", "edge_connector", "edge_plug",
-           "p2_module", "p2_top", "prop_plug", "prop_plug_socket", "prop_header", "ctrl_pads", "HostBoard", "host_board",
-           "host_socket", "ctrl_adapter", "xb5_block_local", "dcdc_5v",
-           "dcdc_12v", "tb6600", "tb6600_terminal_x", "din_rail", "din_washers", "k1_relay", "f1_fuse", "f2_fuse", "r_inrush", "wagos",
-           "wago_cells", "dc_inlet"]

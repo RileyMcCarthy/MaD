@@ -1,6 +1,6 @@
-# Batch 4: five small parts that pass the new print and access checks
+# Batch 4: five small parts for the head, the drive and the plinth
 
-These are the first parts released after the audit. Each one passes the layer-by-layer print check with nothing waived by a size rule, and every nut, screw and zip tie on it was checked for a clear way in. None depends on a part you still have to measure. Every file is already turned to its print orientation. Load the STLs in Bambu Studio and print them as they come. The STEP files are the same parts for CAD.
+Each one passes the layer-by-layer print check with nothing accepted for being small, and every nut, screw and zip tie on it has a clear way in. None waits on a measurement. Every file is already turned to its print orientation. Load the STLs in Bambu Studio and print them as they come. The STEP files are the same parts for CAD.
 
 | File | How many | Size (mm) | What it is for |
 |---|---|---|---|
@@ -12,4 +12,4 @@ These are the first parts released after the audit. Each one passes the layer-by
 
 **Settings:** PETG, charcoal, 0.2 mm layers, 4 walls, 40 % infill, no supports. The clamp and grommet are tiny: print them together with a larger part so each layer has time to cool.
 
-**Held back on purpose:** ten more parts pass today's checks but carry a "small feature, accepted" note from a rule that is being tightened, or wait on a caliper measurement (`usb_block`, `rl_carrier`). They come in the next batch.
+`ds2_carrier.stl` was refreshed on 2026-11-27 (its two board-boss ramps lean 45° in place of 45.7°); a copy printed from either works.

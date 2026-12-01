@@ -1,4 +1,4 @@
-"""The Cross Plinth (requirements 13-16, 22, 24, 25, 27, 50, 62, 64, 65; stage-2 spec 0-6):
+"""The Cross Plinth (requirements 13-16, 22, 24, 25, 27, 50, 62, 64, 65):
 skeleton, ballast, feet, trays, lids, drip tray, end closures, the seams between them and the
 harness anchors the trays carry.
 
@@ -23,8 +23,8 @@ from parts import drive as D
 from parts import frame as FR
 from parts import plinth as PL
 import test_fit as T
+from conftest import SLOT_SEEN_OPEN, apart
 
-BED_NEW = P.BED_NEW
 PRINTS = list(PL.PRINT_UP)
 SKELETON = ("xbeam", "spoke_f", "spoke_r")
 BALLAST = VP.BALLAST
@@ -51,16 +51,6 @@ def skeleton():
 
 
 @pytest.fixture(scope="module")
-def L():
-    return A.layout()
-
-
-@pytest.fixture(scope="module")
-def statics(L):
-    return A.static_parts(L)
-
-
-@pytest.fixture(scope="module")
 def world(L, statics):
     """Every part of the machine with its bounding box (the carriage at the top of its travel)."""
     parts = statics | A.moving_parts(L.soft_hi)
@@ -71,17 +61,12 @@ def _fasteners(parts):
     return [f for p in parts.values() for f in getattr(p, "fasteners", [])]
 
 
-def _apart(a, b) -> bool:
-    return (a.min.X > b.max.X or a.max.X < b.min.X or a.min.Y > b.max.Y or a.max.Y < b.min.Y
-            or a.min.Z > b.max.Z or a.max.Z < b.min.Z)
-
-
 def _overlaps(part, world, skip=(), tol: float = 1e-3) -> dict[str, float]:
     """Overlap volume of `part` with each part of `world` (name -> (part, bounding box))."""
     bb = part.bounding_box()
     out = {}
     for k, (p, b) in world.items():
-        if k in skip or _apart(bb, b):
+        if k in skip or apart(bb, b):
             continue
         v = (part & p).volume
         if v > tol:
@@ -95,6 +80,7 @@ def _vol(part, x0, x1, y0, y1, z0, z1) -> float:
 
 # --- printing ---------------------------------------------------------------------------
 def test_print_parts_gives_one_of_each_design_under_its_print_name(printed):
+    """Requirement 55 (one description per part)."""
     assert set(printed) == set(PL.PRINT_UP) == set(PL.QTY)
     assert PL.QTY["end_closure"] == 3 and PL.QTY["end_closure_front"] == 1
     assert sum(PL.QTY[k] for k in PL.CLOSURE_PRINTS) == len(PL.CLOSURES) == 4
@@ -102,27 +88,31 @@ def test_print_parts_gives_one_of_each_design_under_its_print_name(printed):
 
 
 @pytest.mark.parametrize("name", PRINTS)
-def test_each_plinth_print_is_one_valid_solid_that_prints_without_support_on_the_new_bed(printed, name):
+def test_each_plinth_print_is_one_valid_solid_that_prints_without_support_on_the_bed(printed, name):
+    """Requirements 17 (no supports) and 18 (bed)."""
     p = printed[name]
     assert len(p.solids()) == 1 and all(s.is_valid for s in p.solids())
     bed = A.on_bed(name, p)
     assert T._overhangs(bed) == []
     bb = bed.bounding_box()
-    assert bb.size.X <= BED_NEW[0] and bb.size.Y <= BED_NEW[1] and bb.size.Z <= BED_NEW[2]
+    assert bb.size.X <= P.BED_NEW[0] and bb.size.Y <= P.BED_NEW[1] and bb.size.Z <= P.BED_NEW[2]
 
 
 def test_only_the_drip_tray_is_accent_grey_and_every_other_plinth_print_is_charcoal():
+    """Requirement 33 (colour)."""
     for name in list(PL.PRINT_UP) + list(PL.CLOSURES) + list(PL.FEET):
         assert PL.KIND[name] == ("accent" if name == "drip_tray" else "printed"), name
 
 
 # --- fit, without the layout --------------------------------------------------------------
 def test_the_skeleton_ballast_trays_lids_drip_tray_and_closures_do_not_overlap(prints, skeleton):
+    """Requirement 25 (clearances)."""
     allp = prints | skeleton
     assert A.clashes(allp, allp) == []
 
 
 def test_the_spokes_rest_on_the_tray_lips_and_the_column_stands_on_the_x_beam(skeleton):
+    """Requirement 14 (base)."""
     for name in ("spoke_f", "spoke_r"):
         assert skeleton[name].bounding_box().min.Z == pytest.approx(PL.ZF)
     lip = box(P.LIP[0], P.LIP[1], 24.0, 168.0, PL.ZB, PL.ZF)
@@ -131,7 +121,9 @@ def test_the_spokes_rest_on_the_tray_lips_and_the_column_stands_on_the_x_beam(sk
 
 
 def test_the_spokes_bear_on_the_lips_inside_the_flat_of_the_profiles_face():
-    """The face is flat only between the slot's hooks and the corner radius."""
+    """The face is flat only between the slot's hooks and the corner radius.
+
+    Requirement 14 (base)."""
     flat = (P.SLOT_OPEN / 2, P.HALF - P.EXT_R)
     assert min(P.LIP[1], flat[1]) - max(P.LIP[0], flat[0]) >= 6.0
 
@@ -150,6 +142,7 @@ def test_the_plinth_is_350_square_and_104_tall_on_its_feet(prints, skeleton):
 
 # --- fasteners ----------------------------------------------------------------------------
 def test_every_skeleton_and_tray_screw_has_its_t_nut_in_a_slot_cavity_and_passes_its_holes(prints, skeleton):
+    """Requirement 19 (no inserts, no tapping)."""
     exts = {k: skeleton[k] for k in SKELETON} | {"column": V.column(200.0)}
     fs = [f for f in _fasteners(prints | skeleton) if f.entry is not None]
     assert len(fs) >= 12 + 8 + 4
@@ -164,7 +157,9 @@ def test_every_skeleton_and_tray_screw_has_its_t_nut_in_a_slot_cavity_and_passes
 
 def test_every_t_nut_screw_engages_its_t_nut_under_the_measured_lip_and_stays_off_the_slot_floor(prints, skeleton):
     """Against SLOT_LIP 4.6 (measured). Every one is the length hardware.tnut_length picks:
-    no screw is lengthened by hand to save a size."""
+    no screw is lengthened by hand to save a size.
+
+    Requirements 19 (no inserts, no tapping) and 35 (bought parts)."""
     assert P.SLOT_LIP == pytest.approx(4.6)
     n = 0
     for f in _fasteners(prints | skeleton):
@@ -211,6 +206,7 @@ def test_each_tray_takes_its_place_from_the_cross_on_three_pads_round_its_frame_
 
 
 def test_the_twelve_frame_screws_are_m5_x_16_into_the_cross(prints):
+    """Requirement 19 (no inserts, no tapping)."""
     trays = {k: v for k, v in prints.items() if k.startswith("tray_")}
     frame = [f for f in _fasteners(trays) if f.entry is not None and f.size == "M5" and abs(f.head[2] + 20) < 1e-6
              and (abs(abs(f.entry[1]) - P.HALF) < 1e-6 or abs(abs(f.entry[0]) - P.HALF) < 1e-6)]
@@ -220,7 +216,9 @@ def test_the_twelve_frame_screws_are_m5_x_16_into_the_cross(prints):
 
 def test_the_twelve_frame_screws_go_into_roll_in_t_nuts_set_before_the_skeleton_goes_in(prints):
     """They are placed blind: once the skeleton is down no hand reaches the slots, so each nut
-    is the roll-in kind (80/20 13091) whose spring leaf holds it where the ruler set it."""
+    is the roll-in kind (80/20 13091) whose spring leaf holds it where the ruler set it.
+
+    Requirement 20 (reach, in the order it is built)."""
     frame = [f for k, v in prints.items() if k.startswith("tray_") for f in v.fasteners
              if f.entry is not None and f.before == PL._later()]
     assert len(frame) == 12
@@ -233,7 +231,9 @@ def test_the_eight_column_foot_screws_stop_inside_the_slot_depth_the_photo_shows
     slot's floor: the cavity is seen open to 10.5 mm and assumed open to SLOT_DEPTH. A screw
     one stock size longer would end 0.2 mm short of that assumed floor and could bottom on a
     real one, leaving the foot loose while it feels tight. The 80/20 40-4302's 6 mm legs take
-    M5 x 16 flanged button heads, whose flange spans the 8.3 holes."""
+    M5 x 16 flanged button heads, whose flange spans the 8.3 holes.
+
+    Requirements 14 (base) and 35 (bought parts)."""
     fs = [f for k, v in skeleton.items() if k.startswith("bracket_") for f in v.fasteners]
     assert len(fs) == 8
     assert P.BRACKET_T == pytest.approx(6.0) and P.BRACKET_HOLE_D == pytest.approx(8.3)
@@ -242,14 +242,16 @@ def test_the_eight_column_foot_screws_stop_inside_the_slot_depth_the_photo_shows
     assert P.FLANGE_HEAD["M5"][0] >= P.BRACKET_HOLE_D + 3.0                   # 1.5 mm of flange bears all round
     for f in fs:
         tip = f.length - math.dist(f.head, f.entry)
-        assert tip <= T.SLOT_SEEN_OPEN
+        assert tip <= SLOT_SEEN_OPEN
         assert tip - (P.SLOT_LIP + 0.3) >= P.TNUT_ENGAGE["M5"]               # and the thread the T-nut needs is engaged
 
 
 def test_the_corner_brackets_are_plain_extruded_ls_with_one_hole_per_leg(skeleton):
     """80/20 40-4302 as drawn: 40 x 40 legs, 36 wide, 6 thick, an 8.3 hole 20 from the heel in
     each, no gussets. One on each face of the column's foot; the rear one's upright leg is
-    cut down (the next test)."""
+    cut down (the next test).
+
+    Requirements 14 (base) and 71 (bought from McMaster-Carr or Digi-Key)."""
     leg, w, t = P.BRACKET_LEG, P.BRACKET_W, P.BRACKET_T
     plain = leg * w * t * 2 - w * t * t
     holes = math.pi * P.BRACKET_HOLE_D ** 2 / 4 * t * 2
@@ -292,7 +294,9 @@ def test_the_rear_bracket_is_a_40_4302_with_its_upright_leg_cut_just_above_its_s
 
 def test_the_plinths_own_screws_are_four_kinds(prints, skeleton):
     """M5 x 16 (frame), M5 x 16 flanged button heads (the corner brackets), countersunk M5 x 25
-    (both ballast flats and the four feet), M3 x 10 (lids): each one a sourcing record."""
+    (both ballast flats and the four feet), M3 x 10 (lids): each one a sourcing record.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     import sourcing
     mine = [f for k, v in (prints | skeleton).items() for f in getattr(v, "fasteners", [])
             if k.startswith(("lid_", "bracket_", "ballast", "foot_"))]
@@ -305,6 +309,7 @@ def test_the_plinths_own_screws_are_four_kinds(prints, skeleton):
 
 
 def test_every_nut_sits_in_its_trap(prints):
+    """Requirement 19 (no inserts, no tapping)."""
     fs = [f for f in _fasteners(prints) if f.nut_at is not None]
     assert len(fs) >= 4 + 6
     for f in fs:
@@ -313,6 +318,7 @@ def test_every_nut_sits_in_its_trap(prints):
 
 
 def test_no_fastener_head_sits_on_the_plinth_top_front_or_bevel(prints):
+    """Requirement 34 (fasteners)."""
     for f in _fasteners(prints):
         x, y, z = f.head
         assert not (z > P.WALL_TOP - 0.5 and abs(x) < 175 and abs(y) < 175 and f.dir[2] < 0), f   # on the deck
@@ -321,6 +327,7 @@ def test_no_fastener_head_sits_on_the_plinth_top_front_or_bevel(prints):
 
 
 def test_the_drip_tray_holds_100_ml_and_its_opening_covers_the_drip_footprint(prints):
+    """Requirement 27 (drip tray)."""
     assert PL.drip_capacity_ml() >= 100.0
     d = prints["drip_tray"]
     probe = box(-10, 10, -110, -90, P.DECK_Z - 1.0, P.DECK_Z + 1.0)       # the open top over the footprint
@@ -333,6 +340,7 @@ def test_the_drip_tray_holds_100_ml_and_its_opening_covers_the_drip_footprint(pr
 
 # --- end closures (requirement 50) ----------------------------------------------------------
 def test_no_bought_end_cap_is_left_and_each_arm_end_carries_a_printed_closure(prints, skeleton):
+    """Requirement 50 (no raw ends)."""
     assert not [k for k in prints | skeleton if "endcap" in k or "end_cap" in k]
     for pose, (axis, sign) in {"px": ("X", 1), "nx": ("X", -1), "py": ("Y", 1), "ny": ("Y", -1)}.items():
         bb = prints[f"end_closure_{pose}"].bounding_box()
@@ -351,7 +359,9 @@ def test_the_closure_is_one_design_a_plate_the_cross_s_width_with_the_trays_own_
     """The same plate, pegs and slot at all four ends; the three risered ones are one print.
     It is a panel in the plinth's wall, from the bottom line up, so it has the wall's
     edges and no round of its own: C1 down both sides, C0.6 along the foot, and the step
-    under the lid (or under the drip tray's foot) that the trays' walls have."""
+    under the lid (or under the drip tray's foot) that the trays' walls have.
+
+    Requirement 50 (no raw ends)."""
     tall, front = printed["end_closure"], printed["end_closure_front"]
     below = box(END - 20.0, HP + 1.0, -30.0, 30.0, PL.ZB - 1.0, -P.REVEAL - P.C_EDGE - 0.01)
     assert (tall & below).volume == pytest.approx((front & below).volume, rel=1e-6)   # identical up to the front one's top
@@ -379,6 +389,7 @@ def test_the_closure_is_one_design_a_plate_the_cross_s_width_with_the_trays_own_
 
 
 def test_the_closure_locates_by_four_pegs_in_the_corner_chambers_and_not_in_the_centre_bore(printed, prints, skeleton):
+    """Requirement 50 (no raw ends)."""
     c = P.HALF - P.EXT_WALL - P.CORNER_CAVITY / 2
     assert c == pytest.approx(15.05) and PL.chamber() == pytest.approx((P.HALF - P.EXT_WALL, c))
     a, length, lead = P.CLOSURE_PEG
@@ -422,7 +433,9 @@ def test_a_closure_drawn_for_the_item_section_seats_its_ribs_on_that_sections_ch
     extrusion's checks is taken by setting the two to it and reprinting the four. Built for
     another maker's section (item 7.0.000.09: thinner walls, wider chambers), each peg's crush
     ribs reach that section's outward walls, the peg keeps clear of its inward walls, and
-    nothing else of the closure enters the profile."""
+    nothing else of the closure enters the profile.
+
+    Requirement 50 (no raw ends)."""
     for k, v in ITEM_SECTION.items():
         monkeypatch.setattr(P, k, v)
     wall_out, c = PL.chamber()
@@ -453,7 +466,9 @@ def test_a_closure_drawn_for_the_item_section_seats_its_ribs_on_that_sections_ch
 
 def test_the_risers_close_the_openings_over_the_beam_ends_and_the_rear_spoke_end(prints):
     """The opening between two trays' wall ends, over the extrusion and under the lid. The
-    front end has the drip tray's bevel instead."""
+    front end has the drip tray's bevel instead.
+
+    Requirement 50 (no raw ends)."""
     inner = HP - P.REVEAL_DEPTH - P.REVEAL                  # behind the step under the lid
     for pose in ("px", "nx", "py"):
         part = prints[f"end_closure_{pose}"]
@@ -473,6 +488,7 @@ def test_the_risers_close_the_openings_over_the_beam_ends_and_the_rear_spoke_end
 
 
 def test_the_closures_go_on_after_the_frame_screws_and_hang_off_no_tray(prints):
+    """Requirements 20 (reach, in the order it is built) and 50 (no raw ends)."""
     trays = {k: v for k, v in prints.items() if k.startswith("tray_")}
     frame = [f for f in _fasteners(trays) if f.entry is not None and "drip_tray" in f.before]
     assert len(frame) == 12
@@ -485,7 +501,9 @@ def test_the_closures_go_on_after_the_frame_screws_and_hang_off_no_tray(prints):
 
 def test_the_closure_prints_face_down_with_a_screwdriver_slot_up_the_back_of_its_foot(printed, skeleton):
     """The slot is open at the bottom line and ends above the extrusion's bottom edge: a
-    blade pushed up behind the foot lands between the plate and the extrusion's end face."""
+    blade pushed up behind the foot lands between the plate and the extrusion's end face.
+
+    Requirements 17 (no supports) and 50 (no raw ends)."""
     w, d, h = P.CLOSURE_PRY
     for name in PL.CLOSURE_PRINTS:
         assert PL.PRINT_UP[name] == (-1, 0, 0)
@@ -691,7 +709,9 @@ def test_every_visible_joint_between_housing_parts_is_a_one_millimetre_reveal_wi
 
 def test_the_seam_audit_catches_a_wide_joint_a_butt_joint_and_a_step(scene):
     """The same scan on a deck with one lid moved: half a millimetre sideways opens the
-    joint or half closes it; sunk 0.15 mm it leaves a step."""
+    joint or half closes it; sunk 0.15 mm it leaves a step.
+
+    Requirement 62 (seams are designed, and measured)."""
     def moved(dx, dz):
         s = dict(scene)
         s["lid_rr"] = scene["lid_rr"] + np.array([dx, 0.0, dz])
@@ -709,7 +729,9 @@ def test_the_seam_audit_catches_a_wide_joint_a_butt_joint_and_a_step(scene):
 def test_the_lids_stand_a_reveal_off_the_column_and_the_turret_a_reveal_above_the_deck(world):
     """The column and the turret are not housing parts, but the eye reads the joints round
     them with the rest: the lids' edges a REVEAL off the column's faces, the turret's skirt
-    and the motor bracket's apron a REVEAL above the deck."""
+    and the motor bracket's apron a REVEAL above the deck.
+
+    Requirements 32 (seams) and 62 (seams are designed, and measured)."""
     h, r, e = P.HALF, P.REVEAL, 0.05
     z0, z1 = ZT + P.C_EDGE + e, ZD - P.C_EDGE - e                        # the lids' edge faces, between their chamfers
     cw = P.COLUMN_SLOT_CUT / 2 + P.R_S + 0.5                             # clear of the -X slot's cut-out and its corner rounds
@@ -774,7 +796,9 @@ def test_no_lid_hangs_anything_between_two_trays_wall_ends_or_deeper_than_its_sc
     """A rear lid has no drop over an arm's end (one at the X-beam end would lock the lid)
     and no legs: nothing hangs more than 12.5 mm under a deck (the screw bosses, down to a
     wall's thickness under their nut pockets' peaks), so every lid can lift clear of the
-    walls within the 30 mm under the motor bracket."""
+    walls within the 30 mm under the motor bracket.
+
+    Requirement 22 (one way only)."""
     for q in PL.QUADS:
         lid = prints[f"lid_{q}"]
         assert lid.bounding_box().min.Z >= ZT - 12.5
@@ -800,7 +824,9 @@ def test_each_front_lid_rest_is_a_rib_that_grows_off_the_front_wall_up_the_bevel
     face began in the air: its lowest corner had nothing under it, and nothing above that
     corner had either. Each rest is a rib REST_W thick down the whole inner face to the
     front wall, so its underside is one 45 degree plane that leaves a vertical wall; its
-    flat top at the wall top carries the front lid's edge."""
+    flat top at the wall top carries the front lid's edge.
+
+    Requirement 17 (no supports)."""
     c2 = PL.BEV_IN - PL.REST_W * PL.SQ2
     mid = (PL.BEV_IN + c2) / 2
     y_wall = -PL.IN_OUT
@@ -822,7 +848,9 @@ def test_each_frame_screw_pad_has_a_45_degree_keel_under_it_on_both_faces_of_its
     """Floor-down, an octagon's bottom facet standing out of a wall is a level shelf: 2 mm
     deep under the screw's head, 0.5 or 1 mm on the register pad outside. Under each the pad
     falls back to the wall at 45 degrees, between the planes of the two lower facets carried
-    on down, so it is as wide as the facet at the pad's face and narrower at the wall."""
+    on down, so it is as wide as the facet at the pad's face and narrower at the wall.
+
+    Requirement 17 (no supports)."""
     s = PL.PAD_D / 2
     half, zb = s * math.tan(math.radians(22.5)), PL.SLOT_Z - s
     seen = set()
@@ -850,7 +878,9 @@ def test_each_frame_screw_pad_has_a_45_degree_keel_under_it_on_both_faces_of_its
 def test_each_lid_screws_bore_has_a_teardrop_toward_the_prints_top(prints):
     """A lid prints deck-down, so its M3 bores lie on their side, 3.4 across: over the house's
     3 mm for a round hole. Each has geom.bore's 45 degree roof toward the print's top, which
-    is down in the machine, into the boss below the screw."""
+    is down in the machine, into the boss below the screw.
+
+    Requirement 17 (no supports)."""
     r = P.CLR["M3"] / 2
     assert 2 * r > T.printcheck.HOLE_ROUND_OK and all(PL.PRINT_UP[f"lid_{q}"] == (0, 0, -1) for q in PL.QUADS)
     n = 0
@@ -876,7 +906,9 @@ def test_each_lid_nut_goes_into_a_peaked_pocket_and_starts_on_its_screws_tip(pri
     boss ends LID_BOSS_WALL behind the seated nut, so a nut set in the pocket's mouth is
     already on the tip of the M3 x 10 and cannot be pushed out of reach, and the screw pulls
     it home against the pocket's end. The boss's underside is a gable LID_BOSS_WALL off the
-    peak, so nothing hangs at its shoulders, where the cables along the wall pass."""
+    peak, so nothing hangs at its shoulders, where the cables along the wall pass.
+
+    Requirements 17 (no supports) and 19 (no inserts, no tapping)."""
     af = P.NUT_AF["M3"] + PL.LID_NUT_FIT
     r = af / math.sqrt(3)
     apex = r / 2 + af / 2
@@ -947,7 +979,9 @@ def test_each_lid_nut_is_kept_by_two_ridges_for_any_m3_nut_and_a_pocket_a_tenth_
     crests is still under the nut, so it cannot fall out; at the tight end (the smallest
     pocket, the largest nut) the nut still lies free behind the ridges, which it has crushed
     whole on its way in. In every case a nut set on the ridges is a thread or more onto the
-    screw's tip, so the screw draws it past them. The ridges run the flats' whole height."""
+    screw's tip, so the screw draws it past them. The ridges run the flats' whole height.
+
+    Requirement 19 (no inserts, no tapping)."""
     rw, _, rh = P.CLOSURE_RIB
     af = P.NUT_AF["M3"] + PL.LID_NUT_FIT
     t0, t1, crests = PL.lid_nut_ridge()
@@ -976,7 +1010,9 @@ def test_each_lid_nut_is_kept_by_two_ridges_for_any_m3_nut_and_a_pocket_a_tenth_
 def test_the_front_lids_45_degree_edge_ends_in_a_nose_that_lies_on_the_rests(prints):
     """Deck-down, a 45 degree edge cut to nothing ends in a last layer with no width. The
     front lids' edge stops LID_NOSE short of that in a vertical nose; its foot is the line
-    the lid lies on the rests with and turns about (FRONT_PIVOT)."""
+    the lid lies on the rests with and turns about (FRONT_PIVOT).
+
+    Requirement 17 (no supports)."""
     yn = PL.FRONT_PIVOT[0]
     assert PL.FRONT_PIVOT == pytest.approx((ZT - PL.LID_FACE + PL.LID_NOSE, ZT)) and PL.LID_NOSE == pytest.approx(0.8)
     for q, qx in (("fl", -1), ("fr", 1)):
@@ -992,7 +1028,9 @@ def test_the_front_lids_45_degree_edge_ends_in_a_nose_that_lies_on_the_rests(pri
 def test_the_rear_lids_tongue_roots_fill_the_decks_lower_chamfer(prints):
     """The deck's lower edge is eased all round. Over a tongue's root that left a groove half
     a millimetre deep between the root's top and the chamfer: deck-down, a ledge in the air.
-    The root's front follows the chamfer; beside it the edge keeps it."""
+    The root's front follows the chamfer; beside it the edge keeps it.
+
+    Requirement 17 (no supports)."""
     tw = PL.REAR_TONGUE[0]
     for q, qx in (("rl", -1), ("rr", 1)):
         lid = prints[f"lid_{q}"]
@@ -1031,7 +1069,9 @@ def test_no_plinth_print_has_a_face_narrower_than_a_line_but_the_crush_ribs(prin
     hood, the grommet and the closures have their ribs' and no other; each lid has the two
     keeper ridges of each of its nut pockets, the same rib (two flanks and an end each). The
     trays are checked as this module builds them, without the console's features
-    (test_console answers for those): none."""
+    (test_console answers for those): none.
+
+    Requirement 17 (no supports)."""
     ribs = {PL.HOOD: 4 * 4, PL.GROMMET: 4 * 3, "end_closure": 8 * 3, "end_closure_front": 8 * 3}
     ribs |= {f"lid_{q}": 2 * 3 * len(PL.lid(*PL.QUADS[q]).fasteners) for q in PL.QUADS}
     for name, part in printed.items():
@@ -1088,15 +1128,19 @@ def test_each_lid_goes_on_by_its_fitting_motion_without_touching_anything(world,
 
 def test_the_front_right_lid_goes_on_before_the_front_left(world):
     """The left one's strip lies on the right one's drip lip: with the left lid seated the
-    right one's lip cannot come down under it."""
+    right one's lip cannot come down under it.
+
+    Requirement 22 (one way only)."""
     lid = world["lid_fr"][0]
     hits = [i for i, loc in enumerate(PL.lid_fitting(1, -1)[:-1])
             if "lid_fl" in _overlaps(loc * lid, {"lid_fl": world["lid_fl"]}, tol=0.01)]
     assert hits
 
 
-def test_the_sweep_catches_a_lid_put_on_the_documented_old_way(world):
-    """Straight down, or 3 mm back and down, a front lid meets the land or the column."""
+def test_the_sweep_catches_a_front_lid_put_on_straight_down_or_back_and_down(world):
+    """Straight down, or 3 mm back and down, a front lid meets the land or the column.
+
+    Requirement 22 (one way only)."""
     lid = world["lid_fr"][0]
     assert _overlaps(Pos(0, 0, 2.0) * lid, world, skip=("lid_fr", TURRET))
     lid = world["lid_fl"][0]
@@ -1106,6 +1150,7 @@ def test_the_sweep_catches_a_lid_put_on_the_documented_old_way(world):
 
 
 def test_the_fitting_motions_are_the_documented_ones():
+    """Requirement 22 (one way only)."""
     assert P.REAR_LID_FIT == (4.0, 5.0, 10.0) and P.FRONT_LID_FIT == (10.0, 1.75, 8.0)
     # a front lid can go back only until its strip meets the column: its slide is less than the gap it opens
     th, back, up = P.FRONT_LID_FIT
@@ -1119,7 +1164,9 @@ def test_the_fitting_motions_are_the_documented_ones():
 
 def test_the_right_hand_lids_stand_back_from_under_the_motor_brackets_apron(world):
     """The apron hangs on the column's +X face 1 mm above the deck: a lid under it could not
-    lift. The turret covers the gap this leaves in the deck."""
+    lift. The turret covers the gap this leaves in the deck.
+
+    Requirement 22 (one way only)."""
     bracket = world["motor_bracket"][0]
     foot = bracket & box(P.HALF - 1.0, 200.0, -200.0, 200.0, ZD, ZD + 6.0)
     assert foot.volume > 1.0                                                     # the apron is there
@@ -1136,6 +1183,7 @@ def test_the_right_hand_lids_stand_back_from_under_the_motor_brackets_apron(worl
 
 
 def test_the_motor_cable_drops_through_the_rr_deck_inside_the_turret(world):
+    """Requirement 48 (motor in a turret)."""
     x0, x1, y1 = P.MOTOR_CABLE_SLOT
     wx0, wx1, wy0, wy1 = P.MOTOR_LEAD_WINDOW
     assert wx0 <= x0 < x1 <= wx1 and wy0 <= -P.HALF and y1 <= wy1
@@ -1178,6 +1226,7 @@ def lid_press_mm(span: float = P.PLINTH_HALF - 2 * P.WALL_PANEL - P.SEAM, load: 
 
 @pytest.mark.parametrize("q", list(PL.QUADS))
 def test_each_lid_has_crossing_ribs_under_its_deck_near_the_bays_centre(prints, q):
+    """Requirement 53 (every feature has a reason)."""
     qx, qy = PL.QUADS[q]
     ribs = PL.lid_ribs(qx, qy)
     assert P.LID_RIB == (2.0, 8.0) and PL.RIB_Z0 == pytest.approx(34.0)
@@ -1198,7 +1247,9 @@ def test_each_lid_has_crossing_ribs_under_its_deck_near_the_bays_centre(prints, 
 def test_the_lid_ribs_keep_their_headroom_over_everything_in_the_bays(world):
     """Contract with the console: bay contents stay below z 33 except the K1 / fuse / DIN
     stack, the P2 module and the TB6600. The ribs keep 3 mm over everything (so they are
-    cut back round K1) and never pass over the P2 module."""
+    cut back round K1) and never pass over the P2 module.
+
+    Requirement 25 (clearances)."""
     contents = [k for k, _, _ in PL._bay_contents()]
     assert {"k1_relay", "p2_module", "driver"} <= set(contents)
     avoided = []
@@ -1208,7 +1259,7 @@ def test_the_lid_ribs_keep_their_headroom_over_everything_in_the_bays(world):
             part, bb = world[name]
             room = PL.RIB_Z0 - bb.min.Z if name in PL.RIB_NEVER_OVER else P.LID_RIB_HEADROOM
             for rib in _rib_boxes(qx, qy, drop=room):
-                if not _apart(rib.bounding_box(), bb):
+                if not apart(rib.bounding_box(), bb):
                     assert (rib & part).volume < 1e-6, (q, name)
     print("ribs cut back for:", sorted(set(avoided)))
     assert set(avoided) >= {"k1_relay", "p2_module"}
@@ -1223,7 +1274,9 @@ def test_the_lid_ribs_keep_their_headroom_over_everything_in_the_bays(world):
 def test_a_rib_carries_each_rear_lids_strip_over_the_x_beam(prints, skeleton):
     """In place of the legs: the strip over the cable channel is carried by a rib, which
     stops the fitting slide short of the rear tray's seam wall, stays out of the cable
-    notches' way and clear of the ballast."""
+    notches' way and clear of the ballast.
+
+    Requirement 22 (one way only)."""
     y0, y1 = P.LID_CHANNEL_RIB_Y
     assert y1 + P.REAR_LID_FIT[1] <= P.SEAM - 1.0
     assert abs(P.LID_RIB_REAR[0] - P.NOTCH_XBEAM_X) >= P.NOTCH[0] / 2 + 5.0
@@ -1296,7 +1349,10 @@ def test_a_tie_bridge_stands_8_mm_under_a_cable_notch_at_each_quarter_point_a_ru
                                            ("x", "z"), ("-y", "z")])
 def test_one_tie_saddle_stands_on_a_floor_or_a_wall_with_its_bar_level_or_upright_and_prints_there(normal, along):
     """The harness's one anchor (params.TIE_BRIDGE): a bar a tie's width off its surface
-    between two posts. Built here on a bare slab the way a tray prints it, floor down."""
+    between two posts. Built here on a bare slab the way a tray prints it, floor down.
+
+    Requirements 17 (no supports), 57 (one way to do each thing), 64 (strain relief at every end)
+    and 65 (held along the way)."""
     slot, bar_h, gap, bar_t = P.TIE_BRIDGE
     assert (slot, bar_h, gap, bar_t) == (6.0, 3.0, 4.0, 2.5) and P.TIE_POST == pytest.approx(2.0)
     at = (10.0, 20.0, 30.0)
@@ -1519,7 +1575,9 @@ def _room(section, part, where) -> float:
 def test_the_left_rear_lid_opens_at_the_minus_x_slot_only_as_wide_as_the_slot(prints, skeleton):
     """Down the cut-out the eye meets the slot's own width and a black bracket, so it reads
     as the slot going on into the plinth. It lets the switch cores turn down over the
-    bracket's 6 mm leg through a 4 mm throat."""
+    bracket's 6 mm leg through a 4 mm throat.
+
+    Requirements 24 (cables) and 62 (seams are designed, and measured)."""
     w = P.COLUMN_SLOT_CUT
     assert w == pytest.approx(P.SLOT_OPEN + 1.0) and w <= 9.1 + 1e-9
     h, nx = P.HALF, P.COLUMN_SLOT_CUT_NX
@@ -1546,7 +1604,10 @@ def test_the_rear_lids_share_one_square_edged_cut_out_behind_the_back_slot_under
     the hood's inside width, the liner and a crush rib each side. Half of it is in each rear
     lid, and its edges are square: it lies under the hood, whose liner bears on them over
     the deck's whole thickness. Nothing else is open at the foot but the reveal round the
-    column."""
+    column.
+
+    Requirements 24 (cables), 62 (seams are designed, and measured) and 63 (the harness is part of
+    the model)."""
     w, depth = P.SIGNAL_CUT
     assert w == pytest.approx(P.FOOT_HOOD_IN + 2 * (P.WALL_SHELL - P.REVEAL_DEPTH + P.CLOSURE_RIB[2])) and depth == 16.0
     assert P.CABLE_ROOM == pytest.approx(1.0)
@@ -1672,7 +1733,9 @@ def test_the_hoods_liner_keys_into_the_cut_out_and_grips_both_rear_lids(prints):
     """No fastener: below the deck's top the liner stands in the rear lids' cut-out, inside
     the deck's thickness, a crush rib's height off its two sides and its end, with a rib on
     each side and two on the rear drawn to the lids' faces. Two ribs touch each lid, so the
-    hood is pegged into both, and the rear ones press its front ends onto the column."""
+    hood is pegged into both, and the rear ones press its front ends onto the column.
+
+    Requirements 22 (one way only), 24 (cables) and 62 (seams are designed, and measured)."""
     hood, lids = prints[PL.HOOD], (prints["lid_rl"], prints["lid_rr"])
     w, depth = P.SIGNAL_CUT
     deep, lead = P.FOOT_HOOD_RIM
@@ -1712,7 +1775,9 @@ def test_the_hoods_liner_keys_into_the_cut_out_and_grips_both_rear_lids(prints):
 def test_the_hood_goes_straight_down_after_both_rear_lids_and_comes_off_before_either(world):
     """Its fitting motion is a straight push down behind the column's foot, over the cables,
     its front ends sliding down the column's face. Seated, its liner stands in both rear
-    lids' cut-out: neither lid can make its own last move until the hood is lifted off."""
+    lids' cut-out: neither lid can make its own last move until the hood is lifted off.
+
+    Requirements 22 (one way only) and 24 (cables)."""
     hood = world[PL.HOOD][0]
     assert hood.distance_to(world["column"][0]) < 1e-6                       # it bears on the column
     for dz in (25.0, 20.0, 15.0, 10.0, 8.0, 6.0, 5.0, 4.0, 3.0, 2.5, 2.0, 1.5, 1.0, 0.5, 0.0):
@@ -1841,7 +1906,9 @@ def motor_leads(L):
 def test_the_motor_leads_slot_has_square_edges_under_the_grommet(prints):
     """It takes the grommet's liner, which bears on its two sides and its closed end over
     the deck's whole thickness, and the grommet's kerb sits on the deck right up to it: its
-    edges are not eased. R1 in the corners of its closed end; open at the lid's front edge."""
+    edges are not eased. R1 in the corners of its closed end; open at the lid's front edge.
+
+    Requirements 24 (cables) and 63 (the harness is part of the model)."""
     x0, x1, y1 = P.MOTOR_CABLE_SLOT
     lid, e, r, h = prints["lid_rr"], 0.02, P.R_S, P.HALF
     for xa, xb in ((x0 - 1.0, x0 - e), (x1 + e, x1 + 1.0)):
@@ -1934,11 +2001,12 @@ def test_the_grommet_stands_inside_the_turret_and_the_turret_slides_on_over_it(w
     """Its kerb is higher than the skirt's foot, so it has to stand clear of everything of the
     turret that moves over the deck. The turret is open toward the column and slides on from
     +X: its front and rear walls run along themselves and its end wall stops short. The kerb
-    stands between the two walls and far from the end wall's last place."""
+    stands between the two walls and far from the end wall's last place.
+
+    Requirements 24 (cables) and 63 (the harness is part of the model)."""
     g, gb = world[GROMMET]
     turret, tb = world[TURRET]
     x0, x1, y0, y1, z0, _ = D.motor_cover_box()
-    w = P.WALL_SHELL
     assert gb.max.Z >= z0 + 2.0                                              # in the skirt's height: 2 mm over its foot
     for dx in (0.0, 0.5, 2.0, 6.0, 15.0, 40.0, 80.0, tb.size.X + 5.0):
         moved = Pos(dx, 0, 0) * turret
@@ -1948,7 +2016,9 @@ def test_the_grommet_stands_inside_the_turret_and_the_turret_slides_on_over_it(w
 def test_the_grommet_goes_straight_down_after_the_right_rear_lid_and_comes_out_before_it(world):
     """Its fitting motion is a straight push down into the slot's closed end, the leads in
     its bore, with the turret off. Seated, its liner stands in the lid's slot: the lid cannot
-    make its own last move until the grommet is pulled out."""
+    make its own last move until the grommet is pulled out.
+
+    Requirements 22 (one way only) and 24 (cables)."""
     g = world[GROMMET][0]
     for dz in (20.0, 15.0, 10.0, 8.0, 6.0, 5.0, 4.0, 3.0, 2.5, 2.0, 1.5, 1.0, 0.5, 0.0):
         assert _overlaps(Pos(0.0, 0.0, dz) * g, world, skip=(GROMMET, TURRET), tol=0.01) == {}, dz
@@ -1980,6 +2050,7 @@ def test_with_the_grommet_in_the_motor_leads_do_not_show_under_the_turrets_skirt
 
 # --- fit in the machine -----------------------------------------------------------------
 def test_the_plinth_is_clear_of_every_other_part_of_the_machine(world, prints, skeleton):
+    """Requirement 25 (clearances)."""
     mine = set(prints) | set(skeleton)
     assert {"column", "motor_bracket", "motor_cover", "slot_covers", "edge_board", "driver", "k1_relay"} <= set(world) - mine
     others = {k: v for k, v in world.items() if k not in mine}
@@ -1989,6 +2060,7 @@ def test_the_plinth_is_clear_of_every_other_part_of_the_machine(world, prints, s
 
 @pytest.mark.parametrize("end", ["lo", "hi"])
 def test_the_carriage_clears_the_plinth_at_both_hard_stops(L, prints, skeleton, end):
+    """Requirement 25 (clearances)."""
     assert A.clashes(A.moving_parts(getattr(L, f"hard_{end}")), prints | skeleton) == []
 
 
@@ -1998,7 +2070,9 @@ UNDER_BRACKET_SPARE = 2.0     # mm: how much higher a right-hand lid could be ca
 def test_the_right_hand_lids_pass_under_the_motor_bracket_with_room_to_spare(world):
     """The bracket's body stands 30 mm over the deck, but its foot beside the column comes
     lower (to z 60): the sweep above shows the lids clear it; this shows they would still
-    clear it carried UNDER_BRACKET_SPARE higher, and says how much there really is."""
+    clear it carried UNDER_BRACKET_SPARE higher, and says how much there really is.
+
+    Requirement 25 (clearances)."""
     bracket = {"motor_bracket": world["motor_bracket"]}
     body = world["motor_bracket"][0] & box(P.HALF + 8.0, 200.0, -200.0, 200.0, 0.0, 200.0)     # outboard of its foot
     assert body.bounding_box().min.Z - P.DECK_Z >= 25.0
@@ -2015,6 +2089,7 @@ def test_the_right_hand_lids_pass_under_the_motor_bracket_with_room_to_spare(wor
 
 
 def test_the_lower_jaw_stays_150_above_the_drip_rim(L):
+    """Requirement 25 (clearances)."""
     jaw = A.moving_parts(L.hard_lo)["lower_jaw"].bounding_box().min.Z
     assert jaw - P.DECK_Z >= 150.0
 
@@ -2028,6 +2103,7 @@ def _tool_blockers(f, everything):
 
 
 def test_the_frame_skeleton_and_top_ballast_screws_can_be_reached_in_assembly_order(L, statics):
+    """Requirement 20 (reach, in the order it is built)."""
     mine = PL.assembly_parts(L)
     fs = [f for f in _fasteners(mine) if not f.bench and f.entry is not None]
     assert len(fs) >= 12 + 8 + 2
@@ -2040,6 +2116,7 @@ def test_the_frame_skeleton_and_top_ballast_screws_can_be_reached_in_assembly_or
 
 
 def test_the_lid_screws_are_reached_from_outside_with_everything_fitted(L, statics):
+    """Requirements 20 (reach, in the order it is built) and 23 (service)."""
     fs = [f for k in PL.QUADS for f in statics[f"lid_{k}"].fasteners]
     assert len(fs) == 6
     for f in fs:
@@ -2048,6 +2125,7 @@ def test_the_lid_screws_are_reached_from_outside_with_everything_fitted(L, stati
 
 # --- ballast --------------------------------------------------------------------------------
 def test_the_ballast_is_two_cuts_of_one_blackened_flat_bolted_to_the_x_beam(prints, skeleton):
+    """Requirement 13 (tipping)."""
     lx, ly, t = P.BALLAST
     a, b = skeleton["ballast"], skeleton["ballast_top"]
     ab, bb = a.bounding_box(), b.bounding_box()
@@ -2149,6 +2227,7 @@ def masses(L, statics):
 
 
 def test_the_extrusions_weigh_what_the_measured_section_weighs(masses, statics):
+    """Requirement 13 (tipping)."""
     assert not hasattr(VP, "EXTRUSION_KG_PER_M")                    # no override beside params.EXT_KG_PER_M
     assert P.EXT_KG_PER_M == pytest.approx(1.38)
     for name in VP.EXTRUSIONS:
@@ -2157,6 +2236,7 @@ def test_the_extrusions_weigh_what_the_measured_section_weighs(masses, statics):
 
 
 def test_thin_walled_prints_are_weighed_nearly_solid(masses, statics):
+    """Requirement 13 (tipping)."""
     assert (PRINT_FILL_THIN, PRINT_FILL) == (0.9, 0.6)
     assert masses["tray_fl"][0] == pytest.approx(statics["tray_fl"].volume * 1.27e-6 * 0.9, rel=1e-6)
     assert masses["end_closure_px"][0] == pytest.approx(statics["end_closure_px"].volume * 1.27e-6 * 0.9, rel=1e-6)
@@ -2164,6 +2244,7 @@ def test_thin_walled_prints_are_weighed_nearly_solid(masses, statics):
 
 
 def test_with_the_ballast_it_takes_15_5_n_at_the_upper_knob_to_tip_the_machine_any_way(masses):
+    """Requirement 13 (tipping)."""
     r = VP.tip_report(masses)
     print("tip, with the ballast:", r["with"])
     print("tip, without it:      ", r["without"])
@@ -2175,7 +2256,9 @@ def test_with_the_ballast_it_takes_15_5_n_at_the_upper_knob_to_tip_the_machine_a
 
 def test_an_en_40_x_16_flat_in_place_of_the_inch_one_also_fits_and_meets_the_tip_force(masses):
     """The buy row takes an EN 40 x 16 flat too: 5.8 % heavier, as wide as the beam, 0.1 mm
-    nearer the bench, and the same countersunk M5 x 25."""
+    nearer the bench, and the same countersunk M5 x 25.
+
+    Requirements 13 (tipping) and 71 (bought from McMaster-Carr or Digi-Key)."""
     ly, t = 40.0, 16.0
     assert ly <= P.EXT and 2 * P.SEAM - ly >= 1.0 - 1e-9                        # between the trays' seam faces
     assert -P.EXT - t - P.BENCH_Z >= 3.0 - 1e-9                                  # off the bench
@@ -2187,7 +2270,9 @@ def test_an_en_40_x_16_flat_in_place_of_the_inch_one_also_fits_and_meets_the_tip
 
 def test_the_tip_force_holds_over_the_weight_range_the_photo_allows(masses):
     """The photo was not square-on; squared up, its pixel count puts the section between 500
-    and 530 mm2 (1.35..1.43 kg/m) round the modelled 509. A lighter frame tips sooner."""
+    and 530 mm2 (1.35..1.43 kg/m) round the modelled 509. A lighter frame tips sooner.
+
+    Requirements 13 (tipping) and 35 (bought parts)."""
     area = V.section_area()
     assert 500.0 <= area <= 530.0
     light = VP.tip_report(masses, alu=500.0 / area)["with"]
@@ -2211,7 +2296,7 @@ def test_the_machine_with_its_ballast_and_hardware_weighs_no_more_than_9_5_kg(ma
 # --- feet (requirement 15) ----------------------------------------------------------------------
 def test_each_foot_is_a_printed_puck_with_a_bought_pad_on_a_countersunk_m5_into_a_trapped_nut(prints, skeleton, world):
     """Requirement 15. A 25 mm PETG puck under each tray, a 3M Bumpon SJ5744 bonded under it:
-    together the old 15 mm, so the footprint and the bench clearance stand. One ISO 10642
+    together 15 mm, the height the footprint and the bench clearance are drawn to. One ISO 10642
     M5 x 25 goes up through the puck and the floor boss into the nut in its pocket, its head
     flush in the pad face, where the pad covers it."""
     d, h = P.FOOT_PAD
@@ -2255,7 +2340,9 @@ def test_each_foot_is_a_printed_puck_with_a_bought_pad_on_a_countersunk_m5_into_
 def test_the_pads_stiffness_meets_the_sway_estimates_800_n_per_mm_even_at_the_buy_rows_softest_corner():
     """Requirement 15. Gent's estimate for a bonded 19.05 pad: 1419 N/mm at 70 Shore A and 4.1
     thick; 862 at the softest, thickest pad the buy row accepts (65 A, 4.6). The dial-indicator
-    check after assembly is the acceptance."""
+    check after assembly is the acceptance.
+
+    Requirements 15 (sway) and 35 (bought parts)."""
     assert VP.foot_stiffness() == pytest.approx(1419.0, abs=1.0)
     corner = VP.foot_stiffness(65.0, P.FOOT_PAD_RANGE_H[1])
     assert corner == pytest.approx(862.0, abs=1.0) and corner >= 800.0
@@ -2266,7 +2353,9 @@ def test_the_cut_bracket_carries_the_column_with_a_whole_brackets_section(monkey
     its screw, and by how much of the screw's flange sits on the leg: both sliced from the
     solid. Cut at 26 mm the rear one has an uncut bracket's 166 mm2 (the leg's width less its
     hole, by its thickness) and the whole flange on it, so it counts whole. Cut 2 mm lower the
-    flange hangs over the cut and it counts for less; cut through the hole, for a quarter."""
+    flange hangs over the cut and it counts for less; cut through the hole, for a quarter.
+
+    Requirements 14 (base) and 15 (sway)."""
     w, t, d = P.BRACKET_W, P.BRACKET_T, P.BRACKET_HOLE_D
     full = VP.upright_section(P.BRACKET_LEG)
     cut = VP.upright_section(P.REAR_BRACKET[2])
@@ -2290,7 +2379,9 @@ def test_the_feet_the_column_and_its_foot_joint_keep_the_sway_estimate_inside_re
     estimate (vitamins_plinth.sway_report) meets 0.25 mm and 20 Hz, the soft end included.
     Without the rear bracket the column tipping forward has half a corner, and the soft end
     misses: the fourth bracket is needed, and it is the cut one because an uncut leg stands
-    in the cables' way."""
+    in the cables' way.
+
+    Requirement 15 (sway)."""
     share = VP.foot_joint()
     assert share == pytest.approx({"+X": 1.5, "-X": 1.5, "+Y": 1.5, "-Y": 1.5})
     assert (VP.SWAY_FORCE, VP.SWAY_MAX) == (5.0, 0.25)
@@ -2327,6 +2418,8 @@ def test_the_feet_the_column_and_its_foot_joint_keep_the_sway_estimate_inside_re
 
 
 def test_one_weight_for_the_guide_block():
-    """The tip estimate and loadtrain's carriage weight use the HIWIN figure for the MGN12H block."""
+    """The tip estimate and loadtrain's carriage weight use the HIWIN figure for the MGN12H block.
+
+    Requirements 13 (tipping) and 46 (holds position)."""
     assert VP.MASS_KG["mgn_carriage"] == pytest.approx(0.054)
     assert LT.MGN_BLOCK_G == pytest.approx(VP.MASS_KG["mgn_carriage"] * 1000.0)

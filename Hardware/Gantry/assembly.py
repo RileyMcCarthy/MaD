@@ -7,11 +7,11 @@ the load cell and the column height all follow from that.
     .venv/bin/python assembly.py          # out/: STL + STEP per printed part, machine.step, renders
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-from build123d import Compound, Part, Pos
+from build123d import Compound, Part, Pos, Rot
 
 import hardware as HW
 import params as P
@@ -29,6 +29,7 @@ ALLOWED = {frozenset(p) for p in [
 
 
 def _bounds(p: Part) -> tuple[float, float, float, float, float, float]:
+    """The part's bounding box: (x0, y0, z0, x1, y1, z1)."""
     bb = p.bounding_box()
     return (bb.min.X, bb.min.Y, bb.min.Z, bb.max.X, bb.max.Y, bb.max.Z)
 
@@ -37,6 +38,7 @@ BOX_MARGIN = 0.05      # two parts whose boxes stand further apart than this can
 
 
 def _apart(a, b) -> bool:
+    """Two _bounds boxes stand more than BOX_MARGIN apart along some axis."""
     return any(a[i + 3] + BOX_MARGIN < b[i] or b[i + 3] + BOX_MARGIN < a[i] for i in range(3))
 
 
@@ -60,12 +62,9 @@ def clashes(a: dict[str, Part], b: dict[str, Part], tol: float = 1e-3) -> list[t
     return out
 
 
-def drive_parts() -> dict[str, Part]:
-    return parts.DRIVE_MODULE.assembly_parts()
-
-
 @lru_cache(maxsize=1)
 def _moving_at_zero() -> dict[str, Part]:
+    """The carriage and everything it carries, built at carriage centre z = 0."""
     return parts.MOVING_MODULE.moving_parts_at_zero()
 
 
@@ -75,28 +74,32 @@ def moving_parts(cz: float) -> dict[str, Part]:
 
 
 def moving_fasteners(cz: float) -> list[HW.Fastener]:
+    """The screws of the moving parts, with the carriage at cz."""
     return [HW.moved(f, dz=cz) for p in _moving_at_zero().values() for f in getattr(p, "fasteners", [])]
 
 
 @lru_cache(maxsize=1)
 def _drive_cached() -> dict[str, Part]:
-    return drive_parts()
+    """The drive ends as the travel sweep sees them: built once, before the layout exists."""
+    return parts.DRIVE_MODULE.assembly_parts()
 
 
 @dataclass(frozen=True)
 class Layout:
+    """The heights the machine is laid out at, all found by layout() from the travel sweep."""
     hard_lo: float           # carriage centre where something would first touch
-    hard_hi: float
+    hard_hi: float           # ... and at the top
     esd_lo: float            # where the ESD switches trip (motor power cut)
     esd_hi: float
     soft_lo: float           # where the soft-limit switches trip (firmware stops)
     soft_hi: float
-    upper_jaw_z0: float
-    cell_z0: float
-    column_h: float
+    upper_jaw_z0: float      # the upper grip's jaws: their bottom
+    cell_z0: float           # the load cell's underside
+    column_h: float          # the column's length, foot to the arm's underside
 
     @property
     def soft_travel(self) -> float:
+        """Travel between the soft limits (requirement 2)."""
         return self.soft_hi - self.soft_lo
 
     # Switch roller heights. The flank (x = FIN_X0) ends FIN_HALF_Z - FIN_RAMP
@@ -118,6 +121,9 @@ class Layout:
 
 @lru_cache(maxsize=1)
 def layout(step: float = 0.25) -> Layout:
+    """Bisect, to `step`, for the lowest and highest carriage heights at which nothing clashes
+    with the drive ends (the hard stops); the switches trip SW_COAST and SW_STACK inside them,
+    and the upper grip, the cell and the column stand on the top hard stop."""
     stat = _drive_cached()
 
     def free(cz: float) -> bool:
@@ -140,7 +146,8 @@ def layout(step: float = 0.25) -> Layout:
     return Layout(lo, hi, esd_lo, esd_hi, soft_lo, soft_hi, upper, cell_z0, column_h)
 
 
-def frame_and_top(L: Layout) -> dict[str, Part]:
+def _static_module_parts(L: Layout) -> dict[str, Part]:
+    """What every static part module stands in the machine for layout L."""
     out: dict[str, Part] = {}
     for m in parts.STATIC_MODULES:
         out |= m.assembly_parts(L)
@@ -152,7 +159,7 @@ def static_parts(L: Layout | None = None) -> dict[str, Part]:
     layout exists; the ones whose size follows the layout (the pod, a reveal under the head
     cap) are rebuilt for it here."""
     L = L or layout()
-    return _drive_cached() | parts.DRIVE_MODULE.fitted_parts(L) | frame_and_top(L)
+    return _drive_cached() | parts.DRIVE_MODULE.fitted_parts(L) | _static_module_parts(L)
 
 
 def harness_parts(L: Layout | None = None) -> dict[str, Part]:
@@ -164,6 +171,7 @@ def harness_parts(L: Layout | None = None) -> dict[str, Part]:
 
 
 def rail_fasteners() -> list[HW.Fastener]:
+    """The rail's M3s, down its counterbores into T-nuts in the column's front slot."""
     y = P.RAIL_TOP_Y + P.RAIL_CBORE[1]          # heads on the counterbore's floor
     n = HW.tnut_length(P.FRONT - y, "M3")
     return [HW.Fastener("M3", (P.RAIL_X, y, z), (0, 1, 0), n, entry=(P.RAIL_X, P.FRONT, z))
@@ -171,10 +179,13 @@ def rail_fasteners() -> list[HW.Fastener]:
 
 
 def static_fasteners(statics: dict[str, Part]) -> list[HW.Fastener]:
+    """Every screw of the static parts given, and the rail's."""
     return [f for p in statics.values() for f in getattr(p, "fasteners", [])] + rail_fasteners()
 
 
 def full(cz: float | None = None, hardware: bool = True, cables: bool = True) -> dict[str, Part]:
+    """The whole machine with the carriage at cz (default: the top soft limit): the static
+    and moving parts, the belt and, if asked, the cables and the drawn screws and nuts."""
     L = layout()
     cz = L.soft_hi if cz is None else cz
     stat = static_parts(L)
@@ -212,7 +223,6 @@ def nut_shows(f: HW.Fastener) -> bool:
 def drawn_hardware(fs: list[HW.Fastener]) -> dict[str, Part]:
     """hardware.parts_for, with the nuts that show as their own solid (black_nuts): the renders
     draw those black and the rest zinc."""
-    from dataclasses import replace
     shown = [f for f in fs if nut_shows(f)]
     out = HW.parts_for([replace(f, nut_at=None) if nut_shows(f) else f for f in fs])
     if shown:
@@ -220,8 +230,9 @@ def drawn_hardware(fs: list[HW.Fastener]) -> dict[str, Part]:
     return out
 
 
-# One of each printed part, for the STL/STEP files and the print-plate render.
 def printed_parts() -> dict[str, Part]:
+    """One of each printed part, where it sits in the machine: for the STL/STEP files and the
+    print-plate render."""
     L = layout()
     out: dict[str, Part] = {}
     for m in parts.ALL_MODULES:
@@ -229,12 +240,11 @@ def printed_parts() -> dict[str, Part]:
     return out
 
 
-QTY = parts.QTY
+QTY = parts.QTY             # how many of each printed part one machine takes
 
 
 def on_bed(name: str, part: Part) -> Part:
     """The part turned to its print orientation, resting on z = 0."""
-    from build123d import Rot
     up = parts.PRINT_UP[name]
     rot = {(1, 0, 0): Rot(0, -90, 0), (-1, 0, 0): Rot(0, 90, 0), (0, 1, 0): Rot(90, 0, 0),
            (0, -1, 0): Rot(-90, 0, 0), (0, 0, 1): Rot(0, 0, 0), (0, 0, -1): Rot(180, 0, 0)}[up]
@@ -244,6 +254,7 @@ def on_bed(name: str, part: Part) -> Part:
 
 
 def main() -> None:
+    """Write out/: an STL and a STEP per printed part, machine.step and the renders."""
     from build123d import export_step, export_stl
     (OUT / "step").mkdir(parents=True, exist_ok=True)
     for f in [*OUT.glob("*"), *(OUT / "step").glob("*")]:       # nothing stale: a part that is gone leaves no file to print

@@ -22,32 +22,14 @@ import vitamins as V
 from geom import bore, box, cyl_z
 from parts import drive, endstops, frame, top
 import test_fit as T
+from conftest import END_REACH, FIRST_LAYER, KEEP_OFF, SEATED, SLOT_SEEN_OPEN, STANCE, TIE_SPAN, apart
 
 MINE_PRINTED = ("cell_plate", "head_cap", "top_plate_nx", "cable_cover", "ds2_carrier", "lead_clamp")
 MINE_BOUGHT = ("arm", "arm_bracket", "load_cell", "board")
 TOOLS = ("rail_jig",)                      # printed, but not part of the machine
 EXTRUSIONS = ("column", "arm")
 COVERS = ("head_cap", "cable_cover", "slot_covers")      # they come off without cutting a tie (requirement 65)
-BED_NEW = P.BED_NEW
-STANCE = 4.0                               # requirement 17: a print stands no taller than this x its footprint's shorter side
-END_REACH = 40.0                           # requirement 64: a cable is held this close to each of its ends
-TIE_SPAN = 120.0                           # requirement 65: ...and no further apart than this along the way
-KEEP_OFF = 5.0                             # requirement 68: clear of everything that moves
 SEAM, FLUSH = 0.05, 0.1                    # requirement 62: a seam is a REVEAL wide within SEAM, the faces beside it flush within FLUSH
-# requirement 50 from a chair: the eye is this far above the desk and in front of the column; straight ahead and
-# this many degrees round the column to either side
-SEATED_UP, SEATED_OUT = 450.0, 700.0
-SEATED = {"straight ahead": 0.0, "front-left": -30.0, "front-right": 30.0}
-
-
-@pytest.fixture(scope="module")
-def L():
-    return A.layout()
-
-
-@pytest.fixture(scope="module")
-def statics(L):
-    return A.static_parts(L)
 
 
 @pytest.fixture(scope="module")
@@ -91,22 +73,17 @@ def _bb(part):
     return _BOXES[id(part)][1]
 
 
-def _apart(a, b) -> bool:
-    return a.min.X > b.max.X or b.min.X > a.max.X or a.min.Y > b.max.Y or b.min.Y > a.max.Y \
-        or a.min.Z > b.max.Z or b.min.Z > a.max.Z
-
-
 def _hits(shape, others: dict, tol: float = 1e-3) -> list[str]:
     """Names in `others` that share more than tol mm3 with `shape`. Bounding boxes first: two
     solids whose boxes are apart cannot touch, and most of the machine is far from the head."""
     a = shape.bounding_box()
-    return [k for k, v in others.items() if not _apart(a, _bb(v)) and (shape & v).volume > tol]
+    return [k for k, v in others.items() if not apart(a, _bb(v)) and (shape & v).volume > tol]
 
 
 def _blockers(f, everything: dict) -> list[str]:
     """test_fit's tool check, on the parts near the tool only."""
     a = T._tool(f).bounding_box()
-    return T._blockers(f, {k: v for k, v in everything.items() if not _apart(a, _bb(v))})
+    return T._blockers(f, {k: v for k, v in everything.items() if not apart(a, _bb(v))})
 
 
 def _ray(at, d, length: float = 150.0, w: float = 1.0):
@@ -240,19 +217,22 @@ def runs(L):
 
 # --- printing -----------------------------------------------------------------------------
 @pytest.mark.parametrize("name", MINE_PRINTED + TOOLS)
-def test_each_head_part_is_one_valid_solid_that_prints_without_support_on_the_new_bed(prints, name):
+def test_each_head_part_is_one_valid_solid_that_prints_without_support_on_the_bed(prints, name):
+    """Requirements 17 (no supports) and 18 (bed)."""
     p = prints[name]
     assert len(p.solids()) == 1 and p.is_valid
     bed = A.on_bed(name, p)
     assert T._overhangs(bed) == []
     bb = bed.bounding_box()
-    assert bb.size.X <= BED_NEW[0] and bb.size.Y <= BED_NEW[1] and bb.size.Z <= BED_NEW[2]
+    assert bb.size.X <= P.BED_NEW[0] and bb.size.Y <= P.BED_NEW[1] and bb.size.Z <= P.BED_NEW[2]
 
 
 def test_the_top_plate_prints_on_its_outer_face_with_its_stops_and_its_tie_saddle_standing_up(L, prints):
     """Its inner face is the datum (it lies on the extrusions), so it is the print's top; the
     countersinks open on the bed, where a 45-degree cone needs no bridge. The tab's pillar and
-    the force cable's tie saddle on its end stand tallest."""
+    the force cable's tie saddle on its end stand tallest.
+
+    Requirement 17 (no supports)."""
     assert parts.PRINT_UP["top_plate_nx"] == (1, 0, 0)
     bed = A.on_bed("top_plate_nx", prints["top_plate_nx"])
     (bar, _) = frame.tab_saddle(L.column_h)
@@ -268,7 +248,6 @@ def test_the_top_plate_prints_on_its_outer_face_with_its_stops_and_its_tie_saddl
     assert (prints["top_plate_nx"] & hung).volume < 1e-5
 
 
-FIRST_LAYER = 0.2          # what touches the bed: the part's first layer
 LINE = 0.42                # one extruded line from the 0.4 mm nozzle
 BED_EDGE = 2 * (P.C_FOOT - FIRST_LAYER)    # ...which the bed chamfer makes this much narrower than the face it is cut on
 
@@ -279,30 +258,26 @@ def _on_the_side(plate):
     return plate & box(-100.0, -P.HALF, -200.0, 200.0, -100.0, 2000.0)
 
 
-def _stance(bed) -> tuple[float, float, float]:
-    """(height, the footprint's two sides) of a part on the bed. The footprint is the box round
-    what touches the bed."""
-    bb = bed.bounding_box()
-    foot = (bed & box(bb.min.X - 1.0, bb.max.X + 1.0, bb.min.Y - 1.0, bb.max.Y + 1.0, 0.0, FIRST_LAYER)).bounding_box()
-    return bb.size.Z, foot.size.X, foot.size.Y
-
-
 @pytest.mark.parametrize("name", MINE_PRINTED + TOOLS)
 def test_each_head_part_stands_no_taller_than_four_times_its_footprints_shorter_side(prints, name):
-    """A tall print on a narrow foot comes off the bed or wobbles under the nozzle."""
-    tall, a, b = _stance(A.on_bed(name, prints[name]))
+    """A tall print on a narrow foot comes off the bed or wobbles under the nozzle.
+
+    Requirement 17 (no supports)."""
+    tall, a, b = T._stance(A.on_bed(name, prints[name]))
     assert tall <= STANCE * min(a, b), (name, round(tall, 1), round(a, 1), round(b, 1))
 
 
 def test_the_carrier_prints_standing_on_its_front_wall(L, prints):
     """The carrier is as long as the arm behind the saddle and prints on end (Y up). Its foot is
     the wall across its front edge, with the key under it: DS2_FRONT_WALL makes that foot over
-    a quarter as wide as the carrier is tall. The cell leads' tie window is in the same wall."""
+    a quarter as wide as the carrier is tall. The cell leads' tie window is in the same wall.
+
+    Requirement 17 (no supports)."""
     c = L.column_h
     zl = c + P.EXT
     assert parts.PRINT_UP["ds2_carrier"] == (0, 1, 0)
     car = prints["ds2_carrier"]
-    tall, a, b = _stance(A.on_bed("ds2_carrier", car))
+    tall, a, b = T._stance(A.on_bed("ds2_carrier", car))
     assert tall == pytest.approx(P.DS2_SPINE[3] - (P.CELL_PLATE_CHEEK_Y1 + P.DS2_EDGE)) and tall > 110.0
     assert min(a, b) == pytest.approx(P.DS2_FRONT_WALL + top.SLOT_KEY[1] - BED_EDGE, abs=0.1)   # the wall and the key under it
     assert tall / min(a, b) <= 3.8
@@ -330,7 +305,9 @@ def test_the_carrier_has_no_ledge_thin_wall_or_round_hole_across_its_print(L, pr
     either side; its +X corner, cut back for the cell leads, grows back out at 45 degrees; the
     spine's rear corner is cut right through beside the force cable (no wall left there); the
     tilted tie window's upper end is at 45 degrees; and every hole across the print is a
-    teardrop, the cap tubes' cut flat TUBE_ROOF under the M5 behind them."""
+    teardrop, the cap tubes' cut flat TUBE_ROOF under the M5 behind them.
+
+    Requirement 17 (no supports)."""
     c = L.column_h
     zl = c + P.EXT
     car = prints["ds2_carrier"]
@@ -393,10 +370,12 @@ def test_the_carrier_has_no_ledge_thin_wall_or_round_hole_across_its_print(L, pr
 
 def test_the_cable_cover_prints_on_both_walls_tops_the_long_one_most_of_its_foot(L, prints):
     """-Z up. The +X wall runs the arm's length, so the two rails it stands on reach 114 mm one
-    way and are 46 apart the other."""
+    way and are 46 apart the other.
+
+    Requirement 17 (no supports)."""
     assert parts.PRINT_UP["cable_cover"] == (0, 0, -1)
     bed = A.on_bed("cable_cover", prints["cable_cover"])
-    tall, a, b = _stance(bed)
+    tall, a, b = T._stance(bed)
     assert min(a, b) == pytest.approx(2 * top.ARM_OUT - BED_EDGE, abs=0.1) and max(a, b) > 110.0
     assert tall / min(a, b) <= 3.0
     rails = bed & box(-200, 200, -200, 200, 0.0, FIRST_LAYER)
@@ -405,12 +384,14 @@ def test_the_cable_cover_prints_on_both_walls_tops_the_long_one_most_of_its_foot
 
 # --- fit ---------------------------------------------------------------------------------
 def test_the_head_is_clear_of_everything_static_and_of_itself(statics, mine):
+    """Requirement 25 (clearances)."""
     rest = {k: v for k, v in statics.items() if k not in mine}
     assert {k: _hits(v, rest) for k, v in mine.items() if _hits(v, rest)} == {}
     assert A.clashes(mine, mine) == []
 
 
 def test_the_head_is_clear_of_the_carriage_at_the_top_hard_stop(L, mine):
+    """Requirement 25 (clearances)."""
     mov = A.moving_parts(L.hard_hi)
     assert {k: _hits(v, mov) for k, v in mine.items() if _hits(v, mov)} == {}
 
@@ -419,7 +400,9 @@ def test_the_head_is_clear_of_the_carriage_at_the_top_hard_stop(L, mine):
 def test_the_top_plates_reach_down_the_column_is_one_number(L, statics, monkeypatch):
     """The -X top plate comes TOP_PLATE_REACH down the column's side, and the switch brackets'
     slot ends a reveal under it. Both read the one value in params: neither module keeps a
-    copy, and both follow it when it changes."""
+    copy, and both follow it when it changes.
+
+    Requirements 56 (parameters are the design) and 61 (four switches, each adjustable on its own)."""
     c = L.column_h
     assert _on_the_side(statics["top_plate_nx"]).bounding_box().min.Z == pytest.approx(c - P.TOP_PLATE_REACH)
     assert endstops.free_slot(L)[1] == pytest.approx(c - P.TOP_PLATE_REACH - P.REVEAL)
@@ -431,7 +414,9 @@ def test_the_top_plates_reach_down_the_column_is_one_number(L, statics, monkeypa
 
 def test_the_profile_is_flat_only_between_the_slot_mouth_and_the_corner_radius(L, alu):
     """What the bearing tests rely on: just under a face, the arm is solid from the slot's
-    mouth out to FLAT_HALF, and falls away past it."""
+    mouth out to FLAT_HALF, and falls away past it.
+
+    Requirements 35 (bought parts) and 38 (every joint located)."""
     c, g = L.column_h, 0.2
     zl = c + P.EXT
     assert P.FLAT_HALF == pytest.approx(P.HALF - P.EXT_R) and top.MOUTH == pytest.approx(P.SLOT_OPEN / 2)
@@ -452,7 +437,9 @@ def test_every_bearing_face_lies_on_a_flat_and_the_part_really_bears_there(L, al
     """The saddle's strap and base, the top plate's inner face and its tab, the rail jig's legs
     and back, the cable cover's two lips: each bears on aluminium that is flat and solid under
     the whole patch, between the slot mouth and the corner radius, and the printed part covers
-    the whole patch."""
+    the whole patch.
+
+    Requirement 38 (every joint located)."""
     c = L.column_h
     solids = mine | {"rail_jig": frame.rail_jig()}
     patches = _bearing(L)
@@ -476,7 +463,9 @@ def test_every_bearing_face_lies_on_a_flat_and_the_part_really_bears_there(L, al
 
 def test_the_saddle_bears_on_the_arm_top_in_front_of_the_cell_and_on_its_underside_behind_it(L, mine):
     """The strap presses DOWN on the arm's top at its front end; the base presses UP on its
-    underside from the clamp pad back: both reactions to the cell's moment are compression."""
+    underside from the clamp pad back: both reactions to the cell's moment are compression.
+
+    Requirement 38 (every joint located)."""
     b = top.saddle_bearing(L.column_h)
     ha, hb = V.cell_holes("fixed")
     assert P.CELL_PLATE_FRONT < P.CELL_PLATE_CHEEK_Y1 < hb                     # the strap sits in front of the clamp
@@ -511,6 +500,7 @@ def test_the_strap_is_5_mm_thick_and_stays_under_1_mpa_at_10_n_even_as_a_bare_ca
 
 
 def test_the_cell_touches_the_saddle_only_within_the_pad(L, mine):
+    """Requirement 38 (every joint located)."""
     c = L.column_h
     _, fixed = V.cell_y()
     w = P.CELL_W / 2
@@ -590,6 +580,7 @@ def test_the_cells_channel_hugs_it_within_0_2_mm_beside_the_clamp_pad_only(L, mi
 
 
 def test_the_countersunk_cell_screws_can_drop_straight_into_their_seats(L, mine):
+    """Requirements 20 (reach, in the order it is built) and 38 (every joint located)."""
     c = L.column_h
     for path in top.cell_head_paths(c - P.CELL_PLATE_T, c):
         assert (path & mine["cell_plate"]).volume < 1e-3
@@ -627,7 +618,9 @@ def test_the_saddles_front_falls_back_under_the_wall_and_keeps_off_the_upper_gri
     """The wall's foot is level with the ceiling of the cell's channel: the cell comes out under
     it. From there the front is a 45-degree chin back to the saddle's underside. The upper
     grip hangs on the cell's free end right in front and may touch nothing: the chin keeps the
-    saddle 2 mm or more off it, and the saddle prints standing on the wall."""
+    saddle 2 mm or more off it, and the saddle prints standing on the wall.
+
+    Requirement 25 (clearances)."""
     c = L.column_h
     sad = mine["cell_plate"]
     yf = top.saddle_front()
@@ -656,7 +649,9 @@ def test_the_top_plate_stops_the_arm_in_y_on_the_columns_back_face_and_the_arms_
     """Y: the plate's tab bears on the column's back face (push the plate forward: it stops),
     and its lip bears on the arm's rear end face (push the arm back: it stops). X: the plate
     lies flat on both -X faces (the bearing test). The arm's own screws run in Y slots, so
-    without the two stops nothing would set its Y."""
+    without the two stops nothing would set its Y.
+
+    Requirement 38 (every joint located)."""
     c = L.column_h
     plate, col, arm = mine["top_plate_nx"], statics["column"], statics["arm"]
     end, _ = frame._tab_end(c)                                                  # the pillar's end face, inside the cover
@@ -676,6 +671,7 @@ def test_the_top_plate_stops_the_arm_in_y_on_the_columns_back_face_and_the_arms_
 
 
 def test_the_stops_are_out_of_sight_the_tab_in_the_cable_cover_the_finger_under_the_cap(L, statics, mine):
+    """Requirements 38 (every joint located) and 50 (no raw ends)."""
     c = L.column_h
     plate, cov = mine["top_plate_nx"], mine["cable_cover"]
     ty, th = P.COLUMN_STOP
@@ -709,7 +705,9 @@ def _moved(part, dx: float, dy: float, yaw: float):
 def test_the_saddle_can_be_set_half_a_millimetre_in_x_and_y_and_a_degree_in_yaw(L, statics, mine):
     """Cheeks and key stand SADDLE_CLEAR off the arm; the saddle slides in Y. Inside that range
     it touches nothing (the carrier behind it, the pod beside its lead skin, the cap that goes
-    on after); just past it, it stops on the arm (X, yaw) and on the column's front face (Y back)."""
+    on after); just past it, it stops on the arm (X, yaw) and on the column's front face (Y back).
+
+    Requirement 39 (one adjustment, with a gauge)."""
     sad = mine["cell_plate"]
     fixed = {k: statics[k] for k in ("arm", "column", "top_plate_nx", "head_cap", "board", "ds2_carrier", "cable_cover",
                                      "encoder_cover", "idler_bracket")}
@@ -737,7 +735,9 @@ def test_the_saddle_can_be_set_half_a_millimetre_in_x_and_y_and_a_degree_in_yaw(
 
 def test_the_saddles_two_screws_clamp_in_z_only_so_tightening_cannot_drag_it_sideways(L, mine):
     """No screw crosses the cheeks' clearance: one M5 down through the strap into the arm's top
-    slot, one up behind the cell into its bottom slot; the two countersunk ones hold the cell."""
+    slot, one up behind the cell into its bottom slot; the two countersunk ones hold the cell.
+
+    Requirement 39 (one adjustment, with a gauge)."""
     c = L.column_h
     fs = mine["cell_plate"].fasteners
     clamp = [f for f in fs if f.entry is not None]
@@ -776,6 +776,7 @@ def test_the_saddles_screws_are_reachable_with_the_gauge_in_both_grips_and_only_
 
 # --- fasteners ---------------------------------------------------------------------------
 def test_every_head_screw_into_the_extrusion_fully_engages_its_t_nut(mine):
+    """Requirements 19 (no inserts, no tapping) and 47 (nothing loosens)."""
     fs = [f for f in _my_fasteners(mine) if f.entry is not None]
     assert len(fs) == 16                             # saddle 2, bracket 2, top plate 5, cover 3, carrier 2, cap 2
     for f in fs:
@@ -785,6 +786,7 @@ def test_every_head_screw_into_the_extrusion_fully_engages_its_t_nut(mine):
 
 
 def test_every_head_t_nut_sits_in_a_slot(statics, mine):
+    """Requirement 19 (no inserts, no tapping)."""
     for f in _my_fasteners(mine):
         if f.entry is None:
             continue
@@ -798,7 +800,9 @@ def test_every_head_t_nut_sits_in_a_slot(statics, mine):
 
 def test_no_two_t_nuts_or_keys_want_the_same_place_in_the_arms_top_slot(L, mine):
     """The arm's top slot takes five T-nuts (the saddle's strap, the cap's two tubes, the
-    carrier's two) and the carrier's two keys. Each nut needs its own length of slot."""
+    carrier's two) and the carrier's two keys. Each nut needs its own length of slot.
+
+    Requirement 19 (no inserts, no tapping)."""
     c = L.column_h
     zl = c + P.EXT
     nuts = [f for f in _my_fasteners(mine) if f.entry is not None and f.entry[2] == pytest.approx(zl)]
@@ -822,7 +826,9 @@ def _seat_skins(cap) -> list:
 def test_each_cap_screws_seat_prints_as_one_bridge_under_a_skin_the_screw_pierces(L, mine):
     """The cap prints ceiling-down, so each counterbore opens on the bed and its seat is its
     ceiling. The screw's hole stops SEAT_SKIN (one layer) short of the seat: the seat prints as
-    one flat bridge across the counterbore with no hole in it, and the hole starts on it."""
+    one flat bridge across the counterbore with no hole in it, and the hole starts on it.
+
+    Requirement 17 (no supports)."""
     cap = mine["head_cap"]
     assert P.SEAT_SKIN == pytest.approx(0.2) and parts.PRINT_UP["head_cap"] == (0, 0, -1) and len(cap.fasteners) == 2
     for f, skin in zip(cap.fasteners, _seat_skins(cap)):
@@ -835,7 +841,9 @@ def test_each_cap_screws_seat_prints_as_one_bridge_under_a_skin_the_screw_pierce
 
 def test_every_head_screw_passes_its_holes(statics, mine):
     """...once the cap's two seat skins are pierced: they are the only printed material a screw
-    has to go through."""
+    has to go through.
+
+    Requirement 19 (no inserts, no tapping)."""
     solid = {k: statics[k] for k in MINE_PRINTED + EXTRUSIONS}
     skins = _seat_skins(mine["head_cap"])
     solid["head_cap"] = solid["head_cap"] - skins[0] - skins[1]
@@ -845,6 +853,7 @@ def test_every_head_screw_passes_its_holes(statics, mine):
 
 
 def test_the_board_nuts_sit_in_their_slots_and_slide_in_from_behind(L, mine):
+    """Requirements 19 (no inserts, no tapping) and 20 (reach, in the order it is built)."""
     car = mine["ds2_carrier"]
     m3 = [f for f in car.fasteners if f.size == "M3"]
     assert len(m3) == 2 and all(f.bench and f.side_nut and f.length == P.DS2_SCREW_L for f in m3)
@@ -859,6 +868,7 @@ def test_the_board_nuts_sit_in_their_slots_and_slide_in_from_behind(L, mine):
 
 
 def test_the_board_sits_flat_on_two_bosses_components_up_with_its_plugs_on_top(L, mine):
+    """Requirement 29 (DS2 Addon)."""
     c = L.column_h
     dm = top.ds2_dims(c)
     car, board = mine["ds2_carrier"], mine["board"]
@@ -874,6 +884,7 @@ def test_the_board_sits_flat_on_two_bosses_components_up_with_its_plugs_on_top(L
 
 
 def test_the_board_comes_from_the_kicad_file_and_lies_across_the_arm(L):
+    """Requirements 29 (DS2 Addon) and 35 (bought parts)."""
     pcb = V.board_pcb()
     assert set(pcb["headers"]) >= {"J1", "J2", "J3", "J4", "J5"}
     want = sorted((P.BOARD_L / 2 - along, P.DS2_Y0 + across) for along, across in P.BOARD_HOLES)
@@ -889,7 +900,9 @@ def test_the_board_comes_from_the_kicad_file_and_lies_across_the_arm(L):
 
 def test_the_cap_has_room_over_the_plugs_and_the_cables(L, mine, runs):
     """HEAD_CAP_H is what stands on the arm: the plate, the board, a crimp housing on a header
-    and the cell leads' turn over into it; and the force cable on its fin."""
+    and the cell leads' turn over into it; and the force cable on its fin.
+
+    Requirements 25 (clearances) and 29 (DS2 Addon)."""
     c = L.column_h
     dm, ceil = top.ds2_dims(c), top.head_cap_dims(c)["ceil"]
     assert dm["lead_top"] == pytest.approx(dm["plug_top"] + P.CELL_LEAD[1] + P.CELL_LEAD_D_MAX / 2)
@@ -903,6 +916,7 @@ def test_the_cap_has_room_over_the_plugs_and_the_cables(L, mine, runs):
 
 
 def test_every_head_screw_can_be_reached_with_a_driver(L, statics, mine):
+    """Requirement 20 (reach, in the order it is built)."""
     blocked = []
     for f in _my_fasteners(mine):
         if f.bench:
@@ -916,7 +930,9 @@ def test_every_head_screw_can_be_reached_with_a_driver(L, statics, mine):
 def test_the_bench_screws_can_be_reached_on_the_bench(mine):
     """The DS2 Addon's screws go in with the carrier on the bench; the cell's and the lead
     clamp's with the saddle on the bench, before it slides onto the arm (the clamp's nut drops
-    into the saddle's top face, which the arm then closes)."""
+    into the saddle's top face, which the arm then closes).
+
+    Requirement 20 (reach, in the order it is built)."""
     bench = {"ds2_carrier": mine["ds2_carrier"], "board": mine["board"]}
     done = 0
     for f in mine["ds2_carrier"].fasteners:
@@ -935,7 +951,9 @@ def test_the_bench_screws_can_be_reached_on_the_bench(mine):
 def test_the_head_goes_together_in_the_order_the_readme_gives(mine):
     """Arm bracket, then the cables, then the cable cover over them, then the cap last: each
     screw names what closes over it. The saddle's strap screw and the carrier's two are under
-    the cap only."""
+    the cap only.
+
+    Requirement 20 (reach, in the order it is built)."""
     assert all(f.before == ("cable_cover",) for f in mine["arm_bracket"].fasteners)
     assert all(f.before == ("head_cap",) for f in mine["cable_cover"].fasteners)
     assert all(f.before == ("head_cap",) for f in mine["ds2_carrier"].fasteners if f.size == "M5")
@@ -946,7 +964,9 @@ def test_the_head_goes_together_in_the_order_the_readme_gives(mine):
 def test_the_wordmark_is_debossed_on_the_front_face(mine):
     """WORDMARK_DEEP into the front wall. The cap prints ceiling-down, so the lower side of every
     stroke is a roof in the print: it runs out to the face at 45 degrees. What is cut at the
-    deboss's floor is cut again at the face, moved down by the depth."""
+    deboss's floor is cut again at the face, moved down by the depth.
+
+    Requirement 34 (fasteners)."""
     cap = mine["head_cap"]
     c0 = cap.bounding_box()
     deep = top.WORDMARK_DEEP
@@ -969,6 +989,7 @@ def test_the_wordmark_is_debossed_on_the_front_face(mine):
 
 # --- the cap is the head (requirements 29-31, 50, 65) ---------------------------------------
 def test_the_caps_four_walls_drop_to_the_arms_underside_with_no_open_sides_or_notches(L, mine):
+    """Requirements 30 (three masses) and 50 (no raw ends)."""
     c = L.column_h
     cap = mine["head_cap"]
     assert cap.bounding_box().min.Z == pytest.approx(c, abs=1e-6)
@@ -1033,7 +1054,9 @@ def test_the_cap_is_a_cover_it_carries_nothing_and_lifts_off_with_every_plug_in(
 def test_everything_above_the_arms_underside_is_inside_the_cap(L, statics, mine):
     """The arm, the saddle's ring, the carrier and its board, the top plate's arm end and
     finger, the cable cover's walls: nothing of them reaches the cap's walls, so nothing shows
-    beside it."""
+    beside it.
+
+    Requirements 29 (DS2 Addon) and 30 (three masses)."""
     c = L.column_h
     xi = P.HEAD_HALF_X - P.HEAD_WALL
     ya, yb = P.HEAD_Y0 + P.HEAD_WALL, P.HEAD_Y1 - P.HEAD_WALL
@@ -1087,7 +1110,9 @@ def test_every_seam_of_the_head_is_one_reveal_wide(statics, pair):
     top plate; the pod against the cable cover, the column and the saddle; the saddle against
     the top plate, the cable cover's wall and the idler bracket's apron (which fills the pod's
     open side); the cable cover against the top plate, round its tab too. Nowhere do two of
-    them come nearer."""
+    them come nearer.
+
+    Requirements 32 (seams) and 62 (seams are designed, and measured)."""
     a, b = pair
     assert statics[a].distance_to(statics[b]) == pytest.approx(P.REVEAL, abs=SEAM)
 
@@ -1098,7 +1123,9 @@ def test_the_faces_beside_each_seam_of_the_head_are_flush(L, statics, mine):
     and the cover's top a reveal (square to it) under the rear wall's inner edge; the saddle's cheeks, the top plate and the cable
     cover's walls (the cladding the skirts stand a reveal off); the saddle's side toward the
     pod and the column's face (one reveal along the pod's rim); the +X wall's front end and
-    the pod's front face; the wall's underside and the cap's foot."""
+    the pod's front face; the wall's underside and the cap's foot.
+
+    Requirement 62 (seams are designed, and measured)."""
     c = L.column_h
     cap, cov, pod, sad, plate, col = (statics[k] for k in ("head_cap", "cable_cover", "encoder_cover", "cell_plate",
                                                            "top_plate_nx", "column"))
@@ -1186,7 +1213,7 @@ def head_scene(L, statics, mine):
 def _seated(turn: float) -> tuple[float, float, float]:
     """Where a seated eye is, `turn` degrees round the column from straight in front of it."""
     a = math.radians(turn)
-    return SEATED_OUT * math.sin(a), -SEATED_OUT * math.cos(a), P.BENCH_Z + SEATED_UP
+    return render.SEATED_OUT * math.sin(a), -render.SEATED_OUT * math.cos(a), P.BENCH_Z + render.SEATED_UP
 
 
 def _looked_up_at(scene: dict, eye, aim) -> dict:
@@ -1207,7 +1234,7 @@ def test_from_three_seated_eyes_no_bare_arm_bracket_board_or_nut_shows_under_the
     middle and the rear edge of the cap's foot."""
     c = L.column_h
     aims = {"front": P.HEAD_Y0, "middle": (P.HEAD_Y0 + P.HEAD_Y1) / 2, "rear": P.HEAD_Y1}
-    assert set(BARE_AT_THE_HEAD) <= set(head_scene) and P.BENCH_Z + SEATED_UP < c - 300.0
+    assert set(BARE_AT_THE_HEAD) <= set(head_scene) and P.BENCH_Z + render.SEATED_UP < c - 300.0
     shows, rises = {}, []
     for name, turn in SEATED.items():
         eye = _seated(turn)
@@ -1224,7 +1251,9 @@ def test_from_three_seated_eyes_no_bare_arm_bracket_board_or_nut_shows_under_the
 
 
 def test_the_seated_eye_does_see_the_arms_end_once_the_saddle_is_taken_away(L, head_scene):
-    """The check above can fail: without the saddle the arm's cut end and underside show."""
+    """The check above can fail: without the saddle the arm's cut end and underside show.
+
+    Requirement 50 (no raw ends)."""
     c = L.column_h
     aim = (0.0, (P.HEAD_Y0 + P.HEAD_Y1) / 2, c)
     bare = {k: v for k, v in head_scene.items() if k != "cell_plate"}
@@ -1234,6 +1263,7 @@ def test_the_seated_eye_does_see_the_arms_end_once_the_saddle_is_taken_away(L, h
 
 # --- screw lengths -------------------------------------------------------------------------
 def test_every_m5_in_the_head_is_an_m5_x_16(mine):
+    """Requirements 19 (no inserts, no tapping) and 71 (bought from McMaster-Carr or Digi-Key)."""
     m5 = [f for f in _my_fasteners(mine) if f.size == "M5"]
     assert len(m5) == 18                             # saddle 2 + 2, bracket 2, top plate 5, cover 3, carrier 2, cap 2
     assert {f.length for f in m5} == {P.HEAD_SCREW_L} == {16.0}
@@ -1268,10 +1298,11 @@ def test_the_arm_bracket_is_the_plinths_extruded_l_on_two_flanged_button_heads(L
         assert P.FLANGE_HEAD["M5"][0] >= P.BRACKET_HOLE_D + 2.5                 # the flange bears round the hole, no washer
         assert HW.record_id(f) == "m5x16_button_flange"
         engaged, past = T._engagement(f)
-        assert engaged >= P.TNUT_ENGAGE["M5"] and past == pytest.approx(10.0) and past <= T.SLOT_SEEN_OPEN
+        assert engaged >= P.TNUT_ENGAGE["M5"] and past == pytest.approx(10.0) and past <= SLOT_SEEN_OPEN
 
 
 def test_the_cells_countersunk_screws_end_inside_its_body_with_10_mm_of_thread(L, mine):
+    """Requirement 47 (nothing loosens)."""
     cz0, cz1 = L.cell_z0, L.cell_z0 + P.CELL_W
     csk = [f for f in mine["cell_plate"].fasteners if f.countersunk]
     assert len(csk) == 2
@@ -1283,6 +1314,7 @@ def test_the_cells_countersunk_screws_end_inside_its_body_with_10_mm_of_thread(L
 
 # --- the cable cover -----------------------------------------------------------------------
 def test_the_cable_cover_hides_the_arm_bracket_and_goes_on_after_its_screws(L, statics):
+    """Requirements 20 (reach, in the order it is built) and 50 (no raw ends)."""
     c = L.column_h
     cov, br = statics["cable_cover"], statics["arm_bracket"]
     (yr, zr), (yv, zv) = top.bracket_corners(c)
@@ -1300,7 +1332,9 @@ def test_the_cable_covers_key_keeps_the_house_fit_in_the_narrowest_mouth_measure
     """The key is SLOT_OPEN - 2 FIT wide (7.6): 0.2 a side in the 8.0 mm end of the measured
     band. It stands in the mouth inside the tail where neither cable is, between the largest
     cord crossing the back face under it and the force cable at its largest coming down the
-    slope into the mouth over it, and stays off the T-nuts' level."""
+    slope into the mouth over it, and stays off the T-nuts' level.
+
+    Requirement 35 (bought parts)."""
     c = L.column_h
     cov = statics["cable_cover"]
     kw, kd, kh = P.COVER_KEY
@@ -1325,7 +1359,9 @@ def test_the_cable_covers_key_keeps_the_house_fit_in_the_narrowest_mouth_measure
 def test_the_cover_is_notched_round_the_top_plates_tab_and_slides_on_from_behind(L, statics):
     """The tab on the column's back face passes through the cover's -X wall: the notch clears
     it by a reveal all round, and the cover still slides on from behind over the tab's
-    pillar and the tie saddle on it (the notch is open to the front)."""
+    pillar and the tie saddle on it (the notch is open to the front).
+
+    Requirement 20 (reach, in the order it is built)."""
     cov, plate = statics["cable_cover"], statics["top_plate_nx"]
     assert (cov & plate).volume < 1e-3
     for d in ((0.0, 0.0, 0.4), (0.0, 0.0, -0.4), (0.0, -0.4, 0.0)):
@@ -1340,7 +1376,9 @@ def test_the_cable_covers_wedge_stands_one_reveal_behind_the_pod_and_tucks_under
     wall's front edge is straight, a REVEAL behind the pod's rear face from the wall's foot to
     the cap; its outer face is flat but for one small bulge, a shell round the cord's rebate
     and no more; the pod's rear face runs on past the wall; its rear face is the cap's; and its
-    top falls back at 45 degrees under the cap's rear wall, a reveal under the wall's inner edge."""
+    top falls back at 45 degrees under the cap's rear wall, a reveal under the wall's inner edge.
+
+    Requirement 62 (seams are designed, and measured)."""
     c = L.column_h
     cov, pod, cap = statics["cable_cover"], statics["encoder_cover"], statics["head_cap"]
     pb, cb = pod.bounding_box(), cov.bounding_box()
@@ -1393,7 +1431,9 @@ def test_the_cable_covers_top_grows_from_a_web_that_stands_on_the_bed(L, statics
     mid-air between the two side walls. A web a wall thick stands on the bed between them, in
     the cap's end gap behind the force cable, and the plate grows from it at 45 degrees. The
     cable has a lane down through the web, open to the bed; under the cap's foot plane the skin
-    left behind the cable bridges the lane, a bridge held at both ends."""
+    left behind the cable bridges the lane, a bridge held at both ends.
+
+    Requirement 17 (no supports)."""
     c = L.column_h
     cov = statics["cable_cover"]
     w, g = P.COVER_WALL, P.REVEAL
@@ -1529,7 +1569,9 @@ def test_the_pods_lip_stands_over_the_reveal_as_far_down_as_the_encoder_cable_is
     and behind the column's rear edge it stays in line with that reveal down to the height at
     which the cover's tail closes it (cover_tail's 'blind'). The lip on the pod's rear wall,
     outside the cover's wall, has to stand over the reveal from above the cable's way through
-    the pod's wall down past that height."""
+    the pod's wall down past that height.
+
+    Requirement 24 (cables)."""
     c = L.column_h
     x0, _, y0, y1, z0, z1 = drive.pod_lip()
     at = top.enc_lead_corners(c)
@@ -1540,7 +1582,9 @@ def test_the_pods_lip_stands_over_the_reveal_as_far_down_as_the_encoder_cable_is
 
 
 def test_the_view_check_does_see_the_cables_once_the_cable_cover_is_taken_away(cable_scene):
-    """The check above can fail: without the cover both signal cables show from either side."""
+    """The check above can fail: without the cover both signal cables show from either side.
+
+    Requirement 24 (cables)."""
     bare = {k: v for k, v in cable_scene.items() if k != "cable_cover"}
     for view in ("+X side", "-X side"):
         assert {"cable force", "cable encoder"} <= set(_cables_seen(bare, T.VIEWS[view])), view
@@ -1553,7 +1597,9 @@ def test_a_look_through_the_reveal_beside_the_top_plate_ends_on_the_covers_blind
     to a reveal under the tab's pillar; above that the pillar, the tab and the arm bracket's
     leg stand in it: beside the bracket the tab's crown laps the bracket's foot (tab_crown),
     so no look passes between the two. So a look through it, at any height, ends on a printed
-    or a black part before it reaches a cable."""
+    or a black part before it reaches a cable.
+
+    Requirements 24 (cables) and 62 (seams are designed, and measured)."""
     c = L.column_h
     cov, plate, bracket = statics["cable_cover"], statics["top_plate_nx"], statics["arm_bracket"]
     inside = P.HALF - P.REVEAL                                    # the blind's outer face: a reveal inside the column's
@@ -1638,7 +1684,7 @@ def test_the_head_carries_six_anchors_none_of_them_on_a_cover(L, statics):
         assert abs(math.hypot(*along) - 1.0) < 1e-9, name
         probe = Pos(*at) * Sphere(0.4)
         if name == "SAD-C":                                           # the leads' line in the strap's groove
-            assert not _apart(probe.bounding_box(), statics[host[name]].bounding_box())
+            assert not apart(probe.bounding_box(), statics[host[name]].bounding_box())
             continue
         assert (probe & statics[host[name]]).volume == pytest.approx(probe.volume, rel=1e-3), name   # a bar or a web
         assert [k for k in COVERS if (probe & statics[k]).volume > 1e-6] == [], name
@@ -1732,7 +1778,9 @@ def test_the_lead_clamp_is_a_lever_in_a_bay_under_the_saddle(L, statics, mine):
     goes up into a nut dropped into a trap in the saddle's top face, which the arm closes. Any
     bundle from CELL_LEAD[0] to CELL_LEAD_D_MAX stands proud of the groove, so the strap tips up
     onto it and grips it before its face lands on the ceiling. Undo the screw and the leads
-    lift out."""
+    lift out.
+
+    Requirements 64 (strain relief at every end) and 68 (clear of the mechanism)."""
     c = L.column_h
     sad, strap = mine["cell_plate"], mine["lead_clamp"]
     w = top.lead_way(L.cell_z0)
@@ -1782,7 +1830,9 @@ def test_no_roof_over_the_cell_leads_way_starts_in_mid_air(L, mine):
     the underside. The gate's roof is at 45 degrees in plan (the wall over it has to stay, for
     the look through the reveal behind the cheek's skin), and its first line bridges from the
     gate's closed end to a post two lines square across the open one, snipped out before the
-    leads go in."""
+    leads go in.
+
+    Requirement 17 (no supports)."""
     sad = mine["cell_plate"]
     w = top.lead_way(L.cell_z0)
     zb, seat = L.cell_z0, w["seat"]
@@ -1808,7 +1858,9 @@ def test_the_gates_top_rises_with_the_leads_turn_and_leaves_a_whole_wall_under_t
     to what their turn up needs at the base's +X face. Cut at that height all the way in, it came
     up beside the clamp nut's trap with half a millimetre between the two over two layers of the
     print. The largest bundle on its turn passes under it all the way, and a whole wall (BAY_WALL)
-    stands between it and the trap's corner."""
+    stands between it and the trap's corner.
+
+    Requirement 17 (no supports)."""
     sad = mine["cell_plate"]
     zb = L.cell_z0
     w = top.lead_way(zb)
@@ -1834,7 +1886,9 @@ def test_the_gates_top_rises_with_the_leads_turn_and_leaves_a_whole_wall_under_t
 def test_the_board_bosses_ramps_are_drawn_at_45_degrees(L, mine):
     """The carrier prints standing on its front wall, so each boss starts as a ramp. Its foot is
     as far in front of the boss as the ramp's top is above it, counting the tenth it is sunk in
-    the plate: drawn from the plate's face instead, the ramp leaned 45.7 degrees."""
+    the plate: drawn from the plate's face instead, the ramp leaned 45.7 degrees.
+
+    Requirement 17 (no supports)."""
     from build123d import GeomType
     car = mine["ds2_carrier"]
     dm = top.ds2_dims(L.column_h)
@@ -1852,7 +1906,9 @@ def test_the_cell_leads_rise_behind_the_cheeks_skin_to_a_tie_on_the_carriers_fin
     """The +X cheek's outer skin runs on behind the ring, the cheek's full height, to a reveal in
     front of the pod, and covers the leads' rise; above the arm's underside the cap's skirt
     does too. On the carrier they lie along the +X end of the front wall, tied through a
-    window TIE_WEB in from that end."""
+    window TIE_WEB in from that end.
+
+    Requirements 24 (cables) and 64 (strain relief at every end)."""
     c = L.column_h
     zl = c + P.EXT
     sad, car = mine["cell_plate"], mine["ds2_carrier"]
@@ -1892,7 +1948,9 @@ def test_the_cell_leads_rise_behind_the_cheeks_skin_to_a_tie_on_the_carriers_fin
 def test_the_force_cable_lies_on_the_carriers_fin_and_bends_over_the_arms_end(L, statics, mine, runs):
     """Its three ties on the carrier are windows TIE_WEB under the fin's edge: two where it lies
     level, one on its bend. The bend is the cable's least radius, and the fin and the spine's
-    end are cut to it, so the cable is carried round the arm's end, not left to hang."""
+    end are cut to it, so the cable is carried round the arm's end, not left to hang.
+
+    Requirements 64 (strain relief at every end), 65 (held along the way) and 66 (bends)."""
     c = L.column_h
     zl = c + P.EXT
     car = mine["ds2_carrier"]
@@ -1928,7 +1986,9 @@ def test_the_tabs_45_degree_edges_end_in_flats_not_feathers(L, mine):
     """The -X top plate prints X up, so each layer is a section across the tab's and its pillar's
     planes. Where two of them, or one and the column's face, would meet at 45 degrees inside a
     layer the edge is a flat TAB_BLUNT (two lines) wide instead: the tab's lower edge on the
-    column, the pillar's rear edge under its top, its foot on the column, and the strip's crest."""
+    column, the pillar's rear edge under its top, its foot on the column, and the strip's crest.
+
+    Requirement 17 (no supports)."""
     c = L.column_h
     plate = mine["top_plate_nx"]
     b = frame.TAB_BLUNT
@@ -1957,7 +2017,9 @@ def test_the_tabs_45_degree_edges_end_in_flats_not_feathers(L, mine):
 def test_the_saddles_z_clearance_runs_out_on_a_lean_not_a_step(L, mine):
     """The ring's clearance under the arm ends behind the cell's screws. In the saddle's print
     (Y up) a square end would be a ceiling a layer and a half across: it runs out to the arm's
-    face over four times its depth instead."""
+    face over four times its depth instead.
+
+    Requirement 17 (no supports)."""
     c = L.column_h
     sad = mine["cell_plate"]
     cl = P.SADDLE_Z_CLEAR
@@ -1975,7 +2037,9 @@ def test_the_cable_covers_tail_stands_on_a_flat_toe_and_its_walls_foot_ends_on_t
     rises at 45 degrees from the column's face: it starts from a flat toe EDGE_FLAT wide. In
     front of the plate's own front face the +X wall's foot would hang under the swell's lower
     face as a wedge: it ends on that face. In plan the swell runs back into the wall at 45
-    degrees and ends on the tail's rear corner."""
+    degrees and ends on the tail's rear corner.
+
+    Requirement 17 (no supports)."""
     c = L.column_h
     cov = mine["cable_cover"]
     tl = top.cover_tail(c)
@@ -2003,7 +2067,9 @@ def test_the_force_cable_is_tied_on_the_top_plates_tab_inside_the_cable_cover(L,
     its bar along the cable's line down the cover's slope and the cable on the bar's +X face,
     as far up that line as the pillar can carry it (behind the arm bracket's leg), which keeps
     the stretch from the carrier's last tie inside the limit. The cable cover closes over it
-    and holds nothing."""
+    and holds nothing.
+
+    Requirement 64 (strain relief at every end)."""
     c = L.column_h
     plate, cov = mine["top_plate_nx"], mine["cable_cover"]
     pts, d, _ = runs["force"]
@@ -2083,7 +2149,10 @@ def test_the_encoder_cable_wraps_the_columns_edge_inside_the_cover_and_goes_into
     """From the pod it turns out through the notch in the pod's rear wall, comes through the
     cover's front face inside a rebate in the +X wall (open to the front only), wraps the
     column's rounded edge falling steeply, crosses the back face under the arm bracket's foot
-    inside the cover's tail and goes into the slot beside the force cable."""
+    inside the cover's tail and goes into the slot beside the force cable.
+
+    Requirements 24 (cables), 49 (encoder in a matching pod) and 63 (the harness is part of the
+    model)."""
     c = L.column_h
     cov, pod = statics["cable_cover"], statics["encoder_cover"]
     at = top.enc_lead_corners(c)
@@ -2161,7 +2230,7 @@ def test_the_encoder_cable_wraps_the_columns_edge_inside_the_cover_and_goes_into
     for q, dq in ((fo[-1], sig), (pts[-1], d)):
         assert P.HALF - P.SLOT_DEPTH + dq / 2 + top.CABLE_AIR <= q[1] + 1e-9 and abs(q[0]) + dq / 2 <= P.SLOT_CAVITY_W / 2
     assert fo[-1][1] + sig / 2 == pytest.approx(P.HALF - P.SLOT_LIP - top.CABLE_AIR)  # just under the hook, so even if the slot
-    assert P.HALF - T.SLOT_SEEN_OPEN + top.CABLE_AIR <= fo[-1][1] - sig / 2          # is no deeper than the photo shows it fits
+    assert P.HALF - SLOT_SEEN_OPEN + top.CABLE_AIR <= fo[-1][1] - sig / 2          # is no deeper than the photo shows it fits
 
 
 def test_the_signal_cables_keep_their_air_off_the_column_and_the_covers_that_close_over_them(L, statics, runs):
@@ -2177,6 +2246,7 @@ def test_the_signal_cables_keep_their_air_off_the_column_and_the_covers_that_clo
 
 # --- requirement 40: the rail jig ----------------------------------------------------------
 def test_the_rail_jig_centres_the_rail_on_the_column_within_0_125_mm(L, statics):
+    """Requirement 40 (travel parallel to the load line)."""
     jig = frame.rail_jig()
     col, rail = statics["column"], statics["rail"]
     assert (jig & col).volume < 1e-3 and (jig & rail).volume < 1e-3
@@ -2225,7 +2295,9 @@ def test_the_rail_jig_fits_at_three_stations_along_the_rail(L, statics, monkeypa
 @pytest.mark.parametrize("length", P.RAIL_LENGTHS)
 def test_the_front_strips_run_from_the_plinth_to_the_rails_foot_and_from_its_top_at_either_length(L, monkeypatch, length):
     """The rail hangs from RAIL_TOP_Z, so the upper front strip is the same at both lengths and
-    the lower one is 5 mm longer under the 595 mm rail: 82.0 or 87.0 mm, and 72.6 above."""
+    the lower one is 5 mm longer under the 595 mm rail: 82.0 or 87.0 mm, and 72.6 above.
+
+    Requirement 51 (closed slots)."""
     c, g = L.column_h, P.SLOT_COVER_GAP
     _rail_of_length(monkeypatch, length)
     runs = frame.slot_cover_runs(L)["front"]
@@ -2250,7 +2322,9 @@ def test_every_open_column_slot_carries_a_cover_strip_the_fronts_too(L, statics)
     column's top. Back: from where the two cables come out at the foot up to the cable cover's
     tail. -X: from where the switch leads come out at the foot, between the two pairs
     of switch brackets, to the top plate. +X: between the motor and idler brackets (the turret
-    and the pod close the rest)."""
+    and the pod close the rest).
+
+    Requirement 51 (closed slots)."""
     c, g = L.column_h, P.SLOT_COVER_GAP
     runs = frame.slot_cover_runs(L)
     assert set(runs) == {"front", "back", "nx", "px"}
@@ -2297,7 +2371,9 @@ def test_the_bought_strip_stands_proud_and_clears_every_part_at_both_ends_of_its
     legs as deep as the drawn strip and as SLOT_COVER_IN_MAX, every piece clears every part
     that sits on or over its slot, and the carriage's travel. At the back the foot hood's brow
     stands a FIT off the cap over the mouth, so the hood goes straight on and off past the
-    back piece at every height of its push."""
+    back piece at every height of its push.
+
+    Requirement 51 (closed slots)."""
     runs = frame.slot_cover_runs(L)
     rest = {k: v for k, v in statics.items() if k != "slot_covers"}
     moving = [A.moving_parts(cz) for cz in (L.hard_lo, (L.soft_lo + L.soft_hi) / 2, L.hard_hi)]
@@ -2319,7 +2395,9 @@ def test_only_the_pieces_cables_turn_out_under_are_trimmed_and_every_piece_leave
     lower -X piece over the switch leads) leave each cable CABLE_AIR with legs
     SLOT_COVER_IN_CABLE deep, but not with legs as deep as SLOT_COVER_IN_MAX, and the
     tightest of them not with legs a tenth deeper. Every other piece leaves each cable its air
-    with legs SLOT_COVER_IN_MAX deep and as deep as 5537T25's drawing scales to."""
+    with legs SLOT_COVER_IN_MAX deep and as deep as 5537T25's drawing scales to.
+
+    Requirement 51 (closed slots)."""
     import re
 
     import numpy as np
@@ -2362,7 +2440,9 @@ def test_the_strips_run_down_into_the_plinth_at_the_columns_foot(L, statics):
     so no open slot shows above the plinth. At -X it runs down past the deck's top, into the
     lid's cut-out, to where the switch leads turn out of the mouth over the corner bracket's
     leg: no lead shows over the deck. At the back it stops where the two signal cables, on
-    their least bend, come out to it."""
+    their least bend, come out to it.
+
+    Requirement 51 (closed slots)."""
     runs = frame.slot_cover_runs(L)
     assert runs["front"][0][0] == P.WALL_TOP < P.DECK_Z
     foot = frame.side_slot_exit()
@@ -2389,7 +2469,10 @@ def test_the_x_strip_is_open_at_the_four_switch_brackets_and_nowhere_else(L, sta
     """frame.slot_cover_runs leaves the -X strip open exactly where endstops.strip_gaps says
     (the four brackets, each with its usual gap), and the top plate ends it. What else is
     left open between the foot and the top plate is only the reveal between the two brackets
-    of a pair and the one under the top plate, too short for a piece of strip."""
+    of a pair and the one under the top plate, too short for a piece of strip.
+
+    Requirements 51 (closed slots), 61 (four switches, each adjustable on its own) and 69
+    (adjustable switches keep their wiring)."""
     c, g = L.column_h, P.SLOT_COVER_GAP
     gaps = endstops.strip_gaps(L)
     assert len(gaps) == 4 and gaps == sorted(gaps)
@@ -2417,7 +2500,9 @@ def test_the_x_strip_is_open_at_the_four_switch_brackets_and_nowhere_else(L, sta
 def test_no_strip_end_sits_on_a_switch_lead(L, statics):
     """Each lead goes in behind the slot's hooks inside its own bracket's length, so a strip
     piece that starts its gap past the bracket lies over the cavity, not over a lead: no core
-    touches a strip, and each lead is behind a hook well before the nearest strip end."""
+    touches a strip, and each lead is behind a hook well before the nearest strip end.
+
+    Requirements 51 (closed slots) and 69 (adjustable switches keep their wiring)."""
     g = P.SLOT_COVER_GAP
     strips = statics["slot_covers"]
     runs = frame.slot_cover_runs(L)["nx"]
@@ -2433,16 +2518,18 @@ def test_no_strip_end_sits_on_a_switch_lead(L, statics):
 
 def test_the_cables_in_the_back_slot_lie_under_the_strip(L, statics, runs):
     """Both cables go into the back slot's cavity, behind the hooks, under the cable cover's
-    tail; the strip closes the mouth over them from just under the tail's key."""
+    tail; the strip closes the mouth over them from just under the tail's key.
+
+    Requirements 24 (cables) and 51 (closed slots)."""
     (z0, z1), = frame.slot_cover_runs(L)["back"]
     tl = top.cover_tail(L.column_h)
     assert z1 == pytest.approx(tl["foot"] - P.SLOT_COVER_GAP)
     # the largest cord on the floor the photo shows (the slot may be no deeper) stands into the mouth, but under the strip
-    assert (P.HALF - T.SLOT_SEEN_OPEN) + top.CABLE_AIR + top.ENC_D + top.CABLE_AIR <= P.HALF - P.SLOT_COVER[1]
+    assert (P.HALF - SLOT_SEEN_OPEN) + top.CABLE_AIR + top.ENC_D + top.CABLE_AIR <= P.HALF - P.SLOT_COVER[1]
     # the strip's section is on no drawing. The deepest that still leaves the cord that room is SLOT_COVER_IN_MAX, and the
     # tail is as long as that strip needs: where it starts, a gap under the tail's foot, the largest cord is already
     # CABLE_AIR inside its inner face. The strip drawn is shallower and has more
-    assert P.SLOT_COVER_IN_MAX == pytest.approx(T.SLOT_SEEN_OPEN - top.ENC_D - 2 * top.CABLE_AIR) == 2.9 > P.SLOT_COVER[1]
+    assert P.SLOT_COVER_IN_MAX == pytest.approx(SLOT_SEEN_OPEN - top.ENC_D - 2 * top.CABLE_AIR) == 2.9 > P.SLOT_COVER[1]
     cord = top._on_way_into_cavity(L.column_h, P.HALF - P.SLOT_COVER_IN_MAX - top.CABLE_AIR - top.ENC_D / 2)
     assert tl["foot"] - P.SLOT_COVER_GAP <= cord + 1e-6
     assert cord < top._on_way_into_cavity(L.column_h, P.HALF - P.SLOT_COVER[1] - top.CABLE_AIR - top.ENC_D / 2)

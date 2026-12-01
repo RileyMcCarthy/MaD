@@ -163,7 +163,7 @@ Check:
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-12-H-Z1-HM/16622980) | 4433-MGN-12-H-Z1-HM-ND + 4433-MGN-R12-R635-HM-ND | block and 635 mm rail |  | 2026-11-29 | $59.00 block + $265 rail | block 96; about 20 days | Digi-Key Marketplace, ships from Midwest Machine Tool Supply; the proposer's read; the verifier's re-read was refused (403). Rail: https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-R12-R635-HM/16623239 |
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-12-H-Z1-HM/16622980) | 4433-MGN-12-H-Z1-HM-ND + 4433-MGN-R12-R635-HM-ND | block and 635 mm rail |  | 2026-11-29 | $59.00 block + $265 rail | block 96; about 20 days | Digi-Key Marketplace, ships from Midwest Machine Tool Supply; read once; a re-read was refused (403). Rail: https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-R12-R635-HM/16623239 |
 | alternative | [Amazon](https://www.amazon.com/s?k=HIWIN+MGN12H+block+MGNR12+rail) | search "HIWIN MGN12H block MGNR12 rail" | each |  | a search, not opened |  | not confirmed |  |
 | budget | [Zyltech](https://www.zyltech.com/zyltech-mgn12-h-type-linear-rail-with-single-or-double-carriage-block/) | HW-MGN12 | 1000 mm rail and one MGN12H block |  | 2026-11-30 | $62.45 for 1000 mm and one block | 7 | 'grade C', H and N +/- 40 microns, hole spacing 25, block '27x45mm', M3 on 20 x 20 |
 | budget backup | [RobotDigg](https://www.robotdigg.com/product/766/Quality-440C-SUS-MGN12-linear-rail-with-carriage) | 766 | 600 mm rail and one MGN12H block |  | 2026-11-30 | $32 for a 600 mm rail and carriage | not confirmed | 440C; '1 piece long body MGN12 carriage'; no dimensions stated; ships from China. A 600 mm rail: the 1000 mm cut does not apply. Count 24 holes and measure the end holes: 12.5 from each end is the model's 600 rail as it comes; unequal ends, each 10 or more, are cut to 10 past their end holes, to 595; an end under 10 or another hole count: return it |
@@ -230,7 +230,7 @@ Not this: steel-cored PU belt; MXL, T2 or HTD belt.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/detail/olimex-ltd/GT2-5T20-6MM/21662519) | 1188-GT2-5T20-6MM-ND | each |  | 2026-11-29 | $0.93 each | 10 | the proposer's read; the verifier's re-read was refused (403) |
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/olimex-ltd/GT2-5T20-6MM/21662519) | 1188-GT2-5T20-6MM-ND | each |  | 2026-11-29 | $0.93 each | 10 | read once; a re-read was refused (403) |
 | alternative | [Amazon](https://www.amazon.com/s?k=GT2+20+tooth+5mm+bore+6mm+belt+pulley+two+flanges) | search "GT2 20 tooth 5mm bore 6mm belt pulley two flanges" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
@@ -245,7 +245,7 @@ Check:
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/detail/olimex-ltd/BEARING-625ZZ/21662104) | 1188-BEARING-625ZZ-ND | each |  | 2026-11-29 | $0.81 each | 219 | Olimex; the proposer's read; the verifier's re-read was refused (403) |
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/olimex-ltd/BEARING-625ZZ/21662104) | 1188-BEARING-625ZZ-ND | each |  | 2026-11-29 | $0.81 each | 219 | Olimex; read once; a re-read was refused (403) |
 | alternative | [McMaster-Carr](https://www.mcmaster.com/4481N33) | 4481N33 | each |  | 2026-11-29 | $32.43 each | not confirmed | trade number 625-2Z, ABEC 3 |
 
 Not this: F625ZZ (flanged); 625-2RS (sealed).
@@ -278,7 +278,7 @@ Check:
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
 | primary | [McMaster-Carr](https://www.mcmaster.com/4147N156) | 4147N156 | each |  | 2026-11-29 | $61.47 each | not confirmed |  |
-| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=3188-PSMR19-6-5-A-ND) | 3188-PSMR19-6-5-A-ND | each |  | 2026-11-29 | $55.53 each | not confirmed | Digi-Key Marketplace, ships from a third party, not named; Ruland PSMR19-6-5-A; the proposer's read; the verifier's re-read was refused (403) |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=3188-PSMR19-6-5-A-ND) | 3188-PSMR19-6-5-A-ND | each |  | 2026-11-29 | $55.53 each | not confirmed | Digi-Key Marketplace, ships from a third party, not named; Ruland PSMR19-6-5-A; read once; a re-read was refused (403) |
 
 Check:
 - diameter (at most 26; modelled as COUPLER_D): on arrival. Calipers. Outside it: A fatter coupling touches the pod: use the listed one.
@@ -320,7 +320,7 @@ Check:
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/detail/omron-electronics-inc-emc-div/SS-01GL2/369849) | 39-SS-01GL2-ND | each |  | 2026-11-29 | $4.72 each | 2,053 | the proposer's read |
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/omron-electronics-inc-emc-div/SS-01GL2/369849) | 39-SS-01GL2-ND | each |  | 2026-11-29 | $4.72 each | 2,053 | read once, not re-read |
 | alternative | [Amazon](https://www.amazon.com/s?k=Omron+SS-01GL2+roller+lever+micro+switch) | search "Omron SS-01GL2 roller lever micro switch" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
@@ -339,7 +339,7 @@ Not this: KW12-3 clone outside the operating window.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1568-13329-ND) | 1568-13329-ND | each |  | 2026-11-29 | $15.10 each | about 390 | SparkFun 13329; the proposer's read |
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1568-13329-ND) | 1568-13329-ND | each |  | 2026-11-29 | $15.10 each | about 390 | SparkFun 13329; read once, not re-read |
 | alternative | [Amazon](https://www.amazon.com/s?k=SparkFun+SEN-13329+TAL220+10kg+straight+bar+load+cell) | search "SparkFun SEN-13329 TAL220 10kg straight bar load cell" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
@@ -358,7 +358,7 @@ Not this: 75 mm bars; TAL220B.
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
 | primary | [McMaster-Carr](https://www.mcmaster.com/91458A115) | 91458A115 | 10 ml bottle |  | 2026-11-29 | $18.42 each | not confirmed |  |
-| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=2275-1329837-ND) | 2275-1329837-ND | each |  | 2026-11-29 | $25.85 each, minimum 5 | not confirmed | Digi-Key Marketplace, ships from Ellsworth; the proposer's read |
+| alternative | [Digi-Key](https://www.digikey.com/en/products/result?keywords=2275-1329837-ND) | 2275-1329837-ND | each |  | 2026-11-29 | $25.85 each, minimum 5 | not confirmed | Digi-Key Marketplace, ships from Ellsworth; read once, not re-read |
 
 ## Electronics
 
@@ -462,7 +462,7 @@ Not this: GST60A24-P1JR (right-angled plug).
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/detail/same-sky-formerly-cui-devices/PJ-005A/165838) | CP-5-ND | each |  | 2026-11-29 | $3.13 each | 16,048 | the proposer's read |
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/same-sky-formerly-cui-devices/PJ-005A/165838) | CP-5-ND | each |  | 2026-11-29 | $3.13 each | 16,048 | read once, not re-read |
 | alternative | [Amazon](https://www.amazon.com/s?k=Same+Sky+CUI+PJ-005A+panel+mount+DC+jack) | search "Same Sky CUI PJ-005A panel mount DC jack" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
@@ -476,7 +476,7 @@ Check:
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/detail/schneider-electric/XB5AS8445/16614258) | 4008-XB5AS8445-ND | each |  | 2026-11-29 | $121.28 each | 25 | the proposer's read |
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/schneider-electric/XB5AS8445/16614258) | 4008-XB5AS8445-ND | each |  | 2026-11-29 | $121.28 each | 25 | read once, not re-read |
 | alternative | [Amazon](https://www.amazon.com/s?k=Schneider+XB5AS8445) | search "Schneider XB5AS8445" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
@@ -526,7 +526,7 @@ Check:
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/detail/e-switch/RA1113112R/3778055) | EG5619-ND | each |  | 2026-11-29 | $0.64 each | 8,136 | the proposer's read |
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/e-switch/RA1113112R/3778055) | EG5619-ND | each |  | 2026-11-29 | $0.64 each | 8,136 | read once, not re-read |
 | alternative | [Amazon](https://www.amazon.com/s?k=E-Switch+RA1113112R+rocker+switch) | search "E-Switch RA1113112R rocker switch" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
@@ -541,7 +541,7 @@ Check:
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/detail/finder-relays-inc/38-52-7-024-0050/10055815) | 2066-38.52.7.024.0050-ND | each |  | 2026-11-29 | $24.69 each | 789 | the proposer's read |
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/finder-relays-inc/38-52-7-024-0050/10055815) | 2066-38.52.7.024.0050-ND | each |  | 2026-11-29 | $24.69 each | 789 | read once, not re-read |
 | alternative | [Amazon](https://www.amazon.com/s?k=Finder+38.52.7.024.0050+relay) | search "Finder 38.52.7.024.0050 relay" | each |  | a search, not opened |  | not confirmed |  |
 
 ### TS35 x 7.5 slotted DIN rail, 45 mm
@@ -577,7 +577,7 @@ Not this: UT 4-HESI LED variants.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=F1754-ND) | F1754-ND | each |  | 2026-11-29 | $1.56 each | 12,793 | the proposer's read |
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=F1754-ND) | F1754-ND | each |  | 2026-11-29 | $1.56 each | 12,793 | read once, not re-read |
 | alternative | [McMaster-Carr](https://www.mcmaster.com/6978K757) | 6978K757 | pack of 5 | 1 x pack of 5 | 2026-11-29 | $11.60 per pack of 5 | not confirmed |  |
 
 Check:
@@ -590,7 +590,7 @@ Check:
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=F1746-ND) | F1746-ND | each |  | 2026-11-29 | $1.56 each | 13,782 | the proposer's read |
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=F1746-ND) | F1746-ND | each |  | 2026-11-29 | $1.56 each | 13,782 | read once, not re-read |
 | alternative | [McMaster-Carr](https://www.mcmaster.com/6978K749) | 6978K749 | pack of 5 | 1 x pack of 5 | 2026-11-29 | $11.60 per pack of 5 | not confirmed |  |
 
 Check:
@@ -605,7 +605,7 @@ Check:
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=749-AC03000002208JAC00CT-ND) | 749-AC03000002208JAC00CT-ND | each |  | 2026-11-29 | $1.02 each | 1,792 | the proposer's read; body 13.0 x 4.8; 23-week maker lead time past the stock |
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=749-AC03000002208JAC00CT-ND) | 749-AC03000002208JAC00CT-ND | each |  | 2026-11-29 | $1.02 each | 1,792 | read once, not re-read; body 13.0 x 4.8; 23-week maker lead time past the stock |
 | alternative | [Amazon](https://www.amazon.com/s?k=Vishay+AC03+2.2+ohm+3W+wirewound+resistor) | search "Vishay AC03 2.2 ohm 3W wirewound resistor" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
@@ -621,7 +621,7 @@ Check:
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=BC4060CT-ND) | BC4060CT-ND | each |  | 2026-11-29 | $0.25 each | 4,085 | the proposer's read |
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=BC4060CT-ND) | BC4060CT-ND | each |  | 2026-11-29 | $0.25 each | 4,085 | read once, not re-read |
 | alternative | [Amazon](https://www.amazon.com/s?k=Vishay+MRS25+2.2k+0.6W+metal+film+resistor) | search "Vishay MRS25 2.2k 0.6W metal film resistor" | each |  | a search, not opened |  | not confirmed |  |
 
 ### DC-DC 24 to 5 V isolated regulated, 3 W SIP8
@@ -634,7 +634,7 @@ Check:
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=SPBW03F-05) | 1866-4802-ND | each |  | 2026-11-29 | $8.25 each | 6,772 | the proposer's read |
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=SPBW03F-05) | 1866-4802-ND | each |  | 2026-11-29 | $8.25 each | 6,772 | read once, not re-read |
 | alternative | [Amazon](https://www.amazon.com/s?k=Mean+Well+SPBW03F-05) | search "Mean Well SPBW03F-05" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
@@ -654,7 +654,7 @@ Check:
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1866-4803-ND) | 1866-4803-ND | each |  | 2026-11-29 | $8.25 each | 3,977 | the proposer's read |
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1866-4803-ND) | 1866-4803-ND | each |  | 2026-11-29 | $8.25 each | 3,977 | read once, not re-read |
 | alternative | [Amazon](https://www.amazon.com/s?k=Mean+Well+SPBW03F-12) | search "Mean Well SPBW03F-12" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
@@ -667,11 +667,11 @@ Check:
 
 - **Defined by:** WAGO 221-413 (WAGO 221-413)
 - **Quantity:** 8
-- **Also accepted:** McMaster-Carr 8904T12: three 24-12 AWG, orange lever, made in Germany, maker not named; 18.8 x 8.4 x 18.6 on its drawing (the proposer's read): hold it to the checks
+- **Also accepted:** McMaster-Carr 8904T12: three 24-12 AWG, orange lever, made in Germany, maker not named; 18.8 x 8.4 x 18.6 on its drawing (read once): hold it to the checks
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=2946-221-413-ND) | 2946-221-413-ND | each |  | 2026-11-29 | $0.76 each | 414,898 | the proposer's read |
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=2946-221-413-ND) | 2946-221-413-ND | each |  | 2026-11-29 | $0.76 each | 414,898 | read once, not re-read |
 | alternative | [McMaster-Carr](https://www.mcmaster.com/8904T12) | 8904T12 | pack of 10 | 1 x pack of 10 | 2026-11-29 | $7.26 per pack of 10 | not confirmed |  |
 
 Check:
@@ -690,7 +690,7 @@ Not this: 221-413 copies of another size.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1528-5335-ND) | 1528-5335-ND | each |  | 2026-11-29 | $5.95 each | 1,436 | the proposer's read |
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1528-5335-ND) | 1528-5335-ND | each |  | 2026-11-29 | $5.95 each | 1,436 | read once, not re-read |
 | alternative | [Amazon](https://www.amazon.com/s?k=Adafruit+5335+CP2102N+Friend+USB-C) | search "Adafruit 5335 CP2102N Friend USB-C" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
@@ -707,7 +707,7 @@ Check:
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/detail/parallax-inc/32201/1774508) | 32201-ND | each |  | 2026-11-29 | $21.58 each | 41 | the proposer's read; the page does not state Rev E or Micro-B |
+| primary | [Digi-Key](https://www.digikey.com/en/products/detail/parallax-inc/32201/1774508) | 32201-ND | each |  | 2026-11-29 | $21.58 each | 41 | read once, not re-read; the page does not state Rev E or Micro-B |
 | alternative | [Amazon](https://www.amazon.com/s?k=Parallax+Prop+Plug+32201) | search "Parallax Prop Plug 32201" | each |  | a search, not opened |  | not confirmed |  |
 
 Check:
@@ -727,7 +727,7 @@ Check:
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1528-1965-ND) | 1528-1965-ND | each |  | 2026-11-29 | $3.95 each | 1,369 | the proposer's read |
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1528-1965-ND) | 1528-1965-ND | each |  | 2026-11-29 | $3.95 each | 1,369 | read once, not re-read |
 | alternative | [McMaster-Carr](https://www.mcmaster.com/3104N34) | 3104N34 | pack of 10 |  | 2026-11-30 | $11.04 per pack of 10 | not confirmed |  |
 
 ### USB A to USB-C data cable (CTRL)
@@ -737,7 +737,7 @@ Check:
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1528-4474-ND) | 1528-4474-ND | each |  | 2026-11-29 | $4.95 each | 846 | Adafruit 4474, 3 ft; the proposer's read |
+| primary | [Digi-Key](https://www.digikey.com/en/products/result?keywords=1528-4474-ND) | 1528-4474-ND | each |  | 2026-11-29 | $4.95 each | 846 | Adafruit 4474, 3 ft; read once, not re-read |
 | alternative | [McMaster-Carr](https://www.mcmaster.com/4974T45) | 4974T45 | each |  | 2026-11-29 | $12.22 each | not confirmed | Eaton U038-003, 3 ft, double shielded |
 
 Check:

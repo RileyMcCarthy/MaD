@@ -64,6 +64,7 @@ def frames():
 # --- the sample, the tie screws and the guide pins ------------------------------------------
 @pytest.mark.parametrize("opening", OPENINGS)
 def test_the_ties_and_the_guide_pins_stay_clear_of_the_widest_sample_at_every_opening(opening):
+    """Requirement 42 (clamp loop in steel)."""
     assert all((tie & _sample(opening)).volume < 1e-6 for tie in _ties(opening))
     assert all((pin & _sample(opening)).volume < 1e-6 for pin in _guide_pins())
     assert P.PIN_Y - (P.CLR["M3"] - 0.5) / 2 >= P.SAMPLE_W_MAX / 2 + 1.0
@@ -73,7 +74,9 @@ def test_the_ties_and_the_guide_pins_stay_clear_of_the_widest_sample_at_every_op
 @pytest.mark.parametrize("opening", OPENINGS)
 def test_the_ties_run_free_in_the_jaw_and_frame_and_stay_engaged(frames, opening):
     """The ties carry the clamp and locate nothing: the loose jaw stands TIE_JAW_CLEAR round
-    each, so it stays clear of a tie lying anywhere in its 3.4 holes in the frame."""
+    each, so it stays clear of a tie lying anywhere in its 3.4 holes in the frame.
+
+    Requirement 42 (clamp loop in steel)."""
     jaw = G.grip_jaw_local(opening)
     for tie in _ties(opening):
         assert (tie & jaw).volume < 1e-6
@@ -92,7 +95,9 @@ def test_the_ties_tie_the_back_wall_to_the_fixed_jaw_in_steel(frames):
     washer) on the back wall's outer face and its nut (on its washer) on a wall inside the
     fixed jaw, so that reaction closes through two steel M3s instead of round the printed U.
     The tip and the nut stay inside the trap; the back wall has no M3 trap to weaken it. A
-    plain M3 x 45 socket screw, any thread length: ISO 4762, from two sources."""
+    plain M3 x 45 socket screw, any thread length: ISO 4762, from two sources.
+
+    Requirement 42 (clamp loop in steel)."""
     ties = [f for f in G._grip_fasteners(0.0) if f.size == "M3"]
     assert len(ties) == 2 and all(HW.record_id(f) == "m3x45" for f in ties)
     r = G.TIE_WASHER_D / 2 - 0.4                                     # a ring under each washer
@@ -134,7 +139,9 @@ def test_the_washers_and_the_knob_nut_are_drawn_where_they_go(frames):
     the print, each on the wall it bears on, and none in the way of a rod, the bolt or a rod's
     nut. The two washers under each grip's rod heads show, and a seated eye looks into the
     upper grip's open channel at the knob nut: washers and nut are black, like the ties and
-    their nuts, and are drawn that way."""
+    their nuts, and are drawn that way.
+
+    Requirements 35 (bought parts) and 52 (renders tell the truth)."""
     w = G.rod_washers_local()
     assert len(w.solids()) == 4 and w.volume == pytest.approx(4 * math.pi / 4 * (7.0 ** 2 - 3.2 ** 2) * 0.5, rel=0.01)
     xs = sorted({round(s.bounding_box().min.X, 3) for s in w.solids()})
@@ -161,7 +168,9 @@ def test_the_washers_and_the_knob_nut_are_drawn_where_they_go(frames):
 def test_a_washer_goes_under_each_rod_head_and_slides_in_under_each_nut(frames):
     """ISO 7089 M3 washers, 7 x 0.5. The head's lies on the back wall's outer face, above the
     carriage's foot. The nut's slides into a slit from the grip's side face and stops centred
-    on the rod, across the floor of the nut's trap; nothing else is in its way."""
+    on the rod, across the floor of the nut's trap; nothing else is in its way.
+
+    Requirements 19 (no inserts, no tapping) and 42 (clamp loop in steel)."""
     for name, fr in frames.items():
         for sy in (-1, 1):
             y = sy * P.PIN_Y
@@ -207,7 +216,9 @@ def test_the_knob_nut_is_a_thin_square_nut_in_a_square_trap_in_the_back_wall(fra
     channel and cannot turn; it is as deep as the nut plus the 0.5 its inner face lies under
     the channel's wall, so the jaw still opens fully. The nut bears on the trap's floor with
     its whole face. Behind that floor the back wall is whole, 6.3 mm of it, and there is wall
-    over, under and beside the trap: no pocket, no slit."""
+    over, under and beside the trap: no pocket, no slit.
+
+    Requirements 19 (no inserts, no tapping) and 42 (clamp loop in steel)."""
     fr, (af, h) = frames[which], (P.KNOB_NUT_AF, P.KNOB_NUT_H)
     assert (af, h) == (10.0, 3.2)
     x0 = G.KNOB_NUT_X0
@@ -241,7 +252,9 @@ def test_the_knob_nut_is_a_thin_square_nut_in_a_square_trap_in_the_back_wall(fra
 
 def test_both_grips_have_the_same_knob_nut_seat(frames):
     """One grip design: round the bolt the two back walls are the same solid, from 1 mm behind
-    the nut's seat to the channel and from just over the root fill to the jaw tips."""
+    the nut's seat to the channel and from just over the root fill to the jaw tips.
+
+    Requirement 42 (clamp loop in steel)."""
     region = box(G.KNOB_NUT_X0 - 1.0, G.BACK1, -G.GW, G.GW, G.ROOT_CH + 0.1, P.JAW_H)
     upper, lower = (frames[k] & region for k in ("upper", "lower"))
     assert upper.volume == pytest.approx(lower.volume, rel=1e-6) and (upper - lower).volume < 1e-3
@@ -251,6 +264,7 @@ def test_both_grips_have_the_same_knob_nut_seat(frames):
 
 
 def test_the_nut_traps_keep_walls_round_them():
+    """Requirement 19 (no inserts, no tapping)."""
     m6 = (P.KNOB_NUT_AF + 0.3) / 2                                 # the knob nut's square trap, flats level
     m3 = (P.NUT_AF["M3"] + 0.3) / 2
     wr = G.TIE_WASHER_D / 2 + G.TIE_SLIT_CLEAR
@@ -276,7 +290,9 @@ def test_the_channel_root_is_filled_and_the_jaw_still_backs_fully_open(frames):
     """A ROOT_CH 45-degree fill in the channel's inside corner at the back wall, in both
     grips; the loose jaw's lower back edge is cut back JAW_CH, so at full opening the two
     faces stand (JAW_CH - ROOT_CH) / sqrt 2 apart (the solids are checked above). That
-    chamfer passes under the jaw's retract pocket and leaves 1.2 mm of jaw there."""
+    chamfer passes under the jaw's retract pocket and leaves 1.2 mm of jaw there.
+
+    Requirement 42 (clamp loop in steel)."""
     c = G.ROOT_CH
     assert c == 4.55 and G.JAW_CH == 5.05
     for name, fr in frames.items():
@@ -299,7 +315,9 @@ def test_the_lower_back_walls_neck_is_as_thick_as_the_foot_and_the_jaw_allow(fra
     """The carriage's 45-degree foot (pinned by the MGN driver path) leaves the lower back wall
     4.0 mm at the channel's floor; the root fill makes that 8.55 mm on every layer up to the
     fill's top and 6.0 mm square to the foot, the neck the printed U bends at (measured
-    through the solid, between the bores). The upper grip has no foot: its wall is whole."""
+    through the solid, between the bores). The upper grip has no foot: its wall is whole.
+
+    Requirement 42 (clamp loop in steel)."""
     lo, c = frames["lower"], G.ROOT_CH
     assert G.BACK1 - (G.BACK0 + G.FOOT_Z) == pytest.approx(4.0)        # the foot's line at the channel's floor
     for z in (0.15, 1.0, 2.0, 3.0, 4.0):                              # the rod is 0.2 thick
@@ -342,7 +360,9 @@ def test_the_back_wall_keeps_the_section_its_stress_is_taken_on(frames):
     spans the 13 mm from the bolt to each rod: the slab at y = 0, cut by the M6 bore, its
     roof and the nut's trap (and by the foot, on the carriage). The square trap is 3.7 deep
     and 10.3 high, so the wall keeps 99 mm2 of it on the carriage and 117 on the upper grip;
-    tools/clamp_loop.py reads the wall's moment on this section and loadtrain.py its stress."""
+    tools/clamp_loop.py reads the wall's moment on this section and loadtrain.py its stress.
+
+    Requirement 42 (clamp loop in steel)."""
     area = {k: (fr & box(G.BACK0 - 1.0, G.BACK1, -0.5, 0.5, 0.0, P.JAW_H)).volume for k, fr in frames.items()}
     assert area["upper"] >= 117.0 and area["lower"] >= 99.0
     for which, (a, z) in {"upper": (117.5, 174.6), "lower": (99.5, 142.5)}.items():
@@ -361,7 +381,7 @@ def test_the_back_wall_keeps_the_section_its_stress_is_taken_on(frames):
 
 @pytest.mark.slow
 def test_the_voxel_fe_gives_the_constants_loadtrain_uses_and_a_lower_back_wall_under_7_mpa(tmp_path):
-    """Requirement 42. tools/clamp_loop.py, run again on the lower grip as it is built now
+    """Requirement 42. tools/clamp_loop.py, run on the lower grip as it is built
     (the one that works hardest; about two minutes): the share of the clamp force the rods
     carry and the moment left in the back wall are the two constants loadtrain.py holds, within
     5 %, and the section they were read on is the solid's. With them the back wall bends to
@@ -382,12 +402,14 @@ def test_the_voxel_fe_gives_the_constants_loadtrain_uses_and_a_lower_back_wall_u
 # --- the loose jaw: slides clear, is pushed shut and pulled open by the knob bolt --------------
 @pytest.mark.parametrize("opening", OPENINGS)
 def test_the_loose_jaw_slides_its_whole_travel_clear_of_both_frames(frames, opening):
+    """Requirement 41 (jaws stay parallel)."""
     jaw = G.grip_jaw_local(opening)
     assert (jaw & frames["upper"]).volume < 1e-6 and (jaw & frames["lower"]).volume < 1e-6
 
 
 @pytest.mark.parametrize("opening", OPENINGS)
 def test_the_knob_bolt_pushes_the_jaw_shut_and_its_tip_nut_pulls_it_open(opening):
+    """Requirements 41 (jaws stay parallel) and 42 (clamp loop in steel)."""
     jaw = G.grip_jaw_local(opening)
     bolt, nut = _knob_bolt(opening), G.retract_nut_local(opening)
     assert (bolt & jaw).volume < 0.05 and (nut & jaw).volume < 1e-6
@@ -405,7 +427,9 @@ def test_each_tie_nut_trap_has_a_45_degree_roof_up_to_a_short_bridge_and_still_h
     bridge, 0.93 mm under the guide pin's push-out hole. No face of the trap leans more than
     45 degrees apart from that bridge; the nut still goes straight in from the fixed jaw's outer
     face, sits on the trap's floor and cannot turn. The washer's slit beside it closes one
-    layer later, so each ceiling is laid as its own bridge."""
+    layer later, so each ceiling is laid as its own bridge.
+
+    Requirements 17 (no supports) and 19 (no inserts, no tapping)."""
     fr = frames[which]
     af, flat, roof = G.TIE_TRAP_AF, G.ROOF_FLAT, G.TIE_TRAP_ROOF
     assert (af, flat) == (pytest.approx(5.8), 2.0) and roof == pytest.approx(3.574, abs=0.001)
@@ -448,7 +472,9 @@ def test_the_knob_socket_takes_an_iso_4017_m6_head_as_a_press_and_seats_it_under
     4.0 high (3.85 to 4.15). The knob's socket is drawn 10.0 across flats, which prints a
     little under and so holds the head, and 4.2 deep: the head bottoms on the socket's floor
     with its bearing face 0.2 under the knob's face, whatever its height in tolerance, and
-    7.8 mm of knob is left behind it."""
+    7.8 mm of knob is left behind it.
+
+    Requirement 21 (tools)."""
     assert (P.KNOB_HEAD_AF, P.KNOB_HEAD_H) == (10.0, 4.0) and G.KNOB_HEAD_SINK == 0.2
     assert 4.15 <= P.KNOB_HEAD_H + G.KNOB_HEAD_SINK and P.KNOB_T - P.KNOB_HEAD_H - G.KNOB_HEAD_SINK >= 7.5
     k, head = G.grip_knob_local(0.0), G.knob_head_x(0.0)
@@ -468,6 +494,7 @@ def test_the_knob_socket_takes_an_iso_4017_m6_head_as_a_press_and_seats_it_under
 
 @pytest.mark.parametrize("opening", OPENINGS)
 def test_the_knob_turns_clear_of_the_frame_and_the_tie_heads(frames, opening):
+    """Requirement 25 (clearances)."""
     knob = G.grip_knob_local(opening)
     assert (knob & frames["upper"]).volume < 1e-6 and (knob & frames["lower"]).volume < 1e-6
     assert all((knob & tie).volume < 1e-6 for tie in _ties(opening))
@@ -523,8 +550,10 @@ def test_the_loose_jaws_bore_and_slot_end_in_45_degree_flanks_under_a_flat_level
     """The bore (3.1) and the slot lie on their side in print and are over the 3 mm a round
     roof may span. Each is round from one 45-degree point down and round to the other; above
     those points two 45-degree flanks rise to a flat level with the round's crown, 1.28 mm
-    long over the bore and 2.28 over the slot. The way is no higher than the round hole was,
-    over the slot's whole length: its height is what stops the jaw turning about the bolt."""
+    long over the bore and 2.28 over the slot. The way is no higher than a round hole of the same size,
+    over the slot's whole length: its height is what stops the jaw turning about the bolt.
+
+    Requirement 17 (no supports)."""
     jaw = G.grip_jaw_local()
     d = G.GUIDE_D + G.GUIDE_FIT
     r, z, xm = d / 2, G.GUIDE_Z, (G.MX0 + G.MX1) / 2
@@ -559,7 +588,9 @@ def test_the_guide_pins_are_pressed_into_the_back_wall_and_sit_in_a_socket_in_th
     the back wall's outer face. A 2 mm hole runs from the socket's floor to the fixed jaw's
     outer face, to drive the pin back out. Pin, socket and hole miss the ties' nut traps and
     washer slits, and every hole has its teardrop roof. Requirement 50: the pins show across
-    the channel, so they are the black-oxide grade and are drawn black, like the ties."""
+    the channel, so they are the black-oxide grade and are drawn black, like the ties.
+
+    Requirements 41 (jaws stay parallel) and 71 (bought from McMaster-Carr or Digi-Key)."""
     assert P.GUIDE_PIN == (3.0, 32.0) and P.GUIDE_SOCKET == 4.5 and P.GUIDE_PIN_DZ == 5.5
     assert G.KIND["lower_pins"] == G.KIND["upper_pins"] == "bolt"
     assert (G.GUIDE_PRESS_D, G.GUIDE_SOCKET_D, G.GUIDE_OUT_D) == (3.0, 3.2, 2.0)
@@ -595,7 +626,9 @@ def test_the_guide_pins_are_pressed_into_the_back_wall_and_sit_in_a_socket_in_th
 def test_the_cell_screws_pass_the_fitted_pins():
     """The upper grip's two M4 go up through the channel after the pins and ties are in. A
     7 mm head at +-7.5 from the load line passes a 3 mm pin or tie at +-PIN_Y with 0.5 mm
-    to spare."""
+    to spare.
+
+    Requirement 20 (reach, in the order it is built)."""
     ys = [abs(y - P.LOAD_Y) for y in V.cell_holes("free")]
     assert ys == pytest.approx([7.5, 7.5])
     for y in ys:
@@ -603,6 +636,7 @@ def test_the_cell_screws_pass_the_fitted_pins():
 
 
 def test_the_bolt_stays_in_the_back_wall_nut_over_the_whole_travel():
+    """Requirement 42 (clamp loop in steel)."""
     for opening in (0.0, P.JAW_TRAVEL):
         head, tip = G.knob_head_x(opening), G.knob_head_x(opening) + P.KNOB_SCREW_L
         assert head < G.KNOB_NUT_X0 - 0.6 and tip > G.BACK1                # head short of the nut's seat, tip through the nut
@@ -623,7 +657,9 @@ def test_each_grip_part_is_one_valid_solid_that_prints_without_support(printed, 
     both ends allows, no piece of a layer starts in mid-air, no face is steeper than 45
     degrees or a ceiling that is not bridged. A wall under two lines, a face narrower than one
     line or a sheet under four layers is there only by a named rule of tools/printrules.py.
-    (The carriage plate takes a minute when its shape is new: it is marked slow.)"""
+    (The carriage plate takes a minute when its shape is new: it is marked slow.)
+
+    Requirement 17 (no supports)."""
     p = printed[name]
     assert len(p.solids()) == 1 and all(s.is_valid for s in p.solids())
     bed = A.on_bed(name, p)
@@ -635,7 +671,9 @@ def test_each_grip_part_is_one_valid_solid_that_prints_without_support(printed, 
 
 def test_the_seat_and_lower_grip_are_one_outline_with_no_groove(printed):
     """Just inside both outer faces of the lower grip, from the shoulders to the jaw tops,
-    is solid all the way: no seam where the seat meets the grip."""
+    is solid all the way: no seam where the seat meets the grip.
+
+    Requirement 38 (every joint located)."""
     cp = printed["carriage_plate"]
     z0 = CZ + P.SEAT_TOP
     a = math.radians(C.HIP_TURN)
@@ -650,6 +688,7 @@ def test_the_seat_and_lower_grip_are_one_outline_with_no_groove(printed):
 
 # --- the MGN screws under the seat --------------------------------------------------------
 def test_a_long_driver_reaches_the_upper_mgn_screws_under_the_seat(printed):
+    """Requirement 20 (reach, in the order it is built)."""
     cp = printed["carriage_plate"]
     """A 9 mm shaft (a long-series 2.5 mm key or a bit holder) runs from the plate's front
     face past the seat's front along each upper screw's axis without touching the carriage."""
@@ -688,7 +727,9 @@ def test_the_keel_is_raked_at_45_degrees_and_the_plate_still_stands_on_its_foot(
     load line, so the keel under the grip carries nothing: a 45-degree rake takes it off, from
     the grip's front face two floor thicknesses under the seat top, back and down to the bed.
     The plate prints standing on its bottom face and what is left of the keel's foot: its
-    centre of mass stays KEEL_STAND behind that foot's front end."""
+    centre of mass stays KEEL_STAND behind that foot's front end.
+
+    Requirements 17 (no supports) and 46 (holds position)."""
     cp = printed["carriage_plate"]
     front, top, bed = P.LOAD_Y - G.GW, CZ + P.SEAT_TOP, CZ - P.PLATE_HALF_Z
     assert C.KEEL_FRONT_Z == -2 * P.BASE_T
@@ -747,13 +788,15 @@ def test_the_plate_has_a_window_on_its_neutral_axis_between_the_guide_block_and_
 def test_the_seat_is_lightened_through_its_shoulders_and_nothing_left_there_starts_in_mid_air(printed):
     """Requirement 46. The seat bends about X between the grip and the plate; its keel and
     its top carry that, each shoulder's middle almost nothing. Between the grip and the plate,
-    1.8 mm (four perimeters) from each and from the web, that middle is gone: on -X all of the
+    1.8 mm (four perimeters) from each and from the web, that middle is cut away: on -X all of the
     shoulder, a notch open to the side (it would leave only a sliver of rim); on +X a pocket
     from the seat's top down to a floor 1.8 mm square over the shoulder's 45-degree face,
     with a 1.8 mm rail left along the seat's +X face. The rail stands on that floor all
     along: no layer of it starts over air. Between them the two take 4.8 g off the carriage.
     Every section through them sees less at the stall force than the seat where it leaves the
-    plate (1.1 MPa, in its layers)."""
+    plate (1.1 MPa, in its layers).
+
+    Requirements 17 (no supports) and 46 (holds position)."""
     cp = printed["carriage_plate"]
     lw = G.place_lower(CZ)
     assert C.SEAT_LIGHT_WALL == 1.8
@@ -794,11 +837,13 @@ def test_the_seat_is_lightened_through_its_shoulders_and_nothing_left_there_star
 
 
 def test_the_hips_where_the_rake_meets_the_shoulders_are_taken_off_by_a_third_45_degree_face(printed):
-    """The keel's rake and each shoulder are 45-degree faces, and where they met their edge
-    leaned 54.7 degrees with a square corner in every layer. A third 45-degree face, turned
+    """The keel's rake and each shoulder are 45-degree faces; left to meet, their edge would
+    lean 54.7 degrees with a square corner in every layer. A third 45-degree face, turned
     60 degrees from the shoulder's heading toward the rake's, starts at each hip's foot and
     takes the hip off: every layer there has a 120 and a 150 degree corner instead. It runs
-    out on the grip's front face 17.3 mm over the hip's foot, under the seat's top."""
+    out on the grip's front face 17.3 mm over the hip's foot, under the seat's top.
+
+    Requirements 17 (no supports) and 46 (holds position)."""
     cp = printed["carriage_plate"]
     assert C.HIP_TURN == 60.0 and C._HIP_Y == pytest.approx(-G.GW + C.KEEL_FRONT_Z - C._ZS)
     run_out = (C.KEEL_FRONT_Z - C._ZS) / math.tan(math.radians(C.HIP_TURN / 2))
@@ -807,14 +852,14 @@ def test_the_hips_where_the_rake_meets_the_shoulders_are_taken_off_by_a_third_45
     at = lambda x, y, z: (o.X + x, o.Y + y, o.Z + z)                        # noqa: E731
     ca, sa = math.cos(math.radians(C.HIP_TURN)), math.sin(math.radians(C.HIP_TURN))
     for s in (-1, 1):
-        for t in (1.0, 5.0, 9.5):                                            # just over where the hip was: air now
+        for t in (1.0, 5.0, 9.5):                                            # just over where the hip would be: air
             assert not cp.is_inside(at(s * (C.SEAT_WEB + t), C._HIP_Y - t, C._ZS + t + 0.15)), (s, t)
-        for u, v in ((4.0, 5.0), (3.0, 7.0), (8.0, 9.5), (9.0, 10.0)):       # the new face: h = u cos + v sin over the foot
+        for u, v in ((4.0, 5.0), (3.0, 7.0), (8.0, 9.5), (9.0, 10.0)):       # the third face: h = u cos + v sin over the foot
             h = u * ca + v * sa
             assert u <= h and v <= h
             assert cp.is_inside(at(s * (C.SEAT_WEB + u), C._HIP_Y - v, C._ZS + h + 0.15)), (s, u, v)
             assert not cp.is_inside(at(s * (C.SEAT_WEB + u), C._HIP_Y - v, C._ZS + h - 0.15)), (s, u, v)
-        for u, v in ((6.0, 1.0), (1.0, 6.0)):                                # beside it the shoulder and the rake are as they were
+        for u, v in ((6.0, 1.0), (1.0, 6.0)):                                # beside it the shoulder and the rake stand whole
             h = max(u, v)
             assert cp.is_inside(at(s * (C.SEAT_WEB + u), C._HIP_Y - v, C._ZS + h + 0.15)), (s, u, v)
             assert not cp.is_inside(at(s * (C.SEAT_WEB + u), C._HIP_Y - v, C._ZS + h - 0.15)), (s, u, v)
@@ -850,7 +895,9 @@ def test_the_fin_has_a_45_degree_ramp_fin_ramp_long_at_each_end_ending_on_its_ro
     the bed on a footing 0.8 wide, its root that far past the ramp's end. The seat's -X edge
     stops under the line where the top ramp meets the plate's top, an upright face 1.5 high,
     not a knife edge. assembly.Layout.reach, the carriage centre to a roller at full push, is
-    where the ramp meets the flank."""
+    where the ramp meets the flank.
+
+    Requirement 61 (four switches, each adjustable on its own)."""
     cp = printed["carriage_plate"]
     r, z0, z1 = P.FIN_RAMP, CZ - P.FIN_HALF_Z, CZ + P.FIN_HALF_Z
     assert r == 6.5 and C.FIN_RAMP_X == pytest.approx(P.FIN_X0 + r) and C.FIN_FOOT == 0.8
@@ -888,6 +935,7 @@ def test_nothing_on_the_carriage_or_the_grips_is_wired():
 
 # --- the upper grip and the load cell ------------------------------------------------------
 def test_the_upper_grips_m4s_land_in_the_cells_free_end_holes_inside_the_channel():
+    """Requirement 38 (every joint located)."""
     up = G.upper_grip(UZ)
     m4 = [f for f in up.fasteners if f.size == "M4"]
     assert sorted(round(f.head[1], 3) for f in m4) == sorted(round(h, 3) for h in V.cell_holes("free"))
@@ -905,11 +953,13 @@ def test_the_upper_grips_m4s_land_in_the_cells_free_end_holes_inside_the_channel
 
 
 def test_the_load_line_is_within_4mm_of_the_cell_axis_for_every_sample():
+    """Requirement 37 (cell over the jaw gap)."""
     for t in (0.0, 1.0, 3.2, 4.0, P.JAW_TRAVEL):
         assert abs(P.CELL_X - (P.LOAD_X - t / 2)) <= 4.0 + 1e-9
 
 
 def test_the_upper_grip_m4s_can_be_reached_with_the_jaw_open():
+    """Requirement 20 (reach, in the order it is built)."""
     loc = G.place_upper(UZ)
     everything = {"upper_grip": G.upper_grip(UZ), "upper_jaw": loc * G.grip_jaw_local(P.JAW_TRAVEL),
                   "upper_knob": loc * G.grip_knob_local(P.JAW_TRAVEL),
@@ -924,6 +974,7 @@ def test_the_upper_grip_m4s_can_be_reached_with_the_jaw_open():
 
 
 def test_the_upper_grip_touches_the_cell_only_at_its_free_end():
+    """Requirement 37 (cell over the jaw gap)."""
     cell_z0 = UZ + P.JAW_H + P.BASE_T + P.CELL_PAD
     up = G.upper_grip(UZ)
     cell = V.load_cell_envelope(cell_z0)
@@ -1036,7 +1087,9 @@ def test_the_gauge_clamps_in_both_grips_at_once_and_touches_nothing_else(gauged)
 def test_the_gauge_sets_both_fixed_jaw_blocks_within_a_tenth_in_y(gauged):
     """Its two rails run past the side faces of both fixed-jaw blocks, 0.1 off each: moved
     0.08 either way it is still free, moved 0.12 it is into both blocks, each over 10 mm of
-    the block's height. So the two blocks' centres agree within 0.1 mm."""
+    the block's height. So the two blocks' centres agree within 0.1 mm.
+
+    Requirement 39 (one adjustment, with a gauge)."""
     g = gauged["gauge"]
     assert G.GAUGE_FIT <= 0.1
     for sy in (-1, 1):
@@ -1053,7 +1106,9 @@ def test_a_carriage_that_overruns_the_soft_limit_crushes_nothing_on_the_gauge(ga
     bridges stop under the upper grip's pins and its top short of the upper grip's floor: at
     every height up to the hard stop (GAUGE_OVERRUN past the soft limit, where the jaws
     stand JAW_CLEAR apart) it touches nothing. The firmware does not yet stop a jog on the
-    soft limit, so this is what protects the load cell."""
+    soft limit, so this is what protects the load cell.
+
+    Requirements 25 (clearances) and 39 (one adjustment, with a gauge)."""
     assert G.GAUGE_OVERRUN == pytest.approx(P.SW_STACK + P.SW_COAST) and G.GAUGE_GAP - G.GAUGE_OVERRUN == pytest.approx(P.JAW_CLEAR)
     assert P.JAW_H - G.GAUGE_UPPER - G.GAUGE_OVERRUN >= 0.5                    # tongue to the upper channel's floor
     pins_lo, pins_hi = G.GUIDE_Z + G.GUIDE_D / 2, P.JAW_H + P.JAW_CLEAR + (P.JAW_H - G.GUIDE_Z) - G.GUIDE_D / 2
@@ -1075,7 +1130,9 @@ def test_the_gauge_leaves_a_lane_for_each_grips_tie_and_pin_and_bridges_it_betwe
     a lane there through its whole height except one bridge: it drops into the lower grip
     past that grip's pair, and the upper grip comes down past it onto the bridge's top. The
     columns beyond the lanes run the tongue's full height and carry the rails, so the rails
-    are held over their length, and a bridge spans only its 4.4 mm lane."""
+    are held over their length, and a bridge spans only its 4.4 mm lane.
+
+    Requirement 39 (one adjustment, with a gauge)."""
     g = G.align_gauge_local()
     lane = P.PIN_Y + G.GAUGE_LANE
     z0, z1 = P.JAW_H - G.GAUGE_LOWER, P.JAW_H + G.GAUGE_GAP + G.GAUGE_UPPER
@@ -1094,7 +1151,9 @@ def test_the_gauge_leaves_a_lane_for_each_grips_tie_and_pin_and_bridges_it_betwe
 def test_the_gauge_leads_itself_into_an_upper_grip_that_is_half_a_millimetre_out(gauged):
     """The saddle lets the upper grip sit up to 0.5 mm off in X or Y before it is set. As the
     carriage brings the gauge up, the rails' tops reach the upper block first, then the
-    tongue's top reaches the jaws: each end has a GAUGE_LEAD chamfer wider than that offset."""
+    tongue's top reaches the jaws: each end has a GAUGE_LEAD chamfer wider than that offset.
+
+    Requirement 39 (one adjustment, with a gauge)."""
     g = gauged["gauge"]
     assert G.GAUGE_LEAD >= 0.5 + 0.3 and G.GAUGE_RAIL[3] > G.GAUGE_UPPER
     for drop, offsets in ((G.GAUGE_RAIL[3] - 0.3, ((0, 0.5), (0, -0.5))), (G.GAUGE_UPPER - 0.3, ((0.5, 0), (-0.5, 0)))):
@@ -1104,6 +1163,7 @@ def test_the_gauge_leads_itself_into_an_upper_grip_that_is_half_a_millimetre_out
 
 
 def test_the_gauge_is_a_printed_tool_that_is_in_no_assembly():
+    """Requirements 39 (one adjustment, with a gauge) and 55 (one description per part)."""
     assert G.PRINT_UP["align_gauge"] == (1, 0, 0) and G.KIND["align_gauge"] == "printed" and G.QTY["align_gauge"] == 1
     fake = SimpleNamespace(upper_jaw_z0=UZ, soft_hi=CZ)
     assert "align_gauge" in G.print_parts(fake)
@@ -1115,6 +1175,7 @@ def test_the_gauge_is_a_printed_tool_that_is_in_no_assembly():
 
 # --- the carriage's screws and nuts -----------------------------------------------------------
 def test_the_carriage_screws_clear_their_holes_and_their_nuts_sit_in_traps(printed):
+    """Requirement 19 (no inserts, no tapping)."""
     cp, bc = printed["carriage_plate"], printed["belt_clamp"]
     skin = math.pi / 4 * (P.CLR["M3"] - 0.5) ** 2 * C.CLAMP_NUT_SKIN        # what a clamp screw pierces under its nut's seat
     for f in cp.fasteners:
@@ -1187,7 +1248,9 @@ def test_a_pair_of_screws_holds_each_belt_end_at_five_times_the_motors_stall_for
 
 def test_the_belt_clamp_screws_tips_stop_short_of_the_back_strand():
     """Each screw runs through its nut by 1.2 mm (two pitches and a bit) and ends 5.3 mm
-    short of the belt's back strand, which runs past behind the clamp."""
+    short of the belt's back strand, which runs past behind the clamp.
+
+    Requirement 25 (clearances)."""
     assert C.BACK_STRAND_Y == pytest.approx(P.BELT_BACK_Y - P.BELT_T / 2)
     for f in _clamp_screws(C.carriage_plate(CZ)):
         tip = f.head[1] + f.length
@@ -1197,6 +1260,7 @@ def test_the_belt_clamp_screws_tips_stop_short_of_the_back_strand():
 
 
 def test_the_belt_clamp_screws_clear_the_belt_and_keep_walls_round_their_heads_and_nuts():
+    """Requirement 19 (no inserts, no tapping)."""
     for x, _ in C.CLAMP_SCREWS:
         assert abs(x - P.BELT_X) - (P.CLR["M3"] - 0.5) / 2 >= P.BELT_W / 2 + 1.0       # shank to belt edge
         trap = (P.NUT_AF["M3"] + C.CLAMP_NUT_PRESS) / 2
@@ -1212,7 +1276,9 @@ def test_each_clamp_screw_leaves_the_ear_through_its_flat_rear_face(printed):
     """The ear's rear face, where the belt lies, is flat right across and square to both side
     faces, the clamp's own outline, with the house 1 mm round on each corner. Each screw's hole
     comes out through that flat with 1.55 mm of it to the side before the corner's round
-    begins: no corner cut crosses a hole, so no knife edge runs along one."""
+    begins: no corner cut crosses a hole, so no knife edge runs along one.
+
+    Requirement 19 (no inserts, no tapping)."""
     cp = printed["carriage_plate"]
     assert C.EAR_BORE_WALL == pytest.approx(1.55) and C.EAR_BORE_WALL >= printcheck.THIN_WALL
     r, y = P.CLR["M3"] / 2, C.EAR_FACE_Y - 0.05
@@ -1240,7 +1306,9 @@ def test_the_clamp_nuts_press_into_led_in_traps_whose_seats_are_bridged_by_a_ski
     (a printed hexagon comes out a little under: a light press, so the nut stays in on the
     bench) with a 0.6 chamfer round its mouth to lead the nut in. The clamp prints on that
     face, so each seat is a ceiling: one 0.2 layer is left across the screw's hole there, a
-    bridge from flat to flat, and the M3 pierces it."""
+    bridge from flat to flat, and the M3 pierces it.
+
+    Requirements 17 (no supports) and 19 (no inserts, no tapping)."""
     cp, bc = printed["carriage_plate"], printed["belt_clamp"]
     assert C.CLAMP_NUT_PRESS == 0.1 and C.CLAMP_NUT_SKIN == 0.2
     assert C.BACK_STRAND_Y - C.CLAMP_Y1 == pytest.approx(6.35, abs=0.01)
@@ -1268,18 +1336,15 @@ def test_the_clamp_nuts_press_into_led_in_traps_whose_seats_are_bridged_by_a_ski
 
 
 # --- in the machine (lays the machine out: slow) ----------------------------------------------
-@pytest.fixture(scope="module")
-def L():
-    return A.layout()
-
-
-def test_the_soft_travel_still_covers_500_mm_and_the_jaws_stay_1mm_apart(L):
+def test_the_soft_travel_covers_500_mm_and_the_jaws_stay_1mm_apart(L):
+    """Requirement 2 (travel)."""
     assert L.soft_travel >= P.TRAVEL_REQUIRED
     assert L.upper_jaw_z0 - (L.hard_hi + P.SEAT_TOP + P.JAW_H) == pytest.approx(P.JAW_CLEAR, abs=1e-6)
 
 
 @pytest.mark.parametrize("frac", [0.0, 0.5, 1.0])
 def test_the_carriage_runs_clear_of_everything(L, frac):
+    """Requirement 25 (clearances)."""
     stat = {k: v for k, v in A.static_parts(L).items() if not k.startswith("switch")}
     cz = L.soft_lo + frac * L.soft_travel
     assert A.clashes(A.moving_parts(cz), stat) == []
@@ -1287,7 +1352,9 @@ def test_the_carriage_runs_clear_of_everything(L, frac):
 
 def test_the_gauge_goes_into_the_machine_at_the_top_soft_limit(L):
     """With the carriage at the top soft limit, the real gap is the gauge's, and the gauge at
-    its in-use pose touches nothing in the machine (both loose jaws closed to its thickness)."""
+    its in-use pose touches nothing in the machine (both loose jaws closed to its thickness).
+
+    Requirement 39 (one adjustment, with a gauge)."""
     cz = G.gauge_cz(L)
     assert cz == L.soft_hi and L.upper_jaw_z0 - (cz + P.SEAT_TOP + P.JAW_H) == pytest.approx(G.GAUGE_GAP)
     t = G.GAUGE_T
@@ -1303,11 +1370,13 @@ def test_the_gauge_goes_into_the_machine_at_the_top_soft_limit(L):
 
 
 def test_the_upper_grips_shoulders_clear_the_head(L):
+    """Requirement 25 (clearances)."""
     stat = A.static_parts(L)
     assert A.clashes({"upper_grip": stat["upper_grip"]}, stat) == []
 
 
 def test_the_upper_grip_screws_are_reachable_in_the_machine(L):
+    """Requirement 20 (reach, in the order it is built)."""
     stat = A.static_parts(L)
     for f in [f for f in stat["upper_grip"].fasteners]:
         results = [T._blockers(f, stat | A.moving_parts(cz)) for cz in (L.soft_lo, L.soft_hi)]

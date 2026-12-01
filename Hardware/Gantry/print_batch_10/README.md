@@ -1,6 +1,6 @@
 # Batch 10: the encoder pod and the motor turret
 
-The last two printed parts. Both pass the print check with nothing standing, and every screw and tie on them has a clear way in. Every file is already turned to its print orientation. The STEP files are the same parts for CAD. `dist/bambu/batch_10.3mf` has them on plates, sliced for the P1S.
+The covers over the two drive ends. Both pass the print check with nothing standing, and every screw and tie on them has a clear way in. Every file is already turned to its print orientation. The STEP files are the same parts for CAD. `dist/bambu/batch_10.3mf` has them on plates, sliced for the P1S.
 
 | File | How many | Size (mm) | What it is for |
 |---|---|---|---|
@@ -9,4 +9,4 @@ The last two printed parts. Both pass the print check with nothing standing, and
 
 **Settings:** PETG, charcoal, 0.2 mm layers, 4 walls, 40 % infill, no supports.
 
-With this batch every printed part of the frame is released.
+With this batch every printed part is released.

@@ -35,11 +35,11 @@ import math
 
 from build123d import Box, Cone, Location, Part, Plane, Polygon, Pos, Rot, Text, extrude, fillet
 
-from geom import bore, box, cyl_x, cyl_z, rprism
+from geom import bore, box, cyl_x, cyl_z, hex_corner, prism_x, prism_z, rprism
 from hardware import Fastener as F, tnut_length
 import params as P
 import vitamins as V
-from .common import NY, NZ, TRAP, X, Y, Z, _with
+from .common import NY, NZ, TRAP, X, Y, Z, _with, nut_slot
 from .plinth import tie_window
 
 R_S, R_M = P.R_S, P.R_M                      # design language: the only outer radii the head uses...
@@ -135,16 +135,6 @@ def _under(at: tuple[float, float, float], normal: tuple[float, float, float]) -
 def _xz(pts, y0: float, y1: float, round_at: dict[int, float] | None = None) -> Part:
     """An XZ outline extruded from y0 to y1."""
     return _poly(Plane.XZ.offset(-max(y0, y1)), pts, round_at or {}, abs(y1 - y0))
-
-
-def _yz(pts, x0: float, x1: float) -> Part:
-    """A YZ outline extruded from x0 to x1."""
-    return _poly(Plane.YZ.offset(min(x0, x1)), pts, {}, abs(x1 - x0))
-
-
-def _xy(pts, z0: float, z1: float) -> Part:
-    """An XY outline extruded from z0 to z1."""
-    return _poly(Plane.XY.offset(min(z0, z1)), pts, {}, abs(z1 - z0))
 
 
 # =====================================================================================
@@ -303,7 +293,7 @@ def cell_plate(cell_z1: float, top: float) -> Part:
     # the ring's Z clearance. In the print (Y up) its rear end is a ceiling only a layer and a half across, so it runs
     # out to the arm's face over four times its depth instead: a wall leaning 14 degrees
     y_rel, cl = ha - cd / 2 - 0.2, P.SADDLE_Z_CLEAR
-    part -= _yz([(yw, c - cl), (y_rel - 4 * cl, c - cl), (y_rel, c), (y_rel, c + 0.1), (yw, c + 0.1)], -xi, xi)
+    part -= prism_x([(yw, c - cl), (y_rel - 4 * cl, c - cl), (y_rel, c), (y_rel, c + 0.1), (yw, c + 0.1)], -xi, xi)
     # the strap's rib under its M5's head, ramped at 45 degrees at its front end (the print's underside)
     ys = P.CELL_PLATE_SCREW_Y
     yr = ys - RIB_FRONT
@@ -320,7 +310,7 @@ def cell_plate(cell_z1: float, top: float) -> Part:
     ye = y_nose - R_M                                                      # short of the fillet in the gusset's inside corner
     part += box(-w0, w0, yk - 0.5, y1, zb, c)
     part += box(w0 - 0.1, pod_rim() - REVEAL, yk - 0.5, y1, D.pod_apron_top() + REVEAL, c - REVEAL)
-    part += _yz([(yk - 0.5, zb), (ye, zb), (ye, z_edge + fall * (ye - y_edge) - under), (y_edge, z_edge - under),
+    part += prism_x([(yk - 0.5, zb), (ye, zb), (ye, z_edge + fall * (ye - y_edge) - under), (y_edge, z_edge - under),
                  (yk - 0.5, z_edge - under)], -P.HALF, -w0 + 0.1)
     # the cell's channel: CELL_SIDE_CLEAR and CELL_GAP over its flexure (and off its potting), CELL_PAD_CLEAR
     # beside the clamp pad on -X, each narrowing a 45-degree face (the print's underside). On +X the channel
@@ -336,9 +326,9 @@ def cell_plate(cell_z1: float, top: float) -> Part:
     yb = y1 - REAR_WALL - P.HEAD_D["M5"] / 2 - 0.3                           # behind the cell: reached from below
     part -= box(xc - hw, x_flex, yf - 1.0, y_pad, zb - 1.0, cell_z1 + P.CELL_GAP)
     close = lambda x: fixed - (x - xc - hp)                                  # noqa: E731  the one 45-degree face that closes
-    part -= _xy([(xc - hw, y_pad - 0.1), (x_flex, y_pad - 0.1), (x_flex, close(x_flex)), (xc + hp, fixed),   # both, onto the cell's
+    part -= prism_z([(xc - hw, y_pad - 0.1), (x_flex, y_pad - 0.1), (x_flex, close(x_flex)), (xc + hp, fixed),   # both, onto the cell's
                  (xc - hp, fixed), (xc - hp, y_pad + hw - hp), (xc - hw, y_pad)], zb - 1.0, cell_z1)       # rear corner
-    part -= _xy([(x_flex - 0.1, y_pad), (x_lane, y_pad), (x_lane, close(x_lane)), (x_flex - 0.1, close(x_flex - 0.1))],
+    part -= prism_z([(x_flex - 0.1, y_pad), (x_lane, y_pad), (x_lane, close(x_lane)), (x_flex - 0.1, close(x_flex - 0.1))],
                 zb - 1.0, w["seat"])
     part -= box(xc - hp, xc + hp, y_end - 0.1, fixed + P.CELL_SIDE_CLEAR, zb - 1.0, cell_z1)
     part -= box(xc - hp, P.HEAD_D["M5"] / 2 + 0.6, fixed + P.CELL_SIDE_CLEAR - 0.1, y1 - REAR_WALL, zb - 1.0, cell_z1)
@@ -376,7 +366,7 @@ def cell_plate(cell_z1: float, top: float) -> Part:
     part -= box(w["xa"], w["xb"], w["ya"], w["yb"], zb - 1.0, w["seat"])
     part -= box(x_flex, w["xb"], w["ya"], w["y_door"] + w["seat"] - zb + 2.0, zb - 1.0, w["seat"]) \
         & _under((0.0, w["y_door"], w["seat"]), climb)
-    gate = _xy([(w["xb"] - 0.1, yd0), (w0 + 0.5, yd0), (w0 + 0.5, yd1), (w0, yd1), (w["xb"] - 0.1, yd1 + w0 - w["xb"] + 0.1)],
+    gate = prism_z([(w["xb"] - 0.1, yd0), (w0 + 0.5, yd0), (w0 + 0.5, yd1), (w0, yd1), (w["xb"] - 0.1, yd1 + w0 - w["xb"] + 0.1)],
                zb - 1.0, gate_top)
     part -= gate & _xz([(w["xb"] - 0.1, zb - 1.0), (w0 + 0.5, zb - 1.0), (w0 + 0.5, gate_top), (w0, gate_top),
                         (w["xb"] - 0.1, gate_in)], yd0 - 1.0, w["yb"])
@@ -384,11 +374,11 @@ def cell_plate(cell_z1: float, top: float) -> Part:
     part += _xz([(xo - skin, zb), (xo, zb), (xo, zl + st), (xo - skin, zl + st)], yk - 0.5, w["y_skin"], {1: R_S, 2: R_S})
     # the clamp's M3 nut drops into a trap in the top face (the arm closes it): a hexagon with a teardrop roof
     af = P.NUT_AF["M3"] + TRAP
-    r = af / math.sqrt(3)
+    r = hex_corner(af)
     xn, yn = w["xm"], w["ys"]
     gx, gz = w0 - (w["xb"] - 0.1), gate_top - gate_in                      # a whole wall between the trap's corner and the gate's roof
     assert ((w["z_nut"] - gate_in) * gx - (xn + af / 2 - (w["xb"] - 0.1)) * gz) / math.hypot(gx, gz) >= BAY_WALL
-    part -= _xy([(xn - af / 2, yn - r / 2), (xn, yn - r), (xn + af / 2, yn - r / 2), (xn + af / 2, yn + r / 2),
+    part -= prism_z([(xn - af / 2, yn - r / 2), (xn, yn - r), (xn + af / 2, yn - r / 2), (xn + af / 2, yn + r / 2),
                  (xn, yn + r / 2 + af / 2), (xn - af / 2, yn + r / 2)], w["z_nut"], c + 0.1)
     part -= bore("z", w["seat"] - 0.1, w["z_nut"] + 0.1, xn, yn, P.CLR["M3"], Y)
 
@@ -409,7 +399,7 @@ def cell_plate(cell_z1: float, top: float) -> Part:
     part = bed_chamfer(part, PRINT_UP["cell_plate"])
     drop = z_chin - zb
     assert yf + drop < yk - 5.0                                             # it ends well inside the ring
-    part -= _yz([(yf - 1.0, zb - 1.0), (yf + drop + 1.0, zb - 1.0), (yf - 1.0, z_chin + 1.0)], -xo - 1.0, xo + 1.0)
+    part -= prism_x([(yf - 1.0, zb - 1.0), (yf + drop + 1.0, zb - 1.0), (yf - 1.0, z_chin + 1.0)], -xo - 1.0, xo + 1.0)
     return _with(part, fs)
 
 
@@ -657,10 +647,10 @@ def ds2_carrier(column_h: float) -> Part:
     part += _xz([(-xp, zl), (edge, zl), (edge, z_turn), (edge - (z_wall - z_turn), z_wall), (-xp, z_wall)], y0, y0 + h)
     part -= tie_window((edge - P.TIE_WEB - g / 2, wy, wz), "y", "z", h + 1.0)
     y_cut = wy + max(h, P.CELL_LEAD_D_MAX) / 2 + BAY_FIT                  # ...its top at 45 degrees: the plate grows back
-    part -= _xy([(edge, y0 - 1.0), (xp + 1.0, y0 - 1.0), (xp + 1.0, y_cut + xp + 1.0 - edge), (edge, y_cut)],   # out from there
+    part -= prism_z([(edge, y0 - 1.0), (xp + 1.0, y0 - 1.0), (xp + 1.0, y_cut + xp + 1.0 - edge), (edge, y_cut)],   # out from there
                 zl - 1.0, zl + pt + 1.0)
     # the spine, its front a ramp up from the plate
-    part += _yz([(y_p1 - 0.1, zl), (s_y1, zl), (s_y1, zl + s_t), (y_p1 + s_t - pt, zl + s_t), (y_p1, zl + pt),
+    part += prism_x([(y_p1 - 0.1, zl), (s_y1, zl), (s_y1, zl + s_t), (y_p1 + s_t - pt, zl + s_t), (y_p1, zl + pt),
                  (y_p1 - 0.1, zl + pt)], sx0, sx1)
     # the fin: the same ramp carried on up to the cable's height, level to the bend, then down it
     yb, zc, _ = arm_end_bend(c)
@@ -669,7 +659,7 @@ def ds2_carrier(column_h: float) -> Part:
     r = SIG_R - SIG_D_MAX / 2
     y_end = yb + math.sqrt(r ** 2 - (zl + s_t - (zc - SIG_R)) ** 2)        # where the bend comes down onto the spine
     assert fx0 > P.HEAD_TUBE_D / 2 + 1.0 and fx1 <= sx1 and y_end < s_y1
-    fin = _yz([(y_p1, zl + pt - 0.1), (y_p1 + z_top - zl - pt, z_top), (y_end, z_top), (y_end, zl + pt - 0.1)], fx0, fx1)
+    fin = prism_x([(y_p1, zl + pt - 0.1), (y_p1 + z_top - zl - pt, z_top), (y_end, z_top), (y_end, zl + pt - 0.1)], fx0, fx1)
     part += fin & (box(fx0, fx1, y_p1 - 1.0, yb, zl, z_top + 1.0) + cyl_x(fx0, fx1, yb, zc - SIG_R, 2 * r))
     # behind the fin's end the cable goes on down its bend: the spine's rear corner is cut to that curve under it
     # (from the cable's -X side out through the spine's +X edge: no wall is left beside it there)
@@ -686,30 +676,30 @@ def ds2_carrier(column_h: float) -> Part:
             along, across = (math.cos(a), -math.sin(a)), (math.sin(a), math.cos(a))
             more = max(0.0, g * (math.cos(a) - math.sin(a)) / (math.cos(a) + math.sin(a)))
             yw, zw = yb + rw * math.sin(a), zc - SIG_R + rw * math.cos(a)
-            part -= _yz([(yw + u * along[0] + v * across[0], zw + u * along[1] + v * across[1])
+            part -= prism_x([(yw + u * along[0] + v * across[0], zw + u * along[1] + v * across[1])
                          for u, v in ((-L / 2, -g / 2), (L / 2, -g / 2), (L / 2 + more, g / 2), (-L / 2, g / 2))],
                         at[0] - h / 2 - 0.5, at[0] + h / 2 + 0.5)
     # the board's bosses: ramped in front, nut slots open to the rear
     af = P.NUT_AF["M3"] + TRAP
     zn1 = dm["board_z0"] - M3_NUT_GAP
-    zn0 = zn1 - (P.NUT_H["M3"] + 0.4)
+    zn0 = zn1 - nut_slot("M3")
     assert zn0 >= dm["plate"] - 1e-9 and dm["board_top"] - P.DS2_SCREW_L > zl
     fs = []
     for bx, by in holes:
         x0, x1 = max(bx - P.DS2_BOSS / 2, -xp), min(bx + P.DS2_BOSS / 2, xp)
         yf = by - BOSS_FRONT
         sunk = dm["board_z0"] - dm["plate"] + 0.1                             # the ramp's foot is as far in front as it is
-        part += _yz([(yf - sunk, dm["plate"] - 0.1), (yf, dm["board_z0"]), (y_p1, dm["board_z0"]),   # under the top: 45 degrees
+        part += prism_x([(yf - sunk, dm["plate"] - 0.1), (yf, dm["board_z0"]), (y_p1, dm["board_z0"]),   # under the top: 45 degrees
                      (y_p1, dm["plate"] - 0.1)], x0, x1)
         part -= bore("z", zl - 0.1, dm["board_z0"] + 0.1, bx, by, P.CLR["M3"], Y)
-        part -= box(bx - af / 2, bx + af / 2, by - af / math.sqrt(3), y_p1 + 0.1, zn0, zn1)
+        part -= box(bx - af / 2, bx + af / 2, by - hex_corner(af), y_p1 + 0.1, zn0, zn1)
         fs.append(F("M3", (bx, by, dm["board_top"]), NZ, P.DS2_SCREW_L, nut_at=dm["board_top"] - zn1 + 0.2,
                     bench=True, side_nut=True))
     # keys in the top slot's mouth: under the plate, and under the spine between the T-nuts
     kw, kd = SLOT_KEY
     part += box(-kw / 2, kw / 2, y0, y_p1, zl - kd, zl + 0.1)
     ka, kb = P.DS2_KEY_Y
-    part += _yz([(ka, zl + 0.1), (ka, zl), (ka + kd, zl - kd), (kb, zl - kd), (kb, zl + 0.1)], -kw / 2, kw / 2)
+    part += prism_x([(ka, zl + 0.1), (ka, zl), (ka + kd, zl - kd), (kb, zl - kd), (kb, zl + 0.1)], -kw / 2, kw / 2)
     # over the top plate's edge, and in as far as the far side of the board screw's hole that stands on that line
     # (a relief that ended inside the hole would cut its teardrop roof in half)
     x_relief = holes[0][0] + P.CLR["M3"] / 2
@@ -1107,7 +1097,7 @@ def cable_cover(column_h: float) -> Part:
     tail = _xz(outline(w, z_f, z_a + 0.01), P.HALF, yo)
     toe = EDGE_FLAT                                                            # its foot, cut back at 45 degrees from a flat toe
     z_v = z_f - toe                                                            # (where that plane meets the column's face)
-    tail -= _yz([(P.HALF - 1.0, z_f), (P.HALF + toe, z_f), (yo + 1.0, z_v + yo + 1.0 - P.HALF), (yo + 1.0, z_v - 1.0),
+    tail -= prism_x([(P.HALF - 1.0, z_f), (P.HALF + toe, z_f), (yo + 1.0, z_v + yo + 1.0 - P.HALF), (yo + 1.0, z_v - 1.0),
                  (P.HALF - 1.0, z_v - 1.0)], -a - w - 1.0, a + w + 1.0)
     inside = P.HALF - REVEAL                                                   # in front of the cover's side walls it stays a reveal
     tail -= box(inside, xo, P.HALF - 1.0, yfp, z_f - 1.0, z_a + 10.0)          # inside the column's side faces: nothing in the
@@ -1116,7 +1106,7 @@ def cable_cover(column_h: float) -> Part:
     # and grows forward to the column at 45 degrees, not from the line's cut face in mid-air
     # ...and only from where the wall is EDGE_FLAT inside the line, so what grows forward is never narrower than that
     z_in = funnel_z(tl, inside - EDGE_FLAT)
-    tail -= _yz([(P.HALF - 1.0, z_in - (yfp - P.HALF + 1.0)), (yfp, z_in), (yfp, tl["blind"] + 1.0), (P.HALF - 1.0, tl["blind"] + 1.0)],
+    tail -= prism_x([(P.HALF - 1.0, z_in - (yfp - P.HALF + 1.0)), (yfp, z_in), (yfp, tl["blind"] + 1.0), (P.HALF - 1.0, tl["blind"] + 1.0)],
                 0.0, inside + 0.1)
     part += tail
     part -= _xz(outline(0.0, z_f - 20.0, c + yi - k_in + 2.0), P.HALF - 1.0, yi)        # the way through, slope and all
@@ -1139,7 +1129,7 @@ def cable_cover(column_h: float) -> Part:
         & _under((0.0, P.HALF + EDGE_FLAT + xb0 - x_t, z_t), (0.0, -1.0, 1.0))
     lift = w * math.sqrt(2)
     assert lift > toe
-    part += _yz([(P.HALF, z_f), (P.HALF + toe, z_f), (yo, z_v + yo - P.HALF), (yo, z_v + yo - P.HALF + lift), (P.HALF, z_v + lift)],
+    part += prism_x([(P.HALF, z_f), (P.HALF + toe, z_f), (yo, z_v + yo - P.HALF), (yo, z_v + yo - P.HALF + lift), (P.HALF, z_v + lift)],
                 -a - w, a + w)                                                          # the foot's closing plate
     # key in the back-slot mouth between the two cables (cover_key), from the tail's inner face; its top at 45 degrees
     kw, kd, kh = P.COVER_KEY
@@ -1175,7 +1165,7 @@ def cable_cover(column_h: float) -> Part:
         & _poly(Plane.XY.offset(low + xi - 1.0), [(xi, yfp), (xb, yfp), (xb, run), (xi + w, y_end), (xi, y_end)],
                 {2: R_M}, z1 - low + 20.0)
     part -= _poly(Plane.XZ.offset(-yi), [(xi - 0.1, z0 - 0.1), (x1, z0 + x1 - xi), (x1, z1), (xi - 0.1, z1)], {}, yi - yfp + 0.1) \
-        & _xy([(xi - 0.2, yfp - 0.2), (x1 + 0.1, yfp - 0.2), (x1 + 0.1, yfp + keep - 0.1), (xi - 0.2, yfp + keep + x1 - xi + 0.2)],
+        & prism_z([(xi - 0.2, yfp - 0.2), (x1 + 0.1, yfp - 0.2), (x1 + 0.1, yfp + keep - 0.1), (xi - 0.2, yfp + keep + x1 - xi + 0.2)],
               z0 - 1.0, z1 + 1.0)
     # the -X wall's notch round the top plate's tab, a reveal off it all round (the tab's end shows in the wall's
     # face); its floor (the print's roof) follows the tab's underside at 45 degrees
@@ -1245,6 +1235,7 @@ def cover_lips(column_h: float) -> dict[str, tuple[tuple[float, ...], tuple[int,
 # The head cap
 # =====================================================================================
 def head_cap_dims(column_h: float) -> dict[str, float]:
+    """The head cap's top face and its ceiling (the top's underside), for a column column_h long."""
     c = column_h
     top = c + P.EXT + P.HEAD_CAP_H
     return {"top": top, "ceil": top - P.HEAD_WALL}
@@ -1361,6 +1352,7 @@ KIND = {"load_cell": "cell", "board": "pcb", "arm": "alu", "arm_bracket": "dark"
 
 
 def print_parts(L) -> dict[str, Part]:
+    """Every printed head part where it sits for layout L."""
     c = L.column_h
     from .frame import top_plate
     return {"cell_plate": cell_plate(L.cell_z0 + P.CELL_W, c), "head_cap": head_cap(c),
@@ -1369,6 +1361,7 @@ def print_parts(L) -> dict[str, Part]:
 
 
 def assembly_parts(L) -> dict[str, Part]:
+    """The arm, its bracket, the load cell and the DS2 Addon, and the printed head parts."""
     c = L.column_h
     return {"arm": V.arm(c), "arm_bracket": arm_bracket(c), "load_cell": V.load_cell(L.cell_z0),
             "board": ds2_board(c)} | print_parts(L)

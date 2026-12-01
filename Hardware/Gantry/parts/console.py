@@ -41,7 +41,7 @@ from dataclasses import dataclass
 
 from build123d import CenterArc, Face, Part, Plane, Polygon, Polyline, Pos, Wire, extrude, loft
 
-from geom import bore, box, cyl_x, cyl_z, hex_z, rprism
+from geom import bore, box, cyl_x, cyl_z, hex_corner, hex_z, rprism
 from hardware import Fastener as F, tnut_length
 import params as P
 import vitamins_console as VC
@@ -60,11 +60,6 @@ FENCE_T, FENCE_H = 1.2, 2.0                   # locating stubs round a module on
 TIE_SLOT = (2.0, 4.5)                         # a tie slot through a carrier: along the tie, across it
 BRIDGE_SKIN = 0.2                             # one printed layer left across a bore where it meets a nut slot's or a
                                               # pocket's ceiling: the ceiling bridges whole, the screw pierces the skin
-
-
-def _corner(af: float) -> float:
-    """A hex nut's corner radius."""
-    return af / math.sqrt(3)
 
 
 def _union(parts: list[Part]) -> Part | None:
@@ -224,7 +219,7 @@ def _side_nut_boss(x: float, y: float, top: float, head_z: float, length: float,
     screw and square toward the slot's mouth, a cheek each side of the whole nut, so the
     slot's roof is a bridge from cheek to cheek right to the mouth."""
     r = P.EDGE_BOSS_D / 2
-    mouth = y + s * (_corner(M3_TRAP) + 0.3)
+    mouth = y + s * (hex_corner(M3_TRAP) + 0.3)
     add = (cyl_z(FLOOR_TOP - 0.5, top, x, y, P.EDGE_BOSS_D) + box(x - r, x + r, *sorted((y, mouth)), FLOOR_TOP - 0.5, top)) \
         & box(x - r, x + r, *sorted((y - s * r, mouth)), FLOOR_TOP - 0.5, top)       # flat at the mouth
     roof = SIDE_SLOT_Z[1]
@@ -286,6 +281,7 @@ def rear_label(text: str, x_start: float, z_mid: float) -> Part:
 
 
 def label_extent(text: str) -> float:
+    """How long a debossed label of `text` runs."""
     return len(text) * GLYPH_W + (len(text) - 1) * GLYPH_GAP
 
 
@@ -408,7 +404,7 @@ def _carrier_mounts() -> tuple[list[Part], list[Part], list[F]]:
         add.append(rprism(Plane.XZ.offset(-y1), pts, 0.0, y1 - y0))
     for y, z in P.RL_CARRIER_SCREWS_YZ:
         cut.append(bore("x", xf - CARRIER_SCREW_L - 0.2, xb + 0.1, y, z, P.CLR["M3"], Z))
-        cut.append(box(*slot, y - CARRIER_PAD_W / 2 - 0.1, y + _corner(M3_TRAP) + 0.3, z - M3_TRAP / 2, z + M3_TRAP / 2))
+        cut.append(box(*slot, y - CARRIER_PAD_W / 2 - 0.1, y + hex_corner(M3_TRAP) + 0.3, z - M3_TRAP / 2, z + M3_TRAP / 2))
         fs.append(F("M3", (xf, y, z), NX, CARRIER_SCREW_L, nut_at=xf - slot[1] + 0.05, side_nut=True,
                     before=("lid_rl",)))
     return add, cut, fs
@@ -454,6 +450,7 @@ class Pocket:
 
 
 def host_pocket(name: str) -> Pocket:
+    """The usb_block's pocket for host board `name` ("ctrl" or "prog")."""
     b = VC.host_board(name)
     y0, y1 = b.y
     return Pocket(b.face, (y0 - BOARD_FIT, y1 + BOARD_FIT, b.face + b.thick[2] + BOARD_SLACK),
@@ -496,7 +493,7 @@ def usb_plate_screw_z() -> float:
 
 PLATE_NUT_X = (VC.SOCKET_X + 1.2, VC.SOCKET_X + 1.2 + P.NUT_H["M3"] + 0.4)   # a nut slot 1.2 behind the body's face
 ARM_NUT_Y = (REAR_IN - 1.2 - P.NUT_H["M3"] - 0.4, REAR_IN - 1.2)           # ... and 1.2 inside the arm's wall face
-ARM_SCREW_Z = ARM_Z[0] + _corner(M3_TRAP)                                     # its screws: each nut, corner down, then
+ARM_SCREW_Z = ARM_Z[0] + hex_corner(M3_TRAP)                                  # its screws: each nut, corner down, then
                                                                               # stands in its slot over the arm's underside
 
 
@@ -531,10 +528,10 @@ def usb_block() -> Part:
         y = P.USB_SOCKET_Y + s * BLOCK_SCREW_DY
         part -= bore("x", x0 - 0.1, PLATE_NUT_X[1], y, z, P.CLR["M3"], X)
         part -= bore("x", PLATE_NUT_X[1] + BRIDGE_SKIN, PLATE_X[0] + BLOCK_SCREW_L + 0.5, y, z, P.CLR["M3"], X)
-        part -= box(*PLATE_NUT_X, y - _corner(M3_TRAP) - 0.3, y + _corner(M3_TRAP) + 0.3, z - M3_TRAP / 2, z1 + 0.1)
+        part -= box(*PLATE_NUT_X, y - hex_corner(M3_TRAP) - 0.3, y + hex_corner(M3_TRAP) + 0.3, z - M3_TRAP / 2, z1 + 0.1)
     for x in ARM_SCREW_X:
         part -= bore("y", REAR_IN - BLOCK_SCREW_L + P.WALL_PANEL - 0.5, REAR_IN + 0.1, x, ARM_SCREW_Z, P.CLR["M3"], X)
-        part -= box(x - M3_PRESS / 2, x + M3_PRESS / 2, *ARM_NUT_Y, ARM_Z[0] - 0.1, ARM_SCREW_Z + _corner(M3_TRAP) + 0.3)
+        part -= box(x - M3_PRESS / 2, x + M3_PRESS / 2, *ARM_NUT_Y, ARM_Z[0] - 0.1, ARM_SCREW_Z + hex_corner(M3_TRAP) + 0.3)
     return part
 
 
@@ -898,7 +895,7 @@ def jack_block_box() -> tuple[float, float, float, float, float, float]:
 def jack_block_screw_z() -> float:
     """z of the rear plate's two screws: their nuts, corner first, pushed up into slots from the
     floor's underside, as low as they then stand."""
-    return jack_block_box()[4] + _corner(M3_TRAP)
+    return jack_block_box()[4] + hex_corner(M3_TRAP)
 
 
 def jack_block() -> Part:
@@ -917,7 +914,7 @@ def jack_block() -> Part:
     fin = [(y1, z0), (y0, z0), (fy0, z0 + y0 - fy0), (fy0, top), (y1, top)]
     part = part + rprism(Plane.YZ.offset(x0), fin, 0.0, fl + P.DC_JACK_PANEL - x0)
     z = jack_block_screw_z()
-    plate_top = z + _corner(M3_TRAP) + 0.3 + 1.6
+    plate_top = z + hex_corner(M3_TRAP) + 0.3 + 1.6
     px1 = ports()["24v"].x - P.BRICK_LEAD[1] / 2 - 1.5
     part = part + rprism(Plane.XZ.offset(-y1), [(x0, z0), (px1, z0), (px1, plate_top), (x0, plate_top)], P.R_S, JB_PLATE_T)
     part = part + tie_saddle(mouth_saddle(ports()["24v"]))
@@ -925,7 +922,7 @@ def jack_block() -> Part:
     part -= bore("x", x0 - 0.1, fl, ya, za, JACK_POCKET_D, Z)
     for x in JB_SCREW_X:
         part -= bore("y", y1 - BLOCK_SCREW_L + P.WALL_PANEL - 0.5, y1 + 0.1, x, z, P.CLR["M3"], Z)
-        part -= box(x - M3_PRESS / 2, x + M3_PRESS / 2, *JB_NUT_Y, z0 - 0.1, z + _corner(M3_TRAP) + 0.3)
+        part -= box(x - M3_PRESS / 2, x + M3_PRESS / 2, *JB_NUT_Y, z0 - 0.1, z + hex_corner(M3_TRAP) + 0.3)
     return part
 
 
@@ -1235,6 +1232,7 @@ KIND = {"rl_carrier": "printed", "wago_holder": "printed", "usb_block": "printed
 
 
 def vitamin_parts() -> dict[str, Part]:
+    """The bought controls and electronics in the plinth, where they sit."""
     return {"estop": VC.estop(), "estop_block": VC.estop_block(), "estop_legend": VC.estop_legend(),
             "reset_button": VC.reset_button(), "reset_block": VC.reset_block(), "rocker": VC.rocker(),
             "edge_board": VC.edge_board(), "p2_module": VC.p2_module(), "prop_plug": VC.prop_plug(),
@@ -1250,6 +1248,7 @@ def placed_prints() -> dict[str, Part]:
 
 
 def assembly_parts(L) -> dict[str, Part]:
+    """The console's bought parts and its five prints."""
     return vitamin_parts() | placed_prints()
 
 

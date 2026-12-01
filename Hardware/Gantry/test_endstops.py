@@ -27,17 +27,6 @@ from test_drive import _unhidden
 
 ENDS = ["lo", "hi"]
 NAMES = [E.name(k) for k in E.ORDER]
-FLAT = P.HALF - P.EXT_R                       # the column's -X face is flat only this far from its centre line
-
-
-@pytest.fixture(scope="module")
-def L():
-    return A.layout()
-
-
-@pytest.fixture(scope="module")
-def statics(L):
-    return A.static_parts(L)
 
 
 @pytest.fixture(scope="module")
@@ -113,6 +102,7 @@ def _blockers(f, everything) -> list[str]:
 
 # --- the bought part, turned the right way ------------------------------------------------
 def test_each_switch_swings_in_xz_so_its_roller_rolls_along_the_fin(L):
+    """Requirement 61 (four switches, each adjustable on its own)."""
     for k, body in E.BODY_DIR.items():
         z = L.switch_z(k)
         rb = V.switch_roller(z).bounding_box()
@@ -125,6 +115,7 @@ def test_each_switch_swings_in_xz_so_its_roller_rolls_along_the_fin(L):
 
 
 def test_the_flank_pushes_the_roller_past_the_operating_point_but_within_over_travel():
+    """Requirement 61 (four switches, each adjustable on its own)."""
     assert P.SW_FULL <= P.SW_OP - P.SW_OP_TOL             # trips even at the low end of OP's tolerance
     assert P.SW_OP - P.SW_FULL <= P.SW_OT + 1e-9          # nominal: no further than the rated over-travel
     assert P.FIN_RAMP >= P.LEVER_REACH + 0.5              # the free roller meets the ramp, not the fin's end
@@ -150,6 +141,7 @@ def test_the_four_brackets_stand_where_the_layout_trips_one_switch_each(L):
 # --- the trip sequence ----------------------------------------------------------------------
 @pytest.mark.parametrize("end", ENDS)
 def test_the_soft_switch_trips_first_then_the_esd_switch(fin_zone, L, end):
+    """Requirement 61 (four switches, each adjustable on its own)."""
     soft, esd = getattr(L, f"soft_{end}"), getattr(L, f"esd_{end}")
     out = 1.0 if end == "hi" else -1.0
     zs, ze = L.switch_z(f"soft_{end}"), L.switch_z(f"esd_{end}")
@@ -170,7 +162,9 @@ def test_the_soft_switch_trips_first_then_the_esd_switch(fin_zone, L, end):
 @pytest.mark.parametrize("end", ENDS)
 def test_the_carriage_overruns_to_the_hard_stop_touching_no_switch_body_lever_or_bracket(fin_zone, L, end):
     """From the soft limit to the hard stop the fin only ever touches the rollers: the bodies,
-    the levers (drawn at the measured displacement), the brackets and their screws stay clear."""
+    the levers (drawn at the measured displacement), the brackets and their screws stay clear.
+
+    Requirement 61 (four switches, each adjustable on its own)."""
     soft, hard = getattr(L, f"soft_{end}"), getattr(L, f"hard_{end}")
     keys = (f"soft_{end}", f"esd_{end}")
     fixed = {}
@@ -192,6 +186,7 @@ def test_the_carriage_overruns_to_the_hard_stop_touching_no_switch_body_lever_or
 
 @pytest.mark.parametrize("end", ENDS)
 def test_the_brackets_keep_2_mm_from_the_carriage_all_the_way_to_the_hard_stop(L, end):
+    """Requirements 25 (clearances) and 61 (four switches, each adjustable on its own)."""
     soft, hard = getattr(L, f"soft_{end}"), getattr(L, f"hard_{end}")
     mine = E.brackets(L)
     for i in range(5):
@@ -203,12 +198,14 @@ def test_the_brackets_keep_2_mm_from_the_carriage_all_the_way_to_the_hard_stop(L
 
 @pytest.mark.parametrize("frac", [0.0, 0.5, 1.0])
 def test_the_carriage_runs_its_soft_travel_clear_of_the_brackets_and_switch_bodies(L, frac):
+    """Requirements 25 (clearances) and 61 (four switches, each adjustable on its own)."""
     cz = L.soft_lo + frac * L.soft_travel
     fixed = E.brackets(L) | {k: V.switch_body(L.switch_z(k), b) for k, b in E.BODY_DIR.items()}
     assert A.clashes(A.moving_parts(cz), fixed) == []
 
 
 def test_nothing_else_on_the_machine_touches_the_endstops(L, statics):
+    """Requirements 25 (clearances) and 61 (four switches, each adjustable on its own)."""
     mine = E.assembly_parts(L)
     others = {k: v for k, v in statics.items() if k not in mine}
     assert A.clashes(mine, others) == []
@@ -223,7 +220,9 @@ def test_each_bracket_slides_alone_over_the_free_slot_and_clashes_with_nothing(L
     pair, LEAD_ROOM between the lower pair and the upper pair, where a lead of each turns
     round. At five stations over it the bracket, its switch and its screws touch nothing on
     the machine, nor the other three brackets where they then stand (pushed only if they
-    were in the way)."""
+    were in the way).
+
+    Requirement 61 (four switches, each adjustable on its own)."""
     z0, z1 = E.free_slot(L)
     assert z0 == pytest.approx(P.DECK_Z + P.REVEAL) and z1 == pytest.approx(L.column_h - P.TOP_PLATE_REACH - P.REVEAL)
     assert not hasattr(E, "TOP_PLATE_REACH")                                             # one number, in params
@@ -276,7 +275,9 @@ def _in_the_way(L, k: str, zr: float, j: str) -> bool:
 def test_the_fin_pushes_the_roller_aside_and_slides_past_wherever_the_bracket_is_set(fin_zone, L, k):
     """Set anywhere inside the carriage's travel, the switch is passed whole: the fin's ramp
     lifts the roller, its flank holds it at LEVER_REACH (within the rated over-travel) and its
-    other ramp lets it back, touching neither the case, the lever, the bracket nor a screw."""
+    other ramp lets it back, touching neither the case, the lever, the bracket nor a screw.
+
+    Requirement 61 (four switches, each adjustable on its own)."""
     lo, hi = E.bracket_range(L, k)
     reach = P.FIN_HALF_Z + P.ROLLER_D
     zr = min(max((L.hard_lo + L.hard_hi) / 2 + 37.0, lo), hi)
@@ -299,7 +300,9 @@ def test_the_fin_pushes_the_roller_aside_and_slides_past_wherever_the_bracket_is
 def test_the_pair_at_one_end_closes_up_to_sw_stack_and_no_closer(fin_zone, L, end):
     """The two brackets of an end meet on their stop pads with the rollers SW_STACK apart: the
     soft limit then trips 8 mm before the ESD switch. That is the layout's setting. The
-    visible faces stay a reveal apart; half a millimetre closer and the pads overlap."""
+    visible faces stay a reveal apart; half a millimetre closer and the pads overlap.
+
+    Requirement 61 (four switches, each adjustable on its own)."""
     s, e = f"soft_{end}", f"esd_{end}"
     zs, ze = L.switch_z(s), L.switch_z(e)
     assert abs(ze - zs) == pytest.approx(P.SW_STACK) and P.SW_STACK == 8.0
@@ -328,7 +331,9 @@ def test_the_pair_at_one_end_closes_up_to_sw_stack_and_no_closer(fin_zone, L, en
 def test_no_bracket_can_pass_another_in_the_slot(L):
     """All four are solid on the same face of the same slot, with a key in the same mouth and a
     T-nut in the same cavity: slid to a neighbour's place a bracket overlaps it wholly, so the
-    ESD switch stays outboard of its soft limit."""
+    ESD switch stays outboard of its soft limit.
+
+    Requirement 61 (four switches, each adjustable on its own)."""
     for a, b in zip(E.ORDER, E.ORDER[1:]):
         za = L.switch_z(a)
         pa = E.endstop_bracket(a, za)
@@ -344,6 +349,7 @@ def test_no_bracket_can_pass_another_in_the_slot(L):
 # --- the brackets ----------------------------------------------------------------------------
 @pytest.mark.parametrize("name", NAMES)
 def test_the_bracket_is_one_solid_that_prints_on_its_pivot_end_without_support(L, name):
+    """Requirement 17 (no supports)."""
     p = E.print_parts(L)[name]
     assert len(p.solids()) == 1 and p.is_valid
     bed = A.on_bed(name, p)
@@ -392,9 +398,11 @@ def test_the_bracket_takes_one_m5_into_a_t_nut_and_a_key_in_the_slot_mouth(L, st
 
 @pytest.mark.parametrize("name", NAMES)
 def test_the_plate_bears_on_the_columns_flat_either_side_of_the_slot(L, statics, name):
-    """The -X face is flat within FLAT (15.5) of its centre line; past that the R4.5 corner
+    """The -X face is flat within P.FLAT_HALF (15.5) of its centre line; past that the R4.5 corner
     falls away. The plate lies on the flat both sides of the slot mouth: the whole flat on the
-    rear side, and as far as the fin's path allows on the front side."""
+    rear side, and as far as the fin's path allows on the front side.
+
+    Requirement 61 (four switches, each adjustable on its own)."""
     k = name.removeprefix("endstop_")
     b, col = E.brackets(L)[name], statics["column"]
     z0, z1 = E.bracket_z(k, L.switch_z(k))
@@ -402,20 +410,22 @@ def test_the_plate_bears_on_the_columns_flat_either_side_of_the_slot(L, statics,
     za, zb = (p1 + 1.0, z1 - 1.0) if p0 <= z0 + 1e-6 else (z0 + 1.0, p0 - 1.0)        # clear of the port
     width = {}
     for s in (-1, 1):
-        y0, y1 = sorted((s * P.SLOT_OPEN / 2, s * FLAT))
+        y0, y1 = sorted((s * P.SLOT_OPEN / 2, s * P.FLAT_HALF))
         strip = box(-P.HALF - 0.2, -P.HALF, y0, y1, za, zb)
         width[s] = (strip & b).volume / (0.2 * (zb - za))
         skin = box(-P.HALF, -P.HALF + 0.2, y0 + 0.01, y1 - 0.01, za, zb)
         assert (skin & col).volume == pytest.approx(skin.volume, rel=1e-6)
     assert width[1] >= 9.0 and width[-1] >= 11.0                                         # 8 mm a side is the house minimum
-    assert E.Y_PLATE1 <= FLAT and E.Y_PLATE0 >= -FLAT - 3.0                              # 3 mm at most over the corner's round
+    assert E.Y_PLATE1 <= P.FLAT_HALF and E.Y_PLATE0 >= -P.FLAT_HALF - 3.0                              # 3 mm at most over the corner's round
 
 
 @pytest.mark.parametrize("name", NAMES)
 def test_the_switch_is_clamped_between_the_lip_and_the_wall_by_two_m2_x_16(L, name):
     """The M2 heads bear on the hood's lip, the screws pass the lip, the switch's own holes and
     the wall, and their nuts sit in traps in the wall's back face with the tips flush: no
-    thread tip and no loose nut shows (requirement 50)."""
+    thread tip and no loose nut shows (requirement 50).
+
+    Requirements 19 (no inserts, no tapping) and 61 (four switches, each adjustable on its own)."""
     k = name.removeprefix("endstop_")
     zr = L.switch_z(k)
     b = E.brackets(L)[name]
@@ -442,7 +452,9 @@ def test_the_switch_is_clamped_between_the_lip_and_the_wall_by_two_m2_x_16(L, na
 def test_every_endstop_screw_can_be_reached_with_a_driver(L, statics):
     """M2: on the bench, with the bracket and its switch. M5: on the machine, through the hole
     in the hood's side wall, with the carriage at either end of its travel; and with the
-    bracket set anywhere else in its range."""
+    bracket set anywhere else in its range.
+
+    Requirement 20 (reach, in the order it is built)."""
     sw = E.switches(L)
     for name, b in E.brackets(L).items():
         k = name.removeprefix("endstop_")
@@ -465,7 +477,9 @@ def test_every_endstop_screw_can_be_reached_with_a_driver(L, statics):
 
 
 def test_the_switches_are_drawn_as_bought_black_parts_not_in_safety_colours():
-    """Red and yellow belong to the E-stop alone; the debossed S and E say which is which."""
+    """Red and yellow belong to the E-stop alone; the debossed S and E say which is which.
+
+    Requirement 33 (colour)."""
     import parts
     names = [f"switch_{k}" for k in E.BODY_DIR]
     assert {parts.KIND[k] for k in names} == {"dark"}
@@ -478,7 +492,9 @@ def test_the_switches_are_drawn_as_bought_black_parts_not_in_safety_colours():
 def test_each_bracket_carries_a_pointer_at_its_trip_point_and_a_debossed_s_or_e(L, name):
     """The marks are in a face that stands upright on the bed, so they are drawn for the nozzle:
     every stroke and every land between two strokes two lines wide, one line deep. The
-    arrowhead's flanks stand at 45 degrees and its tip stops inside the lip's edge."""
+    arrowhead's flanks stand at 45 degrees and its tip stops inside the lip's edge.
+
+    Requirement 61 (four switches, each adjustable on its own)."""
     k = name.removeprefix("endstop_")
     zr = L.switch_z(k)
     b = E.brackets(L)[name]
@@ -536,7 +552,9 @@ def test_the_hood_hides_the_terminals_and_the_lead_from_the_front_and_the_side(L
     From the side (-X) the hood's side wall covers the solder tabs, the soldered cores and the
     whole of the lead's way round the wall, over the saddle and across the bracket's back to
     where it goes into the slot. The side wall's one opening is the M5's key hole, level with
-    nothing but the plate."""
+    nothing but the plate.
+
+    Requirements 24 (cables) and 50 (no raw ends)."""
     k = name.removeprefix("endstop_")
     zr = L.switch_z(k)
     b = E.brackets(L)[name]
@@ -594,7 +612,9 @@ def test_each_bracket_anchors_its_own_lead_on_a_tie_saddle_behind_the_wall(L, na
     6 x 4 window under a bar 3 wide and 2.5 thick, between two posts. The lead comes straight
     through the way in the wall between two hand-formed quarter turns, lies flat on the bar
     and is tied there within 40 mm of the solder tabs in a straight line and 80 mm along the
-    cores (requirement 64). It prints with the bracket."""
+    cores (requirement 64). It prints with the bracket.
+
+    Requirements 64 (strain relief at every end) and 69 (adjustable switches keep their wiring)."""
     k = name.removeprefix("endstop_")
     zr = L.switch_z(k)
     b = E.brackets(L)[name]
@@ -656,7 +676,9 @@ def test_a_soft_brackets_end_toward_mid_travel_is_closed_over_its_saddle_and_lea
     along the column from mid-travel, every point of the lead behind the wall up to the plate's
     port, the saddle and the tie's strap round it lie behind the lip. The saddle stands well inside it, midway
     between the switch's two screws. An ESD bracket's end faces its soft neighbour across a reveal: no lip, and its
-    saddle stands at that end."""
+    saddle stands at that end.
+
+    Requirements 24 (cables) and 50 (no raw ends)."""
     k = name.removeprefix("endstop_")
     zr = L.switch_z(k)
     b = E.brackets(L)[name]
@@ -697,7 +719,9 @@ def test_each_m2_nut_goes_straight_into_its_trap_past_the_tie_saddle(monkeypatch
     stands within NUT_WAY of either nut's way in: the saddle's posts stand either side of the
     screws' line and its bar beside both nuts along the slot. With the saddle where a printed
     bracket had it (its post, and on a soft bracket its bar, over a trap) the same sweep is
-    blocked."""
+    blocked.
+
+    Requirement 20 (reach, in the order it is built)."""
     b = E.endstop_bracket(k, 0.0)
     m2 = [f for f in b.fasteners if f.size == "M2"]
     assert len(m2) == 2 and all(f.nut_at is not None for f in m2)
@@ -723,7 +747,9 @@ def test_each_m2_nut_goes_straight_into_its_trap_past_the_tie_saddle(monkeypatch
 def test_each_nut_trap_has_a_45_degree_peaked_roof_as_printed(k):
     """The trap's axis is level on the bed. Above the hex's two upright flats the roof climbs at
     45 degrees to a peak, so no layer of it steps out further than it rises; the nut still
-    sits on the four flats under and beside it."""
+    sits on the four flats under and beside it.
+
+    Requirement 17 (no supports)."""
     b = E.endstop_bracket(k, 0.0)
     up = E.print_up(k)[2]
     af = P.NUT_AF["M2"] + 0.3
@@ -749,7 +775,9 @@ def test_a_ties_tip_has_room_to_turn_on_both_sides_of_the_saddles_bar(k):
     """The tie is pushed through the window under the bar and its tip has to turn a quarter to
     come out on the open side. Wherever something closes the far side (a soft bracket's end
     lip), the pocket between it and the bar is at least the strap's thickness and the radius
-    its tip turns on: a pocket only just wider than the strap takes tweezers."""
+    its tip turns on: a pocket only just wider than the strap takes tweezers.
+
+    Requirements 64 (strain relief at every end) and 69 (adjustable switches keep their wiring)."""
     b = E.endstop_bracket(k, 0.0)
     free, w, gap, t = P.TIE_BRIDGE
     z0, z1 = sorted(E._z(k, 0.0, s) for s in E.saddle_s(k))
@@ -780,7 +808,9 @@ def test_every_narrow_face_and_every_ceiling_of_a_bracket_is_a_named_feature_tha
     """No size is let through unexamined. Every face narrower than one line (0.4) or lower than
     one layer (0.2), and every flat face that looks down in print, is one of the features named
     here, each with the reason it prints; every other plane that looks down stands within 45
-    degrees of upright. Anything else is a leftover of a boolean and fails."""
+    degrees of upright. Anything else is a leftover of a boolean and fails.
+
+    Requirement 17 (no supports)."""
     b = E.endstop_bracket(k, 0.0)
     up = E.print_up(k)[2]
     bed = E._z(k, 0.0, E.S_PIVOT)
@@ -847,7 +877,9 @@ def test_the_end_lip_is_part_of_the_outline_and_the_way_and_port_leave_no_leftov
     chamfer and the side wall's corner round run on round it, with no square toe and no bare
     stretch. The port stops flush on the plate's face. The corners where the wall meets the
     side wall are square, so the way through one of them is WAY_W wide at both of the wall's
-    faces and cuts no round into a cusp."""
+    faces and cuts no round into a cusp.
+
+    Requirements 17 (no supports) and 53 (every feature has a reason)."""
     b = E.endstop_bracket(k, 0.0)
     up = E.print_up(k)[2]
     bed = E._z(k, 0.0, E.S_PIVOT)
@@ -878,7 +910,9 @@ def test_the_lead_port_opens_from_behind_the_wall_into_the_slot_mouth_toward_mid
     """A notch through the plate at the bracket's end toward mid-travel, from behind the wall
     across the slot mouth, PORT_H long: the lead crosses the bracket's back into it and goes
     straight into the -X slot ENTRY_T inside the bracket's end, beside the key. The bridge
-    stands in front of it, so it cannot be seen from the front."""
+    stands in front of it, so it cannot be seen from the front.
+
+    Requirement 69 (adjustable switches keep their wiring)."""
     k = name.removeprefix("endstop_")
     zr = L.switch_z(k)
     b, col = E.brackets(L)[name], statics["column"]
@@ -907,7 +941,9 @@ def test_the_lead_port_opens_from_behind_the_wall_into_the_slot_mouth_toward_mid
 
 
 def test_harness_anchors_follow_the_brackets():
-    """harness_anchors() gives each bracket's saddle and port, and they move with a bracket."""
+    """harness_anchors() gives each bracket's saddle and port, and they move with a bracket.
+
+    Requirement 69 (adjustable switches keep their wiring)."""
     L = A.layout()
     h = E.harness_anchors(L)
     assert sorted(h) == sorted([f"E{s}-{k.upper().replace('_', '-')}" for s in "SP" for k in E.ORDER])
@@ -931,7 +967,9 @@ def test_the_switch_brackets_nut_is_a_narrow_roll_in_nut_and_the_lanes_clear_it_
     span the cavity. The lead lanes lie against the cavity's side walls and clear the widest
     such nut by 1.0 mm or more; the M5 x 16 threads right through the thickest; the nut the
     machine draws lies inside that envelope; and the nut stays inside its own bracket's
-    length, so two brackets close up nut and all."""
+    length, so two brackets close up nut and all.
+
+    Requirement 69 (adjustable switches keep their wiring)."""
     ln, wide, thick = P.ROLL_IN_TNUT
     assert (ln, wide, thick) == (16.0, 12.0, 4.8) and wide <= 12.0
     assert E.LANE_Y - E.LEAD_D - wide / 2 >= 1.0                                          # the pair's inner edge to the nut
@@ -1144,7 +1182,6 @@ def test_every_lead_has_slack_for_its_brackets_whole_range_and_lies_under_the_st
         for k in E.ORDER:
             r = routes[k]
             assert r is not None, (label, k)
-            zp = E.entry_z(k, at[k])
             assert r["slack"] >= 2 * E.TURN + 2 * E.FOLD_MIN - 1e-6, (label, k)          # it always reaches, with a fold in hand
             assert len(r["turns"]) in ((1, 3) if E.toward(k) > 0 else (2,)) and r["top"] <= z1 + 1e-6
             assert (r["cross"] is not None) == (k == "esd_hi")
@@ -1186,7 +1223,10 @@ def test_the_layouts_setting_lays_the_lower_leads_as_loops_and_the_upper_ones_as
     """The lay at the layout's setting: the lower pair go up the front lane, make one turn and
     come down the rear lane; the upper soft lead folds in the rear lane under its bracket; the
     upper ESD lead folds in the front lane below that, and crosses to the rear lane in the
-    clear slot under the lowest bracket. Lowering an upper bracket lengthens its fold."""
+    clear slot under the lowest bracket. Lowering an upper bracket lengthens its fold.
+
+    Requirements 63 (the harness is part of the model) and 69 (adjustable switches keep their
+    wiring)."""
     r = E.lead_routes(L)
     for k in ("esd_lo", "soft_lo"):
         assert len(r[k]["turns"]) == 1 and r[k]["turns"][0][1] == +1

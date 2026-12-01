@@ -46,6 +46,7 @@ from pathlib import Path as FilePath
 import numpy as np
 from build123d import Circle, Compound, Edge, Part, Plane, Wire, sweep
 
+from geom import box
 import params as P
 import vitamins as V
 import vitamins_console as VC
@@ -609,7 +610,6 @@ def ends(L, enc: Encoder = DRAWN, row: str = DRAWN_ROW) -> dict[str, Vec]:
     out["ctrl pads"] = VC.ctrl_pads()
     # TB6600: the middle of each terminal block's span, on the terminal face
     x0, x1, y0, _, z0, z1 = P.TB6600_BOX
-    from geom import box
     term = (VC.tb6600() & box(x0, x1, y0, y0 + 11.5, z0, z1)).bounding_box()
     for block, (a, b) in VC.tb6600_terminal_x(row).items():
         out[f"tb6600 {block}"] = ((a + b) / 2, y0, (term.min.Z + term.max.Z) / 2)
@@ -869,8 +869,6 @@ def _across(b: Vec, y: float) -> Vec:
     return (b[0], y, b[2])
 
 
-AFTER = 1.4                           # x the bend: from a square corner to where a climb may start (the corner's
-                                      # tangent length and the climb's own)
 LID_UNDER = PL.lid_boss_foot()        # the lids' screw bosses come down to here
 
 

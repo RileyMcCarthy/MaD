@@ -30,6 +30,7 @@ import vitamins as V
 import vitamins_plinth as VP
 from geom import box
 from parts import carriage as C
+from parts.common import NX, NY, X, Y
 from parts import drive as D
 from parts import frame as FR
 from parts import grip as G
@@ -38,7 +39,7 @@ from parts import top as TOP
 AXES = {"x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}
 
 # --- loads (requirements 42-44) -------------------------------------------------------------
-N_CLAMP = 400.0                               # N, a firm hand on a grip knob (the 2026-11-08 review measured 250..420)
+N_CLAMP = 400.0                               # N, a firm hand on a grip knob (measured at 250..420)
 PULLEY_R = P.PULLEY_PD / 2                    # 6.37 mm
 F_STALL = P.NEMA_HOLD_NM / (PULLEY_R / 1000)  # 71 N: the motor's holding torque at rated current, at the belt
 F_STALL_SET = F_STALL * P.DRIVER_PEAK_A / P.NEMA_RATED_A   # 29 N at the TB6600 row the design specifies
@@ -78,7 +79,7 @@ MGN_K_RANGE = (20e3, 80e3)
 MGN_ROW_L = 28.0                              # mm
 MGN_BLOCK_G = VP.MASS_KG["mgn_carriage"] * 1000   # g, HIWIN MGN12H block: the tipping model's figure
 JOINT_K = 50e6                                # N.mm/rad: one bolted 4040 corner with one extruded bracket, as the arm's
-JOINT_K_RANGE = (30e6, 100e6)                 # (the review used 30..100 kN.m/rad); the column's foot has several, and
+JOINT_K_RANGE = (30e6, 100e6)                 # (30..100 kN.m/rad for such a joint); the column's foot has several, and
                                               # vitamins_plinth.foot_joint builds its stiffness per side from them
 BEARING_K = 10e3                              # N/mm, a 625ZZ radially at these loads: an estimate, in the belt path only
 MU_JOINT = 0.2                                # friction, a clamped PETG or aluminium face on anodised aluminium
@@ -288,11 +289,13 @@ def free_travel(part: Part, against: Part, direction: tuple[int, int, int], limi
 
 
 def _near(part: Part, x: tuple[float, float], y: tuple[float, float], z: tuple[float, float]) -> Part:
+    """The piece of `part` inside the box x, y, z (each a (lo, hi) pair)."""
     return part & box(x[0], x[1], y[0], y[1], z[0], z[1])
 
 
 @dataclass(frozen=True)
 class Datum:
+    """What locates a joint along one axis, and the play it leaves (requirement 38)."""
     feature: str                 # what locates it
     kind: str                    # stop | lip | key | fit | cone | one piece | guide | gauge
     play: float                  # mm a side left by the feature, measured (0: a face it is pushed against, or a cone)
@@ -301,6 +304,7 @@ class Datum:
 
 @dataclass(frozen=True)
 class Joint:
+    """A joint on the load line, with its X and Y datums."""
     name: str
     chain: str                   # lower | upper | both
     x: Datum | None
@@ -308,8 +312,6 @@ class Joint:
     adjustable: bool = False     # the one joint set with the gauge
     how: str = ""                # what the builder does
 
-
-X, Y, NX, NY = (1, 0, 0), (0, 1, 0), (-1, 0, 0), (0, -1, 0)
 
 
 def saddle_cones(saddle: Part) -> list[tuple[float, float, float]]:
@@ -736,7 +738,7 @@ def train_rows(L) -> list[Row]:
     k = 0.5 * (P.POCKET_X1 - P.POCKET_X0) / cheek_m.modulus / cheek_m.fill
     rows.append(Row("motor bracket: a cheek where it leaves the wall on the column", "motor_bracket", "bending",
                     _layers("motor_bracket", "x"), _txt(cheek_m), stall=k * w_stall, creep=k * w_creep))
-    x_in, x_out = P.POCKET_X0 - P.BRG_W / 2, P.IDLER_POCKET_X1 + P.BRG_W / 2
+    x_in, x_out = idler_bearings_x()
     share = (x_out - P.BELT_X) / (x_out - x_in)
     bore = gap(ib, (x_in, P.PULLEY_Y, P.IDLER_Z), "y", 10.0)
     behind = chord(ib, (P.POCKET_X0 - P.BRG_W - 1.0, P.PULLEY_Y, P.IDLER_Z), "x", 3.5)
@@ -764,6 +766,7 @@ def structure(L) -> tuple[Row, ...]:
 # =====================================================================================
 @dataclass(frozen=True)
 class Term:
+    """One spring in the jaw-to-jaw stiffness budget (requirement 45)."""
     name: str
     um: float                    # um per N, at the named values
     basis: str
@@ -793,9 +796,14 @@ def belt_give(cz: float, ea: float = BELT_EA, seen_from: str = "idler") -> float
     return below * (above + rest) / (ea * loop)
 
 
+def idler_bearings_x() -> tuple[float, float]:
+    """x of the idler's two 625ZZ centres, inner (in the pocket's column-side wall) and outer."""
+    return P.POCKET_X0 - P.BRG_W / 2, P.IDLER_POCKET_X1 + P.BRG_W / 2
+
+
 def idler_give() -> float:
     """mm the idler's pulley sinks per N on it: its 5 mm shaft between two 625ZZ."""
-    x_in, x_out = P.POCKET_X0 - P.BRG_W / 2, P.IDLER_POCKET_X1 + P.BRG_W / 2
+    x_in, x_out = idler_bearings_x()
     a, b, s = P.BELT_X - x_in, x_out - P.BELT_X, x_out - x_in
     shaft = a ** 2 * b ** 2 / (3 * E_STEEL * math.pi * P.SHAFT_D ** 4 / 64 * s)
     return shaft + ((b / s) ** 2 + (a / s) ** 2) / BEARING_K
@@ -1256,6 +1264,7 @@ def standing(L) -> list[tuple[str, str, str]]:
 
 
 def standing_table(L) -> str:
+    """How each requirement stands by the model, as docs/loadtrain.md's first generated block."""
     rows = [[r, f"**{v}**" if v == "not met" else v, why] for r, v, why in standing(L)]
     return _table(["Req", "", "From the model"], rows) + "\n"
 

@@ -16,20 +16,14 @@ alignment gauge (grip).
 """
 
 from .common import *            # noqa: F401,F403
-from .common import _nut, _side_slot_x, _with  # noqa: F401
 from .grip import *              # noqa: F401,F403
-from .grip import _grip_fasteners, _placed_fasteners, _teeth  # noqa: F401
 from .carriage import *          # noqa: F401,F403
 from .carriage import _fin       # noqa: F401
 from .drive import *             # noqa: F401,F403
 from .endstops import *          # noqa: F401,F403
 from .top import *               # noqa: F401,F403
 from .frame import *             # noqa: F401,F403
-from .frame import _side_plate   # noqa: F401
 from .electronics import *       # noqa: F401,F403
-
-X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
-NX, NY, NZ = (-1, 0, 0), (0, -1, 0), (0, 0, -1)
 
 from . import carriage as _carriage, drive as _drive, electronics as _electronics, endstops as _endstops
 from . import frame as _frame, grip as _grip, top as _top

@@ -55,11 +55,13 @@ def _readme_steps() -> list[str]:
 
 
 def test_the_build_order_names_every_part_of_the_machine_once(machine):
+    """Requirement 20 (reach, in the order it is built)."""
     named = [n for _, names in AC.BUILD_ORDER for n in names]
     assert sorted(named) == sorted(machine)
 
 
 def test_the_build_order_follows_the_readmes_steps():
+    """Requirement 20 (reach, in the order it is built)."""
     steps = _readme_steps()
     mine = [s for s, _ in AC.BUILD_ORDER]
     assert [s for s in mine if s not in steps] == []
@@ -69,7 +71,9 @@ def test_the_build_order_follows_the_readmes_steps():
 def test_a_part_a_screw_is_fitted_before_goes_on_after_the_screws_own(machine):
     """A screw's `before` excuses the parts it names from its driver's way. A name stands for
     every part whose name ends with it (both grips have a knob), so each name must be a part,
-    and one of the parts it stands for must go on later than the screw's own."""
+    and one of the parts it stands for must go on later than the screw's own.
+
+    Requirement 20 (reach, in the order it is built)."""
     order = AC.arrival()
     wrong, stale = [], []
     for owner, p in machine.items():
@@ -87,7 +91,9 @@ def test_a_part_a_screw_is_fitted_before_goes_on_after_the_screws_own(machine):
 # --- the machine ---------------------------------------------------------------------------------
 def test_every_nut_reaches_its_trap(access):
     """Along its trap's own way in, clear of the part the trap is in and of every part that is on
-    the machine before that part."""
+    the machine before that part.
+
+    Requirement 20 (reach, in the order it is built)."""
     assert _failed(access["nuts"]) == []
     assert len(access["nuts"]) >= 60
 
@@ -104,6 +110,7 @@ NUTS_FIRST = {
 
 
 def test_the_readme_says_which_nuts_go_in_before_a_later_part_covers_them(access):
+    """Requirement 20 (reach, in the order it is built)."""
     covered = sorted({r["host"] for r in access["nuts"] if r["covered_later_mm3"]})
     assert [h for h in covered if not any(h.startswith(k) for k in NUTS_FIRST)] == []
     assert [k for k in NUTS_FIRST if not any(h.startswith(k) for h in covered)] == []        # nothing stale
@@ -112,7 +119,9 @@ def test_the_readme_says_which_nuts_go_in_before_a_later_part_covers_them(access
 
 def test_every_screw_can_be_driven(access):
     """A shaft of the head's diameter, DRIVER_L long, reaches every head past the parts that are
-    on when the screw is fitted; or the screw is one KEY_NOT_HEAD passes."""
+    on when the screw is fitted; or the screw is one KEY_NOT_HEAD passes.
+
+    Requirement 20 (reach, in the order it is built)."""
     assert _failed(access["drivers"]) == []
     assert len(access["drivers"]) >= 150
 
@@ -130,18 +139,22 @@ KEYED = {
 
 def test_the_screws_driven_by_a_key_past_a_wall_are_the_ones_the_readme_fits_that_way(access):
     """KEY_NOT_HEAD passes a screw whose head-sized driver is blocked when its key is clear and
-    the screw has room to come in along its axis. Those screws are these, and no others."""
+    the screw has room to come in along its axis. Those screws are these, and no others.
+
+    Requirement 20 (reach, in the order it is built)."""
     keyed = sorted({(r["part"], r["size"]) for r in access["drivers"] if r["rule"] and not r["fail"]})
     assert keyed == sorted(KEYED)
     assert [k for k, words in KEYED.items() if words not in README] == []
 
 
 def test_every_tnut_drops_into_an_open_mouth(access):
+    """Requirement 20 (reach, in the order it is built)."""
     assert _failed(access["tnuts"]) == []
     assert len(access["tnuts"]) >= 75
 
 
 def test_every_tie_can_be_threaded(access):
+    """Requirements 20 (reach, in the order it is built) and 64 (strain relief at every end)."""
     assert _failed(access["ties"]) == []
     assert len(access["ties"]) >= 58
 
@@ -150,7 +163,9 @@ def test_every_tie_can_be_threaded(access):
 def test_the_checker_tells_its_calibration_cases_apart():
     """A clear trap passes and one with a bar across its mouth does not. KEY_NOT_HEAD: a screw
     behind a key port passes when it has its own length of room in front of its seat, and the
-    near case, a port so low that it has not, does not."""
+    near case, a port so low that it has not, does not.
+
+    Requirement 20 (reach, in the order it is built)."""
     out = AC.selftest(log=io.StringIO())
     assert out["nut_clear"] <= AC.FLAG_MM3 < out["nut_barred"]
     assert out["driver_open"] == {"head_blocked": False, "key_rule": None}

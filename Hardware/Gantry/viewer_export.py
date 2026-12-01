@@ -18,10 +18,12 @@ from pathlib import Path
 
 import assembly as A
 import hardware as HW
+import harness
 import params as P
 import render
 import sourcing as S
 import vitamins as V
+from parts import console
 
 OUT = Path(__file__).parent / "viewer"
 
@@ -294,8 +296,6 @@ def bought_counts(L) -> Counter:
     vitamins by VITAMIN_RECORDS, the hardware, the wire in metres, the zip ties (the harness's, and
     the two long ones that strap the TB6600 down through its four arches) and the harness's
     terminations."""
-    import harness
-    from parts import console
     st = A.static_parts(L) | A._moving_at_zero() | {"belt": V.belt(L.soft_lo)}
     out: Counter = Counter()
     for name, recs in VITAMIN_RECORDS.items():
@@ -624,7 +624,6 @@ def write_readme_tables(L=None) -> None:
     counts = bought_counts(L)
     readme = Path(__file__).parent / "README.md"
     text = readme.read_text()
-    import harness
     for tag, body in (("fasteners", bom_markdown(L, counts)), ("buy", buy_markdown(counts)), ("checks", checks_markdown()),
                       ("totals", totals_markdown(counts)), ("harness", harness.table(L))):
         a, b = f"<!-- {tag}:begin -->", f"<!-- {tag}:end -->"
@@ -642,7 +641,6 @@ CABLE_MESH = dict(tol=0.3, angular=0.7)
 
 def cable_info(L) -> dict[str, tuple[str, str]]:
     """{part name: (title, what)} for every cable the assembly draws: its row of the harness table."""
-    import harness
     out = {}
     for r in harness.RUNS:
         what = (f"{r.src} to {r.dst}. {harness.STOCK[r.wire].text}; cut {harness.cut_length(L, r.id)} mm. "

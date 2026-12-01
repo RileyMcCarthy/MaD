@@ -1,8 +1,7 @@
 """The plinth: a 4040 cross under the column, wrapped in four printed trays and four lids,
 with a drip tray in the front channel, a printed closure on each of the cross's four ends,
 a hood over the cables at the column's foot and a grommet where the motor's leads go
-through the deck. (See the spec, sections 3-6, and
-docs/requirements.md 13-16, 22, 24, 50, 62, 64, 65.)
+through the deck (docs/requirements.md 13-16, 22, 24, 50, 62, 64, 65).
 
     tray(qx, qy)     one function, four prints (floor-down). qx = sign(x), qy = sign(y):
                      FL (-,-), FR (+,-), RL (-,+), RR (+,+). The front trays carry the 45 deg
@@ -16,7 +15,7 @@ docs/requirements.md 13-16, 22, 24, 50, 62, 64, 65.)
     foot(qx, qy)     one design, four prints (pad face down): a puck under each tray with a
                      bought pad bonded on.
 
-Assembly (spec 14):
+Assembly:
   1. Bench: a foot under each tray (its countersunk M5 up into the nut in the floor boss),
      then its pad stuck on over the screw's head; the long ballast flat under the X beam.
   2. Roll a T-nut into every frame-screw slot BEFORE the skeleton goes in, set with a ruler:
@@ -50,7 +49,7 @@ from functools import lru_cache
 
 from build123d import Cone, Location, Part, Plane, Polygon, Pos, Rot, chamfer, extrude, fillet
 
-from geom import bore, box, cyl_z, hex_x, hex_y, hex_z, rprism
+from geom import bore, box, cyl_z, hex_corner, hex_x, hex_y, hex_z, prism_x, prism_y, rprism
 from hardware import Fastener as F, tnut_length
 import params as P
 import vitamins_plinth as VP
@@ -140,18 +139,6 @@ def _plan(pts, radii, z0: float, z1: float) -> Part:
     return extrude(Plane.XY.offset(z0) * _outline(pts, radii), amount=z1 - z0, dir=(0, 0, 1))   # whatever the winding
 
 
-def _yz(pts, x0: float, x1: float) -> Part:
-    """A (y, z) outline extruded x0..x1."""
-    lo, hi = sorted((x0, x1))
-    return rprism(Plane.YZ.offset(lo), pts, 0.0, hi - lo)
-
-
-def _xz(pts, y0: float, y1: float) -> Part:
-    """An (x, z) outline extruded y0..y1."""
-    lo, hi = sorted((y0, y1))
-    return rprism(Plane.XZ.offset(-hi), pts, 0.0, hi - lo)
-
-
 def _octagon(c1: float, c2: float, af: float):
     s = af / 2
     t = s * math.tan(math.radians(22.5))
@@ -176,7 +163,7 @@ def _frame_pad(axis: str, c: float, n0: float, n1: float) -> Part:
     facet a keel that falls back to the wall at 45 degrees between the two lower facets' planes
     carried on down. Floor-down the pad then has no level underside, and the keel adds no
     edge of its own."""
-    ext, across = (_xz, _yz) if axis == "y" else (_yz, _xz)
+    ext, across = (prism_y, prism_x) if axis == "y" else (prism_x, prism_y)
     t = abs(n1 - n0)
     s = PAD_D / 2
     half, zb = s * math.tan(math.radians(22.5)), SLOT_Z - s
@@ -204,8 +191,8 @@ def _slab(axis: str, q: int, t_in: float, z1: float, along: tuple[float, float],
     w1 = face - q * t_in
     prof = [(w0, z1), (w1, z1), (w1, z1 - LID_PAD_H), (w0, z1 - LID_PAD_H - t_in - 0.5)]
     if axis == "y":
-        return _yz(prof, *along)
-    return _xz(prof, *along)
+        return prism_x(prof, *along)
+    return prism_y(prof, *along)
 
 
 # =====================================================================================
@@ -245,10 +232,10 @@ def _reveal_cut(qx: int, qy: int) -> Part:
     def inside(t0: float, t1: float, za: float, zb: float) -> Part:
         """The tray's plan less a margin along its outer faces that grows from t0 at za to t1
         at zb."""
-        keep = _xz([(-qx * 5.0, za), (qx * (HP - t0), za), (qx * (HP - t1), zb), (-qx * 5.0, zb)], -big, big)
+        keep = prism_y([(-qx * 5.0, za), (qx * (HP - t0), za), (qx * (HP - t1), zb), (-qx * 5.0, zb)], -big, big)
         if not rear:
             return keep
-        keep = keep & _yz([(-5.0, za), (HP - t0, za), (HP - t1, zb), (-5.0, zb)], -big, big)
+        keep = keep & prism_x([(-5.0, za), (HP - t0, za), (HP - t1, zb), (-5.0, zb)], -big, big)
         corner = box(qx * c0, qx * big, c0, big, za, zb)
         round_ = cyl_z(za, zb, qx * c0, c0, 2 * (P.R_L - t0)) if t0 == t1 else \
             Pos(qx * c0, c0, (za + zb) / 2) * Cone(P.R_L - t0, P.R_L - t1, zb - za)
@@ -284,7 +271,7 @@ def _tray_outer(qx: int, qy: int) -> Part:
     body = _chamfer(body, lambda e: abs(e.center().Z - ZT) < 1e-6, P.C_EDGE)
     if qy < 0:
         y0, z0 = P.BEVEL_P0
-        body = body & _yz([(y0, z0), (y0, ZB - 1.0), (0.0, ZB - 1.0), (0.0, ZD + 5.0), (ZD + 5.0 - BEV, ZD + 5.0)],
+        body = body & prism_x([(y0, z0), (y0, ZB - 1.0), (0.0, ZB - 1.0), (0.0, ZD + 5.0), (ZD + 5.0 - BEV, ZD + 5.0)],
                           -HP - 1.0, HP + 1.0)
     body = body - _reveal_cut(qx, qy)
     if qy < 0:
@@ -295,7 +282,7 @@ def _tray_outer(qx: int, qy: int) -> Part:
         zl, c = Z_REVEAL - P.C_EDGE, P.C_EDGE
         land = [(zl - BEV, zl), (P.BEVEL_P1[0], ZD), (LAND_Y1 - 2 * c, ZD), (LAND_Y1 - c, ZD - c), (zl - BEV_IN, zl)]
         across = [(qx * x, z) for x, z in ((SS, ZB), (HP, ZB), (HP, ZD - c), (HP - c, ZD), (SS + c, ZD), (SS, ZD - c))]
-        body = body + (_yz(land, -HP - 1.0, HP + 1.0) & _xz(across, -HP - 1.0, 0.0) & _plan(pts, radii, ZB, ZD + 1.0))
+        body = body + (prism_x(land, -HP - 1.0, HP + 1.0) & prism_y(across, -HP - 1.0, 0.0) & _plan(pts, radii, ZB, ZD + 1.0))
         body = body - _bevel_edge_cut(qx * SS, qx)
     return body
 
@@ -308,7 +295,7 @@ def _tray_cavity(qx: int, qy: int) -> Part:
     cav = _plan(pts, [0.0, 0.0, P.R_L - W, 0.0], ZF, ZD + 5.0)
     if qy < 0:
         top = ZD + 5.0
-        cav = cav & _yz([(-IN_OUT, ZF), (-IN_SEAM, ZF), (-IN_SEAM, top), (top - BEV_IN, top),
+        cav = cav & prism_x([(-IN_OUT, ZF), (-IN_SEAM, ZF), (-IN_SEAM, top), (top - BEV_IN, top),
                          (-IN_OUT, -IN_OUT + BEV_IN)], -HP, HP)
     return cav
 
@@ -388,9 +375,9 @@ def _on_axes(k: int, pts, lo: float, hi: float) -> Part:
     """A profile extruded along axis k from lo to hi; its points are in the other two axes,
     in x, y, z order."""
     if k == 0:
-        return _yz(pts, lo, hi)
+        return prism_x(pts, lo, hi)
     if k == 1:
-        return _xz(pts, lo, hi)
+        return prism_y(pts, lo, hi)
     return _plan(pts, [0.0] * len(pts), lo, hi)
 
 
@@ -551,7 +538,7 @@ def _rlq(qx: int, qy: int) -> tuple[list[Part], list[Part]]:
     _, h, g, _ = P.TIE_BRIDGE
     x0, x1, top, zw = _rlq_fin()
     low = zw - g / 2 - P.TIE_WEB                          # as much fin under the window as over it
-    fin = _xz([(x0 + 0.5, floor), (x0, floor), (x0, top), (x1, top), (x1, low), (x0 + 0.5, low - (x0 + 0.5 - x1))],
+    fin = prism_y([(x0 + 0.5, floor), (x0, floor), (x0, top), (x1, top), (x1, low), (x0 + 0.5, low - (x0 + 0.5 - x1))],
               RLQ_Y - h / 2, RLQ_Y + h / 2)
     notch = box(x0, -S + 1.0, y0, y1, floor, ZD + 1.0)
     return [fin], [notch, tie_window(((x0 + x1) / 2, RLQ_Y, zw), "y", "x", h + 1.0)]
@@ -601,7 +588,7 @@ def _lid_features(qx: int, qy: int) -> tuple[list[Part], list[Part]]:
     cut.append(_pin_hole(qx * (S + PIN_IN), yp))
     # windows for the rear lid's tongues, through the X-beam-side wall
     for c in P.REAR_LID_TONGUE_X:
-        cut.append(_yz(_rear_tongue(WINDOW_CLR), qx * (c - WINDOW_W / 2), qx * (c + WINDOW_W / 2)))
+        cut.append(prism_x(_rear_tongue(WINDOW_CLR), qx * (c - WINDOW_W / 2), qx * (c + WINDOW_W / 2)))
     # rests under the land: the front lid's edge lies on their flat tops. Each is a rib down the bevel's whole
     # inner face to the front wall, so it grows off that wall at 45 degrees and no part of it starts in the air
     c2 = BEV_IN - REST_W * SQ2
@@ -609,12 +596,12 @@ def _lid_features(qx: int, qy: int) -> tuple[list[Part], list[Part]]:
     prof = [(y0, y0 + c2), (y0, y0 + BEV_IN + 1.0), (ZT - BEV_IN - 1.0, ZT), (ZT - c2, ZT)]
     for c in P.FRONT_LID_REST_X:
         for sgn in (-1, 1):
-            add.append(_yz(prof, qx * (c + sgn * REST_GAP / 2), qx * (c + sgn * (REST_GAP / 2 + REST_RIB))))
+            add.append(prism_x(prof, qx * (c + sgn * REST_GAP / 2), qx * (c + sgn * (REST_GAP / 2 + REST_RIB))))
     return add, cut
 
 
 def tray(qx: int, qy: int) -> Part:
-    """One quadrant tray, spec section 4. Walls 3, floor 4 with a lip under the spoke, R12 at
+    """One quadrant tray. Walls 3, floor 4 with a lip under the spoke, R12 at
     the outer plan corner and R1 at the seams, C0.6 on the bed edges, C1 on the wall tops."""
     from . import console
     part = _tray_outer(qx, qy) - _tray_cavity(qx, qy)
@@ -644,8 +631,8 @@ def tray(qx: int, qy: int) -> Part:
 # =====================================================================================
 def _deck(pts, radii, outer) -> Part:
     """The 3 mm deck, z 42..45: C1 on every top edge, and C1 on the outer bottom edges so it
-    makes the V-reveal at z 42 with the trays' C1. (The spec's C_SIG 3 top perimeter does
-    not fit a 3 mm deck together with that C1: 3 + 1 > 3.)"""
+    makes the V-reveal at z 42 with the trays' C1. (C_SIG, the 3 mm top-perimeter chamfer,
+    does not fit a 3 mm deck together with that C1: 3 + 1 > 3.)"""
     deck = _plan(pts, radii, ZT, ZD)
     deck = _chamfer(deck, lambda e: abs(e.center().Z - ZT) < 1e-6 and outer(e.center()), P.C_EDGE)
     deck = _chamfer(deck, lambda e: abs(e.center().Z - ZD) < 1e-6, P.C_EDGE)
@@ -668,18 +655,18 @@ def _peaked_hex(axis: str, a0: float, a1: float, c: float, z: float, af: float) 
     """A hex pocket along `axis` ('x' or 'y') for a lid, which prints deck-down: a corner up
     and down as geom.hex_x cuts it, and toward the print's top (-Z here) the two flats beside
     that corner give way to a 45 degree peak, like geom.bore's teardrop."""
-    r = af / math.sqrt(3)
+    r = hex_corner(af)
     peak = [(-af / 2, 0.0), (af / 2, 0.0), (af / 2, -r / 2), (0.0, -r / 2 - af / 2), (-af / 2, -r / 2)]
     if axis == "x":
-        return hex_x(a0, a1, c, z, af) + _yz([(c + u, z + w) for u, w in peak], a0, a1)
-    return hex_y(a0, a1, c, z, af) + _xz([(c + u, z + w) for u, w in peak], a0, a1)
+        return hex_x(a0, a1, c, z, af) + prism_x([(c + u, z + w) for u, w in peak], a0, a1)
+    return hex_y(a0, a1, c, z, af) + prism_y([(c + u, z + w) for u, w in peak], a0, a1)
 
 
 def lid_boss_foot() -> float:
     """z of a lid boss's lowest edge, the ridge under its nut pocket's peak: what runs along a
     wall under a boss passes below this."""
     af = P.NUT_AF["M3"] + LID_NUT_FIT
-    return P.LID_SCREW_Z - (af / math.sqrt(3) / 2 + af / 2) - LID_BOSS_WALL
+    return P.LID_SCREW_Z - (hex_corner(af) / 2 + af / 2) - LID_BOSS_WALL
 
 
 def lid_nut_ridge() -> tuple[float, float, float]:
@@ -718,14 +705,14 @@ def _lid_boss(axis: str, cx: float, cy: float, sgn: int) -> tuple[Part, Part, F]
     across = cy if axis == "x" else cx
     section = [(across + u, w) for u, w in ((-r, ZT + 0.5), (r, ZT + 0.5), (r, z0 + r - ridge), (ridge, z0),
                                             (-ridge, z0), (-r, z0 + r - ridge))]
-    boss = (_yz if axis == "x" else _xz)(section, lo, hi)
+    boss = (prism_x if axis == "x" else prism_y)(section, lo, hi)
     cut = bore(axis, sgn * (outer + 0.1), sgn * (inner - 0.1), across, zs, P.CLR["M3"], NZ)   # teardrop, as the lid prints
     cut += _peaked_hex(axis, *sorted((sgn * seat, sgn * (inner - 0.1))), across, zs, af)
     # the keeper ridges: each runs the height of its upright flat, from the peak's foot (the print's top) down into
     # the hex's lower flats, so it is a ridge up a wall as it prints
     t0, t1, _ = lid_nut_ridge()
     rh = P.CLOSURE_RIB[2]
-    corner = af / math.sqrt(3)
+    corner = hex_corner(af)
     for side in (-1, 1):
         flat = across + side * af / 2
         tri = [(sgn * (head - t0), flat), (sgn * (head - t1), flat), (sgn * (head - (t0 + t1) / 2), flat - side * rh)]
@@ -838,7 +825,7 @@ def signal_cut() -> Part:
 
 
 def lid(qx: int, qy: int) -> Part:
-    """One quadrant lid, spec section 5: a 3 mm deck (z 42..45) printed deck-down, located by
+    """One quadrant lid: a 3 mm deck (z 42..45) printed deck-down, located by
     ribs and pins, held down at one edge (a front lid's 45 deg edge under the bevel land, a
     rear lid's tongues in the front tray's windows) and by M3 x 10 from outside at the other.
     Nothing hangs deeper than the 12 mm screw bosses, so a lid lifts clear of the walls with
@@ -859,7 +846,7 @@ def lid(qx: int, qy: int) -> Part:
             radii = [P.R_S] * 5 + [0.0]                          # the step's inner corner square: R1 on both would
                                                                  # leave half a millimetre of edge between them
             _, _, ly0, ly1, _, _ = lap_tongue()
-            adds.append(_xz(_lap_section(), ly0, ly1))
+            adds.append(prism_y(_lap_section(), ly0, ly1))
         else:                                                    # FL: with the strip in front of the column. Behind
             xs = P.LID_STRIP_X - P.FIT                           # the turret's front wall its end eases a FIT back
             pts = [(xs, -SS), (-HP, -SS), (-HP, FRONT_LID_Y0), (-SS, FRONT_LID_Y0), (-SS, y_strip),   # from the apron's
@@ -869,11 +856,11 @@ def lid(qx: int, qy: int) -> Part:
             adds.append(box(rx0, rx1, ry - hw, ry + hw, RIB_Z0, ZT + 0.5))
             # the lower edge of the strip's end is eased a FIT off FR's drip lip, its whole length: the lip
             # stops the strip's free end under a hand
-            cuts.append(_xz(_lap_section(P.FIT), y_strip - 1.0, -SS + 1.0))
+            cuts.append(prism_y(_lap_section(P.FIT), y_strip - 1.0, -SS + 1.0))
         part = _deck(pts, radii, outer)                          # no R12: the front corner lies under the land
         # the front edge: 45 deg, parallel to the bevel's inner face, 1 mm off it, under the land, down to a nose
         yn = FRONT_PIVOT[0]
-        part = part & _yz([(yn, ZT), (yn, yn + LID_FACE), (ZD - LID_FACE, ZD), (0.0, ZD), (0.0, ZT)], -HP - 1, HP + 1)
+        part = part & prism_x([(yn, ZT), (yn, yn + LID_FACE), (ZD - LID_FACE, ZD), (0.0, ZD), (0.0, ZT)], -HP - 1, HP + 1)
         # ribs against both side walls, pins into their tops
         for y0, y1 in ((-110.0, -90.0), (-45.0, -25.0)):
             adds.append(box(qx * (IN_OUT - 0.5 - 2.0), qx * (IN_OUT - 0.5), y0, y1, ZT - rib_h, ZT + 0.5))
@@ -911,8 +898,8 @@ def lid(qx: int, qy: int) -> Part:
         for c in P.REAR_LID_TONGUE_X:
             # its root, up into the deck; in front it follows the C1 of the deck's lower edge, so no ledge is left there
             root = [(-H, REAR_TONGUE_Z0), (-11.0, REAR_TONGUE_Z0), (-11.0, ZT + 0.5), (-H + 0.5, ZT + 0.5), (-H, ZT + P.C_EDGE)]
-            adds.append(_yz(root, qx * (c - tw / 2), qx * (c + tw / 2)))
-            adds.append(_yz(_rear_tongue(), qx * (c - tw / 2), qx * (c + tw / 2)))
+            adds.append(prism_x(root, qx * (c - tw / 2), qx * (c + tw / 2)))
+            adds.append(prism_x(_rear_tongue(), qx * (c - tw / 2), qx * (c + tw / 2)))
         xr = qx * P.LID_RIB_REAR[0]
         adds.append(box(xr - hw, xr + hw, *P.LID_CHANNEL_RIB_Y, RIB_Z0, ZT + 0.5))
         for x0, x1 in ((25.0, 45.0), (85.0, 105.0)):
@@ -998,7 +985,7 @@ def drip_tray() -> Part:
     outer = chamfered([(P.BEVEL_P0[0], P.BEVEL_P0[1]), (y1, 0.0), (y1, ZD), (P.BEVEL_P1[0], ZD)],
                       {1: P.C_FOOT, 2: P.C_EDGE})
     side = chamfered([(-hw, 0.0), (hw, 0.0), (hw, ZD), (-hw, ZD)], {0: P.C_FOOT, 1: P.C_FOOT, 2: P.C_EDGE, 3: P.C_EDGE})
-    body = _yz(outer, -hw, hw) & _xz(side, -HP - 1.0, y1 + 1.0)
+    body = prism_x(outer, -hw, hw) & prism_y(side, -HP - 1.0, y1 + 1.0)
     body = body & _plan([(-hw, -HP - 1), (hw, -HP - 1), (hw, y1), (-hw, y1)], [0.0, 0.0, P.R_S, P.R_S], -1.0, ZD + 1)
     # cavity: 2.4 floor and walls; the bevel wall 3 thick like the trays' so the land matches
     fz = t
@@ -1007,10 +994,10 @@ def drip_tray() -> Part:
     # the floor rises at 45 deg from (wy, fz), z = fz + (wy - y), to the bevel's inner face z = y + BEV_IN
     yi = (fz + wy - BEV_IN) / 2
     cav = [(wy, fz), (y1 - t, fz), (y1 - t, top), (top - BEV_IN, top), (yi, yi + BEV_IN)]
-    body -= _yz(cav, -hw + t, hw - t)
+    body -= prism_x(cav, -hw + t, hw - t)
     fw, fd, skin = FINGER
     y0 = P.BEVEL_P0[0]
-    body -= _yz([(y0 + skin - 1.0, skin), (y0 + fd, skin), (y0 + fd, fd + 1.0)], -fw / 2, fw / 2)
+    body -= prism_x([(y0 + skin - 1.0, skin), (y0 + fd, skin), (y0 + fd, fd + 1.0)], -fw / 2, fw / 2)
     # cheeks: under the reveal's depth the tray is wider, a FIT off the front trays' faces, as far back as
     # those faces stand a REVEAL off it (the land's rear edge). They are the floor of the joint down each
     # side of the bevel and the land, and they close the sight line along the spoke.
@@ -1020,7 +1007,7 @@ def drip_tray() -> Part:
     for sgn in (-1, 1):
         across = [(sgn * x, z) for x, z in ((hw - 1.0, 0.0), (hw + f - P.C_FOOT, 0.0), (hw + f, P.C_FOOT), (hw + f, ZD),
                                             (hw - 1.0, ZD))]
-        body += _yz(cheek, sgn * (hw - 1.0), sgn * (hw + f)) & _xz(across, -HP - 1.0, 0.0)
+        body += prism_x(cheek, sgn * (hw - 1.0), sgn * (hw + f)) & prism_y(across, -HP - 1.0, 0.0)
     for sgn in (-1, 1):
         body -= _bevel_edge_cut(sgn * hw, -sgn)
     return body
@@ -1031,7 +1018,7 @@ def drip_capacity_ml(fill_z: float = ZD - 5.0) -> float:
     hw, y1, t = P.DRIP_HALF_W, P.DRIP_Y1, P.DRIP_WALL
     wy, fz = DRIP_WEDGE[0], t
     yi = (fz + wy - BEV_IN) / 2
-    cav = _yz([(wy, fz), (y1 - t, fz), (y1 - t, fill_z), (fill_z - BEV_IN, fill_z), (yi, yi + BEV_IN)],
+    cav = prism_x([(wy, fz), (y1 - t, fz), (y1 - t, fill_z), (fill_z - BEV_IN, fill_z), (yi, yi + BEV_IN)],
               -hw + t, hw - t)
     return cav.volume / 1000.0
 
@@ -1070,7 +1057,7 @@ def _closure_peg(sy: int, sz: int) -> Part:
     x0 = END - length + back
     tri_y = [(cy + sy * (a / 2 - 0.1), cz - rw / 2), (cy + sy * (a / 2 - 0.1), cz + rw / 2), (cy + sy * crest, cz)]
     tri_z = [(cy - rw / 2, cz + sz * (a / 2 - 0.1)), (cy + rw / 2, cz + sz * (a / 2 - 0.1)), (cy, cz + sz * crest)]
-    return peg + _yz(tri_y, x0, END + 0.5) + _yz(tri_z, x0, END + 0.5)
+    return peg + prism_x(tri_y, x0, END + 0.5) + prism_x(tri_z, x0, END + 0.5)
 
 
 def _closure(riser: bool) -> Part:
@@ -1090,7 +1077,7 @@ def _closure(riser: bool) -> Part:
             (HP - d - (top - zr), top), (END, top)]             # the step's back leans at 45 degrees: it prints face-down
     plan = [(END, -H - f), (HP - d - f, -H - f), (HP - d, -H), (HP - c, -H), (HP, -H + c), (HP, H - c), (HP - c, H),
             (HP - d, H), (HP - d - f, H + f), (END, H + f)]
-    part = _xz(side, -H - f, H + f) & _plan(plan, [0.0] * len(plan), ZB - 1.0, top + 1.0)
+    part = prism_y(side, -H - f, H + f) & _plan(plan, [0.0] * len(plan), ZB - 1.0, top + 1.0)
     for sy in (-1, 1):
         for sz in (-1, 1):
             part = part + _closure_peg(sy, sz)
@@ -1101,7 +1088,7 @@ def _closure(riser: bool) -> Part:
 
 
 def end_closure(pose: str) -> Part:
-    """Charcoal closure of an arm end (requirement 50; replaces the bought end caps). One
+    """Charcoal closure of an arm end (requirement 50). One
     design at all four ends: a 5 mm plate the cross's width, pushed onto the end along the
     arm after the frame screws, located by four pegs in the profile's corner chambers
     (measured; the centre bore is not). It runs down to the trays' bottom line, so the plinth
@@ -1161,7 +1148,7 @@ def foot_hood() -> Part:
     # down to the roof's underside; at the liner's two ends it runs on to their faces
     lean = z1 - t + HOOD_NOSE + (y0 - H - f)
     brow = [(H, foot), (yl, foot), (yl, z1 - d), (y0 + 0.5, z1 - d), (y0 + 0.5, lean), (y0, lean), (H, lean - (y0 - H))]
-    liner = _yz(brow, -xl, xl) & _plan([(-xl, H), (xl, H), (xl, yl), (-xl, yl)], [0.0, 0.0, P.R_S, P.R_S], foot, z1)
+    liner = prism_x(brow, -xl, xl) & _plan([(-xl, H), (xl, H), (xl, yl), (-xl, yl)], [0.0, 0.0, P.R_S, P.R_S], foot, z1)
     liner = _chamfer(liner, lambda e: abs(e.center().Z - foot) < 1e-6 and e.center().Y > H + 1e-6, lead)   # not on the column
     part = shell + liner - box(-(x1 - t), x1 - t, H - 1.0, y1 - t, foot - 1.0, z1 - t)
     part -= box(-(x1 - t), x1 - t, H - 1.0, H + P.SLOT_COVER_CAP[1] + f, z1 - t - 0.1, z1)   # over the mouth, a FIT off the cap
@@ -1306,6 +1293,7 @@ KIND = {**{f"tray_{q}": "printed" for q in QUADS}, **{f"lid_{q}": "printed" for 
 
 
 def skeleton_parts() -> dict[str, Part]:
+    """The bought plinth parts: the cross, the ballast, the corner brackets and the foot pads."""
     out = {"xbeam": VP.xbeam(), "spoke_f": VP.spoke_f(), "spoke_r": VP.spoke_r(), "ballast": VP.ballast(),
            "ballast_top": VP.ballast_top(before=LIDS)}
     for p in VP.BRACKETS:
@@ -1331,6 +1319,7 @@ def plinth_prints() -> dict[str, Part]:
 
 
 def assembly_parts(L=None) -> dict[str, Part]:
+    """The whole plinth, bought and printed."""
     return skeleton_parts() | plinth_prints()
 
 

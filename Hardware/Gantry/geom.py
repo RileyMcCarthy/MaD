@@ -2,7 +2,7 @@
 
 import math
 
-from build123d import Align, Axis, Box, Cylinder, Part, Plane, Polygon, Pos, Rot, extrude, fillet
+from build123d import Align, Box, Cylinder, Part, Plane, Polygon, Pos, Rot, extrude, fillet
 
 MIN3 = (Align.MIN, Align.MIN, Align.MIN)
 
@@ -51,32 +51,19 @@ def hex_y(y0: float, y1: float, x: float, z: float, af: float) -> Part:
     return Pos(x, 0, z) * solid
 
 
-def soften(part: Part, r: float, axis: str = "Z") -> Part:
-    """Round the outer corner edges that run along `axis` (the print's vertical
-    edges), the ones you see and hold. Inner corners stay sharp: filleting them
-    leaves OCCT unable to cut holes through the result."""
-    ax = {"X": Axis.X, "Y": Axis.Y, "Z": Axis.Z}[axis]
-    i = "XYZ".index(axis)
-    bb = part.bounding_box()
-    lo, hi = tuple(bb.min), tuple(bb.max)
-    others = [k for k in range(3) if k != i]
+def hex_z(z0: float, z1: float, x: float, y: float, af: float) -> Part:
+    """Hex nut pocket along Z, flats parallel to X."""
+    face = Plane.XY.offset(min(z0, z1)) * Polygon(*_hex(af), align=None)
+    return Pos(x, y, 0) * extrude(face, amount=abs(z1 - z0))
 
-    def on_corner(e) -> bool:
-        c = tuple(e.center())
-        return all(abs(c[k] - lo[k]) < 1e-6 or abs(c[k] - hi[k]) < 1e-6 for k in others)
 
-    edges = [e for e in part.edges().filter_by(ax) if e.length > 3 * r and on_corner(e)]
-    if not edges:
-        return part
-    try:
-        out = fillet(edges, r)
-        return out if out.is_valid else part
-    except Exception:
-        return part
+def hex_corner(af: float) -> float:
+    """A hexagon's corner radius, from its size across flats."""
+    return af / math.sqrt(3)
 
 
 def _hex(af: float) -> list[tuple[float, float]]:
-    r = af / math.sqrt(3)
+    r = hex_corner(af)
     return [(r * math.cos(math.radians(30 + 60 * k)), r * math.sin(math.radians(30 + 60 * k))) for k in range(6)]
 
 
@@ -127,7 +114,20 @@ def rprism(plane: Plane, pts: list[tuple[float, float]], r: float, amount: float
     return extrude(plane * face, amount=amount, dir=plane.z_dir)    # direction fixed, whatever the winding
 
 
-def hex_z(z0: float, z1: float, x: float, y: float, af: float) -> Part:
-    """Hex nut pocket along Z, flats parallel to X."""
-    face = Plane.XY.offset(min(z0, z1)) * Polygon(*_hex(af), align=None)
-    return Pos(x, y, 0) * extrude(face, amount=abs(z1 - z0))
+def prism_x(pts: list[tuple[float, float]], x0: float, x1: float) -> Part:
+    """A (y, z) outline, its corners sharp, extruded along X from x0 to x1."""
+    lo, hi = sorted((x0, x1))
+    return rprism(Plane.YZ.offset(lo), pts, 0.0, hi - lo)
+
+
+def prism_y(pts: list[tuple[float, float]], y0: float, y1: float) -> Part:
+    """An (x, z) outline, its corners sharp, extruded along Y from y0 to y1."""
+    lo, hi = sorted((y0, y1))
+    return rprism(Plane.XZ.offset(-hi), pts, 0.0, hi - lo)
+
+
+def prism_z(pts: list[tuple[float, float]], z0: float, z1: float) -> Part:
+    """An (x, y) outline, its corners sharp, extruded along Z from z0 to z1."""
+    lo, hi = sorted((z0, z1))
+    return rprism(Plane.XY.offset(lo), pts, 0.0, hi - lo)
+

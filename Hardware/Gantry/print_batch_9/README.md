@@ -12,4 +12,4 @@ All five pass the print check with nothing standing, and every nut, screw and ti
 
 **Settings:** PETG, charcoal, 0.2 mm layers, 4 walls, 40 % infill, no supports.
 
-**Still to come:** the encoder pod and the motor turret, in batch 10.
+The encoder pod and the motor turret are in batch 10.

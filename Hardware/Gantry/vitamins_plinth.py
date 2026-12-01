@@ -1,12 +1,12 @@
-"""Bought and cut parts of the Cross Plinth (stage 2), placed in machine coordinates.
+"""Bought and cut parts of the Cross Plinth, placed in machine coordinates.
 
-The skeleton is a 4040 cross under the column: one X beam (a new 340 mm cut) and two
-150 mm spokes cut from the old 300 base, butted against the beam's front and back
-faces. Four black 80/20 40-4302 corner brackets tie the column's foot to it, one on each
-face; the rear one's upright leg is cut down to let the signal cables out over it. Two cuts of
-one steel flat, blackened, one under the X beam and one on its top at the -X end, are the
-ballast; a 3M Bumpon pad is bonded under each printed foot (parts/plinth.foot). The four
-extrusion ends are closed by printed end closures (parts/plinth.py).
+The skeleton is a 4040 cross under the column: one 340 mm X beam and two 150 mm spokes,
+butted against the beam's front and back faces. Four black 80/20 40-4302 corner brackets tie
+the column's foot to it, one on each face; the rear one's upright leg is cut down to let the
+signal cables out over it. Two cuts of one steel flat, blackened, one under the X beam and
+one on its top at the -X end, are the ballast; a 3M Bumpon pad is bonded under each printed
+foot (parts/plinth.foot). The four extrusion ends are closed by printed end closures
+(parts/plinth.py).
 
 Each part is drawn from its defining part's drawing or listing (sourcing.py); the arrival
 checks there hold each delivery to the band the printed parts take.
@@ -59,8 +59,6 @@ REAR = "py"
 
 
 def _rot_pt(p, deg):
-    if p is None:
-        return None
     x, y, z = p
     k = (deg // 90) % 4
     for _ in range(k):
@@ -267,7 +265,7 @@ SWAY_MAX = 0.25                          # mm there under it
 def tip_report(masses: dict, steel: float = 1.0, alu: float = 1.0) -> dict:
     """Push force at the upper knob that tips the machine over each pair of feet, with and
     without the ballast, the tip angle, and the weight with the unmodelled hardware.
-    `steel` scales the ballast (0.945 is a 1-1/2 x 5/8 in flat in place of 40 x 16) and
+    `steel` scales the ballast (1.058 is an EN 40 x 16 flat in place of the 5/8 x 1-1/2 in one) and
     `alu` the extrusions (the photo's section area is good to a few per cent)."""
     h = masses["upper_knob"][1][2] - P.BENCH_Z
     scale = {**{k: steel for k in BALLAST}, **{k: alu for k in EXTRUSIONS}}

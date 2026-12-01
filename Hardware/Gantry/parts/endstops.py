@@ -6,11 +6,11 @@ from functools import lru_cache
 
 from build123d import Circle, Edge, Part, Plane, Pos, Wire, sweep
 
-from geom import bore, box, hex_y, rprism
+from geom import bore, box, hex_corner, hex_y, rprism
 from hardware import Fastener as F, moved, tnut_length
 import params as P
 import vitamins as V
-from .common import H, TRAP, X, Y, _with
+from .common import H, TRAP, X, Y, _with, nut_slot
 from .drive import KEY_D, KEY_W, end_chamfers
 
 # =====================================================================================
@@ -79,7 +79,7 @@ WAY_W, WAY_H = 3.2, 7.0                        # the lead's way through the wall
                                                # (the cores pass it on their quarter turn)
 SW_TABS_U = (V.SW_TAB_U[0], V.SW_TAB_U[2])     # the lead is soldered to C and NC
 POST = 2.0                                     # each of the tie saddle's two posts
-NUT_WAY = P.NUT_AF["M2"] / math.sqrt(3) + 0.2  # nothing on the wall's back face stands nearer an M2 nut's line than this,
+NUT_WAY = hex_corner(P.NUT_AF["M2"]) + 0.2     # nothing on the wall's back face stands nearer an M2 nut's line than this,
                                                # across the screw: a nut, corner first, goes straight into its trap
 SADDLE_X = V.SW_HX                             # the tie saddle's bar, along X on the wall's back face, bridges the screws'
                                                # line: a post either side of the nuts' way in, the bar beside it along the
@@ -189,6 +189,7 @@ def port_s(which: str) -> tuple[float, float]:
 
 
 def port_z(which: str, z_roller: float) -> tuple[float, float]:
+    """(z0, z1) of the lead port of bracket `which` with its roller axle at z_roller."""
     return _span(which, z_roller, *port_s(which))
 
 
@@ -315,8 +316,8 @@ def _nut_trap(x: float, z: float, up_z: int) -> Part:
     toward up_z, under a roof that climbs at 45 degrees from the hex's two upright flats to a
     peak, as geom.bore's does. The four flats under and beside the nut hold it."""
     af = P.NUT_AF["M2"] + TRAP
-    y0 = WALL_Y1 - (P.NUT_H["M2"] + 0.4)
-    eave = z + up_z * af / math.sqrt(3) / 2                # where the upright flats end
+    y0 = WALL_Y1 - nut_slot("M2")
+    eave = z + up_z * hex_corner(af) / 2                     # where the upright flats end
     roof = [(x - af / 2, eave), (x + af / 2, eave), (x, eave + up_z * af / 2)]
     return hex_y(y0, WALL_Y1, x, z, af) + rprism(Plane.XZ.offset(-WALL_Y1), roof, 0.0, WALL_Y1 - y0)
 
@@ -359,7 +360,7 @@ def _bracket_at_zero(which: str) -> Part:
     part += _tie_saddle(which, z_roller)
 
     fs = []
-    head_y, nut_y = LIP_Y0, WALL_Y1 - (P.NUT_H["M2"] + 0.4)
+    head_y, nut_y = LIP_Y0, WALL_Y1 - nut_slot("M2")
     for x, z in V.switch_holes(z_roller, BODY_DIR[which]):
         part -= bore("y", LIP_Y0 - 0.1, WALL_Y1 + 0.1, x, z, P.CLR["M2"], up)
         part -= _nut_trap(x, z, up[2])
@@ -376,6 +377,7 @@ def _bracket_at_zero(which: str) -> Part:
 
 
 def name(which: str) -> str:
+    """The part name of bracket `which`."""
     return f"endstop_{which}"
 
 
@@ -386,6 +388,7 @@ def brackets(L, at: dict[str, float] | None = None) -> dict[str, Part]:
 
 
 def switches(L, push: float = 0.0) -> dict[str, Part]:
+    """The four microswitches at their trip heights, each lever pushed `push` from free."""
     return {f"switch_{k}": V.switch(L.switch_z(k), b, push) for k, b in BODY_DIR.items()}
 
 
@@ -1012,8 +1015,10 @@ KIND = {f"switch_{k}": "dark" for k in BODY_DIR}
 
 
 def assembly_parts(L) -> dict[str, Part]:
+    """The four brackets and their switches."""
     return brackets(L) | switches(L)
 
 
 def print_parts(L) -> dict[str, Part]:
+    """The four brackets, each its own print."""
     return brackets(L)

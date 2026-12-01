@@ -1,9 +1,6 @@
 # Print log
 
-Parts are released in batches once their design is final. Batch folders: `print_batch_<n>/` (batch 1 is `print_now/`). Riley reports what he has printed; the status column follows his word.
-
-What has been printed for the MaD test frame, so reprints and design changes can be checked against it.
-Each line names the design state the file came from: if a part's design changes later, it has to be printed again.
+What has been released and printed for the MaD test frame, so a printed copy can be checked against the design. Parts are released in batches, each in its folder `print_batch_<n>/` (batch 1 is `print_now/`). Each row names the design state its file came from; the status column follows Riley's report of what he has printed. The rows are a record and are not rewritten.
 
 | Date | Part | Qty | Source file | Design state | Status |
 |---|---|---|---|---|---|
@@ -37,9 +34,9 @@ Each line names the design state the file came from: if a part's design changes 
 | 2026-11-27 | endstop_soft_hi | 1 | print_batch_6/endstop_soft_hi.stl | round 10d tree (whole suite 0 failed) | printed (batch 6, done 2026-11-30) |
 | 2026-11-27 | top_plate_nx | 1 | print_batch_6/top_plate_nx.stl | round 10d tree (whole suite 0 failed) | printed (batch 6, done 2026-11-30) |
 | 2026-11-27 | rl_carrier | 1 | print_batch_6/rl_carrier.stl | round 10d tree (whole suite 0 failed) | printed (batch 6, done 2026-11-30) |
-| 2026-11-29 | upper_grip | 1 | print_batch_7/upper_grip.stl | round 11 tree, unchanged by it — REPRINT, replaces the batch 2 copy (no hand work) | released (batch 7) |
-| 2026-11-29 | belt_clamp | 1 | print_batch_7/belt_clamp.stl | round 11 tree, unchanged by it — REPRINT, replaces the batch 2 copy (no hand work) | released (batch 7) |
-| 2026-11-29 | grip_knob | 2 (light grey) | print_batch_7/grip_knob.stl | round 11 tree, unchanged by it — REPRINT, replaces the batch 1 copies (no glue) | released (batch 7) |
+| 2026-11-29 | upper_grip | 1 | print_batch_7/upper_grip.stl | round 11 tree, unchanged by it — REPRINT, replaces the batch 2 copy (no hand work) | printed (batch 7, done 2026-12-01) |
+| 2026-11-29 | belt_clamp | 1 | print_batch_7/belt_clamp.stl | round 11 tree, unchanged by it — REPRINT, replaces the batch 2 copy (no hand work) | printed (batch 7, done 2026-12-01) |
+| 2026-11-29 | grip_knob | 2 (light grey) | print_batch_7/grip_knob.stl | round 11 tree, unchanged by it — REPRINT, replaces the batch 1 copies (no glue) | printed (batch 7, done 2026-12-01) |
 | 2026-11-29 | head_cap | 1 | print_batch_8/head_cap.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
 | 2026-11-29 | cable_cover | 1 | print_batch_8/cable_cover.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
 | 2026-11-29 | idler_bracket | 1 | print_batch_8/idler_bracket.stl | round 11 tree (whole suite 1109 passed, 0 failed) | released (batch 8) |
@@ -59,11 +56,11 @@ Each line names the design state the file came from: if a part's design changes 
 | 2026-11-30 | motor_cover | 1 | print_batch_10/motor_cover.stl | round 13 tree (whole suite 1127 passed, 0 failed) | released (batch 10) |
 | 2026-11-30 | foot_hood | 1 | print_batch_11/foot_hood.stl | round 14 tree — REPRINT, replaces the batch 5 copy | released (batch 11) |
 
-Not yet printed: everything else (see README, "Print list").
+Not yet printed: everything else (the README's "Printed parts" lists every part).
 
 ## Printed copies against today's design
 
-A printed or released part whose design has changed since its file was made. "Usable" means the printed copy does the job as it is; hand work is what makes it do so; otherwise it is printed again from `out/`.
+A printed or released part whose design differs from the file its copy came from. "Usable" means the printed copy does the job as it is, or with the hand work given; otherwise it is printed again from `out/`.
 
 | Part | What changed | Printed copy | Hand work |
 |---|---|---|---|

@@ -17,4 +17,4 @@ All ten pass the print check with nothing standing, and every nut, screw and tie
 
 **Settings:** PETG, charcoal, 0.2 mm layers, 4 walls, 40 % infill, no supports.
 
-**Still to come:** the encoder pod and the motor turret (a little more room round the encoder's body), the USB plate (a little more room for a chunky Micro-B plug), the front-right tray and its lid (its bevel made plain), and the rear-right tray and its lid (the TB6600 either way round).
+The rest of the plinth and the USB plate are in batch 9, the encoder pod and the motor turret in batch 10. `tray_rl.stl` was refreshed on 2026-11-30 (square corners on its two cable windows); a copy printed from either works.

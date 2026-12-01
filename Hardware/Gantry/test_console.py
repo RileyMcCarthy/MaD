@@ -1,15 +1,11 @@
 """Console and electronics bays: the controls on the front bevels and the boards in the rear
-bays fit, print, screw together and keep their clearances (spec 4, 7, 10, 15).
+bays fit, print, screw together, keep their clearances and hold the harness's ends. The trays
+themselves are parts.plinth's; these tests read them from there.
 
     .venv/bin/pytest -q test_console.py
-
-The trays belong to the plinth package. Until parts.plinth has a tray(qx, qy), these tests
-use a stand-in: the spec's tray envelope (walls 3, floor z -44..-40, wall top 42, the 45 deg
-bevel) with only this package's features merged in.
 """
 
 import math
-from functools import lru_cache
 
 import pytest
 from build123d import Cylinder, Plane, Polygon, Pos, extrude
@@ -24,17 +20,19 @@ import test_fit as TF
 import vitamins_console as VC
 from geom import bore, box
 from parts import console as C, plinth as PL
+from conftest import END_FREE, END_REACH, LIP_MEASURED, SLOT_SEEN_OPEN
 
 QUADS = [(-1, -1), (1, -1), (-1, 1), (1, 1)]
 NAMES = {(-1, -1): "tray_fl", (1, -1): "tray_fr", (-1, 1): "tray_rl", (1, 1): "tray_rr"}
 FLOOR_TOP = P.FLOOR_Z0 + P.FLOOR_T
-RL_NEW = ("usb_block", "usb_plate", "ctrl_adapter", "prop_plug", "dcdc_5v", "dcdc_12v", "rl_carrier")
-RR_NEW = ("f2_fuse", "r_inrush", "wagos", "wago_holder", "jack_block")
+RL_CONTENTS = ("usb_block", "usb_plate", "ctrl_adapter", "prop_plug", "dcdc_5v", "dcdc_12v", "rl_carrier")
+RR_CONTENTS = ("f2_fuse", "r_inrush", "wagos", "wago_holder", "jack_block")
 TRAY_OF = {"RL": "tray_rl", "RR": "tray_rr", "FL": "tray_fl", "FR": "tray_fr"}
 
 
 def _standin(qx: int, qy: int):
-    """The spec's tray envelope, without the plinth package's own features."""
+    """A tray's bare envelope (walls 3, floor z -44..-40, wall top 42, the 45 deg bevel) with
+    none of its features: the coupon the bevel tests cut a hole into."""
     lo, hi = P.SEAM, P.PLINTH_HALF
     w = P.WALL_PANEL
     xa, xb = sorted((qx * lo, qx * hi))
@@ -52,25 +50,9 @@ def _standin(qx: int, qy: int):
     return o - c
 
 
-@lru_cache(maxsize=None)
-def tray(qx: int, qy: int):
-    """The real tray if the plinth package provides one, else the stand-in with our features."""
-    real = getattr(parts.plinth, "tray", None)
-    if real is not None:
-        return real(qx, qy)
-    t = _standin(qx, qy)
-    add, cut, fs = C.tray_features(qx, qy)
-    if add is not None:
-        t = t + add
-    if cut is not None:
-        t = t - cut
-    t.fasteners = fs
-    return t
-
-
 @pytest.fixture(scope="module")
 def trays():
-    return {NAMES[q]: tray(*q) for q in QUADS}
+    return {NAMES[q]: PL.tray(*q) for q in QUADS}
 
 
 @pytest.fixture(scope="module")
@@ -91,6 +73,7 @@ def _fasteners(trays):
 # --- the features themselves ----------------------------------------------------------------
 @pytest.mark.parametrize("q", QUADS)
 def test_each_quadrants_features_are_valid_solids(q):
+    """Requirement 17 (no supports)."""
     add, cut, fs = C.tray_features(*q)
     assert cut is not None
     for s in (add, cut):
@@ -100,6 +83,7 @@ def test_each_quadrants_features_are_valid_solids(q):
 
 @pytest.mark.parametrize("q", QUADS)
 def test_each_tray_with_its_features_is_one_valid_solid_that_prints_without_support(trays, q):
+    """Requirement 17 (no supports)."""
     t = trays[NAMES[q]]
     assert len(t.solids()) == 1 and t.is_valid
     bed = Pos(0, 0, -P.FLOOR_Z0) * t                                    # tray_* prints floor-down (PRINT_UP Z)
@@ -108,6 +92,7 @@ def test_each_tray_with_its_features_is_one_valid_solid_that_prints_without_supp
 
 @pytest.mark.parametrize("q", QUADS)
 def test_the_features_leave_no_sliver_faces(trays, q):
+    """Requirement 17 (no supports)."""
     tiny = [(round(f.center().X, 2), round(f.center().Y, 2), round(f.center().Z, 2))
             for f in trays[NAMES[q]].faces() if f.area < 0.02]
     assert tiny == []
@@ -115,7 +100,9 @@ def test_the_features_leave_no_sliver_faces(trays, q):
 
 def test_the_added_features_stay_inside_their_quadrant():
     """Everything this package adds to a tray lies within the tray's own plan and height:
-    nothing stands out of the rear wall (requirement 64's clips are inside, at the mouths)."""
+    nothing stands out of the rear wall (requirement 64's clips are inside, at the mouths).
+
+    Requirement 16 (size)."""
     for qx, qy in QUADS:
         add, _, _ = C.tray_features(qx, qy)
         xs, ys = sorted((qx * P.SEAM, qx * P.PLINTH_HALF)), sorted((qy * P.SEAM, qy * P.PLINTH_HALF))
@@ -124,6 +111,7 @@ def test_the_added_features_stay_inside_their_quadrant():
 
 @pytest.mark.parametrize("name", list(C.PRINT_UP))
 def test_the_console_prints_are_one_solid_each_and_print_without_support(name):
+    """Requirement 17 (no supports)."""
     p = C.print_parts(None)[name]
     assert len(p.solids()) == 1 and p.is_valid
     bed = A.on_bed(name, p)
@@ -135,6 +123,7 @@ def test_the_console_prints_are_one_solid_each_and_print_without_support(name):
 
 # --- fit --------------------------------------------------------------------------------------
 def test_the_bought_and_printed_parts_clear_the_trays_and_each_other(trays, vit, prints):
+    """Requirement 25 (clearances)."""
     assert A.clashes(vit | prints, trays) == []
     assert A.clashes(vit | prints, vit | prints) == []
 
@@ -163,7 +152,9 @@ def plinth_rest():
 def test_the_bay_contents_clear_the_lids_and_the_rest_of_the_plinth(vit, prints, plinth_rest):
     """With the lids on: their ribs (z 34..42), bosses and legs, the cross, its brackets, the
     ballast, the drip tray and the end closures all miss everything this package puts in the
-    bays and on the bevels."""
+    bays and on the bevels.
+
+    Requirement 25 (clearances)."""
     mine = vit | prints
     hits = [(a, b, round((pa & pb).volume, 2)) for a, pa in mine.items() for b, pb in plinth_rest.items()
             if _near(pa, pb) and (pa & pb).volume > 1e-3]
@@ -171,6 +162,7 @@ def test_the_bay_contents_clear_the_lids_and_the_rest_of_the_plinth(vit, prints,
 
 
 def test_the_real_models_are_used_at_the_spec_poses():
+    """Requirement 35 (bought parts)."""
     assert all(VC.models_used().values())
     tb = VC.tb6600().bounding_box()
     x0, x1, y0, y1, z0, z1 = P.TB6600_BOX
@@ -182,7 +174,9 @@ def test_the_real_models_are_used_at_the_spec_poses():
 
 
 def test_the_edge_bosses_sit_under_the_boards_holes():
-    """The STEP's own M3 holes (r 2.0 cylinders) are where the bosses are."""
+    """The STEP's own M3 holes (r 2.0 cylinders) are where the bosses are.
+
+    Requirement 35 (bought parts)."""
     from build123d import GeomType
     from OCP.BRepAdaptor import BRepAdaptor_Surface
     board = max(VC.edge_board().solids(), key=lambda s: s.volume)
@@ -207,8 +201,10 @@ def _connector_box(ref: str):
 
 
 def test_the_board_is_the_v03_carrier_with_j4_and_j25():
-    """v0.3 (origin/main #309): J4 is a Micro-Fit 2x3 (two rows of three at 3 mm, about
-    12 x 16 with its pegs) and J25 a 1x3 2.54 header (7.6 long) between J20 and J21."""
+    """The Edge v0.3: J4 is a Micro-Fit 2x3 (two rows of three at 3 mm, about
+    12 x 16 with its pegs) and J25 a 1x3 2.54 header (7.6 long) between J20 and J21.
+
+    Requirements 10 (firmware sense) and 35 (bought parts)."""
     assert P.EDGE_MODEL == "mad_edge_v03/mad_edge.step"
     x0, x1, y0, y1, _ = _connector_box("J4")
     assert 9.0 < x1 - x0 < 13.0 and 12.0 < y1 - y0 < 18.0
@@ -222,7 +218,9 @@ def test_the_board_is_the_v03_carrier_with_j4_and_j25():
 def test_the_connectors_a_builder_plugs_stay_reachable_from_above(trays, vit, prints, ref):
     """With the RL lid off, the column over each connector is empty up to the wall top, so its
     plug goes on and comes off: the CTRL link (J4), the drive and encoder (J20, J21) and the
-    encoder supply (J25)."""
+    encoder supply (J25).
+
+    Requirements 23 (service) and 70 (wiring service)."""
     x0, x1, y0, y1, top = _connector_box(ref)
     column = box(x0, x1, y0, y1, top + 0.5, P.WALL_TOP)
     everything = {k: v for k, v in (trays | vit | prints).items() if k != "edge_board"}
@@ -230,7 +228,9 @@ def test_the_connectors_a_builder_plugs_stay_reachable_from_above(trays, vit, pr
 
 
 def test_the_p2_card_stays_reachable_from_above(trays, vit, prints):
-    """The P2's microSD is reached from above with the RL lid off."""
+    """The P2's microSD is reached from above with the RL lid off.
+
+    Requirement 23 (service)."""
     bb = vit["p2_module"].bounding_box()
     column = box(bb.min.X, bb.max.X, bb.min.Y, bb.max.Y, bb.max.Z + 0.5, P.WALL_TOP)
     others = {k: v for k, v in (trays | vit | prints).items() if k != "p2_module"}
@@ -240,7 +240,9 @@ def test_the_p2_card_stays_reachable_from_above(trays, vit, prints):
 def test_the_tb6600_terminals_all_face_the_bay_front_and_the_tie_arches_miss_them(trays):
     """The model has all 12 terminals on one face (not split -Y/+Y as the spec said). The ties
     U-turn under four arches on the floor top (no slot through the floor): each arch's tunnel
-    runs along Y and is open, and the floor under it is whole."""
+    runs along Y and is open, and the floor under it is whole.
+
+    Requirement 70 (wiring service)."""
     drv = VC.tb6600()
     x0, x1, y0, y1, z0, z1 = P.TB6600_BOX
     term = drv & box(x0, x1, y0, y0 + 11.5, z0, z1)                    # model x 28.5..40
@@ -265,7 +267,9 @@ def test_the_tb6600_terminals_all_face_the_bay_front_and_the_tie_arches_miss_the
 
 
 def test_the_tb6600_fin_channels_stay_open_at_both_ends(trays):
-    """Only the ribs (along the fins), the sills under the fin tips and two corner posts touch it."""
+    """Only the ribs (along the fins), the sills under the fin tips and two corner posts touch it.
+
+    Requirement 26 (heat)."""
     x0, x1, y0, y1, z0, z1 = P.TB6600_BOX
     t = trays["tray_rr"]
     for xa, xb in ((P.SEAM + P.WALL_PANEL, x0), (x1, x1 + 3.0)):
@@ -277,7 +281,9 @@ def test_the_tb6600s_bay_takes_a_driver_a_millimetre_longer_and_any_deeper(trays
     so a driver up to a millimetre longer lies between them, on the same ribs, and the ties
     hold a shorter one. Nothing printed stands in front of the terminal face or within a
     millimetre over the cover: a deeper driver (DFRobot gives 71 where the model is 70.5)
-    lies further forward, a taller one higher."""
+    lies further forward, a taller one higher.
+
+    Requirement 35 (bought parts)."""
     x0, x1, y0, y1, z0, z1 = P.TB6600_BOX
     t, f = trays["tray_rr"], C.TB_FIT
     assert f >= 0.5
@@ -296,7 +302,9 @@ def test_the_tb6600s_bay_takes_a_driver_a_millimetre_longer_and_any_deeper(trays
 # --- the RR power bay -------------------------------------------------------------------------
 def test_k1_f1_and_f2_sit_on_the_rail_inside_its_length(vit):
     """F2 (T2A, on SW after the rocker) beside F1 (T3.15A, motor branch). The rail is a 45 mm
-    cut that stops 1 mm short of the bay's outer wall (a cut rail is not a fit)."""
+    cut that stops 1 mm short of the bay's outer wall (a cut rail is not a fit).
+
+    Requirement 8 (motor power)."""
     x0, x1, _ = P.DIN_RAIL
     assert P.PLINTH_HALF - P.WALL_PANEL - x1 >= 1.0 and x1 - x0 == pytest.approx(45.0)
     spans = sorted((vit[k].bounding_box().min.X, vit[k].bounding_box().max.X) for k in ("k1_relay", "f1_fuse", "f2_fuse"))
@@ -312,7 +320,9 @@ def test_the_din_rail_screws_clamp_the_rail_to_the_floor(trays, vit):
     web). Each screw stands DIN_SLOT_IN into one of the slotted rail's web slots (6.3 x 18 on a
     25 pitch: the two screws are one pitch apart). Its head bears on an ISO 7093-1 washer
     (9 mm), which spans the slot a cap head would drop into, and an ISO 7089 on it: with the
-    1 mm web they make up DIN_SCREW_STACK."""
+    1 mm web they make up DIN_SCREW_STACK.
+
+    Requirement 19 (no inserts, no tapping)."""
     t = trays["tray_rr"]
     yc = P.DIN_RAIL[2]
     fs = [f for f in C.tray_features(1, 1)[2] if f.head[0] in P.DIN_RAIL_SCREW_X and f.head[1] == yc]
@@ -347,7 +357,9 @@ def test_no_floor_screw_shows_its_tip_under_the_tray(trays):
     DIN_SCREW_STACK; the holder's base, FLOOR_SCREW_STACK), so the tip ends inside the floor,
     in its nut's pocket, and has passed right through the nut. An M3 x 8 (the next length
     the machine uses) would stand out under the tray at either, and the rail cannot stand
-    higher: K1 on it is 3 mm under the lid already."""
+    higher: K1 on it is 3 mm under the lid already.
+
+    Requirement 50 (no raw ends)."""
     yc, hy = P.DIN_RAIL[2], P.WAGO_HOLDER_C[1]
     fs = [f for f in C.tray_features(1, 1)[2] if f.dir == (0, 0, -1) and f.size == "M3"]
     assert sorted((f.head[0], f.head[1]) for f in fs) == sorted(
@@ -370,7 +382,9 @@ def test_each_floor_nut_is_kept_by_the_lids_two_ridges_for_any_m3_nut_and_a_pock
     the room the pocket keeps under the seated nut, so they start on the bed. The same band
     as the lids': at the loose end (the largest pocket, the smallest ISO 4032 nut) the crests
     are still under the nut, so it cannot drop out of the turned-over tray; at the tight end
-    the nut still lies free on the roof, past the ridges it crushed on its way in."""
+    the nut still lies free on the roof, past the ridges it crushed on its way in.
+
+    Requirements 19 (no inserts, no tapping) and 35 (bought parts)."""
     rw, _, rh = P.CLOSURE_RIB
     z0, z1, crests = C.floor_nut_ridges()
     af, band = C.FLOOR_NUT_AF, PL.PRINT_BAND
@@ -397,6 +411,7 @@ def test_each_floor_nut_is_kept_by_the_lids_two_ridges_for_any_m3_nut_and_a_pock
 
 
 def test_the_inrush_resistor_sits_on_its_saddles_off_the_floor_with_a_tie_arch_under_it(trays, vit):
+    """Requirements 8 (motor power) and 64 (strain relief at every end)."""
     r = vit["r_inrush"].bounding_box()
     x, y, z = P.R_INRUSH_XYZ
     assert r.min.Z - FLOOR_TOP >= 5.0                                          # air under it
@@ -447,7 +462,9 @@ def test_two_host_ports_face_west_from_the_usb_blocks_plate_with_different_usb_i
     VID:PID alone; opening PROG (the Prop Plug, wired to J1) resets the machine. Each port is
     its board's own socket, its mouth in the plate's window, facing -X along the rear
     wall, CTRL over PROG. Each cable's label is debossed on the rear face beside its mouth,
-    level with it, on the flat rear face."""
+    level with it, on the flat rear face.
+
+    Requirement 24 (cables)."""
     assert HOST_PORTS["PROG"][0] != HOST_PORTS["CTRL"][0]
     plate = prints["usb_plate"]
     t = trays["tray_rl"]
@@ -478,7 +495,9 @@ def test_two_host_ports_face_west_from_the_usb_blocks_plate_with_different_usb_i
 def test_the_dc_dcs_sit_on_the_carrier_located_and_tied(vit, prints):
     """Each DC-DC lies on the carrier's +X face between four corner stubs, with a tie slot past
     each end along its length (its pins up, clear of the tie). Its marked face looks away
-    from the carrier, so its pin row stands DCDC_PIN_ROW in from that face."""
+    from the carrier, so its pin row stands DCDC_PIN_ROW in from that face.
+
+    Requirements 64 (strain relief at every end) and 65 (held along the way)."""
     car = prints["rl_carrier"]
     xb, xf = VC.CARRIER_BACK_X, VC.CARRIER_X
     slots = C.carrier_tie_slots()
@@ -515,7 +534,9 @@ def test_the_carrier_takes_a_dc_dc_half_a_millimetre_over_its_drawing(vit, print
     """Mean Well, Traco and RECOM draw the one SIP8 body, 21.8 x 9.2 x 11.1, each +-0.5. The
     stubs stand DCDC_FENCE_CLR (0.55) off the drawn body, so the largest body still drops in
     between them; on the pins' side, its thickness grows away from the carrier into free
-    air."""
+    air.
+
+    Requirement 35 (bought parts)."""
     assert P.DCDC_5V == P.DCDC_12V == (21.8, 9.2, 11.1) and P.DCDC_FENCE_CLR > 0.5
     car = prints["rl_carrier"]
     for name in ("dcdc_5v", "dcdc_12v"):
@@ -529,7 +550,9 @@ def test_the_carrier_takes_a_dc_dc_half_a_millimetre_over_its_drawing(vit, print
 def test_the_carrier_hangs_on_three_wall_pads_in_the_free_strip_clear_of_the_floor(trays, vit, prints):
     """The carrier stands RL_CARRIER_PAD off the outer side wall (a tie closes behind it), on
     pads that carry every screw, beside the Edge board and off the floor. The front pad has
-    two screws, one over the other, so the long plate cannot rock on its line of pads."""
+    two screws, one over the other, so the long plate cannot rock on its line of pads.
+
+    Requirements 25 (clearances) and 65 (held along the way)."""
     car = prints["rl_carrier"].bounding_box()
     y0, y1, z0, z1 = P.RL_CARRIER_YZ
     assert (car.min.X, car.min.Y, car.max.Y, car.min.Z) == pytest.approx((VC.CARRIER_BACK_X, y0, y1, z0))
@@ -563,7 +586,9 @@ STRIP_FREE_H = 12.0             # the RL floor strip beside the Edge stays empty
 def test_the_carrier_and_the_usb_block_leave_the_rl_floor_strip_free(vit, prints):
     """The carrier hangs on the wall and the usb_block over the Edge, so the floor strip beside
     the Edge, behind the frame bond, stays empty to STRIP_FREE_H. The only thing printed in
-    it is the foot of the J4 post."""
+    it is the foot of the J4 post.
+
+    Requirements 23 (service) and 25 (clearances)."""
     lo, hi = P.SEAM + P.WALL_PANEL, P.PLINTH_HALF - P.WALL_PANEL
     x1 = VC.edge_board().bounding_box().min.X - 1.0
     strip = box(-hi + 0.1, x1, lo + 10.0, hi - 0.1, FLOOR_TOP + 0.1, FLOOR_TOP + STRIP_FREE_H)
@@ -581,7 +606,9 @@ def test_the_usb_block_holds_each_board_by_its_component_face_between_its_plate_
     out draws its front edge onto the plate beside the window (USB-C does not lock, a Micro-B
     barely). Under the bar the pocket runs on: the Prop Plug's socket and its ribbon lie
     there. Over it the leads leave, out of the block's +X end. Each plug's overmold goes home
-    through the plate."""
+    through the plate.
+
+    Requirements 24 (cables) and 35 (bought parts)."""
     blk, plate = prints["usb_block"], prints["usb_plate"]
     x0, x1, y0, y1, z0, z1 = C.usb_block_box()
     assert blk.bounding_box().min.X == pytest.approx(x0) == pytest.approx(VC.SOCKET_X)
@@ -631,7 +658,9 @@ def test_the_usb_block_takes_each_board_at_both_ends_of_every_number_its_maker_l
     it ends in the plate, no more than 0.1 behind the window's lip, the plug's overmold
     stopping on neither. The receptacle's axis may be HOST_AXIS_BAND out, across and up or
     down, with the PCB hard against either groove: its shell stands in the window. A tenth
-    past the band, it would not."""
+    past the band, it would not.
+
+    Requirement 35 (bought parts)."""
     blk, plate = prints["usb_block"], prints["usb_plate"]
     b, k = VC.host_board(name), C.host_pocket(name)
     band, f = P.HOST_AXIS_BAND, C.BOARD_FIT
@@ -660,7 +689,9 @@ def test_each_plugs_overmold_goes_home_at_every_corner_of_its_sockets_band(trays
     standard allows goes home through it with the socket HOST_AXIS_BAND out across and up or
     down and the PCB hard against either groove, all four corners of that band and between.
     Square corners leave the overmold's own corner its room there; a corner round or the
-    groove play left out of the opening would take it."""
+    groove play left out of the opening would take it.
+
+    Requirements 24 (cables) and 35 (bought parts)."""
     band, f = P.HOST_AXIS_BAND, C.BOARD_FIT
     plate = prints["usb_plate"]
     for port, (w, th, length), (ow, oh) in (("ctrl", P.USB_C_PLUG, P.USB_C_OPEN), ("prog", P.USB_MICROB_PLUG, P.USB_MICROB_OPEN)):
@@ -680,7 +711,9 @@ def test_the_usb_block_hangs_on_its_arm_from_two_screws_through_the_rear_wall(tr
     corner first; each passes its whole nut and ends inside the arm. The arm passes over the
     bundle on the rear wall's saddles (and their tie rooms) and under the lid screw's pad.
     The plate's two M3 x 8 go in from its outer face into the block's nuts at the bench,
-    with the boards in. The block clears the Edge, its plugs' cores and J14."""
+    with the boards in. The block clears the Edge, its plugs' cores and J14.
+
+    Requirement 19 (no inserts, no tapping)."""
     fs = [f for f in C.tray_features(-1, 1)[2] if f.dir == (0, -1, 0) and f.size == "M3"]
     assert len(fs) == 2 and {(f.size, f.length) for f in fs} == {("M3", 8.0)}
     blk = prints["usb_block"]
@@ -713,6 +746,7 @@ def test_the_usb_block_hangs_on_its_arm_from_two_screws_through_the_rear_wall(tr
 
 
 def test_the_carrier_screws_reach_their_side_nuts_and_stop_inside_their_pads(trays):
+    """Requirement 19 (no inserts, no tapping)."""
     fs = [f for f in C.tray_features(-1, 1)[2] if (f.head[1], f.head[2]) in P.RL_CARRIER_SCREWS_YZ and f.dir == (-1, 0, 0)]
     assert len(fs) == 4 and {(f.size, f.length) for f in fs} == {("M3", 8.0)}
     t = trays["tray_rl"]
@@ -736,7 +770,9 @@ def test_the_carrier_screws_reach_their_side_nuts_and_stop_inside_their_pads(tra
 def test_the_drive_side_supplies_are_isolated_modules_sized_for_their_loads():
     """24 -> 5 V 3 W for SC_5V (~45 mA plus the drive's STEP/DIR inputs) and 24 -> 12 V 3 W for
     the encoder (up to ~100 mA, with margin over a 2 W part), both fed from SW before K1:
-    Mean Well SPBW03F-05 / -12, with Traco's and RECOM's of the same body and pin-out."""
+    Mean Well SPBW03F-05 / -12, with Traco's and RECOM's of the same body and pin-out.
+
+    Requirement 10 (firmware sense)."""
     assert "SPBW03F-05" in VC.dcdc_5v.__doc__ and "SPBW03F-12" in VC.dcdc_12v.__doc__
     for f in (VC.dcdc_5v, VC.dcdc_12v):
         assert "SW" in f.__doc__ and "K1" in f.__doc__ and "3 W" in f.__doc__ and "Traco" in f.__doc__
@@ -755,7 +791,9 @@ def test_the_5_v_supply_is_regulated_so_sc_5v_stays_within_u24s_rating(vit):
     """SC_5V feeds U24, whose supply may not pass 5.25 V. The regulated module's worst case,
     by maker, stays under that; the README's bench check (4.75..5.25 V at J21.1) stays the
     gate for every maker. SC_5V's load is well inside the module's rating. Its body is the
-    makers' one drawing, 21.8 x 9.2 x 11.1, with 4.1 mm pins."""
+    makers' one drawing, 21.8 x 9.2 x 11.1, with 4.1 mm pins.
+
+    Requirement 10 (firmware sense)."""
     assert "REGULATED" in VC.dcdc_5v.__doc__ and "5.25" in VC.dcdc_5v.__doc__
     assert all(v < SC_5V_MAX for v in DCDC_5V_WORST.values())
     assert SC_5V_OTHERS_MAX_MA + U24_ICC_MA[1] + DRIVE_INPUTS_MA <= DCDC_5V_MAX_MA / 2
@@ -768,7 +806,9 @@ def test_the_5_v_supply_is_regulated_so_sc_5v_stays_within_u24s_rating(vit):
 def test_the_tb6600s_signal_wiring_is_recorded_with_jp1_and_the_enable_polarity():
     """The drive side's facts the README prints: U24's pairs to PUL and DIR, the enable
     through Q1 with JP1 on SINK (IC14's own output is specified at 4 mA), EN_GND to no driver
-    terminal, and the profile's active-low enable, as on the bench."""
+    terminal, and the profile's active-low enable, as on the bench.
+
+    Requirements 10 (firmware sense) and 70 (wiring service)."""
     doc = " ".join(VC.tb6600.__doc__.split())
     for fact in ("PUL+ from J21.2", "PUL- from J21.3", "DIR+ from J21.5", "DIR- from J21.4",
                  "ENA+ from J21.1 (SC_5V)", "ENA- from J21.7", "JP1 on pads 2-3 (SINK)", "pads 1-2 (TTL)",
@@ -787,16 +827,19 @@ def test_the_tb6600s_signal_wiring_is_recorded_with_jp1_and_the_enable_polarity(
     assert east["signal"][1] == pytest.approx(x0 + x1 - west["signal"][0]) and east["power"][0] < east["motor"][0] < east["signal"][0]
 
 
-def test_new_bay_contents_stay_below_the_lid_ribs(vit, prints):
+def test_the_bay_contents_stay_below_the_lid_ribs(vit, prints):
     """The plinth package's lid ribs come down to z 34 everywhere but over K1, F1 and F2, the
-    DIN items, the P2 module and the TB6600: everything else here stays under z 33."""
-    for k in RL_NEW + tuple(k for k in RR_NEW if k != "f2_fuse") + ("edge_board", "dc_inlet"):
+    DIN items, the P2 module and the TB6600: everything else here stays under z 33.
+
+    Requirement 25 (clearances)."""
+    for k in RL_CONTENTS + tuple(k for k in RR_CONTENTS if k != "f2_fuse") + ("edge_board", "dc_inlet"):
         v = (vit | prints)[k]
         assert v.bounding_box().max.Z <= 33.0, k
 
 
 # --- fasteners ---------------------------------------------------------------------------------
 def test_every_screw_passes_its_holes_and_every_nut_sits_in_its_trap(trays, vit, prints):
+    """Requirement 19 (no inserts, no tapping)."""
     solid = trays | vit | prints
     pierced = 0
     for f in _fasteners(trays):
@@ -815,12 +858,14 @@ def test_every_screw_passes_its_holes_and_every_nut_sits_in_its_trap(trays, vit,
 
 
 def test_every_screw_is_long_enough_to_pass_its_nut(trays):
+    """Requirements 19 (no inserts, no tapping) and 47 (nothing loosens)."""
     for f in _fasteners(trays):
         if f.nut_at is not None:
             assert f.length >= f.nut_at + P.NUT_H[f.size] - 0.6, f       # at least 3 threads past the nut's face
 
 
 def test_every_screw_can_be_reached_with_a_driver(trays, vit, prints):
+    """Requirement 20 (reach, in the order it is built)."""
     everything = trays | vit | prints
     blocked = [(f.size, f.head, TF._blockers(f, everything)) for f in _fasteners(trays) if not f.bench]
     assert [b for b in blocked if b[2]] == []
@@ -830,7 +875,9 @@ def test_the_console_uses_few_screw_sizes():
     """Sizes already in use: M3 x 8 / M3 x 10, and the M5 frame bond. M3 x 6 is the one size only this package uses: the four screws that end
     inside the rear-right floor (test_no_floor_screw_shows_its_tip_under_the_tray says why).
     The 24 V jack needs no screw of its own. They are four of the machine's screw kinds
-    (test_fit counts them), and each has its buy record with two sellers of distinct companies."""
+    (test_fit counts them), and each has its buy record with two sellers of distinct companies.
+
+    Requirements 21 (tools) and 71 (bought from McMaster-Carr or Digi-Key)."""
     sizes = {(f.size, f.length) for q in QUADS for f in C.tray_features(*q)[2] if f.size != "M5"}
     assert sizes == {("M3", 6.0), ("M3", 8.0), ("M3", 10.0)}
     assert sum(1 for f in C.tray_features(1, 1)[2] if (f.size, f.length) == ("M3", 6.0)) == 4
@@ -840,8 +887,6 @@ def test_the_console_uses_few_screw_sizes():
         assert r.defined_by == f"ISO 4762 {size} x {length:g}" and len({src.company for src in r.sources}) == 2, r.id
 
 
-LIP_MEASURED = (4.5, 4.75)      # docs/extrusion.md: face -> underside of the hooks, on the squared-up photo
-SLOT_SEEN_OPEN = 10.5           # the slot is seen open this deep (the coin hides the rest)
 
 
 def test_the_frame_bond_engages_a_t_nut_in_the_x_beam():
@@ -849,7 +894,9 @@ def test_the_frame_bond_engages_a_t_nut_in_the_x_beam():
     it follows the profile measured from Riley's photo (lip 4.6). The photo was not
     taken square-on: after the perspective correction the lip still reads 4.5..4.75 and the
     slot is seen open only to 10.5 mm. The screw takes the whole T-nut at either end of that
-    range, and its tip stays inside the depth the photo shows."""
+    range, and its tip stays inside the depth the photo shows.
+
+    Requirement 19 (no inserts, no tapping)."""
     bond = [f for f in C.tray_features(-1, 1)[2] if f.size == "M5"]
     assert len(bond) == 1
     f = bond[0]
@@ -861,14 +908,16 @@ def test_the_frame_bond_engages_a_t_nut_in_the_x_beam():
     for lip in (*LIP_MEASURED, P.SLOT_LIP):
         assert past - (lip + 0.3) >= P.TNUT_ENGAGE["M5"], lip                 # the thread the T-nut needs
     assert past <= SLOT_SEEN_OPEN - 0.5 and past < P.SLOT_DEPTH
-    assert set(RL_NEW) <= set(f.before)
+    assert set(RL_CONTENTS) <= set(f.before)
 
 
 def test_nothing_here_bears_on_an_extrusion():
     """The profile's faces are flat only within 15.5 mm of their centre lines (R4.5 corners) and
     its centre bore is unmeasured. Every solid this package adds to a tray stays inside its
     quadrant, at least the 0.5 mm seam gap off the aluminium, so it registers on neither; the
-    frame bond is the only contact, through its T-nut in a centre slot."""
+    frame bond is the only contact, through its T-nut in a centre slot.
+
+    Requirement 35 (bought parts)."""
     assert P.SEAM - P.HALF >= 0.5
     for qx, qy in QUADS:
         add, _, fs = C.tray_features(qx, qy)
@@ -883,6 +932,7 @@ def test_nothing_here_bears_on_an_extrusion():
 
 
 def test_no_fastener_head_shows_on_the_top_front_or_bevel_faces(trays):
+    """Requirement 34 (fasteners)."""
     for f in _fasteners(trays):
         x, y, z = f.head
         assert z <= P.WALL_TOP - 3.0                                      # not on the deck
@@ -895,9 +945,6 @@ def test_no_fastener_head_shows_on_the_top_front_or_bevel_faces(trays):
 STATIONS = C.saddle_stations()
 TB6600_TAG = {"signal west": "tb6600", "signal east": "tb6600 mirrored"}   # the driver's ends, by the order of its row
 ANCHORS = C.harness_anchors()
-STRAIN_RELIEF = 40.0                    # requirement 64: a tie this close to every end, in a straight line ...
-FREE_CORE = 80.0                        # ... and no more than this much free core between the two
-TIE_SPAN = 120.0                        # requirement 65: tie points no further apart than this along a cable
 QUARTER = 95.0                          # degrees: no bend of a formed end turns further than a quarter turn and the few
                                         # degrees a terminal's unverified height can cost
 SOUTH, NORTH, EAST, WEST = (0.0, -1.0, 0.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), (-1.0, 0.0, 0.0)
@@ -940,7 +987,10 @@ def test_the_tie_saddles_are_one_saddle_on_a_floor_a_wall_or_a_stand_of_their_ow
     on a wall's inner face (two of them upright, for the motor leads that come down the wall);
     four stand on something of their own (STANDS): a post north of J4, a post north of F2
     and the corbels in the two host cables' mouths. The brick lead's mouth saddle is the
-    jack_block's (test_the_jack_block_...)."""
+    jack_block's (test_the_jack_block_...).
+
+    Requirements 57 (one way to do each thing), 64 (strain relief at every end) and 65 (held along
+    the way)."""
     slot, h, gap, t = P.TIE_BRIDGE
     assert (slot, h, gap, t, P.TIE_POST, P.TIE_ROOM) == (6.0, 3.0, 4.0, 2.5, 2.0, 12.0)
     assert P.TIE_CLEAR == slot / 2 + P.TIE_POST + 0.5 and P.TIE_WINDOW_CLEAR == slot / 2 + 0.5
@@ -967,7 +1017,9 @@ def test_the_tie_saddles_are_one_saddle_on_a_floor_a_wall_or_a_stand_of_their_ow
 def test_each_tie_saddle_has_its_bar_its_window_and_room_for_the_bundle(trays, vit, prints, plinth_rest, name):
     """The bar is printed whole with its tray, a tie passes through the 6 x 4 window under it,
     and TIE_ROOM beyond the bar is clear of the tray, everything in the bays and the lids:
-    room for the bundle and the tie's head."""
+    room for the bundle and the tie's head.
+
+    Requirements 64 (strain relief at every end) and 65 (held along the way)."""
     a = STATIONS[name]
     tray = trays[a.host]
     bar, window, room = _saddle_boxes(a)
@@ -980,7 +1032,9 @@ def test_each_tie_saddle_has_its_bar_its_window_and_room_for_the_bundle(trays, v
 def test_the_j4_post_stands_beside_the_boards_west_edge_clear_of_it(prints):
     """RL-P2 brings a tie up to J4's plug where no wall is near: a T-section post from the
     floor, its web on the side away from the board. It stands south of J4 and faces it: the
-    clear length, a forming bend and TIE_EASE short of J4 along its bar."""
+    clear length, a forming bend and TIE_EASE short of J4 along its bar.
+
+    Requirement 64 (strain relief at every end)."""
     west = VC.edge_board().bounding_box().min.X
     a = STATIONS["RL-P2"]
     post = C.tie_post(a)
@@ -1000,7 +1054,9 @@ def test_f2s_core_is_tied_north_of_f2_on_a_post_a_quarter_turn_off_n2(trays, vit
     unverified height (the UT 4-HESI is 57.8 long), so F2's core is tied again on RR-P1: a
     post north of F2, which the core reaches from N2 on one quarter turn of its least bend,
     straight past both saddles. Its web stands on the outer wall's side, clear of F1's core,
-    which turns south off N2 into F1 west of it."""
+    which turns south off N2 into F1 west of it.
+
+    Requirement 64 (strain relief at every end)."""
     n2, p1 = STATIONS["RR-N2"], STATIONS["RR-P1"]
     a, b = _hold(n2, D75), _hold(p1, D75)
     r = P.LEAD_BEND[0.75]
@@ -1010,7 +1066,7 @@ def test_f2s_core_is_tied_north_of_f2_on_a_post_a_quarter_turn_off_n2(trays, vit
     ends = _harness_ends(vit, trays)
     for tag in ("low", "high"):
         assert math.dist(b, ends[f"f2 north {tag}"]) <= 20.5
-        assert math.dist(n2.at, ends[f"f2 north {tag}"]) > STRAIN_RELIEF                # why P1 is there
+        assert math.dist(n2.at, ends[f"f2 north {tag}"]) > END_REACH                # why P1 is there
     post = C.STANDS["RR-P1"](p1)
     bb = post.bounding_box()
     assert len(post.solids()) == 1 and bb.min.Z < FLOOR_TOP and bb.max.X < P.PLINTH_HALF - P.WALL_PANEL
@@ -1090,7 +1146,7 @@ def test_every_connector_terminal_and_joint_has_a_strain_relief_within_40_mm(tra
     far = {}
     for name, pt in ends.items():
         d = min(math.dist(pt, at) for at in anchors.values())
-        if d > STRAIN_RELIEF:
+        if d > END_REACH:
             far[name] = round(d, 1)
     assert far == {}
 
@@ -1105,6 +1161,7 @@ def _s_fits(run: float, offset: float, bend: float) -> bool:
 
 
 def test_an_s_between_two_saddles_is_measured_as_it_is_laid():
+    """Requirements 65 (held along the way) and 66 (bends)."""
     r = 10.0
     assert _s_fits(20.0, 500.0, r) and _s_fits(25.0, 0.1, r)                  # two quarter turns and a straight
     assert _s_fits(12.0, 2 * r - 16.0, r) and not _s_fits(12.0, 2 * r - 16.0 + 0.01, r)     # 12-16-20: two arcs of 36.9 deg
@@ -1120,7 +1177,9 @@ def test_the_rear_left_walls_saddles_stand_level_with_the_bridges_clear_of_the_e
     (lower, it would have 3 mm after the corner to come down in). N1 stands west of the
     Edge's corner mounting screw, clear of its driver; N2 and N3 each stand a forming bend
     east of their plug. The widest bundle's turn round the corner (the pair of 0.34 mm2 to
-    the DC-DCs) is finished a clear length before N1's middle."""
+    the DC-DCs) is finished a clear length before N1's middle.
+
+    Requirement 65 (held along the way)."""
     e6 = parts.plinth.harness_anchors()["TB-RL-E6"]
     n1, n2, n3 = (STATIONS[k] for k in ("RL-N1", "RL-N2", "RL-N3"))
     assert n1.at[2] == n2.at[2] == n3.at[2] == pytest.approx(e6.at[2]) and e6.at[2] == pytest.approx(C.BRIDGE_Z)
@@ -1146,7 +1205,9 @@ def test_the_dc_dcs_wires_turn_off_the_rear_wall_onto_the_carriers_top_edge(vit)
     """The DC-DCs' wires come along the rear wall and turn south along the carrier's top
     edge. RL-N4 stands on the rear wall level with the carrier's tab, a forming bend east
     of the 5 V module's pins, which lie under that turn. The turn is finished before the
-    tab's window CAR-1, a forming bend behind the 12 V module's last pin."""
+    tab's window CAR-1, a forming bend behind the 12 V module's last pin.
+
+    Requirements 65 (held along the way) and 66 (bends)."""
     n4, car = STATIONS["RL-N4"], ANCHORS["CAR-1"]
     r = C._module_rects()
     pins = vit["dcdc_5v"].bounding_box()
@@ -1167,7 +1228,9 @@ def test_the_motor_leads_turn_down_off_their_bridge_onto_an_upright_saddle():
     an upright saddle on the same wall: the bundle is straight over the bridge's post, turns
     down on its least bend (6 x a lead and half the bundle) and is straight again a clear
     length above S1's middle. Below S1 each lead turns in to its terminal at the terminals'
-    height (FACES)."""
+    height (FACES).
+
+    Requirements 64 (strain relief at every end) and 66 (bends)."""
     sa, a = parts.plinth.harness_anchors()["TB-RR-Sa"], STATIONS["RR-S1"]
     d, bend = P.MOTOR_BUNDLE
     assert d == pytest.approx(2.42 * P.MOTOR_LEAD_D) and bend == pytest.approx(6 * P.MOTOR_LEAD_D + d / 2)
@@ -1191,7 +1254,9 @@ def test_with_the_row_mirrored_the_motor_leads_run_on_along_the_wall_to_a_second
     RR-S2, which stands where S1 does to its own block: one line down the wall, the same
     height, its block's same distance east. They are straight off the bridge before they turn
     down, and the turn stands well east of RR-S3, the bridge-height saddle further west on that
-    wall, and of its tie's room."""
+    wall, and of its tie's room.
+
+    Requirements 64 (strain relief at every end) and 65 (held along the way)."""
     sa, s1, s2, s3 = parts.plinth.harness_anchors()["TB-RR-Sa"], STATIONS["RR-S1"], STATIONS["RR-S2"], STATIONS["RR-S3"]
     d, bend = P.MOTOR_BUNDLE
     west, east = (VC.tb6600_terminal_x(o)["motor"] for o in P.TB6600_ORDERS)
@@ -1214,7 +1279,9 @@ def test_the_drivers_power_block_has_a_saddle_each_side_and_its_signal_block_one
     the power block too; with it east the block is by the bay's corner and the 0 V and the
     sense pair are formed off the bridge above (test_harness), so none does. All of them stand
     clear of the driver's own tie arches, and the two orders' saddles of one lane clear of each
-    other."""
+    other.
+
+    Requirement 64 (strain relief at every end)."""
     names = C.TB6600_STATIONS[order]
     assert ("power west" in names) == (order == "signal west")
     _, _, y0, _, _, _ = P.TB6600_BOX
@@ -1242,7 +1309,9 @@ def test_k1s_front_terminals_and_the_resistor_have_their_own_floor_saddles(vit, 
     the inrush resistor is tied at RR-F6, on the floor under E1's line, a quarter turn of
     its forming bend from the resistor's east lead. The one to X1 is tied at RR-F8 in the
     aisle, which faces K1's front terminals too (FACES). E1 is the saddle at mid-height:
-    it reaches those terminals wherever they are (their height is unverified)."""
+    it reaches those terminals wherever they are (their height is unverified).
+
+    Requirement 64 (strain relief at every end)."""
     e1, f6, f8 = (STATIONS[k] for k in ("RR-E1", "RR-F6", "RR-F8"))
     ends = _harness_ends(vit, trays)
     line = _hold(e1, D75)[0]
@@ -1336,7 +1405,9 @@ def test_either_way_round_the_drivers_cores_climb_over_the_saddles_laid_for_the_
     the other order's: each formed end from its order's station to both ends and the middle
     of its block keeps a millimetre of air to every part of tray_rr but the saddle it is
     tied on (they climb 26 mm to the terminals' mouths, so they cross the near lane well over
-    a bar)."""
+    a bar).
+
+    Requirements 65 (held along the way) and 66 (bends)."""
     from build123d import Vector
     ends = _harness_ends(vit, trays)
     tag = TB6600_TAG[order]
@@ -1363,7 +1434,9 @@ def test_either_way_round_the_drivers_cores_climb_over_the_saddles_laid_for_the_
 def test_a_formed_end_is_measured_as_it_is_laid():
     """The check itself: a quarter turn costs its two tangents and gives its arc; a tie that
     stands abeam of its terminal, or behind it, has no formed end; nor has one too close for
-    the bend."""
+    the bend.
+
+    Requirements 64 (strain relief at every end) and 66 (bends)."""
     r = 7.0
     quarter = _formed_end((0.0, 0.0, 0.0), EAST, (5.5 + r, r, 0.0), SOUTH, r, 5.5)      # room for exactly one quarter turn
     assert quarter[0] == pytest.approx(5.5 + r * math.pi / 2, abs=1e-6) and sorted(quarter[1:]) == pytest.approx([0.0, 90.0])
@@ -1429,7 +1502,7 @@ def test_every_last_tie_faces_its_terminal(trays, vit):
         found = _formed_end(tie, way, ends[end], out, bend, clear)
         assert found is not None, (name, end)
         straight = math.dist(tie, ends[end])
-        assert straight <= STRAIN_RELIEF and found[0] <= FREE_CORE, (name, end, straight, found)
+        assert straight <= END_REACH and found[0] <= END_FREE, (name, end, straight, found)
         worst[(name, end)] = (round(straight, 1), round(found[0], 1))
     faced = {end for _, _, end, _, _, _ in FACES}
     print("farthest:", max(worst.items(), key=lambda kv: kv[1][0]), "longest:", max(worst.items(), key=lambda kv: kv[1][1]))
@@ -1452,7 +1525,9 @@ def test_the_named_stations_relieve_the_ends_over_their_whole_unverified_range(v
     station is within 40 mm of the whole range: both ends of each of the TB6600's blocks,
     K1's terminals from z -30 to +25 and the fuse holders' over their lower two thirds, the
     first and last pin of each DC-DC. So are the two ends that are reached over an arch,
-    and K1's front terminal from the floor saddle its wire to the resistor is tied at."""
+    and K1's front terminal from the floor saddle its wire to the resistor is tied at.
+
+    Requirements 35 (bought parts) and 64 (strain relief at every end)."""
     ends = _harness_ends(vit, trays)
     x0, x1, y0, _, z0, z1 = P.TB6600_BOX
     mouth = ends["tb6600 signal"][2]                                           # the terminals' mouths: mid-block
@@ -1471,11 +1546,11 @@ def test_the_named_stations_relieve_the_ends_over_their_whole_unverified_range(v
               ("RL-N4", "dcdc_5v pins rear", D34), ("RL-N4", "dcdc_5v pins front", D34), ("CAR-1", "dcdc_12v pins front", D34),
               ("CAR-1", "dcdc_12v pins rear", D34), ("RL-S1", "edge J1", D14), ("RL-N1", "edge J8", D14), ("RL-S1", "edge J9", D14)]
     far = [(st, end, round(math.dist(_hold(ANCHORS[st], d), ends[end]), 1)) for st, end, d in pairs
-           if math.dist(_hold(ANCHORS[st], d), ends[end]) > STRAIN_RELIEF]
+           if math.dist(_hold(ANCHORS[st], d), ends[end]) > END_REACH]
     assert far == []
-    assert math.dist(_plinth_stations()["RL-Q"], ends["edge J20"]) <= STRAIN_RELIEF
+    assert math.dist(_plinth_stations()["RL-Q"], ends["edge J20"]) <= END_REACH
     for end in ("prop plug", "ctrl pads"):                                     # the host boards' leads, at TB-RL-E5
-        assert math.dist(_plinth_stations()["TB-RL-E5"], ends[end]) <= STRAIN_RELIEF - 1.0, end
+        assert math.dist(_plinth_stations()["TB-RL-E5"], ends[end]) <= END_REACH - 1.0, end
     lo, hi = P.FUSE_TERMINAL_Z
     assert lo == pytest.approx(VC.RAIL_TOP + 5.0) and hi <= VC.RAIL_TOP + 2 / 3 * P.F1_SIZE[2]     # under the fuse carrier
     assert STATIONS["RR-N2"].at[2] == pytest.approx((lo + hi) / 2)
@@ -1489,7 +1564,9 @@ def test_the_jacks_cores_have_a_saddle_each_way(trays, vit):
     level with the jack's axis, each a forming bend (and TIE_EASE) from the tips across and
     the clear length and a forming bend along: a core leaves its saddle along the wall, turns
     a quarter on its forming bend and goes straight into its lug. J1 stands north of the y 140
-    notch's bridge post, so its window is its own."""
+    notch's bridge post, so its window is its own.
+
+    Requirement 64 (strain relief at every end)."""
     cups = VC.jack_cups()
     fl, ya, za = VC.jack_axis()
     assert cups == pytest.approx((fl - P.DC_JACK_BEHIND[2], ya, za))
@@ -1515,7 +1592,9 @@ def test_the_runs_for_x1_are_tied_on_the_jacks_two_saddles_and_the_wall_under_th
     can be reached along the wall. They are tied on RR-J2 and RR-J1, the saddles either side
     of the jack and level with it, both over the driver's top, and the wall has no saddle of
     its own for them: from the driver's +Y face to the notch bridge it is bare up to those two.
-    The TB6600's sill and end posts stop at the driver's +Y face."""
+    The TB6600's sill and end posts stop at the driver's +Y face.
+
+    Requirement 65 (held along the way)."""
     t = trays["tray_rr"]
     assert not [n for n in STATIONS if n.startswith("RR-W")]
     j1, j2 = STATIONS["RR-J1"], STATIONS["RR-J2"]
@@ -1544,7 +1623,9 @@ def test_the_jack_block_holds_the_jack_facing_x_on_a_fin_over_the_wago_holder(tr
     the axis. Its floor stands over the Wago holder's tie shelf and its ties, over K1's rear
     cores at RR-N3, and the fin's foot 1 mm over the TB6600; its plate goes on the rear wall
     with two M3 x 8 from outside into nuts pushed up from underneath, corner first. With the
-    lid off it lifts out (the jack and its cores with it) before the Wago holder below it."""
+    lid off it lifts out (the jack and its cores with it) before the Wago holder below it.
+
+    Requirement 6 (voltage)."""
     jb, jack = prints[JB], vit["dc_inlet"]
     fl, ya, za = VC.jack_axis()
     x0, x1, y0, y1, z0, z1 = C.jack_block_box()
@@ -1587,7 +1668,9 @@ def test_the_jack_block_holds_the_jack_facing_x_on_a_fin_over_the_wago_holder(tr
 def test_nothing_in_the_rear_right_bay_comes_within_1_mm_of_the_jack(trays, vit, prints):
     """The PJ-005A's body and lugs reach 15.5 mm behind its flange, toward the spoke-side wall.
     Everything else in the bay (the tray's saddles and walls, the Wago holder, the TB6600)
-    stands at least 1 mm clear of them; the jack_block holds it only by its flange and panel."""
+    stands at least 1 mm clear of them; the jack_block holds it only by its flange and panel.
+
+    Requirement 25 (clearances)."""
     fl = VC.jack_axis()[0]
     body = vit["dc_inlet"] & box(-500, fl - 0.05, -500, 500, -500, 500)
     bb = body.bounding_box()
@@ -1604,7 +1687,9 @@ def test_the_feed_to_j2_is_tied_on_the_wall_and_never_passes_the_frame_screw():
     it leaves the saddle westward and turns in over the board to J2's plug (FACES). It does
     not go down to the floor strip, so it never passes the head of the rear-left tray's
     frame screw: its turn in is finished 29 mm east of that screw. It needs no floor
-    saddle."""
+    saddle.
+
+    Requirements 64 (strain relief at every end) and 65 (held along the way)."""
     a = STATIONS["RL-S1"]
     sx = -P.TRAY_SCREW_XBEAM_X[1]
     j2 = VC.edge_plug("J2")
@@ -1643,10 +1728,12 @@ def test_the_rocker_pair_is_tied_twice_on_its_way_to_the_notch():
 
 def test_j20s_strain_relief_is_the_plinths_notch_window():
     """The encoder cable enters RL through the plinth package's notch and is tied at its
-    window (RL-Q), within 40 mm of J20, nearer than any of this package's stations."""
+    window (RL-Q), within 40 mm of J20, nearer than any of this package's stations.
+
+    Requirement 64 (strain relief at every end)."""
     j20 = VC.edge_plug("J20")
     rlq = math.dist(j20, _plinth_stations()["RL-Q"])
-    assert rlq <= STRAIN_RELIEF and rlq < min(math.dist(j20, a.at) for a in STATIONS.values()) - 3.0
+    assert rlq <= END_REACH and rlq < min(math.dist(j20, a.at) for a in STATIONS.values()) - 3.0
 
 
 # --- junction X1: the Wago holder's tie shelf ----------------------------------------------------------
@@ -1656,7 +1743,9 @@ def test_the_wago_holder_carries_a_tie_shelf_above_its_levers(trays, vit, prints
     slot, under the 2 mm web in front of it and over the cores that lie on the web. The fence
     stands beyond the reach of an open lever and the shelf above the levers, so every lever
     still opens. The holder comes out up, forward from under the lid screws' pads, and up,
-    once the jack_block over it (with the jack in it) is out."""
+    once the jack_block over it (with the jack in it) is out.
+
+    Requirements 64 (strain relief at every end) and 70 (wiring service)."""
     holder = prints["wago_holder"]
     (y0, y1, y2, y3), (zb, zt), (sx0, sx1) = C.wago_shelf()
     slot, _, gap, _ = P.TIE_BRIDGE
@@ -1736,7 +1825,9 @@ def test_each_outside_cable_lies_in_its_port_pocket_under_the_lid_at_its_real_le
     straight through its mouth saddle and leaves through its mouth. Plug and cable, at the
     largest and at nominal, miss the trays, everything in the bays, the prints, the lids and
     the rest of the plinth; nothing of them stands over the lids' ribs or outside the plinth
-    but the cable leaving its mouth."""
+    but the cable leaving its mouth.
+
+    Requirements 16 (size) and 64 (strain relief at every end)."""
     p = C.ports()[name]
     assert p.bend >= 6.0 * p.d_max - 1e-9 and p.d_max >= p.d
     assert p.plug[0] == {"24v": P.PLUG_24V_L, "ctrl": P.USB_C_PLUG[2], "prog": P.USB_MICROB_PLUG[2]}[name]
@@ -1763,7 +1854,9 @@ def test_each_outside_cable_is_tied_at_its_mouth_and_leaves_through_it(trays, pr
     floor, the host cables' on corbels off the rear wall. The brick lead's mouth is a notch
     open to the wall's top, which its lead drops into before the lid goes on; each host
     cable's is a window that its device plug threads through, its sill level with the bar:
-    PROG's stands MOUTH_APART west of CTRL's, so neither's cable meets the other's corbel."""
+    PROG's stands MOUTH_APART west of CTRL's, so neither's cable meets the other's corbel.
+
+    Requirement 64 (strain relief at every end)."""
     p = C.ports()[name]
     a = ANCHORS[p.clip]
     slot, h, gap, t = P.TIE_BRIDGE
@@ -1805,7 +1898,9 @@ def test_the_louvres_leave_the_rear_wall_whole_for_the_relays_and_the_fuses_sadd
     plate and its screws (the bay holds about 2 W: the same open area as before). They stop
     short of RR-N3 and RR-N2, which stand on whole wall beside K1's rear end and west of the
     fuses, and of the brick lead's mouth. The bundle on each has its room: N3 stands west of
-    K1, and K1's end stops short of N2's room."""
+    K1, and K1's end stops short of N2's room.
+
+    Requirements 26 (heat) and 64 (strain relief at every end)."""
     lx0, lx1, lz0, lz1, lw, lp = P.LOUVRE
     n = round((lx1 - lx0) / lp) + 1
     assert n == 12 and n * lw * (lz1 - lz0) >= 1000.0
@@ -1832,7 +1927,9 @@ def test_the_carriers_tie_windows_hold_its_leads_along_an_edge(trays, vit, print
     edge it lies along: the web is the bar. CAR-1 stands in a tab over the top edge, behind
     the 12 V module's last pin and a forming bend above the pins' tips, so a wire along the
     edge turns down onto its pin. Behind it the plate stands free of the wall, so a tie
-    closes."""
+    closes.
+
+    Requirements 64 (strain relief at every end) and 65 (held along the way)."""
     car = prints["rl_carrier"]
     slot, _, gap, _ = P.TIE_BRIDGE
     xb, xf = VC.CARRIER_BACK_X, VC.CARRIER_X
@@ -1878,8 +1975,9 @@ def test_harness_anchors_gives_every_station_its_place_its_bar_and_the_side_the_
     of diameter d lies with its centre at at + off * (reach + d / 2); where reach is 0 (the
     resistor's arch) the held thing's surface touches `at`. None is on a lid or a cover
     (requirement 65): the saddles are part of the trays and of the jack_block, the windows
-    part of the carrier and of the Wago holder. No station is left that no cable needs: the
-    hooks outside and the inlet's pad are gone."""
+    part of the carrier and of the Wago holder. Every station is one a cable needs.
+
+    Requirements 63 (the harness is part of the model) and 65 (held along the way)."""
     h = C.harness_anchors()
     windows = {"CAR-1", "WAG-1", "WAG-2", "WAG-3"}
     assert set(h) == set(STATIONS) | windows | {"RR-M1", "RR-R"}
@@ -1909,7 +2007,9 @@ def test_the_estop_is_100_mm_from_the_load_line_and_the_bevel_inboard_of_it_is_p
     """The front-right bevel carries the E-stop alone. From the seam wall to the legend's edge
     it is the plinth's own bevel, as on the front-left between its controls: the wall whole
     over the slant, and behind it nothing but the front lid's rests (from the seam wall's
-    frame-screw pad on)."""
+    frame-screw pad on).
+
+    Requirement 7 (E-stop)."""
     assert abs(P.ESTOP_X - P.LOAD_X) >= 100.0
     t = trays["tray_fr"]
     x0, x1 = P.SEAM + P.WALL_PANEL + P.FRAME_PAD[1] + 0.1, P.ESTOP_X - P.ESTOP_LEGEND_D / 2
@@ -1924,6 +2024,7 @@ def test_the_estop_is_100_mm_from_the_load_line_and_the_bevel_inboard_of_it_is_p
 
 
 def test_nothing_but_the_plinth_edge_lies_within_20_mm_of_the_legend(vit):
+    """Requirement 7 (E-stop)."""
     zone = VC.on_bevel(P.ESTOP_X, VC.lcyl(P.ESTOP_LEGEND_D + 40.0, 0.0, 60.0))   # the zone in front of the panel
     near = [k for k, v in vit.items() if k not in ("estop", "estop_legend", "estop_block") and (zone & v).volume > 1e-3]
     assert near == []
@@ -1934,7 +2035,9 @@ def test_the_estop_legend_fits_its_slant_clear_of_the_edges_whatever_its_thickne
     """Schneider gives the ZBY9101's 60 mm and neither its thickness nor its bore. Nothing
     waits on either: at both ends of ESTOP_LEGEND_T_RANGE the wall and the legend together are
     inside the XB5's clamping range, and at both ends of ESTOP_LEGEND_BORE_RANGE the legend
-    passes the head's neck or lies wholly on the bevel face round the hole."""
+    passes the head's neck or lies wholly on the bevel face round the hole.
+
+    Requirements 7 (E-stop) and 35 (bought parts)."""
     r = P.ESTOP_LEGEND_D / 2
     slant = math.hypot(P.BEVEL_P1[0] - P.BEVEL_P0[0], P.BEVEL_P1[1] - P.BEVEL_P0[1])
     assert slant / 2 - r >= P.C_EDGE                                      # clear of the bevel's edges and chamfers
@@ -1952,7 +2055,9 @@ def test_the_estop_legend_fits_its_slant_clear_of_the_edges_whatever_its_thickne
 
 
 def test_the_yellow_legend_is_bought_and_the_only_yellow_part():
-    """Schneider ZBY9101: no printed ring, so no yellow spool and no special print."""
+    """Schneider ZBY9101: no printed ring, so no yellow spool and no special print.
+
+    Requirements 7 (E-stop) and 33 (colour)."""
     assert parts.KIND["estop_legend"] == "yellow"
     assert [k for k, v in parts.KIND.items() if v == "yellow"] == ["estop_legend"]
     assert "estop_legend" not in parts.PRINT_UP and "estop_ring" not in parts.PRINT_UP
@@ -1962,7 +2067,9 @@ def test_the_yellow_legend_is_bought_and_the_only_yellow_part():
 
 def test_the_estop_is_1_no_1_nc_and_only_its_head_is_red():
     """The NC is in K1's coil chain; the NO is the firmware's E-stop sense (it rests open, as
-    J13's input expects). The red part is the head; the contact blocks behind the panel are dark."""
+    J13's input expects). The red part is the head; the contact blocks behind the panel are dark.
+
+    Requirements 7 (E-stop), 8 (motor power), 10 (firmware sense) and 33 (colour)."""
     assert "XB5AS8445" in VC.estop_local.__doc__ and "1 NO + 1 NC" in VC.estop_local.__doc__
     assert C.KIND["estop"] == "red" and C.KIND["estop_block"] == "dark"
     assert [k for k, v in parts.KIND.items() if v == "red" and k in C.KIND] == ["estop"]
@@ -1973,7 +2080,9 @@ def test_the_estop_is_1_no_1_nc_and_only_its_head_is_red():
 
 def test_only_the_resets_head_is_blue():
     """Like the E-stop: the blue part is the head on the panel; the fixing base and its contact
-    block behind the panel are a separate dark part, so the bay shows a black block."""
+    block behind the panel are a separate dark part, so the bay shows a black block.
+
+    Requirements 9 (reset) and 33 (colour)."""
     assert C.KIND["reset_button"] == "blue" and C.KIND["reset_block"] == "dark"
     assert [k for k, v in parts.KIND.items() if v == "blue"] == ["reset_button"]
     behind = VC.on_bevel(P.RESET_X, VC.lbox(-60, 60, -60, 60, -80.0, -P.WALL_PANEL - 0.01))
@@ -1989,7 +2098,9 @@ def test_the_controls_are_drawn_from_their_makers_sheets_and_their_saddles_follo
     the panel face, the base 30 x 43, the mushroom 39.5 over the legend. E-Switch RA1113112R
     (Wurth 471001264143 the second maker): bezel 21 x 15 x 2 over the 19.4 x 13.1 cut-out, body
     18.5 x 12.9 x 19.5, its cores leaving the receptacles on its tabs ROCKER_LEADS behind the
-    face. The contact blocks' floor saddles stand TIE_BESIDE behind the blocks' ends."""
+    face. The contact blocks' floor saddles stand TIE_BESIDE behind the blocks' ends.
+
+    Requirement 35 (bought parts)."""
     assert P.ESTOP_BEHIND == P.RESET_BEHIND == 46.0 and P.XB5_BODY == (30.0, 43.0)
     assert P.ESTOP_HEAD == (40.0, 39.5 + P.ESTOP_LEGEND_T)
     assert (P.ROCKER_BEZEL, P.ROCKER_BODY, P.ROCKER_LEADS) == ((21.0, 15.0, 2.0), (18.5, 12.9, 19.5), 30.0)
@@ -2003,7 +2114,9 @@ def test_the_controls_are_drawn_from_their_makers_sheets_and_their_saddles_follo
 
 def test_a_37_mm_tie_passes_every_tie_arch(trays):
     """The arches' tunnels take a Panduit PLT3I (3.5 to 3.7 mm wide, about 1.3 thick) with
-    0.4 mm a side: the four under the TB6600 and the one under the inrush resistor."""
+    0.4 mm a side: the four under the TB6600 and the one under the inrush resistor.
+
+    Requirement 64 (strain relief at every end)."""
     tw, th = P.TIE_TUNNEL
     assert tw - 3.7 >= 0.8 - 1e-9 and th >= 1.3 + 1.0
     t = trays["tray_rr"]
@@ -2027,7 +2140,9 @@ def test_a_bore_through_the_bevel_has_flanks_and_a_flat_roof(trays):
     than the last. Roofed, each flank's lip steps sqrt(2 tan2 + 1) layers a layer, under the
     sqrt 2 of a square corner of two 45 degree slopes, and the roof's lip is one straight
     bridge inside the printer's 25 mm. The bore still passes its whole circle, and the roof's
-    corners stay under what covers them: the RESET's bezel, the E-stop's legend."""
+    corners stay under what covers them: the RESET's bezel, the E-stop's legend.
+
+    Requirement 17 (no supports)."""
     lean = math.radians(C.BEVEL_ROOF)
     assert math.sqrt(2 * math.tan(lean) ** 2 + 1) <= math.sqrt(2.0) - 0.1
     for name, x, cu, cv, d, w_in in BEVEL_BORES:
@@ -2059,7 +2174,9 @@ def test_the_print_check_passes_a_roofed_bore_in_the_bevel_and_fails_a_round_one
     notch up the slant hangs at the inner lip, which stands. Its lower lip on the bevel face
     is a crescent under two lines wide over many layers: the check lists it, and names it the
     end of the bevel's own slope (two faces that both look up, each layer lying on a wider
-    one)."""
+    one).
+
+    Requirement 17 (no supports)."""
     x = P.RESET_X
     assert TF.printrules.standing(_bevel_coupon(x, C._xb5_hole(x))) == []
     key_r = P.ESTOP_KEY_FLAT - P.ESTOP_CUT_D / 2
@@ -2073,7 +2190,9 @@ def test_the_print_check_passes_a_roofed_bore_in_the_bevel_and_fails_a_round_one
 def test_a_roofed_xb5_hole_with_its_notch_up_the_slant_would_hang():
     """Why the notch points down. Through the wall and up the slant it parts the roof's lip
     in two, each half a line held at one end: the print check fails it. Down the slant the
-    same notch opens the bore's floor."""
+    same notch opens the bore's floor.
+
+    Requirement 17 (no supports)."""
     x = P.RESET_X
     key_r = P.ESTOP_KEY_FLAT - P.ESTOP_CUT_D / 2
     up = VC.on_bevel(x, C.bevel_bore(P.RESET_CUT_D, -P.WALL_PANEL - 0.5, 0.5, ease=C.BEVEL_EASE)
@@ -2085,9 +2204,11 @@ def test_a_roofed_xb5_hole_with_its_notch_up_the_slant_would_hang():
 def test_each_xb5_hole_is_schneiders_cut_out_with_its_notch_through_the_wall_down_the_slant(trays):
     """Schneider's panel cut-out: a 22.5 hole and an anti-rotation notch 3.2 wide, right
     through the panel, its bottom 24.1 from the hole's far side. The lug's own length is not
-    published and no longer matters: the notch is open from the bevel face to the bay. It
+    published and does not matter: the notch is open from the bevel face to the bay. It
     points down the slant (the head goes in lug down), where its sides are upright and its
-    end looks up as printed. Its lip on the bevel face is eased to a level land."""
+    end looks up as printed. Its lip on the bevel face is eased to a level land.
+
+    Requirement 35 (bought parts)."""
     assert (P.ESTOP_CUT_D, P.RESET_CUT_D, P.ESTOP_KEY_W, P.ESTOP_KEY_FLAT) == (22.5, 22.5, 3.2, 24.1)
     assert 22.3 <= P.ESTOP_CUT_D <= 22.7 and 3.2 <= P.ESTOP_KEY_W <= 3.4 and 24.1 <= P.ESTOP_KEY_FLAT <= 24.5
     key_r = P.ESTOP_KEY_FLAT - P.ESTOP_CUT_D / 2
@@ -2110,7 +2231,9 @@ def test_each_xb5_hole_reads_round_under_what_is_clamped_on_it():
     The RESET's bezel is Schneider's 28.5: it covers that with a seat to spare. The E-stop's
     collar is not published and nothing rests on it: the dia-60 legend is clamped under the
     collar, so the collar covers the legend's bore whatever that is, and the legend covers
-    the hole's corners and its notch from that bore out."""
+    the hole's corners and its notch from that bore out.
+
+    Requirements 35 (bought parts) and 50 (no raw ends)."""
     reach = C.xb5_outline_r()
     assert reach == pytest.approx(13.57, abs=0.01)
     assert P.XB5_BEZEL_D == 28.5 and P.XB5_BEZEL_D / 2 - reach >= 0.6
@@ -2128,7 +2251,9 @@ def test_each_xb5_hole_reads_round_under_what_is_clamped_on_it():
 def test_the_reset_budget_buttons_bezel_leaves_the_re_arm_label_uncovered():
     """RESET's budget option (Fuji AR22F0R-10SZA) is sold as a 30 mm head and drawn with 32.0. Its
     check passes a bezel up to 32: a 32 bezel on the bevel face covers no part of the debossed
-    re-arm label, which begins 16.25 from the button's axis; a larger one would."""
+    re-arm label, which begins 16.25 from the button's axis; a larger one would.
+
+    Requirements 9 (reset) and 71 (bought from McMaster-Carr or Digi-Key)."""
     (bezel,) = [c for c in sourcing.record("reset_button").budget.checks if c.what.startswith("bezel diameter")]
     lo, hi = bezel.accepted
     assert lo is None and hi == 32.0
@@ -2141,7 +2266,9 @@ def test_each_front_bay_takes_an_xb5_from_one_row_of_blocks_to_the_deepest_22_mm
     """Schneider's sheets: 43 behind the panel's rear face with one row of contact blocks,
     the collar 30 wide and 43 high at most. The bays take any 22 mm unit of that body up to
     XB5_BEHIND_MAX deep: built at both ends against the tray, its lid and everything else in
-    the bay. (A second row of Schneider blocks, 23.6 more, does not fit.)"""
+    the bay. (A second row of Schneider blocks, 23.6 more, does not fit.)
+
+    Requirement 35 (bought parts)."""
     assert (P.XB5_BEHIND, P.XB5_BODY) == (43.0, (30.0, 43.0)) and P.XB5_BEHIND_MAX >= P.XB5_BEHIND + 10.0
     assert P.ESTOP_BEHIND == P.RESET_BEHIND == P.WALL_PANEL + P.XB5_BEHIND
     assert P.XB5_BEHIND + 23.6 > P.XB5_BEHIND_MAX
@@ -2157,7 +2284,9 @@ def test_each_front_bay_takes_an_xb5_from_one_row_of_blocks_to_the_deepest_22_mm
 def test_the_front_left_bay_takes_the_reset_budget_buttons_body_either_way_round(trays, vit):
     """RESET's budget option (Fuji AR22F0R-10SZA) is 32 across its terminal screws and 44 along
     them on Fuji's drawing, 40 behind the panel. Its checks pass a body up to that size; the
-    front-left bay takes it either way round, from 40 deep to XB5_BEHIND_MAX, clear of the floor."""
+    front-left bay takes it either way round, from 40 deep to XB5_BEHIND_MAX, clear of the floor.
+
+    Requirements 35 (bought parts) and 71 (bought from McMaster-Carr or Digi-Key)."""
     checks = sourcing.record("reset_button").budget.checks
     (across,) = [c.accepted[1] for c in checks if c.what.startswith("body behind the panel, across")]
     (along,) = [c.accepted[1] for c in checks if c.what.startswith("body behind the panel, along")]
@@ -2176,7 +2305,9 @@ def test_the_reset_arrows_head_is_cut_into_the_bevel_face(trays):
     """The arrowhead is a mark like the ring it ends: open to the face and DEBOSS deep, with
     whole wall behind it. Its inner barb stops at the stroke's inner edge, so the face inside
     the ring runs on under the head: a barb inside the ring would leave that face a land that
-    narrows to nothing under the ring's top."""
+    narrows to nothing under the ring's top.
+
+    Requirement 34 (fasteners)."""
     v = P.XB5_BEZEL_D / 2 + 2.0 + P.LABEL_CAP_H / 2 + (P.LABEL_CAP_H - C.STROKE) / 2    # the head's middle line
     t = trays["tray_fl"]
     for u in (0.2, 0.7):
@@ -2192,7 +2323,9 @@ def test_the_reset_arrows_head_ends_square_so_its_two_sides_share_no_layer(trays
     """The head's upper side faces down; its lower side's lip on the bevel face is the last
     layers of a slope. At a sharp point the two meet in one layer, and the lip there is a thin
     wall with a hanging side. Cut square one line wide, the end stands over a layer tall up the
-    45 degree bevel, so each layer of it has one side or the other."""
+    45 degree bevel, so each layer of it has one side or the other.
+
+    Requirement 17 (no supports)."""
     assert C.ARROW_END * math.sqrt(0.5) > TF.printrules.PC.LAYER and C.ARROW_END >= TF.printrules.PC.LINE_W
     v = P.XB5_BEZEL_D / 2 + 2.0 + P.LABEL_CAP_H / 2 + (P.LABEL_CAP_H - C.STROKE) / 2    # the head's middle line
     t = trays["tray_fl"]
@@ -2205,6 +2338,7 @@ def test_the_reset_arrows_head_ends_square_so_its_two_sides_share_no_layer(trays
 
 # --- clearances (spec 15) ---------------------------------------------------------------------------
 def test_the_p2_module_stays_15_mm_under_the_lid_and_k1_3_mm():
+    """Requirement 25 (clearances)."""
     assert VC.p2_top() + 15.0 <= P.WALL_TOP
     assert VC.k1_relay().bounding_box().max.Z + 3.0 <= P.WALL_TOP + 1e-6
 
@@ -2213,7 +2347,9 @@ def test_the_jacks_pocket_takes_the_bricks_plug_up_to_the_longest_and_the_fattes
     """Mean Well dimensions the brick's plug, not its overmold. One PLUG_24V_MOST long and
     thick lies from the jack along the rear wall clear of everything in the bay, and its lead
     still turns to the same mouth on 4 x its largest diameter. A shorter one leaves the lead
-    a longer straight."""
+    a longer straight.
+
+    Requirements 6 (voltage) and 35 (bought parts)."""
     p = C.ports()["24v"]
     length, d = P.PLUG_24V_MOST
     assert length >= p.plug[0] + 10.0 and d >= p.plug[1] + 4.0
@@ -2229,7 +2365,9 @@ def test_the_edge_and_its_p2_card_are_held_whatever_the_boards_thickness_and_the
     lies on its bosses by its underside either way, and each M3 x 10 from its top face runs
     right through its nut and ends inside the floor at both. Parallax draws the P2 card's
     outline, not its thickness or its seat's height: no printed part stands within P2_ROOM
-    of the drawn card's faces, or over it, with the board at either thickness."""
+    of the drawn card's faces, or over it, with the board at either thickness.
+
+    Requirement 35 (bought parts)."""
     lo, hi = P.EDGE_PCB_T_RANGE
     assert hi == P.EDGE_PCB_T and VC.EDGE_TOP == pytest.approx(VC.EDGE_Z0 + hi)
     bosses = [f for f in trays["tray_rl"].fasteners if f.length == P.EDGE_SCREW_L and f.dir == (0, 0, -1)]
@@ -2301,6 +2439,7 @@ def _roof_outline(d: float) -> list[tuple[float, float]]:
 
 
 def test_every_bought_part_inside_the_plinth_stays_under_the_lid(vit):
+    """Requirement 25 (clearances)."""
     inside = {k: v for k, v in vit.items() if k not in FRONT}
     for k, v in inside.items():
         assert v.bounding_box().max.Z <= P.WALL_TOP - 3.0, k
@@ -2319,6 +2458,7 @@ SPLASH_EXEMPT = {
 
 
 def test_the_electronics_sit_in_the_rear_bays_120_mm_behind_the_load_line_but_the_named_exemptions(vit):
+    """Requirement 28 (electronics)."""
     assert set(SPLASH_EXEMPT) == set(FRONT)
     assert set(FRONT) <= set(vit) | set(C.PRINT_UP)
     for k, v in vit.items():
@@ -2329,7 +2469,9 @@ def test_the_electronics_sit_in_the_rear_bays_120_mm_behind_the_load_line_but_th
 
 def test_the_plinth_frame_screws_clear_the_electronics_and_their_screwdrivers(trays, vit, prints):
     """The plinth package's frame screws (TRAY_SCREW_*), drawn here from params: their heads
-    must clear the boards in RL and RR, and not block the M3 drivers that go straight down."""
+    must clear the boards in RL and RR, and not block the M3 drivers that go straight down.
+
+    Requirements 20 (reach, in the order it is built) and 25 (clearances)."""
     pad = P.FRAME_PAD[1]
     heads = []
     for qx, qy in ((-1, 1), (1, 1)):
@@ -2352,7 +2494,9 @@ def test_a_wall_pads_underside_slopes_back_to_the_wall_at_45_degrees(trays):
     """The carrier's three pads and the frame bond's pad stand on a wall's inner face. Under its
     flat each falls back to the wall at 45 degrees along its whole width, so every layer of it
     starts on the wall (a V in the wall's plane starts as a finger held at one end). The bond's
-    bore has pad under it."""
+    bore has pad under it.
+
+    Requirement 17 (no supports)."""
     t = trays["tray_rl"]
     d = P.RL_CARRIER_PAD
     xw = VC.CARRIER_WALL_X
@@ -2375,7 +2519,9 @@ def test_a_bores_rim_at_a_nut_slots_ceiling_is_closed_by_one_layer(trays, prints
     """Where a screw's bore meets the ceiling of a nut slot or pocket as printed, one layer
     (BRIDGE_SKIN) is left across the bore: the ceiling bridges whole from wall to wall instead
     of ending on a rim in mid-air, and the screw pierces the skin. The Edge's four bosses, the
-    four floor pockets and the usb_block's two plate slots."""
+    four floor pockets and the usb_block's two plate slots.
+
+    Requirement 17 (no supports)."""
     skin = C.BRIDGE_SKIN
     assert skin == pytest.approx(0.2)
     d = P.CLR["M3"] - 0.2
@@ -2402,7 +2548,9 @@ def test_a_bores_rim_at_a_nut_slots_ceiling_is_closed_by_one_layer(trays, prints
 def test_each_edge_boss_is_one_piece_round_its_nut_slot(trays):
     """An Edge boss's side slot ends in the nut's own corner, so the boss is whole behind the
     nut: at the slot's height it is one piece, with a printable wall all round the slot but
-    its mouth."""
+    its mouth.
+
+    Requirements 17 (no supports) and 19 (no inserts, no tapping)."""
     t = trays["tray_rl"]
     z0, z1 = C.SIDE_SLOT_Z
     assert P.EDGE_BOSS_D / 2 - C.M3_TRAP / math.sqrt(3.0) >= 1.2 and P.EDGE_BOSS_D / 2 - C.M3_TRAP / 2 >= 1.6
@@ -2426,7 +2574,9 @@ def test_the_blocks_nuts_pushed_up_from_underneath_are_pressed_in_and_their_slot
     open downward, and the block is then lowered into its bay: the slots are M3_PRESS wide
     (the floor pockets' fit), not a sliding fit, so the nuts stay put. The arm's west slot
     stands a printable wall inside the block's -X face (its bed), and the jack_block's bores
-    end a printable wall short of its plate's inner face."""
+    end a printable wall short of its plate's inner face.
+
+    Requirement 19 (no inserts, no tapping)."""
     assert C.M3_PRESS == pytest.approx(P.NUT_AF["M3"] + 0.1) and C.M3_PRESS < C.M3_TRAP
     blk, jb = prints["usb_block"], prints[JB]
     slots = [(blk, x, C.ARM_NUT_Y, C.ARM_Z[0]) for x in C.ARM_SCREW_X]
@@ -2453,7 +2603,9 @@ def test_the_socket_plate_prints_lips_down_with_a_printable_rim_round_every_open
     layers and the wider overmold opening stands over it (lips up, they would hang 3 mm into
     the openings). PLATE_RIM of plate is left under the lower opening and between the upper
     one and each screw's head, so no wall of it is thinner than the printer lays and no head
-    hangs over an opening."""
+    hangs over an opening.
+
+    Requirement 17 (no supports)."""
     plate = prints["usb_plate"]
     assert C.PRINT_UP["usb_plate"] == (-1, 0, 0) and C.PLATE_RIM >= 0.8
     bed = A.on_bed("usb_plate", plate)
@@ -2476,7 +2628,9 @@ def test_the_jacks_lugs_stand_clear_of_the_notch_bridges_tie_room(vit, prints):
     """The spoke-side wall's bridge under the y 140 notch (TB-RR-W5) keeps TIE_ROOM clear
     beyond its bar for its bundle and the tie's head. The PJ-005A's lugs reach toward that
     wall at the bridge's height, so the jack stands south of that room by JACK_ROOM_CLEAR;
-    the fin still has a printable wall under the flange's pocket, over its 45-degree foot."""
+    the fin still has a printable wall under the flange's pocket, over its 45-degree foot.
+
+    Requirement 64 (strain relief at every end)."""
     a = PL.harness_anchors()["TB-RR-W5"]
     room = PL.tie_room(a.at, a.off, a.along)
     assert (room & vit["dc_inlet"]).volume < 1e-9 and (room & prints[JB]).volume < 1e-9
@@ -2491,7 +2645,9 @@ def test_the_jacks_lugs_stand_clear_of_the_notch_bridges_tie_room(vit, prints):
 def test_the_debossed_labels_are_two_lines_wide_and_two_layers_deep(trays):
     """Every debossed mark here (the port labels on the rear wall, the IEC symbols on the
     bevel) has strokes two nozzle lines wide and is two layers deep: narrower prints faint,
-    and deeper leaves a level stroke's ceiling hanging further than a perimeter carries."""
+    and deeper leaves a level stroke's ceiling hanging further than a perimeter carries.
+
+    Requirements 17 (no supports) and 34 (fasteners)."""
     assert C.STROKE >= 0.8 and C.DEBOSS == pytest.approx(0.4)
     y = P.PLINTH_HALF
     for name, text in (("tray_rl", "CTRL"), ("tray_rr", "24V")):

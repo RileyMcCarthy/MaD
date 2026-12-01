@@ -26,20 +26,11 @@ import params as P
 import parts
 import render
 import vitamins as V
+from conftest import FIRST_LAYER, LIP_MEASURED, SEATED, SLOT_SEEN_OPEN, STANCE
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tools"))
 import printcheck  # noqa: E402
 import printrules  # noqa: E402
-
-
-@pytest.fixture(scope="module")
-def L():
-    return A.layout()
-
-
-@pytest.fixture(scope="module")
-def statics(L):
-    return A.static_parts(L)
 
 
 # Render materials that are prints (anything else is bought: aluminium, steel, boards...).
@@ -55,28 +46,34 @@ def _printed(d: dict) -> dict:
 
 # --- fit ---------------------------------------------------------------------------------
 def test_nothing_static_overlaps(statics):
+    """Requirement 25 (clearances)."""
     assert A.clashes(statics, statics) == []
 
 
 def test_soft_travel_covers_the_strain_length(L):
+    """Requirement 2 (travel)."""
     assert L.soft_travel >= P.TRAVEL_REQUIRED
 
 
 @pytest.mark.parametrize("frac", [0.0, 0.25, 0.5, 0.75, 1.0])
 def test_the_carriage_runs_its_whole_travel_clear_of_everything(statics, L, frac):
+    """Requirement 25 (clearances)."""
     cz = L.soft_lo + frac * L.soft_travel
     stat = {k: v for k, v in statics.items() if not k.startswith("switch")}
     assert A.clashes(A.moving_parts(cz), stat) == []
 
 
 def test_the_rail_carries_the_carriage_at_both_hard_stops_whichever_length_is_bought(L):
-    """The rail is set by its top end, so the shorter of the two lengths sold loses its bottom."""
+    """The rail is set by its top end, so the shorter of the two lengths sold loses its bottom.
+
+    Requirements 2 (travel) and 71 (bought from McMaster-Carr or Digi-Key)."""
     for length in P.RAIL_LENGTHS:
         assert L.hard_lo - P.CAR_L / 2 >= P.RAIL_TOP_Z - length
         assert L.hard_hi + P.CAR_L / 2 <= P.RAIL_TOP_Z
 
 
 def test_the_belt_runs_clear_of_the_brackets_and_carriage_body(L):
+    """Requirement 25 (clearances)."""
     for cz in (L.soft_lo, L.soft_hi):
         belt = {"belt": V.belt(cz)}
         others = {k: v for k, v in (A.static_parts(L) | A.moving_parts(cz)).items()
@@ -89,12 +86,14 @@ def _gap(L, cz):
 
 
 def test_the_jaws_never_touch_even_at_the_hard_stop_and_open_by_the_soft_travel(L):
+    """Requirements 2 (travel) and 25 (clearances)."""
     assert _gap(L, L.hard_hi) == pytest.approx(P.JAW_CLEAR, abs=1e-6)
     assert _gap(L, L.soft_hi) <= 16.0
     assert _gap(L, L.soft_lo) - _gap(L, L.soft_hi) == pytest.approx(L.soft_travel)
 
 
 def test_both_grips_clamp_on_one_load_line(L):
+    """Requirement 36 (one load line)."""
     lo = A.moving_parts(L.soft_hi)["lower_jaw"].bounding_box()
     up = A.static_parts(L)["upper_jaw"].bounding_box()
     assert (lo.min.X, lo.max.X, lo.min.Y, lo.max.Y) == pytest.approx((up.min.X, up.max.X, up.min.Y, up.max.Y))
@@ -103,6 +102,7 @@ def test_both_grips_clamp_on_one_load_line(L):
 
 
 def test_every_nut_sits_in_its_trap(L):
+    """Requirement 19 (no inserts, no tapping)."""
     mov = A.moving_parts(L.soft_hi)
     stat = A.static_parts(L)
     printed = _printed(mov | stat)
@@ -123,12 +123,10 @@ ALU_G_PER_MM3 = 2.70e-3
 OUTSIDE_MEASURED = (39.5, 40.4)     # by the coin
 CORNER_R_MEASURED = (4.4, 4.6)
 SLOT_OPEN_MEASURED = (8.0, 8.3)     # the four mouths, between the hook tips
-LIP_MEASURED = (4.5, 4.75)          # face -> underside of the hooks
 HOOK_MEASURED = (2.6, 2.9)
 CAVITY_MEASURED = (20.1, 20.3)      # behind the hooks
 CHAMBER_WALL_MEASURED = (1.6, 1.8)
 AREA_MEASURED = (500.0, 530.0)      # mm2 of aluminium, by pixel count
-SLOT_SEEN_OPEN = 10.5               # the coin hides the slot floor: the cavity is seen open this deep on its centre line
 CAVITY_TAPER = (8.5, 37.10, 2.00)   # below 8.5 deep the webs close the cavity in: width = 37.10 - 2.00 x depth
 
 
@@ -142,12 +140,15 @@ DEEP_SCREWS = ()                    # the parts whose screws run deeper than tha
 
 def test_the_modelled_section_weighs_what_params_says():
     """The tipping model weighs the extrusions by their solids, so the section's area and
-    params.EXT_KG_PER_M are one number written twice."""
+    params.EXT_KG_PER_M are one number written twice.
+
+    Requirements 13 (tipping) and 16 (size)."""
     assert V.section_area() * ALU_G_PER_MM3 == pytest.approx(P.EXT_KG_PER_M, rel=0.02)
     assert AREA_MEASURED[0] <= V.section_area() <= AREA_MEASURED[1]
 
 
 def test_the_model_lies_inside_every_band_measured_on_the_squared_up_photo():
+    """Requirement 35 (bought parts)."""
     for value, (lo, hi) in ((P.EXT, OUTSIDE_MEASURED), (P.EXT_R, CORNER_R_MEASURED),
                             (P.SLOT_OPEN, SLOT_OPEN_MEASURED), (P.SLOT_LIP, LIP_MEASURED),
                             (P.SLOT_HOOK_W, HOOK_MEASURED), (P.SLOT_CAVITY_W, CAVITY_MEASURED),
@@ -160,7 +161,9 @@ def test_the_model_lies_inside_every_band_measured_on_the_squared_up_photo():
 def test_the_section_is_the_light_profile_hooked_lips_hollow_corners_round_edges():
     """Probes on a slice of the modelled extrusion: where the photo shows aluminium there is
     aluminium, and where it shows air there is air. The centre (hidden by the coin) is not
-    probed: nothing locates on it."""
+    probed: nothing locates on it.
+
+    Requirement 35 (bought parts)."""
     col = V.column(10.0)
     h, w, lip, hook, g = P.HALF, P.SLOT_OPEN / 2, P.SLOT_LIP, P.SLOT_HOOK_W, 0.05
 
@@ -198,7 +201,9 @@ def test_a_t_nut_bears_on_both_hooks_and_fits_the_measured_cavity_at_either_end_
     over the cavity stands clear of its top), and at every depth it reaches, with its shoulder
     0.3 under the deepest lip, keep 0.5 a side inside the narrowest cavity where the webs close
     it in: the M5 hammer nut, the roll-in nut and the rail's 13179, whose wings taper to a V
-    and whose neck drops into the narrowest mouth."""
+    and whose neck drops into the narrowest mouth.
+
+    Requirements 19 (no inserts, no tapping) and 35 (bought parts)."""
     _, wings, _ = P.TNUT_M3
     neck, _ = P.TNUT_M3_NECK
     nuts = {"hammer": (P.TNUT, lambda z: P.TNUT[1]), "roll-in": (P.ROLL_IN_TNUT, lambda z: P.ROLL_IN_TNUT[1]),
@@ -224,7 +229,9 @@ def fasteners(statics):
 
 def test_every_frame_screw_has_a_t_nut_and_every_t_nut_sits_in_a_slot(statics, fasteners):
     """Each T-nut lies in a slot cavity of the real section: it cuts no aluminium (hooks,
-    skins, chamber walls) and it is inside one extrusion's envelope."""
+    skins, chamber walls) and it is inside one extrusion's envelope.
+
+    Requirement 19 (no inserts, no tapping)."""
     frame = [f for f in fasteners if f.entry is not None]
     assert len(frame) >= 60
     assert [k for k in EXTRUSIONS if k not in statics] == []
@@ -237,7 +244,9 @@ def test_every_frame_screw_has_a_t_nut_and_every_t_nut_sits_in_a_slot(statics, f
 
 def test_every_screw_into_the_extrusion_enters_at_a_slot_mouth_on_the_faces_centre_line(statics, fasteners):
     """Entry points lie on a face of one extrusion, within the narrowest mouth measured less
-    the shank: one centred slot per face, and nothing counts on a second slot."""
+    the shank: one centred slot per face, and nothing counts on a second slot.
+
+    Requirement 19 (no inserts, no tapping)."""
     for f in [f for f in fasteners if f.entry is not None]:
         k = [abs(v) for v in f.dir].index(1)
         hit = []
@@ -263,7 +272,9 @@ KEY_SIDE_CLEAR = 0.2                 # a printed key in the narrowest mouth meas
 def test_every_printed_key_in_a_slot_mouth_fits_the_narrowest_mouth_measured(statics):
     """The four mouths measure 8.0..8.3 and the model's is 8.1. A key cut to the model's mouth
     would jam in the narrowest one, so no print may lie in the last strip of the modelled
-    mouth: between KEY_SIDE_CLEAR inside an 8.0 mouth and the modelled hook, down the lip."""
+    mouth: between KEY_SIDE_CLEAR inside an 8.0 mouth and the modelled hook, down the lip.
+
+    Requirements 35 (bought parts) and 38 (every joint located)."""
     printed = _printed(statics)
     boxes = {k: v.bounding_box() for k, v in printed.items()}
     inner, outer = SLOT_OPEN_MEASURED[0] / 2 - KEY_SIDE_CLEAR + 0.01, P.SLOT_OPEN / 2
@@ -308,7 +319,9 @@ def _engagement(f: HW.Fastener, lip: float | None = None) -> tuple[float, float]
 def test_every_screw_into_the_extrusion_fully_engages_its_t_nut_and_stops_short_of_the_slot_floor(L, fasteners):
     """length - |head -> entry| must reach through the lip and the thread the T-nut needs, at the lip the
     model uses and at both ends of the band the photo gives, and its tip must stay inside the
-    slot cavity (< SLOT_DEPTH past the face). Rail and carriage too."""
+    slot cavity (< SLOT_DEPTH past the face). Rail and carriage too.
+
+    Requirements 19 (no inserts, no tapping) and 47 (nothing loosens)."""
     fs = fasteners + A.moving_fasteners(L.soft_hi)
     into = [f for f in fs if f.entry is not None]
     assert into
@@ -325,7 +338,9 @@ def test_no_screw_runs_deeper_than_the_photo_shows_the_slot_open(statics):
     """The coin hides the slot floor: the cavity is seen open to 10.5 mm and assumed open to
     SLOT_DEPTH. Every screw's tip stays inside what is seen: the ten through the extruded corner
     brackets' legs (four at the foot, the rear one cut, and the arm's) are M5 x 16, the length
-    hardware.tnut_length picks."""
+    hardware.tnut_length picks.
+
+    Requirements 19 (no inserts, no tapping) and 35 (bought parts)."""
     deep = set()
     for name, p in statics.items():
         for f in getattr(p, "fasteners", []):
@@ -343,6 +358,7 @@ def test_no_screw_runs_deeper_than_the_photo_shows_the_slot_open(statics):
 
 
 def test_every_screw_into_the_extrusion_is_a_stock_length(L, fasteners):
+    """Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     into = [f for f in fasteners + A.moving_fasteners(L.soft_hi) if f.entry is not None]
     odd = sorted({(f.size, f.length) for f in into if f.length not in HW.STOCK_LEN})
     assert odd == []
@@ -369,12 +385,14 @@ def _in_the_way(f, solids: dict) -> list:
 
 
 def test_frame_screws_pass_the_slot_mouths_and_their_parts_holes(statics, fasteners):
+    """Requirement 19 (no inserts, no tapping)."""
     solid = _printed(statics) | {k: statics[k] for k in EXTRUSIONS if k in statics}
     for f in fasteners:
         assert _in_the_way(f, solid) == [], f
 
 
 def test_the_carriage_screws_clear_their_holes(L):
+    """Requirement 19 (no inserts, no tapping)."""
     mov = A.moving_parts(L.soft_hi)
     printed = _printed(mov)
     for f in A.moving_fasteners(L.soft_hi):
@@ -382,6 +400,7 @@ def test_the_carriage_screws_clear_their_holes(L):
 
 
 def test_a_screw_may_pierce_one_printed_layer_across_its_hole_and_nothing_thicker():
+    """Requirements 17 (no supports) and 19 (no inserts, no tapping)."""
     f = HW.Fastener("M3", (0.0, 0.0, 10.0), (0, 0, -1), 10.0)
     block = geom.box(-5, 5, -5, 5, 0, 10) - geom.cyl_z(-1, 11, 0, 0, P.CLR["M3"])
     assert _in_the_way(f, {"clear": block}) == []
@@ -391,6 +410,8 @@ def test_a_screw_may_pierce_one_printed_layer_across_its_hole_and_nothing_thicke
 
 
 def test_moving_a_fastener_keeps_every_field_and_moves_its_t_nut_with_it():
+    """Requirements 20 (reach, in the order it is built) and 71 (bought from McMaster-Carr or Digi-
+    Key)."""
     f = HW.Fastener("M5", (1.0, 2.0, 3.0), (0, 1, 0), 16.0, entry=(1.0, 8.0, 3.0), slot="x",
                     countersunk=True, nut_at=5.0, bench=True, before=("knob",), side_nut=True, square_nut=(10.0, 3.2),
                     tnut=(16.0, 12.0, 4.8))
@@ -404,7 +425,10 @@ def test_moving_a_fastener_keeps_every_field_and_moves_its_t_nut_with_it():
 
 
 def test_the_carriage_fasteners_move_with_the_carriage_whole():
-    """moving_fasteners(cz) is the cz = 0 list moved up: no field is dropped on the way."""
+    """moving_fasteners(cz) is the cz = 0 list moved up: no field is dropped on the way.
+
+    Requirements 20 (reach, in the order it is built) and 71 (bought from McMaster-Carr or Digi-
+    Key)."""
     at0 = [f for p in A._moving_at_zero().values() for f in getattr(p, "fasteners", [])]
     cz = 123.0
     up = A.moving_fasteners(cz)
@@ -446,7 +470,10 @@ def test_the_fastener_table_counts_every_screw_once(L, statics, fasteners):
 def test_the_readme_carries_the_models_fastener_table_buy_list_and_harness_table(L):
     """The README's tables are written by viewer_export (--readme) from sourcing.py and the
     model's counts; the viewer shows the same rows from data.json. If the model changes, this
-    says to run it again."""
+    says to run it again.
+
+    Requirements 55 (one description per part), 63 (the harness is part of the model) and 71 (bought
+    from McMaster-Carr or Digi-Key)."""
     import viewer_export as VE
     readme = (A.OUT.parent / "README.md").read_text()
     counts = VE.bought_counts(L)
@@ -460,7 +487,9 @@ def test_the_readmes_prose_quotes_the_models_numbers(L, printed):
     """The hand-written half of the README names numbers too: the cover strips' lengths, the
     print plates, the switch brackets' ranges, the carriage's margin, the kinds of screw and the
     lengths of the motor's leads and the encoder's cord. Each is formatted from the model here
-    and must be found there."""
+    and must be found there.
+
+    Requirement 55 (one description per part)."""
     import harness
     import loadtrain as LT
     import viewer_export as VE
@@ -487,6 +516,7 @@ def test_the_readmes_prose_quotes_the_models_numbers(L, printed):
 
 # --- what the renders and the viewer show (requirements 33, 52) ----------------------------
 def test_every_part_has_a_colour_a_title_and_a_place_in_the_exploded_view(L, statics):
+    """Requirements 33 (colour), 52 (renders tell the truth) and 55 (one description per part)."""
     import viewer_export as VE
     names = set(statics) | set(A.moving_parts(L.soft_hi))
     assert sorted(n for n in names if render.kind(n) not in render.STYLE) == []
@@ -528,7 +558,9 @@ def test_the_assembly_draws_every_cable_and_the_nuts_that_show_black(L, statics)
 
 def test_colour_says_what_a_part_is(L, statics):
     """Light grey: the two knobs and the drip tray. Red: the E-stop's head. Yellow: its bought
-    legend. Blue: the RESET. Nothing else."""
+    legend. Blue: the RESET. Nothing else.
+
+    Requirements 33 (colour) and 52 (renders tell the truth)."""
     names = set(statics) | set(A.moving_parts(L.soft_hi)) | set(parts.PRINT_UP)
     by = {}
     for n in names:
@@ -543,6 +575,7 @@ def test_colour_says_what_a_part_is(L, statics):
 
 
 def test_charcoal_is_at_least_80_percent_of_the_printed_mass(printed):
+    """Requirement 33 (colour)."""
     import viewer_export as VE
     grams = {n: VE.print_grams(n, p) * A.QTY.get(n, 1) for n, p in printed.items()}
     accent = sum(g for n, g in grams.items() if render.kind(n) == "accent")
@@ -602,6 +635,7 @@ def _bare_seen(scene: dict, names: set, eye) -> list[tuple]:
 
 
 def test_the_view_check_sees_bare_metal_through_a_hole_and_past_an_edge_and_not_behind_a_wall():
+    """Requirements 24 (cables) and 50 (no raw ends)."""
     bare = geom.box(-10, 10, 20, 30, 0, 10)                              # 'arm' is aluminium: a bare kind
     wall = geom.box(-12, 12, 0, 2, -2, 12)
     holed = wall - geom.cyl_y(-1, 3, 0.0, 5.0, 4.0)                      # a 4 mm hole through it
@@ -621,7 +655,9 @@ def test_the_view_check_sees_bare_metal_through_a_hole_and_past_an_edge_and_not_
 
 def test_the_view_check_looks_up_under_a_skirt_from_below_and_down_over_it_from_above():
     """render.seen with an elevation, and render.seen_from an eye's own place: a bar under a cap
-    whose front skirt hides it square-on shows from below the skirt's foot, and not from above."""
+    whose front skirt hides it square-on shows from below the skirt's foot, and not from above.
+
+    Requirements 24 (cables) and 50 (no raw ends)."""
     bar = geom.box(-10, 10, 10, 30, 0, 10)
     cap = geom.box(-14, 14, 0, 34, 10.5, 13) + geom.box(-14, 14, 0, 2, -2, 13)       # a roof and a skirt down its front
     scene = {"arm": render.mesh(bar), "tray_fl": render.mesh(cap)}
@@ -684,7 +720,6 @@ def test_with_the_harness_in_the_scene_no_inside_cable_shows_from_the_front_or_t
     assert sum(bare[harness.RUN[r].part][0] for r in ("W2",) if harness.RUN[r].part in bare) > 50.0
 
 
-SEATED = {"straight ahead": 0.0, "front-left": -30.0, "front-right": 30.0}      # degrees round the column, from in front of it
 
 
 def test_from_three_seated_eyes_no_bare_metal_or_board_shows_but_the_frame_the_guide_and_the_cell(scenes):
@@ -711,7 +746,9 @@ def test_from_three_seated_eyes_no_bare_metal_or_board_shows_but_the_frame_the_g
 
 # --- bought parts -------------------------------------------------------------------------
 def test_the_encoder_sits_on_the_idler_shaft():
-    """Its shaft, not its outline: the cord's gland stands out of one side of the body."""
+    """Its shaft, not its outline: the cord's gland stands out of one side of the body.
+
+    Requirement 35 (bought parts)."""
     y, z = P.PULLEY_Y, P.IDLER_Z
     shaft = (V.encoder() & geom.box(V.ENC_SHAFT_TIP - 1.0, V.ENC_BOSS_FACE - 0.5, y - 30.0, y + 30.0, z - 30.0, z + 30.0)).bounding_box()
     assert (shaft.center().Y, shaft.center().Z) == pytest.approx((y, z), abs=0.01)
@@ -721,16 +758,19 @@ def test_the_encoder_sits_on_the_idler_shaft():
 @pytest.mark.parametrize("rel", ["encoder/e38s6g5_600b_g24n.step", "load_cell/loadcell_bar_10kg.stp",
                                  "nema17/nema17_l0040.step", "tb6600/tb6600.step"])
 def test_the_downloaded_models_are_used(rel):
+    """Requirements 35 (bought parts) and 52 (renders tell the truth)."""
     assert V._model(rel) is not None
 
 
 def test_the_real_encoder_shaft_reaches_into_the_coupler_and_its_boss_seats_in_the_cage():
+    """Requirement 35 (bought parts)."""
     enc = V.encoder().bounding_box()
     assert enc.min.X == pytest.approx(V.ENC_SHAFT_TIP, abs=0.05)
     assert V.COUPLER_X0 < enc.min.X < V.COUPLER_X1
 
 
 def test_the_real_load_cell_puts_its_m4_end_forward_over_the_load_line():
+    """Requirements 35 (bought parts) and 36 (one load line)."""
     cell = V.load_cell(0.0).bounding_box()
     free, fixed = V.cell_y()
     assert (cell.min.Y, cell.max.Y) == pytest.approx((free, fixed), abs=0.05)
@@ -795,11 +835,13 @@ def printed(rprism_radii):
 
 
 def test_every_printed_part_has_a_print_orientation(printed):
+    """Requirements 17 (no supports) and 55 (one description per part)."""
     assert sorted(set(printed) - set(parts.PRINT_UP)) == []
 
 
 @pytest.mark.parametrize("name", list(parts.PRINT_UP))
 def test_each_printed_part_is_one_valid_solid_that_fits_the_bed(printed, name):
+    """Requirements 17 (no supports) and 18 (bed)."""
     p = printed[name]
     assert all(s.is_valid for s in p.solids()) and len(p.solids()) == 1
     bb = A.on_bed(name, p).bounding_box()
@@ -812,7 +854,9 @@ def test_each_trays_walls_join_round_its_outer_corner(printed, name):
     12.7 mm from the round's centre, outside the round, and opens a slit down the corner (the
     back render showed the bay through it). The bay's corner is rounded concentric with the
     outside instead: a slice through the corner is one piece, the wall's thickness on the
-    diagonal."""
+    diagonal.
+
+    Requirement 31 (radii)."""
     from build123d import Vector
     tray = printed[name]
     qx, qy = (-1 if name[-1] == "l" else 1), (-1 if name[-2] == "f" else 1)
@@ -826,8 +870,6 @@ def test_each_trays_walls_join_round_its_outer_corner(printed, name):
 
 
 # --- print stance (requirement 17) -----------------------------------------------------------
-STANCE_MAX = 4.0           # a print stands no taller than this x the shorter side of its footprint
-FIRST_LAYER = 0.2          # what touches the bed: the part's first layer
 
 
 def _stance(bed) -> tuple[float, float, float]:
@@ -842,15 +884,16 @@ def test_each_printed_part_stands_no_taller_than_four_times_its_footprints_short
     """Requirement 17. A tall print on a narrow foot comes off the bed or sways under the
     nozzle. None of these does, so none needs a brim."""
     tall, a, b = _stance(A.on_bed(name, printed[name]))
-    assert tall <= STANCE_MAX * min(a, b), (name, round(tall, 1), round(a, 1), round(b, 1))
+    assert tall <= STANCE * min(a, b), (name, round(tall, 1), round(a, 1), round(b, 1))
 
 
 def test_the_stance_check_measures_the_foot_and_not_the_outline():
+    """Requirement 17 (no supports)."""
     post = geom.box(0, 20, 0, 60, 0, 100)
-    assert _stance(post) == pytest.approx((100.0, 20.0, 60.0)) and _stance(post)[0] > STANCE_MAX * 20.0
+    assert _stance(post) == pytest.approx((100.0, 20.0, 60.0)) and _stance(post)[0] > STANCE * 20.0
     tee = geom.box(0, 60, 0, 60, 60, 100) + geom.box(20, 40, 0, 60, 0, 60)       # the same foot under a wide head
     assert _stance(tee) == pytest.approx((100.0, 20.0, 60.0))
-    assert _stance(geom.box(0, 30, 0, 60, 0, 100))[0] <= STANCE_MAX * 30.0
+    assert _stance(geom.box(0, 30, 0, 60, 0, 100))[0] <= STANCE * 30.0
 
 
 OUTER_RADII = {0.0, P.R_S, P.R_M, P.R_L}
@@ -860,7 +903,9 @@ OUTER_RADII = {0.0, P.R_S, P.R_M, P.R_L}
 def test_each_printed_parts_outside_rounds_use_the_house_radii(printed, rprism_radii, name):
     """Outer radii only {0, 1, 4, 12}. rprism rounds every corner, inside and out, so a
     radius it was given counts only where it shows as an outside round (a convex arc of
-    less than 180 degrees) on this part. Bosses and knobs are whole cylinders."""
+    less than 180 degrees) on this part. Bosses and knobs are whole cylinders.
+
+    Requirement 31 (radii)."""
     odd = {r for r in rprism_radii if r not in OUTER_RADII}
     found = set()
     for f in printed[name].faces():
@@ -911,6 +956,7 @@ def _blockers(f, everything):
 
 
 def test_the_tool_check_keeps_the_screws_own_part():
+    """Requirement 20 (reach, in the order it is built)."""
     assert not _covers("motor_bracket", ("motor_plate", "motor", "drive_pulley"))
     assert not _covers("driver_cradle", ("driver",)) and not _covers("board_plate", ("board",))
     assert _covers("motor", ("motor",)) and _covers("lower_knob", ("knob",)) and _covers("upper_jaw", ("jaw",))
@@ -918,7 +964,9 @@ def test_the_tool_check_keeps_the_screws_own_part():
 
 def test_every_screw_can_be_reached_with_a_driver(L):
     """Static screws: with the carriage at either end of its travel (move it out of the
-    way). Bench screws go in before the part is mounted, so aren't checked here."""
+    way). Bench screws go in before the part is mounted, so aren't checked here.
+
+    Requirements 20 (reach, in the order it is built) and 21 (tools)."""
     stat = A.static_parts(L)
     fs = [f for f in A.static_fasteners(stat) if not f.bench]
     blocked = []

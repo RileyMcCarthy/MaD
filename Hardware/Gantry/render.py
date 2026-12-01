@@ -71,6 +71,8 @@ def _is_cable(name: str) -> bool:
 
 
 def kind(name: str) -> str:
+    """A part's render material (a STYLE key): its module's KIND entry, "printed" for any other
+    printed part, then this file's KIND, a cable's class, and aluminium for anything else."""
     import parts
     if name in parts.KIND:
         return parts.KIND[name]
@@ -106,6 +108,7 @@ def _tessellate(part, tol: float, angular: float = ANGULAR):
 
 
 def mesh(part, tol: float = 0.08, angular: float = ANGULAR) -> pv.PolyData:
+    """The part as a triangle mesh for PyVista."""
     verts, tris = _tessellate(part, tol, angular)
     v = np.array([[p.X, p.Y, p.Z] for p in verts], dtype=float)
     f = np.hstack([np.full((len(tris), 1), 3), np.array(tris)]).astype(np.int64).ravel()
@@ -706,6 +709,7 @@ def cable_run(name: str):
 
 
 def cable_colour(name: str) -> str:
+    """The wiring view's colour for a cable part: its run's class."""
     return CABLE_COLOURS[cable_run(name).kind]
 
 

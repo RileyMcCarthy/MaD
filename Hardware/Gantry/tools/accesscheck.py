@@ -53,8 +53,16 @@ import sys
 import time
 from pathlib import Path
 
+from build123d import Cylinder, Plane, Polygon, Pos, Rot, Vector, extrude
+
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
+
+import assembly as A    # noqa: E402
+import geom             # noqa: E402
+import hardware as HW   # noqa: E402
+import harness as Hn    # noqa: E402
+import params as P      # noqa: E402
 
 CORRIDOR_GROW = 0.2     # nut across corners + this
 CORRIDOR_OUT = 15.0     # mm past the trap's mouth
@@ -104,6 +112,7 @@ BUILD_ORDER: tuple[tuple[str, tuple[str, ...]], ...] = (
 # step 7.1: the saddle's ring closes the arm's front end, so every nut of the arm goes in first).
 SLOTS_LOADED = {"arm": "cell_plate"}
 
+
 def arrival() -> dict[str, int]:
     """Part name -> its place in BUILD_ORDER."""
     return {n: i for i, n in enumerate(n for _, names in BUILD_ORDER for n in names)}
@@ -123,7 +132,6 @@ def on_before(name: str, other: str, order: dict[str, int] | None = None) -> boo
 
 def _turn(d):
     """The turn that lays +z along d: a tool drawn up z is put on a screw's axis by it."""
-    from build123d import Plane
     return Plane(origin=(0, 0, 0), z_dir=tuple(d)).location
 
 
@@ -142,18 +150,11 @@ def _way(u, sign) -> str:
 def _prism(poly, s0, s1, origin, d, rot30):
     """A prism of section `poly` (local xy) from s0 to s1 along unit axis d (one of the six),
     placed at origin, the section turned like hardware.hexnut turns its nut."""
-    import hardware as HW
-    from build123d import Polygon, Pos, Rot, extrude
     sec = Polygon(*poly, align=None)
     sol = Pos(0, 0, s0) * extrude(sec, amount=s1 - s0)
     if rot30:
         sol = Rot(0, 0, 30) * sol
     return Pos(*origin) * (HW._ROT[tuple(int(v) for v in d)] * sol)
-
-
-def _hex_pts(af):
-    r = af / math.sqrt(3)
-    return [(r * math.cos(math.radians(30 + 60 * k)), r * math.sin(math.radians(30 + 60 * k))) for k in range(6)]
 
 
 def trap_mouth(f, part, sign, h, af) -> tuple[float, bool]:
@@ -165,8 +166,6 @@ def trap_mouth(f, part, sign, h, af) -> tuple[float, bool]:
     parts (the lids'), so it is found, not assumed. Where the inner ring meets material first,
     the trap is shut that way (the roof of a side slot, the floor of a pocket): the way then
     starts at the nut's own face, through whatever shuts it."""
-    import params as P
-    from build123d import Vector
     axis = Vector(*f.dir)
     e1 = Vector(*_across(f.dir)[0])
     e2 = axis.cross(e1)
@@ -197,9 +196,6 @@ def nut_host(f, parts: dict, owner: str) -> str:
     """The part f's nut lies in: the one with the most material just outside the nut's corners,
     half-way up it (a screw's nut is often in the part the screw pulls on, not the one that
     lists it). The owner if nothing is found there."""
-    from build123d import Vector
-    import assembly as A
-    import params as P
     axis = Vector(*f.dir)
     e1 = Vector(*((0, 1, 0) if f.dir[1] == 0 else (1, 0, 0)))
     e2 = axis.cross(e1)
@@ -218,7 +214,6 @@ def nut_host(f, parts: dict, owner: str) -> str:
 
 def _nut_size(f) -> tuple[float, float, float]:
     """(across flats, height, across corners + CORRIDOR_GROW) of f's nut."""
-    import params as P
     if f.square_nut is not None:
         return *f.square_nut, f.square_nut[0] * math.sqrt(2) + CORRIDOR_GROW
     return P.NUT_AF[f.size], P.NUT_H[f.size], 2 * P.NUT_AF[f.size] / math.sqrt(3) + CORRIDOR_GROW
@@ -230,7 +225,6 @@ def _slides(f):
     screw. The nut slides flats to the slot's walls, and is taken at its own size: a slot is the
     nut's own shape all the way in, and how tight it holds the nut is the part's choice (some are
     a press fit)."""
-    from build123d import Plane, Vector
     af, h, _ = _nut_size(f)
     seat = tuple(Vector(*f.head) + Vector(*f.dir) * f.nut_at)
     wide, long_ = (af, af) if f.square_nut is not None else (af, 2 * af / math.sqrt(3))
@@ -245,8 +239,6 @@ def nut_corridors(f, part=None):
     Where the trap is shut that way the tube starts at the nut's face, so what shuts it is in it.
     Across the axis: the nut's box on its seat, swept CORRIDOR_OUT out from the screw's axis
     (the half of the nut behind the axis lies in the slot's own end)."""
-    from build123d import Vector, Cylinder, Pos
-    import geom
     seat = tuple(Vector(*f.head) + Vector(*f.dir) * f.nut_at)
     d = tuple(f.dir)
     af, h, ac = _nut_size(f)
@@ -271,7 +263,6 @@ def nut_corridors_beside(f):
     screw's axis (a groove next to a boss) and slid across under it. The groove may lie any
     distance out, so each way is tried with the nut laid down from one nut's length out to
     CORRIDOR_OUT, BESIDE_STEP apart."""
-    import geom
     _, h, _ = _nut_size(f)
     out = []
     for way, frame, wide, long_ in _slides(f):
@@ -286,8 +277,6 @@ def nut_corridors_beside(f):
 
 def key_shaft(f):
     """The hex key's own shaft on the screw's axis, DRIVER_L out from the head: KEY_SHAFT over the key."""
-    import params as P
-    from build123d import Cylinder, Pos
     d = P.KEY[f.size] + KEY_SHAFT
     rot = _turn(tuple(-v for v in f.dir))
     return d, Pos(*f.head) * (rot * Pos(0, 0, DRIVER_L / 2 + 0.3) * Cylinder(d / 2, DRIVER_L))
@@ -296,8 +285,6 @@ def key_shaft(f):
 def head_way(f):
     """The way the screw itself comes in along its axis: its head's diameter, from the head's
     bearing face out by the screw's whole length and a head's height."""
-    import params as P
-    from build123d import Cylinder, Pos
     d, _ = driver(f)
     out = f.length + P.HEAD_H[f.size] + 1.0
     rot = _turn(tuple(-v for v in f.dir))
@@ -310,7 +297,6 @@ def key_not_head(f, hits_with) -> tuple[bool, str]:
     if the key's shaft (key + KEY_SHAFT, DRIVER_L long) is clear AND the screw itself has room to
     come in along its axis (head_way clear: its whole length and its head, in front of its seat).
     hits_with(solid) -> {part: mm3}."""
-    import hardware as HW
     if HW.is_hex_head(f):
         return False, "a hex head takes a socket over its corners, not a key"
     _, key = key_shaft(f)
@@ -324,9 +310,6 @@ def key_not_head(f, hits_with) -> tuple[bool, str]:
 
 
 def driver(f):
-    import params as P
-    import hardware as HW
-    from build123d import Cylinder, Pos
     if f.button_flange:
         d = P.FLANGE_HEAD[f.size][0]
     elif f.countersunk:
@@ -340,8 +323,6 @@ def driver(f):
 
 
 def tnut_corridor(f):
-    import hardware as HW
-    import geom
     along, across, _ = HW.tnut_size(f)
     e = f.entry
     k = [abs(v) for v in f.dir].index(1)
@@ -360,12 +341,10 @@ def tnut_corridor(f):
 # ---------------------------------------------------------------------------------------------
 class Scene:
     def __init__(self, parts: dict):
-        import assembly as A
         self.parts = parts
         self.box = {k: A._bounds(v) for k, v in parts.items()}
 
     def overlaps(self, solid, skip=(), tol=0.01):
-        import assembly as A
         bb = A._bounds(solid)
         out = {}
         for k, p in self.parts.items():
@@ -431,7 +410,6 @@ def check_nuts(stat, mov, stat_fs, mov_fs, own, log):
 
 
 def check_drivers(L, stat, stat_fs, mov_fs, own, log):
-    import assembly as A
     rows = []
     sc_lo = Scene(stat | A.moving_parts(L.soft_lo))
     sc_hi = Scene(stat | A.moving_parts(L.soft_hi))
@@ -467,7 +445,6 @@ def check_drivers(L, stat, stat_fs, mov_fs, own, log):
 
 def _extrusion_of(f, allp) -> str | None:
     """The extrusion whose slot f's T-nut is in: the one its entry point lies on."""
-    import assembly as A
     for k in ("column", "arm", "xbeam", "spoke_f", "spoke_r"):
         b = A._bounds(allp[k])
         if all(b[i] - 0.05 <= f.entry[i] <= b[i + 3] + 0.05 for i in range(3)):
@@ -500,8 +477,6 @@ def check_tnuts(stat, mov, stat_fs, mov_fs, own, log):
 
 
 def check_ties(L, allp, log):
-    import harness as Hn
-    from build123d import Vector
     rows = []
     st = Hn.stations(L)
     sc = Scene(allp)
@@ -600,7 +575,6 @@ def check_ties(L, allp, log):
 
 
 def run(only=("nuts", "drivers", "tnuts", "ties"), log=sys.stderr):
-    import assembly as A
     t0 = time.time()
     L = A.layout()
     stat = A.static_parts(L)
@@ -643,9 +617,6 @@ def selftest(log=sys.stderr):
     trap with a tie saddle's bar across it is flagged (the fault a print showed on a switch
     bracket: 18 mm3 of bar in the nut's way); a screw behind a key port is blocked for a
     head-sized driver and passed by KEY_NOT_HEAD only when the screw can also reach its seat."""
-    import geom
-    import hardware as HW
-    import params as P
     wall = geom.box(-10, 10, 0, 6, -10, 10)
     f = HW.Fastener("M2", (0.0, -6.0, 0.0), (0, 1, 0), 16.0, nut_at=6.0 + 6.0 - P.NUT_H["M2"])
     trap = geom.hex_y(6.0 - P.NUT_H["M2"], 6.1, 0.0, 0.0, P.NUT_AF["M2"] + 0.3)

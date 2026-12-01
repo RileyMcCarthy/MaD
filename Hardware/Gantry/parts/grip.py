@@ -9,7 +9,7 @@ import math
 
 from build123d import Line, Location, Part, Plane, Polygon, Polyline, ThreePointArc, extrude, make_face
 
-from geom import bore, box, cyl_x, hex_x, rprism
+from geom import bore, box, cyl_x, hex_corner, hex_x, rprism
 from hardware import Fastener as F
 import params as P
 import vitamins as V
@@ -216,7 +216,7 @@ def _knob_trap() -> Part:
 TIE_TRAP_AF = P.NUT_AF["M3"] + TRAP
 TIE_TRAP_ROOF = TIE_TRAP_AF / (2 * math.sqrt(3)) + (TIE_TRAP_AF - ROOF_FLAT) / 2    # the roof's flat, over the tie's axis
 TIE_TRAP_ROOF_WALL = GUIDE_Z - GUIDE_OUT_D / 2 - (ZM + TIE_TRAP_ROOF)
-assert TIE_TRAP_ROOF >= P.NUT_AF["M3"] / math.sqrt(3) + 0.15, "the nut's upper corner needs room under the trap's roof"
+assert TIE_TRAP_ROOF >= hex_corner(P.NUT_AF["M3"]) + 0.15, "the nut's upper corner needs room under the trap's roof"
 assert TIE_TRAP_ROOF_WALL >= 0.8, "two lines of wall between a tie nut's trap and the push-out hole over it"
 assert TIE_WASHER_D / 2 + TIE_SLIT_CLEAR - TIE_TRAP_ROOF >= 0.2, "the slit's ceiling must come a layer after the trap's roof"
 
@@ -399,6 +399,7 @@ def knob_seat_area() -> float:
 
 
 def place_lower(cz: float) -> Location:
+    """The lower grip on the carriage seat, with the carriage centre at cz."""
     return Location((P.LOAD_X, P.LOAD_Y, cz + P.SEAT_TOP))
 
 
@@ -415,6 +416,7 @@ def _placed_fasteners(loc: Location, fs: list[F]) -> list[F]:
 
 
 def grip_moving(loc: Location, opening: float = 1.0) -> dict[str, Part]:
+    """A grip's loose jaw and knob at `loc`, the jaws `opening` apart."""
     return {"jaw": loc * grip_jaw_local(opening), "knob": loc * grip_knob_local(opening)}
 
 
@@ -458,6 +460,7 @@ def _cell_slot(half: float, y0: float, y1: float) -> Part:
 
 
 def upper_grip_local() -> tuple[Part, list[F]]:
+    """The upper grip's frame and its screws in the grip's own frame, before place_upper turns it over."""
     up = Z                                          # prints shoulders-down: the jaws stand up, like the lower grip's
     g = grip_frame_local(with_floor=True, up=up)
     cx = P.CELL_X - P.LOAD_X                        # cell axis, local x
@@ -570,6 +573,7 @@ KIND = {"lower_jaw": "printed", "upper_jaw": "printed", "lower_knob": "accent", 
 
 
 def assembly_parts(L) -> dict[str, Part]:
+    """The upper grip under the cell with its jaw, knob, washers and guide pins; the lower grip rides the carriage."""
     loc = place_upper(L.upper_jaw_z0)
     ug = grip_moving(loc, GRIP_OPEN)
     return {"upper_grip": upper_grip(L.upper_jaw_z0), "upper_jaw": ug["jaw"], "upper_knob": ug["knob"],

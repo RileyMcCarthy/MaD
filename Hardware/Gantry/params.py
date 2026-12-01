@@ -24,7 +24,7 @@ waits for a part to arrive; sourcing.py's arrival checks hold each delivery to t
 EXT = 40.0                  # 39.5..40.4 by the coin (40 series, not 45); smaller features are scaled from this
 EXT_R = 4.5                 # outer corner radius, measured 4.4..4.6
 SLOT_OPEN = 8.1             # between the hook tips, measured 8.0..8.3 on the four faces (slot 8, not 10)
-SLOT_LIP = 4.6              # face -> underside of the hooks, measured 4.5..4.75 (was 4.3 from a catalogue)
+SLOT_LIP = 4.6              # face -> underside of the hooks, measured 4.5..4.75
 SLOT_HOOK_W = 2.65          # each hook, across: the only ledge a T-nut bears on
 SLOT_SKIN = 2.1             # the face wall between a hook and its corner chamber
 SLOT_CAVITY_W = 20.2        # behind the hooks, chamber wall to chamber wall, measured 20.1..20.3
@@ -42,24 +42,24 @@ ARM_FRONT = -80.0           # the top arm runs from y = ARM_REAR to here
 
 # --- MGN12 rail + MGN12H carriage (HIWIN MGN catalogue) ----------------------
 RAIL_X = 0.0                # on the front face's (centred) slot
-RAIL_W = 12.0
-RAIL_H = 8.0
+RAIL_W = 12.0               # rail width
+RAIL_H = 8.0                # rail height off the column's face
 RAIL_PITCH = 25.0           # M3 holes
 # The rail is bought 635 long and cut (HIWIN MGNR12: pitch 25, standard end 10, ends at most half a pitch). Cut at both
 # ends it is 600 with 12.5 ends; where one end is a factory 10 it is cut at the other only, to 595 with 10 ends. It is
 # placed by its TOP end, so either length fits: its holes stand symmetric about its middle, at least RAIL_END_MIN from
 # each end.
 RAIL_TOP_Z = 725.0
-RAIL_LEN = 600.0
-RAIL_LENGTHS = (595.0, 600.0)
-RAIL_END_MIN = 10.0
-RAIL_HOLES = int((RAIL_LEN - 2 * RAIL_END_MIN) // RAIL_PITCH) + 1
-RAIL_Z0 = RAIL_TOP_Z - RAIL_LEN
-RAIL_END = (RAIL_LEN - (RAIL_HOLES - 1) * RAIL_PITCH) / 2
+RAIL_LEN = 600.0            # the length drawn: cut at both ends
+RAIL_LENGTHS = (595.0, 600.0)   # the two cuts the parts take
+RAIL_END_MIN = 10.0         # least hole-to-end distance (HIWIN's standard end)
+RAIL_HOLES = int((RAIL_LEN - 2 * RAIL_END_MIN) // RAIL_PITCH) + 1   # holes that fit at RAIL_PITCH inside the ends
+RAIL_Z0 = RAIL_TOP_Z - RAIL_LEN   # the rail's bottom end
+RAIL_END = (RAIL_LEN - (RAIL_HOLES - 1) * RAIL_PITCH) / 2   # first hole from each end
 RAIL_CBORE = (6.0, 4.5)     # the M3 counterbore: diameter, depth (HIWIN MGNR12)
 RAIL_CBORE_MIN = 4.0        # the shallowest that still takes the M3 x 12: check on arrival
-CAR_W = 27.0
-CAR_L = 45.4
+CAR_W = 27.0                # block width across the rail
+CAR_L = 45.4                # block length, as HIWIN draws it
 # The block lengths the printed parts take (HIWIN draws 45.4; generic MGN12H blocks are sold as 45): the carriage
 # plate's 30 mm lip land ends 7 or more inside the block's ends from 44.0, and up to 52.0 the block stays on the
 # rail at the upper hard stop. No printed part is drawn from it (test_sourcing builds both ends).
@@ -71,21 +71,21 @@ CAR_HOLE_C = 20.0           # along
 
 # --- GT2 6 mm belt, 20T pulleys ---------------------------------------------
 BELT_W = 6.0
-BELT_T = 1.38
-BELT_BODY_T = 0.63
-GT2_PITCH = 2.0
-PULLEY_TEETH = 20
+BELT_T = 1.38               # over the teeth
+BELT_BODY_T = 0.63          # the back, under the teeth
+GT2_PITCH = 2.0             # tooth pitch
+PULLEY_TEETH = 20           # drive and idler pulleys alike
 PULLEY_PD = PULLEY_TEETH * GT2_PITCH / 3.141592653589793   # 12.73
-PULLEY_FLANGE_D = 16.0
-PULLEY_HUB_D = 13.0
+PULLEY_FLANGE_D = 16.0      # the stock pulley's flanges
+PULLEY_HUB_D = 13.0         # ... and its hub
 PULLEY_HUB_L = 7.0          # stock 20T/5 mm-bore/6 mm-belt pulley: 1+7+1 flanges+teeth, 7 hub = 16 long
 PULLEY_HUB_L_MAX = 7.0      # the longest hub either pocket takes (0.5 off the motor's pilot): the buy list's limit
 PULLEY_FLANGE_D_MAX = 18.0  # the largest flange the idler pocket takes with 1 mm round it
 # Belt tension, set with the tension screw down through the motor bracket's roof (parts/drive.motor_plate). 30 N a
 # span keeps the slack span taut up to the motor's stall force. Check it by plucking the back span, which is free
 # from pulley to pulley whatever the carriage's height: f = sqrt(T / m) / (2 x span), about 48 Hz.
-BELT_PRETENSION = 30.0      # [drive] N in each span, carriage unloaded
-BELT_KG_PER_M = 0.0078      # [drive] 6 mm GT2, glass cord: 1.3 g a metre for each mm of width, the figure the pluck pitch is
+BELT_PRETENSION = 30.0      # N in each span, carriage unloaded
+BELT_KG_PER_M = 0.0078      # 6 mm GT2, glass cord: 1.3 g a metre for each mm of width, the figure the pluck pitch is
                             # worked from. No maker prints one and no printed part depends on it
 BELT_KG_PER_M_MAX = 0.010   # the heaviest a seller lists (50 g for a 5 m length). Plucked to the same pitch a heavier belt
                             # is tighter, never slacker: the brackets hold five times its pull too (test_drive)
@@ -93,11 +93,11 @@ BELT_KG_PER_M_MAX = 0.010   # the heaviest a seller lists (50 g for a 5 m length
 # --- NEMA 17: LDO-42STH40-1684AC ----------------------------------------------
 NEMA_W = 42.3
 NEMA_L = 40.0               # body length (LDO's drawing; a substitute's may run 38..40)
-NEMA_HOLE_SPACING = 31.0
-NEMA_BOSS_D = 22.0
+NEMA_HOLE_SPACING = 31.0    # M3 face holes, square
+NEMA_BOSS_D = 22.0          # pilot boss
 NEMA_BOSS_H = 2.0
 NEMA_SHAFT_D = 5.0
-NEMA_SHAFT_L = 24.0
+NEMA_SHAFT_L = 24.0         # out of the face
 # Electrical, for the TB6600 setting (no geometry), from LDO's drawing. Run it at the TB6600's
 # 0.5 A / 0.7 A-peak switch row (the table printed on the driver's own case says which switches).
 # The motor sits inside the turret, where the 1.0 / 1.2 A row puts the case near 60 C; at 0.7 A peak
@@ -123,7 +123,7 @@ MOTOR_LEAD_WINDOW = (55.0, 90.0, -30.0, 5.0)
 
 # --- Idler shaft: 5 mm on two 625ZZ ------------------------------------------
 SHAFT_D = 5.0
-BRG_OD = 16.0
+BRG_OD = 16.0               # 625ZZ
 BRG_W = 5.0
 BRG_FIT = 0.1               # printed pocket over the bearing OD
 
@@ -132,13 +132,13 @@ ENC_D = 38.0
 ENC_L = 35.0                # E38S6 model + datasheet
 ENC_BODY_D_MAX = 39.0       # the largest body the sources ship (DFRobot SEN0230): the pod takes it
 ENC_BODY_D_MIN = 37.0       # ...and the smallest (38 +-1 on the sellers' drawings): the plate's seat is inside its edge
-ENC_BODY_L_MAX = 36.5
-ENC_BOSS_D = 20.0
+ENC_BODY_L_MAX = 36.5       # the longest body the sources ship: the pod takes it
+ENC_BOSS_D = 20.0           # pilot boss on the face
 ENC_BOSS_H = 5.0
 ENC_SHAFT_D = 6.0
 ENC_SHAFT_L = 13.0          # model 13, datasheet 12.5
 ENC_SHAFT_L_RANGE = (12.5, 15.0)   # the shafts the sources ship: the plate stands for the longest
-ENC_PPR = 600               # pulses per revolution (the 400 P/R fallback gives 40 counts/mm)
+ENC_PPR = 600               # pulses per revolution: 4 x 600 / 40 mm a turn = 60 counts/mm
 ENC_FACE_PCD_RANGE = (28.0, 30.0)   # 3x M3 at 120 degrees on Ø28 or on Ø30 (the sellers' drawings show both circles): the
                             # clamp ring's radial slots run from one to the other
 ENC_FACE_PCD = ENC_FACE_PCD_RANGE[1]   # ...the circle drawn
@@ -156,8 +156,8 @@ ENC_FACE_THREAD = 2.5       # thread each face screw takes in the body: the hole
 # gland to the Edge board and never flexes in use, so its bends are at least ENC_LEAD_BEND, 4 x the largest: the
 # static-cord exception to the 6 x rule every other device cable keeps.
 ENC_LEAD_D = 5.0            # the cord's sheath
-ENC_LEAD_D_MAX = 7.0
-ENC_LEAD_BEND = 4 * ENC_LEAD_D_MAX
+ENC_LEAD_D_MAX = 7.0        # the largest cord a source ships
+ENC_LEAD_BEND = 4 * ENC_LEAD_D_MAX   # a static cord's least bend: 4 x the largest
 ENC_OUTLET_H = 14.0         # the gland's tip above the body's side: the one drawn
 ENC_OUTLET_IN = 15.0        # the gland's axis, from the body's rear end: the one drawn
 ENC_GLAND_AF = 10.0         # its hexes, across flats: the one drawn
@@ -173,9 +173,9 @@ COUPLER_L = 25.0
 
 # --- Wishiot 10 kg bar load cell (B0C3QJ8J59) --------------------------------
 CELL_L = 80.0               # SparkFun TAL220 datasheet + model
-CELL_W = 12.7
+CELL_W = 12.7               # square section
 CELL_HOLE_END = 5.0         # first hole 5 mm from each end, second at 20
-CELL_HOLE_PITCH = 15.0
+CELL_HOLE_PITCH = 15.0      # between the two holes at each end
 CELL_BOLT_D_FREE = 4.5      # M4 at the loaded (front) end
 CELL_BOLT_D_FIXED = 5.5     # M5 at the fixed end
 CELL_GAP = 3.0              # pads so only each end touches its mount
@@ -185,9 +185,9 @@ CELL_PAD = 3.0              # upper grip touches the cell only under its free-en
 # --- Fasteners -----------------------------------------------------------------
 CLR = {"M2": 2.4, "M3": 3.4, "M4": 4.5, "M5": 5.5, "M6": 6.6}
 HEAD_D = {"M2": 3.8, "M3": 5.5, "M4": 7.0, "M5": 8.5, "M6": 10.0}      # ISO 4762 socket head
-HEAD_H = {"M2": 2.0, "M3": 3.0, "M4": 4.0, "M5": 5.0, "M6": 6.0}
+HEAD_H = {"M2": 2.0, "M3": 3.0, "M4": 4.0, "M5": 5.0, "M6": 6.0}   # ISO 4762 head height
 NUT_AF = {"M2": 4.0, "M3": 5.5, "M4": 7.0, "M5": 8.0, "M6": 10.0}      # hex across flats; traps get +0.3
-NUT_H = {"M2": 1.6, "M3": 2.4, "M4": 3.2, "M5": 4.0, "M6": 5.0}
+NUT_H = {"M2": 1.6, "M3": 2.4, "M4": 3.2, "M5": 4.0, "M6": 5.0}   # ISO 4032 nut thickness
 CSK_D = {"M5": 10.4}                                                 # ISO 10642 countersunk head
 KEY = {"M2": 1.5, "M3": 2.5, "M4": 3.0, "M5": 4.0, "M6": 5.0}     # hex key across flats
 FLANGE_HEAD = {"M5": (11.8, 2.75)}   # ISO 7380-2 flanged button head: flange diameter, head height (the largest the standard allows)
@@ -206,7 +206,7 @@ TNUT = (7.9, 16.0, 4.7)          # M5 hammer nut, 80/20 13116, from the maker's 
 TNUT_M3 = (20.0, 14.3, 5.7)      # D along the slot, J across the wings, C under the shoulder
 TNUT_M3_NECK = (8.0, 8.7 - 5.7)  # B the neck's width; A - C, how far it stands up into the mouth
 TNUT_M3_END = 45.0               # each slanted end of the plan to the long sides
-TNUT_ENGAGE = {"M3": 3.0, "M5": 4.0}
+TNUT_ENGAGE = {"M3": 3.0, "M5": 4.0}   # least thread past the nut's near face
 # The roll-in nut with a spring leaf (M5, 80/20 13091; the maker's specs table, 8020.net/13091.html: A 16.0 long, B 11.8
 # wide, E 4.8 the body, 9.3 with the leaf) goes where a nut is placed blind or a lead lies in the slot beside it, so its
 # size matters: at most this long, wide and thick under the lip. A hammer nut turns to span the cavity and closes both
@@ -224,13 +224,13 @@ ROLL_IN_TNUT = (16.0, 12.0, 4.8)  # the 13091 with 0.2 to spare across, for an e
 SW_L, SW_H, SW_T = 19.8, 10.2, 6.4     # length (Z), height (X: terminal face to top), thickness (Y)
 SW_H_ROLLER_END = 9.5       # the body steps down to this at the roller end
 SW_HOLE_D = 2.35            # the switch's own holes (M2 screws)
-SW_HOLE_SPACING = 9.5
+SW_HOLE_SPACING = 9.5       # between the two M2 holes
 SW_HOLE_END = 5.1           # first hole from the pivot end (the second is 5.2 from the roller end)
 SW_HOLE_BASE = 2.9          # hole centre above the terminal face
 SW_TERM_L = 3.5             # solder tabs stand out of the terminal face: Omron's sheet puts their tips 6.4 from the
                             # hole centre line, SW_HOLE_BASE of that inside the case
 SW_ROLLER_U = SW_HOLE_END + 14.5   # roller axle from the pivot end
-ROLLER_D, ROLLER_W = 4.8, 3.2
+ROLLER_D, ROLLER_W = 4.8, 3.2   # the lever's roller
 SW_FP = 19.3                # free position (max): hole centre -> roller crown
 SW_OP = 14.5                # operating position
 SW_OP_TOL = 0.8             # +- on SW_OP
@@ -266,72 +266,66 @@ GUIDE_PIN = (3.0, 32.0)     # the loose jaw's guide pins: hardened dowels, DIN 6
 GUIDE_PIN_DZ = 5.5          # each pin this far over its tie screw, toward the jaw tips (below it the loose jaw's back
                             # chamfer and the root fill leave no wall round a bore)
 GUIDE_SOCKET = 4.5          # depth of the pin's socket in the fixed jaw: the rest of its length is in the back wall
-SERRATION_PITCH = 1.2
-SERRATION_H = 0.5
+SERRATION_PITCH = 1.2       # jaw teeth across the pull
+SERRATION_H = 0.5           # their height
 GRIP_SCREW = "M6"           # knob screw: M6 x 30 hex bolt, head pressed into the knob, a
                             # threadlocked M6 nut on its tip turns in the loose jaw and pulls it open
 KNOB_HEAD_AF, KNOB_HEAD_H = 10.0, 4.0   # its head, ISO 4017 M6: across flats 9.78..10.0, height 3.85..4.15
 KNOB_NUT_AF, KNOB_NUT_H = 10.0, 3.2   # the nut it turns in, in the back wall: a thin square nut, DIN 562 M6
                             # (across flats 9.64..10.0, thickness 2.9..3.2)
 KNOB_D = 19.0              # stays inside the jaw height, so the knobs clear even at the hard stop
-KNOB_T = 12.0
-KNOB_SCREW_L = 30.0
+KNOB_T = 12.0               # the knob's thickness along its screw
+KNOB_SCREW_L = 30.0         # M6 x 30
 
 # --- Layout ------------------------------------------------------------------------
 HALF = EXT / 2
-FRONT = -HALF
-RAIL_TOP_Y = FRONT - RAIL_H
-CAR_TOP_Y = FRONT - CAR_H
-PLATE_T = 8.0
+FRONT = -HALF               # the column's front face (y)
+RAIL_TOP_Y = FRONT - RAIL_H  # the rail's top face
+CAR_TOP_Y = FRONT - CAR_H   # the block's top face
+PLATE_T = 8.0               # carriage plate thickness
 PLATE_Y0 = CAR_TOP_Y - PLATE_T            # carriage plate's front face
-PLATE_HALF_Z = 32.0
-PLATE_X0 = -HALF - 4.0
-PLATE_X1 = HALF + 25.0
+PLATE_HALF_Z = 32.0         # carriage plate: half its height
+PLATE_X0 = -HALF - 4.0      # ... its -X edge, 4 past the column's face (the fin hangs off it)
+PLATE_X1 = HALF + 25.0      # ... its +X edge, out to the belt clamp
 
 WALL = 8.0                                # bracket wall on the column's +X face
 POCKET_X0 = HALF + WALL                   # 28
 POCKET_X1 = POCKET_X0 + 14.0              # 42
-BELT_X = 35.0                             # [drive] belt plane, fixed (no longer follows the pocket)
-IDLER_POCKET_X1 = 47.5                    # [drive] idler pocket only: room for the pulley's 7 mm hub toward +X
+BELT_X = 35.0                             # belt plane: the pulleys' teeth centred in it
+IDLER_POCKET_X1 = 47.5                    # idler pocket only: room for the pulley's 7 mm hub toward +X
 PULLEY_Y = -14.0                          # pulley axes run along X
 BELT_FRONT_Y = PULLEY_Y - PULLEY_PD / 2   # the carriage clamps this run
-BELT_BACK_Y = PULLEY_Y + PULLEY_PD / 2
-POCKET_Y0, POCKET_Y1 = -28.0, 0.0
-EAR_X0, EAR_X1 = 25.0, POCKET_X1 + 3.0
-EAR_HALF_Z = 28.0
-CLAMP_T = 5.0
+BELT_BACK_Y = PULLEY_Y + PULLEY_PD / 2   # the return run
+POCKET_Y0, POCKET_Y1 = -28.0, 0.0   # the pulley pockets across Y
+EAR_X0, EAR_X1 = 25.0, POCKET_X1 + 3.0     # the carriage plate's belt-clamp ear, across X
+CLAMP_T = 5.0               # the belt clamp's thickness (Y)
 CLAMP_GAP_Z = 4.0                         # half-gap between the two belt ends
 
 MOTOR_Z = 105.0                           # drive pulley axis
 IDLER_Z = 752.0                           # idler / encoder axis
-TENSION_SLOT = 5.0                        # +- on the idler bracket's bolts
 
 LOAD_X = 0.0                              # the pull runs up this line (the sample plane)
-LOAD_Y = -100.0
+LOAD_Y = -100.0                           # ... at this y, in front of the column
 SEAT_TOP = 32.0                           # grip seat on the carriage, above carriage centre
 
-FIN_X0, FIN_X1 = PLATE_X0 - 6.0, PLATE_X0 - 1.0
+FIN_X0 = PLATE_X0 - 6.0                   # the endstop fin's flank, which pushes the switch rollers
 FIN_HALF_Z = PLATE_HALF_Z                 # the fin runs the plate's full height
 
 JAW_CLEAR = 1.0                           # jaw to jaw at the top HARD stop: they never touch
-OVERTRAVEL = 5.0                          # endstop trip margin, each end
-TRAVEL_REQUIRED = 500.0
+TRAVEL_REQUIRED = 500.0     # least travel between the soft limits (requirement 2)
 
-# --- TB6600 driver, in a printed cradle on the column's back face -----------------
-DRIVER_Z = 150.0            # centre height: beside the motor, short cable
-DRIVER_L, DRIVER_W, DRIVER_H = 96.0, 70.5, 37.5    # model: length, depth incl. terminals, height incl. fins
-DRIVER_GAP = 8.0            # air gap behind the fins
+# --- TB6600 driver, fins down in the plinth's RR bay (TB6600_BOX) --------------------
+DRIVER_L, DRIVER_W, DRIVER_H = 96.0, 70.5, 37.5    # its model: length, depth incl. terminals, height incl. fins
 
-# [GRIPS + CARRIAGE package] The upper grip's two M4 go up through its floor INSIDE the
-# channel (heads flush in counterbores, reached with the jaw open), so the cell's axis
-# sits over the sample: |offset| = |CELL_X + t/2| <= 4 mm for t = 0..8.5 (was 7.75 + t/2).
+# The upper grip's two M4 go up through its floor INSIDE the channel (heads flush in
+# counterbores, reached with the jaw open), so the cell's axis sits over the sample:
+# |offset| = |CELL_X + t/2| <= 4 mm for t = 0..8.5.
 # The counterbore (x -7.8..-0.2) stays clear of the fixed jaw's tooth tips at x = 0.
 CELL_X = LOAD_X - 4.0
 
 # --- DS2 Addon (the force piggyback board), on the arm right above the cell -------
 BOARD_L, BOARD_W, BOARD_T = 46.99, 25.4, 1.6       # from DS2_Addon.kicad_pcb
 BOARD_HOLES = ((3.683, 20.955), (43.283, 20.955))  # (along, across) from the board corner, M3
-BOARD_STANDOFF = 6.0
 BOARD_Y0 = -78.0            # board's front edge on the arm
 
 # --- PLINTH ----------------------------------------------------------------------------
@@ -341,15 +335,15 @@ BOARD_Y0 = -78.0            # board's front edge on the arm
 # design language
 R_S, R_M, R_L = 1.0, 4.0, 12.0          # the only outer radii
 C_FOOT, C_EDGE, C_SIG = 0.6, 1.0, 3.0   # 45 deg chamfers: bed edge, visible horizontal edge, plinth/head top perimeter
-WALL_PANEL, WALL_SHELL = 3.0, 2.4
-REVEAL, FIT, GRID = 1.0, 0.25, 20.0
-CBORE_EXTRA_D, CBORE_EXTRA_H = 0.6, 0.5
-LABEL_CAP_H, WORDMARK_H = 3.5, 12.0
-BED_NEW = (220.0, 220.0, 200.0)
-COL_PRIMARY, COL_ACCENT, COL_YELLOW = '#2E3234', '#CBD0CC', '#F9A900'   # ~RAL 7021 / 7035 / 1003
+WALL_PANEL, WALL_SHELL = 3.0, 2.4   # wall of a panel that carries a control; of a cover shell
+REVEAL, FIT = 1.0, 0.25               # the shown gap at every visible seam; the house sliding fit
+CBORE_EXTRA_D, CBORE_EXTRA_H = 0.6, 0.5   # a counterbore over its screw head: diameter, depth
+LABEL_CAP_H, WORDMARK_H = 3.5, 12.0   # least cap height of a label's letters; the MaD wordmark's
+BED_NEW = (220.0, 220.0, 200.0)   # the printer's build volume: X, Y, Z
+COL_PRIMARY, COL_ACCENT = '#2E3234', '#CBD0CC'   # ~RAL 7021 / 7035: the prints' two colours
 # skeleton, z -40..0
-XBEAM_LEN = 340.0                 # x -170..170, y +-20 (new 4040 cut)
-SPOKE_LEN = 150.0                 # y -170..-20 and +20..+170, both cut from the old 300 base
+XBEAM_LEN = 340.0                 # x -170..170, y +-20: each end 5 inside the plinth's side (PLINTH_HALF), for its closure
+SPOKE_LEN = 150.0                 # y -170..-20 and +20..+170: from the X beam's faces to the same 170 as its ends
 BRACKET_LEG, BRACKET_W, BRACKET_T, BRACKET_HOLE = 40.0, 36.0, 6.0, 20.0   # 80/20 40-4302 extruded L (its drawing): legs,
                                   # width, leg thickness, hole from the heel. Bought black: two show down the lids' cut-outs
 BRACKET_HOLE_D = 8.3              # its holes: the M5's flanged button head spans them
@@ -367,7 +361,7 @@ BALLAST_SCREW_X = 100.0           # +-x from its centre, into the beam's bottom 
 BALLAST_TOP_X = (-165.0, -65.0)   # the top bar (0.47 kg), on the beam's top between the FL and RL trays' seam walls:
                                   # from 5 mm inside the beam end to 5 mm short of the -X corner bracket
 BALLAST_TOP_SCREW_X = (-135.0, -95.0)   # into the beam's top slot
-# Printed end closures replace the bought end caps (requirement 50): a plate the cross's own width, flush with the
+# Printed end closures close the extrusion's open ends (requirement 50): a plate the cross's own width, flush with the
 # plinth faces, from the trays' bottom line up, located by four pegs in the profile's corner chambers (CORNER_CAVITY;
 # the centre bore is unverified). At the beam ends and the rear spoke end a riser closes the opening above the extrusion.
 # The photo gives small features to +-0.2 mm (docs/extrusion.md), so the pegs seat on the chambers' OUTWARD walls
@@ -399,11 +393,11 @@ FOOT_SCREW_L = 25.0               # ISO 10642 M5: through the 10.9 puck and the 
 FOOT_BOSS = (20.0, 6.0)           # floor boss under each foot: dia x height
 FOOT_NUT_DEPTH = 5.0              # hex pocket from the boss top: the nut sits 1 mm under the boss top
 BEVEL_P0, BEVEL_P1 = (-175.0, 0.0), (-130.0, 45.0)   # (y, z) of the outer bevel line
-CTRL_YZ = (-152.5, 22.5)
-FRAME_PAD = (16.0, 2.0)           # dia x extra thickness round each M5 frame screw (spec 3.0: with the washer that
-                                  # needs M5 x 18; 2.0 keeps M5 x 16 by hardware.tnut_length)
-TRAY_SCREW_XBEAM_X = (30.0, 140.0)   # |x|, z -20, into the X-beam front/rear slot (spec 60: RL's Edge connectors)
-TRAY_SCREW_SPOKE_Y = 160.0           # |y|, z -20, into the spoke side slot (spec 100: RR's TB6600 and RL's Edge)
+CTRL_YZ = (-152.5, 22.5)    # the controls' centre on the bevel: (y, z)
+FRAME_PAD = (16.0, 2.0)           # dia x extra thickness round each M5 frame screw: 2.0 keeps it an M5 x 16 with its
+                                  # washer (hardware.tnut_length)
+TRAY_SCREW_XBEAM_X = (30.0, 140.0)   # |x|, z -20, into the X-beam front/rear slot, clear of RL's Edge connectors
+TRAY_SCREW_SPOKE_Y = 160.0           # |y|, z -20, into the spoke side slot, beyond RR's TB6600 and RL's Edge
 NOTCH = (32.0, 14.0)                 # cable notch width x depth, open at the wall top (z 28..42). The width lets the
                                      # motor lead's largest bundle (4.89) climb off its quarter-point saddle and still
                                      # cross the wall inside the notch
@@ -411,7 +405,7 @@ NOTCH_XBEAM_X = 120.0                # |x| on every tray's X-beam-side wall
 NOTCH_SPOKE_Y = (40.0, 140.0)        # rear trays' spoke-side wall
 # lids
 REAR_LID_TONGUE_X = (40.0, 160.0)    # into windows in the front trays' X-beam-side wall, z 34..40
-REAR_LID_SCREW_X = (60.0, 120.0)     # M3 through the rear wall, z 35 (spec 140: inside RR's K1 envelope)
+REAR_LID_SCREW_X = (60.0, 120.0)     # M3 through the rear wall, z 35, clear of RR's K1
 FRONT_LID_REST_X = (35.0, 105.0)     # pairs of rests under the bevel land that the front lid's edge lies on
 FRONT_LID_SCREW_Y = -60.0            # M3 through the outer side wall, z 35
 # How each lid goes on (requirement 22; test_plinth sweeps it). A front lid can move back only until its strip
@@ -630,7 +624,7 @@ FOOT_STRIP_STOP = DECK_Z + 7.6     # the back strip's foot: the foot hood's roof
                                    # stands behind the mouth above the rear bracket's cut leg (z 26), so the bend can start this low
 
 # --- CONSOLE ---------------------------------------------------------------------------
-# Controls on the front bevels and the electronics in the rear bays (spec 4, 7, 10). Bevel frame: u = +X, v = up the slant, w = out of the outer
+# Controls on the front bevels and the electronics in the rear bays. Bevel frame: u = +X, v = up the slant, w = out of the outer
 # bevel face (w 0 outer surface, w -WALL_PANEL inner face), centred at (x, CTRL_YZ).
 # The two Harmony XB5 buttons, from Schneider's sheets (XB5AS8445, XB5AA61, ZB5AS844, ZB5AA6; instruction sheet
 # BRU46063). The panel cut-out: a hole of 22.3 +0.4 (22.5 recommended) and an anti-rotation notch 3.2 +0.2 wide, cut
@@ -638,7 +632,7 @@ FOOT_STRIP_STOP = DECK_Z + 7.6     # the back strip's foot: the foot hood's roof
 # with a through notch it does not matter. Behind the panel's rear face a unit with one row of contact blocks is 43
 # deep; its fixing collar is 30 wide, and 43 (E-stop) or 41.5 (RESET) high. It clamps a panel of 1 to 6.
 ESTOP_X, ESTOP_CUT_D, ESTOP_KEY_W, ESTOP_KEY_FLAT = 140.0, 22.5, 3.2, 24.1
-RESET_X, RESET_CUT_D = -70.0, 22.5
+RESET_X, RESET_CUT_D = -70.0, 22.5   # the RESET button: x on the bevel, its cut-out
 XB5_BEHIND = 43.0                    # one row of contact blocks, from the panel's rear face
 XB5_BEHIND_MAX = 55.0                # ... and the deepest 22 mm unit each front bay takes there (test_console builds it)
 XB5_BODY = (30.0, 43.0)              # the body behind the panel, u x v
@@ -655,24 +649,22 @@ ESTOP_LEGEND_T_RANGE = (0.5, XB5_PANEL[1] - WALL_PANEL)   # ... to what the clam
 ESTOP_LEGEND_BORE_RANGE = (22.0, 26.0)                    # from the head's own thread to well past any 22 mm cut-out
 ESTOP_COLLAR_D = 30.0                # drawn only (an unlabelled circle of about 30 on BRU46063)
 ESTOP_HEAD = (40.0, 39.5 + ESTOP_LEGEND_T)   # mushroom dia, top above the panel face: Schneider's 39.5 over the legend
-ROCKER_X, ROCKER_CUT, ROCKER_WALL = -140.0, (19.4, 13.1), 1.6
+ROCKER_X, ROCKER_CUT, ROCKER_WALL = -140.0, (19.4, 13.1), 1.6   # the power rocker: x, its cut-out u x v, the wall it clips in
 ROCKER_POCKET = (25.0, 19.0)         # u x v, thinning the bevel to ROCKER_WALL from inside
 ROCKER_BEZEL, ROCKER_BODY = (21.0, 15.0, 2.0), (18.5, 12.9, 19.5)   # E-Switch RA1113112R drawing (Wurth 471001264143
                                      # the second maker): bezel u x v x height, body u x v x depth behind the face
 ROCKER_LEADS = 30.0                  # its 4.8 mm tabs with their receptacles crimped on reach this far behind the face
-# MaD Edge in RL. Spec pose Pos(-236.96, 27.905, -34) * Rot(0, 0, 90); moved EDGE_DX so its
-# connectors and mounting-screw tools clear the RL frame-screw heads at |x| 30 (spec 4 conflict).
-# The board is the v0.3 carrier (origin/main #309, models/mad_edge_v03): its outline, four M3 holes and
-# STEP thickness are the same as the earlier board's, so the pose and the bosses carry over.
+# MaD Edge v0.3 in RL (models/mad_edge_v03). EDGE_POSE places its STEP: Pos(x, y, z) * Rot(0, 0, angle); EDGE_DX then
+# moves it along X so its connectors and the tools for its mounting screws clear the RL frame-screw heads at |x| 30.
 EDGE_MODEL = "mad_edge_v03/mad_edge.step"
 EDGE_POSE = (-236.96, 27.905, -34.0, 90.0)
 EDGE_DX = -10.0
 EDGE_PCB_T = 4.6                     # as its STEP is exported (the board file's stack-up adds up to 4.69) ...
 EDGE_PCB_T_RANGE = (1.6, 4.6)        # ... and what a board house may build: its usual 1.6, to the file's. The board is
                                      # carried by its underside; what stands on it is drawn at the higher end
-EDGE_HOLES = ((-31.86, 32.73), (-111.23, 45.05), (-31.85, 163.79), (-112.50, 163.79))   # spec pose, from the STEP
-EDGE_BOSS_D = 9.2                    # spec 8: an M3 side-nut slot needs 2 x (3.35 + 1.2) (review side-nut-slots-thin)
-EDGE_SCREW_L = 10.0                  # M3 x 10 (spec x 8: with the 4.6 board an x 8 barely reaches the nut)
+EDGE_HOLES = ((-31.86, 32.73), (-111.23, 45.05), (-31.85, 163.79), (-112.50, 163.79))   # at EDGE_POSE, from the STEP
+EDGE_BOSS_D = 9.2                    # an M3 side-nut slot needs 2 x (3.35 + 1.2) of boss round it
+EDGE_SCREW_L = 10.0                  # M3 x 10: through the 4.6 board an x 8 barely reaches the nut
 J3_KICAD = (64.135, 153.035)         # P2 socket, KiCad coordinates
 J1_KICAD = (32.385, 156.845)         # Prop Plug header (1x4, rot 180), KiCad coordinates: PROG
 J4_KICAD = (121.285, 125.095)        # v0.3 control link (Micro-Fit 2x3: 3V3 TX RX GPO GPI GND): CTRL
@@ -681,7 +673,7 @@ J25_KICAD = (36.06, 208.3)           # v0.3 encoder supply pass-through (1x3 2.5
 # The other connectors the harness plugs (footprint origins in the v0.3 board file), for the strain-relief check.
 J2_KICAD = (27.432, 132.4045)        # Main_Power (Molex SL 2-way)
 J5_KICAD, J6_KICAD = (135.001, 152.6995), (135.001, 165.977)    # 5V_IO / GND_IO taps for the loops (Micro-Fit 2x2)
-J7_KICAD, J8_KICAD = (135.001, 179.2545), (135.001, 192.532)
+J7_KICAD, J8_KICAD = (135.001, 179.2545), (135.001, 192.532)   # the second 5V_IO / GND_IO pair
 J9_KICAD = (6.985, 161.925)          # Force (Micro-Fit 2x3)
 J13_KICAD, J16_KICAD = (87.545333, 206.196), (87.545333, 195.801)   # E-stop sense; upper soft limit (silk 'Door')
 J14_KICAD, J15_KICAD = (102.87, 195.801), (102.87, 206.248)         # door link (silk 'ENDUpper'); lower soft limit
@@ -771,8 +763,8 @@ RL_CARRIER_TAB = (14.0, 6.0)         # the tab on the carrier's top edge behind 
                                      # stands over the pins' tips, so a wire turns down onto a pin on its forming bend
 # RR power bay
 TB6600_BOX = (26.0, 122.0, 48.0, 118.5, -32.0, 5.5)   # fins down; ALL terminals on the -Y face (one face in the model)
-TB6600_RIB_Y = (59.25, 117.0)        # ribs under the outer fin and the heatsink side plate (spec 60/110: between fins)
-TB6600_TIE_X = (36.0, 112.0)         # zip ties clear of the terminal span x 44..104 (spec 50/98 crossed it)
+TB6600_RIB_Y = (59.25, 117.0)        # ribs under the outer fin and the heatsink side plate, never between fins
+TB6600_TIE_X = (36.0, 112.0)         # zip ties clear of the terminal span x 44..104
 TIE_ARCH = (10.0, 8.0, 6.0)          # printed tie arch on a floor: x, y, height; the tie U-turns under its bridge
 TIE_TUNNEL = (4.5, 2.5)              # the arch's tunnel (runs along Y): width x height, for a 3.5-3.7 mm tie
 TIE_ARCH_GAP = 1.5                   # arch to the TB6600's face: room for the strap's two layers
@@ -789,9 +781,9 @@ DIN_WASHERS = ((9.0, 0.8), (7.0, 0.5))   # under each rail screw's head, from th
                                      # the rail's 6.3 slot), then an ISO 7089 M3: dia, thickness
 DIN_SCREW_STACK = 1.0 + sum(t for _, t in DIN_WASHERS)   # 2.3: the rail's web and the two washers
 K1_SIZE = (14.0, 91.1, 71.4)         # Finder 38.52 on the rail, after the 38 Series outline drawing
-K1_X0 = 140.0
+K1_X0 = 140.0               # K1's -X face on the rail
 F1_SIZE = (6.2, 57.8, 68.1)          # Phoenix UT 4-HESI (5X20) 3046032, its drawing: F1 T3.15A motor, F2 T2A SW
-F1_X0 = 156.0
+F1_X0 = 156.0               # F1's -X face on the rail
 F2_X0 = 162.2                        # F2 beside F1, 3.6 clear of the outer wall's inner face
 # Inrush: 2.2 ohm 3 W wirewound in series with TB6600 V+ after K1 11-14, on two floor saddles + a tie arch.
 R_INRUSH = (16.0, 6.0, 4.0)          # body length and dia: the largest its buy row accepts (a Vishay AC03 is 13 x 4.8
@@ -828,7 +820,7 @@ LOUVRE = (60.0, 126.0, -30.0, -2.0, 3.0, 6.0)        # RR rear wall: x0, x1 (fir
                                                      # twelve slots behind the Wagos, under the jack_block (the bay
                                                      # holds about 2 W); the wall east of them is whole for the
                                                      # relay's and the fuses' tie saddles
-FRAME_BOND_X = -160.0                # RL frame bond (spec -100 landed on the Edge's front connectors)
+FRAME_BOND_X = -160.0                # RL frame bond, clear of the Edge's front connectors
 # Harness (requirements 64, 65, 66). Every tie saddle is one TIE_BRIDGE bar, on a floor or a wall, with the cable
 # along the bar. Each station that is a cable's last tie faces the terminal it relieves: the cores leave it along
 # the bar, run TIE_CLEAR straight past its post and reach the terminal in one or two bends, none sharper than a
@@ -863,8 +855,6 @@ TIE_EDGE_Z, TIE_EDGE_Z_FRONT = 12.0, 4.5   # bar centres of the wall saddles bes
                                      # wall; on the X-beam-side wall (lower: the notch bridges stand above). Those on
                                      # the rear wall stand level with the notch bridges, so a bundle runs level from a
                                      # bridge round the bay's corner onto them
-RL_STRIP_TIE_Y = 100.0               # the saddle on the rear-left floor strip: far enough from the PROG socket for the
-                                     # lead's S down to the floor, within one span of the lead's post
 TIE_POST_Z = -8.0                    # bar centre of the saddle on a post in front of J4, beside the Edge's west edge
 TIE_POST_OFF = 4.15                  # ... and its bar's centre line west of that edge
 TB6600_TERMINAL_X = {"signal": (46.0, 72.0), "motor": (77.0, 92.0), "power": (97.0, 102.0)}   # spans along its

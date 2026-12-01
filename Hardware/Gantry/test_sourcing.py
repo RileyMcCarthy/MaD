@@ -27,17 +27,13 @@ from parts import console
 
 
 @pytest.fixture(scope="module")
-def L():
-    return A.layout()
-
-
-@pytest.fixture(scope="module")
 def counts(L):
     return VE.bought_counts(L)
 
 
 # --- the rule -------------------------------------------------------------------------------
 def test_every_record_is_bought_from_mcmaster_or_digikey_with_one_alternative_or_is_a_named_exception():
+    """Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     bad = {r.id: S.problems(r) for r in S.RECORDS if S.problems(r)}
     assert bad == {}
     assert len(S.BY_ID) == len(S.RECORDS)                                         # ids are unique
@@ -55,6 +51,7 @@ def test_every_record_is_bought_from_mcmaster_or_digikey_with_one_alternative_or
 
 
 def test_the_rule_names_each_way_a_record_can_break_it():
+    """Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     dk, mc = S.digikey("1"), S.mcmaster("2")
     ok = S.Record("x", "Wiring", "x", "maker_pn", "x", maker="m", maker_pn="p", primary=dk, alternative=mc)
     assert S.problems(ok) == []
@@ -83,8 +80,11 @@ def test_the_rule_names_each_way_a_record_can_break_it():
 
 
 def test_only_mcmaster_digikey_and_amazon_searches_sell_anything_but_the_named_exceptions():
-    """The buy plan keeps to McMaster-Carr and Digi-Key; KB-3D, the 80/20 shop and the rest are gone.
-    80/20's parts are bought through Digi-Key; its pages are read only for their drawings."""
+    """The buy plan keeps to McMaster-Carr and Digi-Key, and no source is KB-3D, the 80/20 shop,
+    Belmetric or Zoro.
+    80/20's parts are bought through Digi-Key; its pages are read only for their drawings.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     companies = {s.company for r in S.RECORDS if r.id not in S.EXCEPTIONS for s in r.sources}
     assert companies == {"McMaster-Carr", "Digi-Key", "Amazon"}
     for r in S.RECORDS:
@@ -99,9 +99,11 @@ BUDGETED = {"rail_mgn12", "petg_charcoal", "reset_button", "corner_bracket"}
 
 
 def test_budget_options_are_bought_from_mcmaster_digikey_or_at_most_three_other_shops():
-    """Riley, 2026-11-29/30: a budget option is an addition to the record, from as few shops as
+    """A budget option is an addition to the record, from as few shops as
     will do: McMaster-Carr or Digi-Key first, else one of at most three shops for the whole list,
-    each of them used."""
+    each of them used.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     assert {r.id for r in S.RECORDS if r.budget} == BUDGETED
     assert len(S.BUDGET_SHOPS) == len(set(S.BUDGET_SHOPS)) <= S.BUDGET_SHOPS_MAX == 3
     primaries = {r.budget.primary.company for r in S.RECORDS if r.budget}
@@ -112,6 +114,7 @@ def test_budget_options_are_bought_from_mcmaster_digikey_or_at_most_three_other_
 
 
 def test_no_budget_option_is_bought_from_a_marketplace():
+    """Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     for r in S.RECORDS:
         if r.budget:
             for s in (r.budget.primary, r.budget.backup):
@@ -120,6 +123,7 @@ def test_no_budget_option_is_bought_from_a_marketplace():
 
 
 def test_every_budget_option_has_a_backup_from_another_company_and_says_what_it_gives_up():
+    """Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     for r in S.RECORDS:
         if r.budget:
             assert r.budget.backup.company != r.budget.primary.company, r.id
@@ -127,6 +131,7 @@ def test_every_budget_option_has_a_backup_from_another_company_and_says_what_it_
 
 
 def test_the_rule_names_each_way_a_budget_option_can_break_it():
+    """Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     dk, mc = S.digikey("1"), S.mcmaster("2")
     shop = S.shop("Air Inc", "x", "https://example.com/x")
     ok = S.Budget("x", "maker_pn", dk, shop, "y")
@@ -150,6 +155,7 @@ def test_the_rule_names_each_way_a_budget_option_can_break_it():
 
 
 def test_every_budget_check_accepts_its_modelled_value_and_the_records_checks_still_apply():
+    """Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     outside = []
     for r in S.RECORDS:
         if r.budget:
@@ -169,7 +175,9 @@ def test_every_budget_check_accepts_its_modelled_value_and_the_records_checks_st
 
 def test_a_safety_part_carries_a_budget_option_only_with_the_listing_it_keeps():
     """RESET's budget option keeps a UL listing and is proved after assembly not to defeat K1's
-    latch. No other safety part has a budget option."""
+    latch. No other safety part has a budget option.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     for rid in S.SAFETY:
         b = S.record(rid).budget
         if b is not None:
@@ -180,6 +188,7 @@ def test_a_safety_part_carries_a_budget_option_only_with_the_listing_it_keeps():
 
 
 def test_the_exceptions_say_why_and_name_their_two_current_sellers():
+    """Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     for rid in S.EXCEPTIONS:
         r = S.record(rid)
         assert r.exception and r.primary.company not in S.PRIMARY, rid
@@ -189,14 +198,20 @@ def test_the_exceptions_say_why_and_name_their_two_current_sellers():
         assert "0 stock" in S.record(rid).exception
 
 
-def test_the_navkey_and_everything_only_it_used_are_gone():
-    gone = ("navkey", "microfit_1x5", "jst_phr5", "jst_sph", "m2x6", "washer_m2", "conformal_coating")
-    assert [rid for rid in gone if rid in S.BY_ID] == []
+def test_no_record_buys_a_navkey_or_the_parts_only_a_navkey_takes():
+    """The controls are the E-stop, RESET and the rocker. No record buys a navigation key, or
+    the connectors, M2 screws, washers and coating that only a navkey would take.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
+    navkey_only = ("navkey", "microfit_1x5", "jst_phr5", "jst_sph", "m2x6", "washer_m2", "conformal_coating")
+    assert [rid for rid in navkey_only if rid in S.BY_ID] == []
     assert [r.id for r in S.RECORDS if "navkey" in repr(r).lower()] == []
 
 
 def test_the_dfrobot_pages_are_the_right_way_round():
-    """product-1547 is the TB6600 driver and product-1601 the SEN0230 encoder."""
+    """product-1547 is the TB6600 driver and product-1601 the SEN0230 encoder.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     assert S.record("driver_tb6600").drawing == "https://www.dfrobot.com/product-1547.html"
     assert "product-1601" not in repr(S.record("driver_tb6600"))
     assert "product-1547" not in repr(S.record("encoder"))
@@ -204,7 +219,9 @@ def test_the_dfrobot_pages_are_the_right_way_round():
 
 def test_each_t_nut_is_drawn_from_its_makers_page():
     """The three 80/20 nuts the model sizes every slot fit by are read off 8020.net's specs
-    tables, not a distributor's listing or a guess, and bought through Digi-Key."""
+    tables, not a distributor's listing or a guess, and bought through Digi-Key.
+
+    Requirements 35 (bought parts) and 71 (bought from McMaster-Carr or Digi-Key)."""
     for rid in ("tnut_m5_hammer", "tnut_m5_roll_in", "tnut_m3"):
         r = S.BY_ID[rid]
         assert r.verified == "maker's page" and r.drawing == f"https://8020.net/{r.maker_pn}.html", rid
@@ -213,7 +230,9 @@ def test_each_t_nut_is_drawn_from_its_makers_page():
 
 # --- what to order -----------------------------------------------------------------------
 def test_an_order_is_the_models_count_in_the_sellers_units(counts):
-    """A seller that sells by the pack is ordered by the pack, enough for the model's count."""
+    """A seller that sells by the pack is ordered by the pack, enough for the model's count.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     four = S.record("tnut_m5_hammer").alternative
     assert (four.pack, four.unit) == (4, "pack of 4")
     assert [S.order(four, n) for n in (0, 1, 4, 5, 34)] == ["", "1 x pack of 4", "1 x pack of 4", "2 x pack of 4",
@@ -231,7 +250,9 @@ def test_an_order_is_the_models_count_in_the_sellers_units(counts):
 def test_the_rail_is_bought_635_long_and_cut_to_600_with_its_ends_as_the_model_has_them():
     """HIWIN's MGNR12 holes are on 25 mm with equal ends. A 635 rail has 25 holes and 17.5 ends;
     cut 5 off one end and 30 (a hole and 5) off the other, it is the model's 600 rail: 24 holes,
-    12.5 at each end."""
+    12.5 at each end.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     r = S.record("rail_mgn12")
     assert "635" in r.maker_pn and "R635" in r.primary.notes
     holes = int((635.0 - 2 * P.RAIL_END_MIN) // P.RAIL_PITCH) + 1
@@ -245,6 +266,7 @@ def test_the_rail_is_bought_635_long_and_cut_to_600_with_its_ends_as_the_model_h
 
 # --- the checks -----------------------------------------------------------------------------
 def test_every_check_names_a_parameter_that_exists_and_accepts_its_modelled_value():
+    """Requirements 35 (bought parts) and 71 (bought from McMaster-Carr or Digi-Key)."""
     outside = []
     for r in S.RECORDS:
         for c in r.checks:
@@ -258,7 +280,9 @@ def test_every_check_names_a_parameter_that_exists_and_accepts_its_modelled_valu
 def test_every_check_has_a_pass_band_and_says_what_to_do_outside_it_and_none_waits_on_a_print():
     """No printed part waits for a delivery: a check is made on arrival against a band the printed
     parts already take, and says what the builder does with a part outside it. A check that
-    leaves its band open, or says nothing for a part outside it, is a fault in its record."""
+    leaves its band open, or says nothing for a part outside it, is a fault in its record.
+
+    Requirements 35 (bought parts) and 71 (bought from McMaster-Carr or Digi-Key)."""
     for r in S.RECORDS:
         for c in r.checks:
             assert c.when in S.WHENS and "print" not in c.when, (r.id, c.what)
@@ -280,7 +304,9 @@ def _band(rid: str, param: str) -> tuple:
 def test_each_arrival_band_is_the_range_the_printed_parts_are_built_for(L):
     """A band in sourcing.py is the range its printed parts take, by name: the tests that build
     both ends of a params range (test_drive, test_top, test_console, test_plinth, test_harness)
-    then prove the band, and a range that moves in params cannot leave its check behind."""
+    then prove the band, and a range that moves in params cannot leave its check behind.
+
+    Requirements 35 (bought parts) and 71 (bought from McMaster-Carr or Digi-Key)."""
     import harness as H
     from parts import console, plinth
     lo_hi = {
@@ -351,7 +377,9 @@ def _spare_thread(f: HW.Fastener, lip: float) -> float:
 def test_every_screw_into_a_slot_holds_at_both_ends_of_the_lip_band_and_the_band_has_no_more_room(L):
     """Over the extrusion's SLOT_LIP band (80/20's 4.06 to the measured 4.75), every screw into
     a T-nut takes the thread its nut needs and stops short of the slot's floor; at the deep end
-    the shortest has nothing to spare, so a deeper lip would leave it short."""
+    the shortest has nothing to spare, so a deeper lip would leave it short.
+
+    Requirements 19 (no inserts, no tapping), 35 (bought parts) and 47 (nothing loosens)."""
     lo, hi = _band("extrusion_4040", "SLOT_LIP")
     assert (lo, hi) == SLOT_LIP_TAKEN and lo <= 4.06 and hi >= 4.75 and lo <= P.SLOT_LIP <= hi
     into = _into_slots(L)
@@ -366,7 +394,9 @@ def test_every_screw_into_a_slot_holds_at_both_ends_of_the_lip_band_and_the_band
 
 def test_no_screw_tip_reaches_the_shallowest_slot_the_extrusion_check_accepts(L):
     """The SLOT_DEPTH check accepts a profile an M5 goes 10.5 into: every screw's tip past the face
-    stops short of that, so a profile at the shallow end of the band bottoms no screw."""
+    stops short of that, so a profile at the shallow end of the band bottoms no screw.
+
+    Requirements 19 (no inserts, no tapping) and 35 (bought parts)."""
     lo, hi = _band("extrusion_4040", "SLOT_DEPTH")
     assert hi is None and lo <= P.SLOT_DEPTH
     deepest = max(f.length - math.dist(f.head, f.entry) for _, f in _into_slots(L))
@@ -375,7 +405,9 @@ def test_no_screw_tip_reaches_the_shallowest_slot_the_extrusion_check_accepts(L)
 
 def test_the_force_cable_is_ordered_in_the_fewest_feet_that_cover_the_models_length(counts):
     """Digi-Key cuts the Alpha Wire 78106 by the foot: the order is the fewest whole feet that
-    cover what the model says to buy, at that break's price."""
+    cover what the model says to buy, at that break's price.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     r = S.record("shielded_6x28")
     buy = math.ceil(counts["shielded_6x28"] * VE.WIRE_SPARE / VE.WIRE_STEP) * VE.WIRE_STEP
     feet = int(re.match(r"(\d+) ft", r.qty_buy).group(1))
@@ -385,7 +417,9 @@ def test_the_force_cable_is_ordered_in_the_fewest_feet_that_cover_the_models_len
 
 def test_the_printed_keys_and_the_t_nuts_necks_fit_the_shallowest_lip():
     """At the shallow end of the band each printed key still ends inside the mouth, above the
-    T-nut drawn up under the hooks, and each nut's neck or boss still stands inside the mouth."""
+    T-nut drawn up under the hooks, and each nut's neck or boss still stands inside the mouth.
+
+    Requirements 35 (bought parts) and 38 (every joint located)."""
     from parts import drive as D, top as T
     lo, _ = _band("extrusion_4040", "SLOT_LIP")
     keys = {"idler bracket and switch brackets": D.KEY_D, "DS2 carrier saddle": T.KEY_H, "cable cover": P.COVER_KEY[1]}
@@ -408,7 +442,9 @@ def _closure_room(wall: float, chamber: float) -> tuple[float, float]:
 def test_the_end_closures_go_on_every_section_the_extrusion_check_accepts(wall):
     """The four end closures are drawn to the measured section. On any section the extrusion's
     checks accept, from 80/20's 1.5 walls and 6.2 chambers up, each peg clears the chamber's
-    inward walls and its crush ribs stand no further into the outward wall than they crush."""
+    inward walls and its crush ribs stand no further into the outward wall than they crush.
+
+    Requirements 35 (bought parts) and 50 (no raw ends)."""
     from parts import plinth as PL
     chamber = _band("extrusion_4040", "CORNER_CAVITY")[0]
     assert chamber == CORNER_CAVITY_TAKEN and _band("extrusion_4040", "EXT_WALL") == EXT_WALL_TAKEN
@@ -430,7 +466,9 @@ def test_the_end_closures_go_on_every_section_the_extrusion_check_accepts(wall):
 def test_the_model_orders_fourteen_kinds_of_screw_each_from_mcmaster_with_a_search_beside_it(L):
     """Fourteen kinds of screw, every one a standard part from McMaster-Carr (Digi-Key sells no
     steel ones), with an Amazon search for the same standard; the guide pins beside them are
-    black, as requirement 50 asks of anything that shows."""
+    black, as requirement 50 asks of anything that shows.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     counted = {rid for rid, w in VE.hardware_counts(L).items() if sum(w.values())}
     screws = sorted(rid for rid in counted if S.record(rid).group == "Fasteners")
     assert len(screws) == 14, screws
@@ -445,7 +483,9 @@ def test_the_model_orders_fourteen_kinds_of_screw_each_from_mcmaster_with_a_sear
 def test_the_rail_nut_is_drawn_as_the_maker_draws_it_lying_along_the_slot():
     """The 13179 from 80/20's specs table: 20.0 long, its neck 8.0 wide standing 3.0 (A 8.70 less
     C 5.70) up into the mouth, its wings across the hooks, a V bottom. Drawn lying along the
-    slot it touches no aluminium; drawn with its shoulder 1 mm higher it would cut the hooks."""
+    slot it touches no aluminium; drawn with its shoulder 1 mm higher it would cut the hooks.
+
+    Requirements 35 (bought parts) and 71 (bought from McMaster-Carr or Digi-Key)."""
     import vitamins as V
     (f, *_) = A.rail_fasteners()
     assert HW.tnut_size(f) == P.TNUT_M3 == (20.0, 14.3, 5.7) and P.TNUT_M3_NECK == pytest.approx((8.0, 3.0))
@@ -463,12 +503,14 @@ def test_the_rail_nut_is_drawn_as_the_maker_draws_it_lying_along_the_slot():
 
 
 def test_every_parameter_a_record_names_exists():
+    """Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     missing = [(r.id, u) for r in S.RECORDS for u in r.used_by
                if u.split("[")[0].isupper() and not hasattr(P, u.split("[")[0])]
     assert missing == []
 
 
 def test_every_bought_part_the_model_draws_has_a_record(L):
+    """Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     drawn = VE.drawn_bought(L)
     assert [n for n in drawn if n not in VE.VITAMIN_RECORDS] == []
     assert [n for n in VE.VITAMIN_RECORDS if n not in drawn] == []                # nothing stale
@@ -476,6 +518,7 @@ def test_every_bought_part_the_model_draws_has_a_record(L):
 
 
 def test_every_screw_t_nut_nut_and_washer_the_model_counts_has_a_record(L):
+    """Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     counted = VE.hardware_counts(L)
     assert sorted(set(counted) - set(S.BY_ID)) == []
     for owner, f in VE._owners(L):
@@ -486,7 +529,9 @@ def test_every_screw_t_nut_nut_and_washer_the_model_counts_has_a_record(L):
 def test_every_record_is_counted_by_the_model_or_says_what_to_buy(counts):
     """A record the model draws or counts takes its quantity from the model (the harness's
     terminations among them); the rest (what goes outside the machine, consumables and tools)
-    carry their own, and are named in VE.NOT_DRAWN so a record cannot drop out unseen."""
+    carry their own, and are named in VE.NOT_DRAWN so a record cannot drop out unseen.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     for r in S.RECORDS:
         if r.id in VE.NOT_DRAWN:
             assert counts.get(r.id, 0) == 0, r.id
@@ -496,7 +541,9 @@ def test_every_record_is_counted_by_the_model_or_says_what_to_buy(counts):
 
 
 def test_the_counts_are_the_models(L, counts):
-    """Spot checks that the counts come from the drawn parts and the fasteners, by record."""
+    """Spot checks that the counts come from the drawn parts and the fasteners, by record.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     fs = [f for _, f in VE._owners(L)]
     assert counts["tnut_m3"] == len(A.rail_fasteners()) == 24
     assert counts["m3x12"] >= len(A.rail_fasteners())
@@ -509,6 +556,7 @@ def test_the_counts_are_the_models(L, counts):
 
 
 def test_the_readme_and_where_to_buy_are_what_the_records_generate(L, counts):
+    """Requirements 55 (one description per part) and 71 (bought from McMaster-Carr or Digi-Key)."""
     readme = (A.OUT.parent / "README.md").read_text()
 
     def between(tag):
@@ -525,7 +573,9 @@ def test_the_readme_and_where_to_buy_are_what_the_records_generate(L, counts):
 def test_the_budget_builds_lines_are_priced_at_the_price_break_and_parts_sold_together(counts):
     """where_to_buy.md's totals price each line at the price break its order reaches (the force
     cable's 5 ft at the 5-ft price, the contacts' 100 at the 100 price) and add parts sold together
-    (the rail and its block), and the budget build is the reference build less each option's saving."""
+    (the rail and its block), and the budget build is the reference build less each option's saving.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     assert VE.line_cost(S.record("shielded_6x28"), S.record("shielded_6x28").primary, "5 ft, by the foot", counts) == 33.77
     assert VE.line_cost(S.record("microfit_female"), S.record("microfit_female").primary, "100", counts) == 14.56
     rail = S.record("rail_mgn12")
@@ -549,7 +599,9 @@ def test_the_block_length_band_is_what_the_carriage_takes_and_no_more(L):
     band the block runs the travel clear of everything, stays on either rail length at both hard
     stops, and the carriage plate's 30 mm lip land ends 7 or more inside its ends (test_grips);
     a block shorter than the band leaves the land that near its end caps, and a longer one runs
-    off the rail's top at the upper hard stop."""
+    off the rail's top at the upper hard stop.
+
+    Requirements 35 (bought parts) and 71 (bought from McMaster-Carr or Digi-Key)."""
     from parts import carriage as C
     import vitamins as V
     lo, hi = _band("rail_mgn12", "CAR_L")
@@ -587,7 +639,9 @@ def test_the_m3_washer_band_fits_the_grips_slit_and_the_din_rail_stack_at_both_e
     its nut, the knob's face stays 2 mm off the head washers and the knob turns clear of the heads;
     at 0.4 the tie's tip is still under the fixed jaw's face. The DIN rail's screws, on the
     ISO 7093-1 under it: at both thin ends the tip stays inside the floor, and at 0.6 the screw still
-    runs through its nut with the large washer at the 1.2 its record allows."""
+    runs through its nut with the large washer at the 1.2 its record allows.
+
+    Requirements 35 (bought parts) and 71 (bought from McMaster-Carr or Digi-Key)."""
     import dataclasses
     from parts import console as C, grip as G, plinth as PL
     lo, hi = _band("washer_m3", "")
@@ -618,7 +672,9 @@ def test_the_m3_washer_band_fits_the_grips_slit_and_the_din_rail_stack_at_both_e
 def test_the_budget_rails_backup_is_a_600_rail_that_needs_only_its_end_holes_checked():
     """RobotDigg sells a 600 mm rail, not the 1000 the budget's own seller cuts from. 24 holes on a
     25 pitch leave 25 mm of ends: equal, they are the model's 600 rail; unequal and each 10 or more,
-    they cut to the 595 rail's 10."""
+    they cut to the 595 rail's 10.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     b = S.record("rail_mgn12").budget
     assert "1000" in b.primary.unit and b.backup.unit.startswith("600 mm rail")
     assert "the 1000 mm cut does not apply" in b.backup.notes and "595" in b.backup.notes
@@ -632,7 +688,10 @@ def test_the_harness_terminations_are_on_the_buy_list_at_the_harness_count(count
     from each run's crimps and fits) are on the buy list at that count, inside the order a record
     names. The motor's leads come 26 or 22 AWG: four ferrules of each size are bought, and the
     motor's arrival check reads which to use. Every record has a number to order: the model's
-    count, or its own."""
+    count, or its own.
+
+    Requirements 63 (the harness is part of the model), 70 (wiring service) and 71 (bought from
+    McMaster-Carr or Digi-Key)."""
     import harness as H
     t = H.terminations()
     for rid, n in t.items():
@@ -654,7 +713,9 @@ def test_the_harness_terminations_are_on_the_buy_list_at_the_harness_count(count
 def test_the_extrusion_is_weighed_near_the_light_end_and_the_readme_quotes_80_20s_bar(L):
     """The tipping force is modelled at the measured 1.38 kg/m, inside the extrusion's mass check:
     a lighter bar tips sooner, a heavier one later, so the check's light end is the case it
-    guards. 80/20 lists its 40-4040-LITE at 1.78 kg/m; the README quotes what that bar gives."""
+    guards. 80/20 lists its 40-4040-LITE at 1.78 kg/m; the README quotes what that bar gives.
+
+    Requirements 13 (tipping) and 35 (bought parts)."""
     import test_plinth as TP
     import vitamins_plinth as VP
     r = S.record("extrusion_4040")
@@ -680,7 +741,9 @@ def _slug(heading: str) -> str:
 
 def test_every_link_in_the_readmes_and_docs_reaches_a_file_and_a_heading_that_exist():
     """Every Markdown link reaches its file and its #anchor, and a section named in quotes ('under
-    "Name"', 'see "Name"') is a heading of the main README."""
+    "Name"', 'see "Name"') is a heading of the main README.
+
+    Requirement 55 (one description per part)."""
     root = A.OUT.parent
     files = [root / "README.md", root / "print_now" / "README.md", *sorted(root.glob("print_batch_*/README.md")),
              *sorted((root / "docs").glob("*.md"))]

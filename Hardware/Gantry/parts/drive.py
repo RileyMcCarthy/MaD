@@ -2,7 +2,7 @@
 the encoder plate (top), and the two printed covers that close them: the motor turret and
 the encoder pod.
 
-Both pulley pockets are closed round their nips (spec 8 f/g): nothing larger than the 8 x 3
+Both pulley pockets are closed round their nips (requirement 11): nothing larger than the 8 x 3
 belt slots opens within 10 mm of a pulley nip.
 
 - Motor end: the bracket is a box open only toward +X, where the motor plate closes it.
@@ -34,7 +34,7 @@ come off the same way with a 2.5 mm key.
 - Turret: wraps the motor, its plate and the bracket's cheeks from the plinth deck (a 1 mm
   reveal above it) to the bracket's top, and runs out to the pod's length. Its roof rests on
   two shoulders cut into the bracket's top either side of the belt slots, flush with the land
-  between them, so the carriage's bottom hard stop is where it was. An apron under the bracket
+  between them, so the carriage's bottom hard stop stays the bracket's top. An apron under the bracket
   closes the side that faces the column.
 - Pod: one shell over the whole idler bracket, the encoder plate and the encoder, in the
   turret's planes (it starts the same reveal off the column, its front and rear faces are the
@@ -90,11 +90,11 @@ from functools import lru_cache
 
 from build123d import Part, Plane, Pos, chamfer
 
-from geom import bore, box, cyl_x, rprism, slot_x
+from geom import bore, box, cyl_x, hex_corner, rprism, slot_x
 from hardware import Fastener as F, tnut_length
 import params as P
 import vitamins as V
-from .common import H, NX, NY, NZ, TRAP, X, Y, Z, _side_slot_x, _with
+from .common import H, NX, NY, NZ, TRAP, X, Y, Z, _side_slot_x, _with, nut_slot
 
 R_S, R_M = P.R_S, P.R_M                   # design language: the only outer radii are 0 / 1 / 4 / 12
 C_FOOT, C_EDGE = P.C_FOOT, P.C_EDGE       # 45-degree chamfers: on bed edges, on visible horizontal edges
@@ -120,8 +120,8 @@ def _cover_nut_pocket(x_face: float, y_seat: float, z: float) -> Part:
     X, so the nut sits between the pocket's end and the plate and cannot turn or fall out;
     corner to corner in Z. The screw pulls the nut against y_seat."""
     af = P.NUT_AF["M3"] + TRAP
-    r = af / math.sqrt(3)
-    return box(x_face - af, x_face + 0.1, y_seat - (P.NUT_H["M3"] + 0.4), y_seat, z - r, z + r)
+    r = hex_corner(af)
+    return box(x_face - af, x_face + 0.1, y_seat - nut_slot("M3"), y_seat, z - r, z + r)
 
 
 def _cover_nut_x(x_face: float) -> float:
@@ -274,8 +274,8 @@ def motor_bracket() -> Part:
     part -= bore("y", tip - 0.6, MB_Y1 + 0.1, xs, z, P.CLR["M3"], up)
     tx, ty = TENSION_XY                                                          # the tension screw: its way down through the
     part -= bore("z", zb - 0.1, MB_INNER + 0.1, tx, ty, P.CLR["M3"], up)         # floor (its tip stands out below at full tension),
-    af, nt = P.NUT_AF["M3"] + TRAP, P.NUT_H["M3"] + 0.4                          # its nut's slot, and the hole in the roof
-    part -= box(tx - af / 2, tx + af / 2, MB_Y0 - 0.1, ty + af / math.sqrt(3), tension_nut_z() - nt, tension_nut_z())
+    af, nt = P.NUT_AF["M3"] + TRAP, nut_slot("M3")                          # its nut's slot, and the hole in the roof
+    part -= box(tx - af / 2, tx + af / 2, MB_Y0 - 0.1, ty + hex_corner(af), tension_nut_z() - nt, tension_nut_z())
     part -= bore("z", MB_ROOF - 0.1, zt + 0.1, tx, ty, TENSION_KEY_D, up)
     return _with(part, fs)
 
@@ -576,7 +576,7 @@ def finger_face() -> float:
     highest. The cord leans away from the finger as it rises."""
     fz0, _ = _finger_z()
     a = math.radians(P.ENC_OUTLET_CLOCK + ENC_CLOCK_TOL)
-    hex_r = P.ENC_GLAND_AF_MAX / math.sqrt(3)
+    hex_r = hex_corner(P.ENC_GLAND_AF_MAX)
     along = (fz0 - P.IDLER_Z) / math.sin(a)                                # from the encoder's axis out to that height
     assert P.ENC_D / 2 < along - hex_r / math.tan(a) < P.ENC_D / 2 + V.GLAND_OUT_RANGE[1]   # the flank is there: not past the tip
     return P.PULLEY_Y + along * math.cos(a) - (hex_r + GLAND_AIR) / math.sin(a)
@@ -865,7 +865,7 @@ def _ring_reliefs(x_end: float) -> Part:
 MOTOR_VENTS, VENT_H = 7, 20.0                  # slots per row, their height
 VENT_FOOT = 4.0                                # lower row's feet above the skirt's
 POD_VENT_DROP = 3.0                            # either cover's upper vents: their tops below the corner's foot on the rear face,
-POD_REACH = V.GLAND_ALONG_RANGE[1] + P.ENC_GLAND_AF_MAX / math.sqrt(3) + GLAND_AIR   # the pod's end wall from the encoder
+POD_REACH = V.GLAND_ALONG_RANGE[1] + hex_corner(P.ENC_GLAND_AF_MAX) + GLAND_AIR   # the pod's end wall from the encoder
                                                # body's face: GLAND_AIR behind the largest hex on the gland nearest the rear end
                                                # of the longest body, which stands past that end
 POD_CBORE = P.HEAD_H["M3"] + P.CBORE_EXTRA_H   # 3.5: the pod screw's head sits flush in its lug
@@ -968,7 +968,7 @@ def motor_cover() -> Part:
     underneath and toward the column: it slides on from +X, over the fitted belt, until its roof
     sits on the bracket's two shoulders. The roof's notch (open toward -X) takes the land the
     belt comes out of, a reveal all round, so the roof is one flush face there and no higher
-    than the bracket was. One M3 x 10 through the rear wall into the nut boxed in the rear cheek.
+    than the bracket's top. One M3 x 10 through the rear wall into the nut boxed in the rear cheek.
 
     The motor's leads leave it downward and drop through the deck inside the skirt, in the
     plinth's grommet, whose kerb stands higher than the skirt's foot and inside the walls. Air comes
@@ -1260,6 +1260,7 @@ def fitted_parts(L) -> dict[str, Part]:
 
 
 def print_parts(L) -> dict[str, Part]:
+    """Every printed drive part where it sits, the covers sized for layout L."""
     return {"motor_bracket": motor_bracket(), "motor_plate": motor_plate(), "idler_bracket": idler_bracket(),
             "idler_guard": idler_guard(), "encoder_plate": encoder_plate(), "encoder_ring": encoder_ring(),
             "motor_cover": motor_cover(),

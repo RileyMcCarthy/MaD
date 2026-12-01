@@ -31,18 +31,9 @@ from parts import frame as FR
 from parts import grip as G
 from parts import top as TOP
 from test_top import _blockers, _hits
+from conftest import LIP_MEASURED, SLOT_SEEN_OPEN
 
 NOT_MET: dict[str, str] = {}
-
-
-@pytest.fixture(scope="module")
-def L():
-    return A.layout()
-
-
-@pytest.fixture(scope="module")
-def statics(L):
-    return A.static_parts(L)
 
 
 @pytest.fixture(scope="module")
@@ -61,6 +52,7 @@ def _heights(L) -> dict[str, float]:
 
 # --- the slicer: checked on shapes whose answers are known ------------------------------------
 def test_the_slicer_reads_area_centroid_and_second_moments_off_a_solid():
+    """Requirements 42 (clamp loop in steel), 43 (overload) and 44 (creep)."""
     bar = box(0, 10, 0, 4, 0, 50)
     s, t = LT.axis_cut(bar, "z", 25.0, "x"), LT.axis_cut(bar, "z", 25.0, "y")
     assert s.area == pytest.approx(40.0) and s.c == pytest.approx((5.0, 2.0, 25.0))
@@ -81,6 +73,7 @@ def test_the_slicer_reads_area_centroid_and_second_moments_off_a_solid():
 
 
 def test_free_travel_finds_a_contact_a_clearance_and_an_open_side():
+    """Requirement 38 (every joint located)."""
     a, b = box(0, 10, 0, 10, 0, 10), box(10.3, 20, 0, 10, 0, 10)
     assert LT.free_travel(a, b, (1, 0, 0)) == pytest.approx(0.3, abs=0.005)
     assert LT.free_travel(a, b, (-1, 0, 0)) == LT.TRAVEL_LIMIT
@@ -92,7 +85,9 @@ def test_free_travel_finds_a_contact_a_clearance_and_an_open_side():
 def test_both_fixed_jaw_faces_lie_in_the_sample_plane_and_both_jaws_centre_on_the_load_line(L, where):
     """Measured on the solids with the lower grip at each end of the soft travel and in the
     middle: the plane the teeth's tips lie in, and the centres across the sample of the teeth,
-    the fixed-jaw block and the loose jaw, for both grips."""
+    the fixed-jaw block and the loose jaw, for both grips.
+
+    Requirement 36 (one load line)."""
     m = LT.load_line(L, _heights(L)[where])
     for g in ("upper", "lower"):
         assert m[g]["plane_x"] == pytest.approx(P.LOAD_X, abs=1e-6), g
@@ -104,6 +99,7 @@ def test_both_fixed_jaw_faces_lie_in_the_sample_plane_and_both_jaws_centre_on_th
 
 
 def test_the_cells_two_load_screws_straddle_the_load_line(L):
+    """Requirement 36 (one load line)."""
     m = LT.load_line(L, L.soft_hi)
     y0, y1 = m["screws_y"]
     assert P.LOAD_Y - y0 == pytest.approx(y1 - P.LOAD_Y, abs=1e-9) == pytest.approx(P.CELL_HOLE_PITCH / 2)
@@ -118,6 +114,7 @@ def test_the_cells_two_load_screws_straddle_the_load_line(L):
 
 # --- requirement 37: the cell over the jaw gap ---------------------------------------------------
 def test_the_cells_axis_is_4_mm_from_the_sample_plane_over_the_open_jaw_gap(L):
+    """Requirement 37 (cell over the jaw gap)."""
     m = LT.load_line(L, L.soft_hi)
     assert [abs(x - P.LOAD_X) for x in m["screws_x"]] == [4.0, 4.0] and abs(P.CELL_X - P.LOAD_X) == 4.0
     assert m["cell_x"] == pytest.approx(P.CELL_X, abs=0.05) and m["cell_w"] == pytest.approx(P.CELL_W, abs=0.01)
@@ -156,7 +153,9 @@ def _undatumed(js) -> list[str]:
 
 def test_every_joint_from_the_column_to_each_grip_has_a_datum_in_x_and_in_y(chain):
     """The table of docs/loadtrain.md, asserted. Each play is the distance one part can be moved
-    against the other in the built model before they meet."""
+    against the other in the built model before they meet.
+
+    Requirement 38 (every joint located)."""
     for side, names in CHAIN.items():
         assert [j.name for j in chain if j.chain == side] == names
     assert _undatumed(chain) == []
@@ -182,6 +181,7 @@ def test_every_joint_from_the_column_to_each_grip_has_a_datum_in_x_and_in_y(chai
 
 
 def test_the_cell_is_centred_by_two_countersunk_screws_in_cones(L):
+    """Requirement 38 (every joint located)."""
     sad = TOP.cell_plate(L.cell_z0 + P.CELL_W, L.column_h)
     cones = LT.saddle_cones(sad)
     assert sorted((x, y) for x, y, _ in cones) == [(P.CELL_X, y) for y in V.cell_holes("fixed")]
@@ -193,7 +193,9 @@ def test_the_cell_is_centred_by_two_countersunk_screws_in_cones(L):
 def test_a_joint_with_no_datum_fails_the_check_and_the_plate_without_its_lip_is_one(L, chain):
     """The four M3 into the guide block sit in 3.4 holes. Without the lip nothing else stops the
     plate in X, and 0.2 mm of play at one screw against another turns the plate about the rail's
-    normal by more at the lower jaw than the saddle can take up."""
+    normal by more at the lower jaw than the saddle can take up.
+
+    Requirement 38 (every joint located)."""
     cz = G.gauge_cz(L)
     plate, block = C.carriage_plate(cz), V.mgn_carriage(cz)
     lip = box(C.LIP_X - C.LIP_T - 0.1, C.LIP_X + 0.1, P.CAR_TOP_Y, P.CAR_TOP_Y + C.LIP_D + 0.1, cz - 40, cz + 40)
@@ -216,6 +218,7 @@ def test_a_joint_with_no_datum_fails_the_check_and_the_plate_without_its_lip_is_
 
 
 def test_the_lower_grip_is_one_piece_with_the_carriage_plate():
+    """Requirement 38 (every joint located)."""
     cp = C.carriage_plate(0.0)
     assert len(cp.solids()) == 1
     teeth = cp & box(P.LOAD_X - 0.3, P.LOAD_X + G.FX0, P.LOAD_Y - 11, P.LOAD_Y + 11, P.SEAT_TOP, P.SEAT_TOP + P.JAW_H)
@@ -226,7 +229,9 @@ def test_every_datum_bears_on_a_flat_even_at_the_wide_end_of_what_the_photo_give
     """The photo the profile was measured from was taken about 5 degrees off square; after the
     correction its small features are good to 0.2 mm (docs/extrusion.md). So each face that
     locates something on the column or the arm must still lie on flat aluminium with the corner
-    radius 0.2 larger and the slot mouth 0.2 wider than modelled."""
+    radius 0.2 larger and the slot mouth 0.2 wider than modelled.
+
+    Requirements 35 (bought parts) and 38 (every joint located)."""
     c = L.column_h
     flat = P.HALF - (P.EXT_R + LT.PHOTO_TOL)                                     # 15.3 from the centre line
     mouth = (P.SLOT_OPEN + LT.PHOTO_TOL) / 2                                     # 4.15
@@ -268,6 +273,7 @@ def _gauged(L, statics) -> tuple[float, dict]:
 
 
 def test_the_gauge_in_use_clashes_with_nothing_in_the_machine(L, statics):
+    """Requirement 39 (one adjustment, with a gauge)."""
     cz, machine = _gauged(L, statics)
     gauge = G.align_gauge(L)
     assert cz == L.soft_hi and L.upper_jaw_z0 - (cz + P.SEAT_TOP + P.JAW_H) == pytest.approx(G.GAUGE_GAP)
@@ -277,7 +283,9 @@ def test_the_gauge_in_use_clashes_with_nothing_in_the_machine(L, statics):
 
 def test_the_gauge_registers_both_fixed_jaws_in_x_and_in_y(L, statics, chain):
     """X: its datum face touches the teeth of both fixed jaws across the sample's width. Y: its
-    rails stand 0.1 off both sides of both fixed-jaw blocks."""
+    rails stand 0.1 off both sides of both fixed-jaw blocks.
+
+    Requirement 39 (one adjustment, with a gauge)."""
     (saddle,) = [j for j in chain if j.adjustable]
     assert saddle.x.measured[:2] == (0.0, 0.0) and saddle.x.play == 0.0
     assert saddle.y.measured[:4] == pytest.approx((G.GAUGE_FIT,) * 4, abs=0.006) and saddle.y.play <= 0.1 + 0.006
@@ -295,7 +303,9 @@ def test_the_gauge_registers_both_fixed_jaws_in_x_and_in_y(L, statics, chain):
 def test_the_saddles_two_screws_take_a_straight_key_with_the_gauge_clamped_and_the_cap_off(L, statics):
     """The procedure: gauge in both grips, head cap off (the DS2 Addon stays on its carrier),
     tighten the saddle's two M5, fit the cap. test_fit's 45 mm key, against every part of the
-    machine."""
+    machine.
+
+    Requirement 39 (one adjustment, with a gauge)."""
     cz, machine = _gauged(L, statics)
     machine = {k: v for k, v in machine.items() if k != "head_cap"} | {"align_gauge": G.align_gauge(L)}
     clamp = [f for f in statics["cell_plate"].fasteners if f.entry is not None]
@@ -309,6 +319,7 @@ def test_the_saddles_two_screws_take_a_straight_key_with_the_gauge_clamped_and_t
 
 # --- requirement 41: the loose jaws ----------------------------------------------------------------
 def test_each_loose_jaw_rides_two_guide_pins_25_mm_apart_and_turns_less_than_half_a_degree_about_the_bolt():
+    """Requirement 41 (jaws stay parallel)."""
     p = LT.jaw_play()
     assert p["spacing"] >= 25.0 and p["spacing"] == pytest.approx(2 * P.PIN_Y)
     assert p["bore"] == pytest.approx(G.GUIDE_D + G.GUIDE_FIT, abs=0.01) and p["slot_h"] == pytest.approx(p["bore"], abs=0.01)
@@ -339,7 +350,9 @@ NECK_MAX = 1.0             # MPa across the layers of the lower grip's neck at 4
 
 def test_each_grips_clamp_loop_closes_in_steel_through_two_tie_screws_on_washers():
     """The knob bolt on one side, two M3 from the back wall's outer face to nuts in the fixed
-    jaw on the other."""
+    jaw on the other.
+
+    Requirement 42 (clamp loop in steel)."""
     fs = G._grip_fasteners(0.0)
     (bolt,) = [f for f in fs if f.size == P.GRIP_SCREW]
     rods = [f for f in fs if f.size == "M3"]
@@ -354,10 +367,12 @@ def test_each_grips_clamp_loop_closes_in_steel_through_two_tie_screws_on_washers
         4 * math.pi / 4 * (G.TIE_WASHER_D ** 2 - (G.TIE_D + 0.2) ** 2) * G.TIE_WASHER_T, rel=0.01)
 
 
-def test_the_back_walls_are_still_the_sections_the_fe_shares_were_read_on():
+def test_the_back_walls_are_the_sections_the_fe_shares_were_read_on():
     """The split between the tie screws and the printed U, and the moment left in the back wall, come
     from the voxel FE of tools/clamp_loop.py. They hold while the section holds; test_grips'
-    slow test runs the FE again on the built solid and compares both constants within 5 %."""
+    slow test runs the FE again on the built solid and compares both constants within 5 %.
+
+    Requirement 42 (clamp loop in steel)."""
     for which, (a0, i0) in LT.FE_WALL_SECTION.items():
         w = LT.wall_section(which)
         assert abs(w.area / a0 - 1) <= LT.FE_SECTION_TOL and abs(w.inertia / i0 - 1) <= LT.FE_SECTION_TOL, which
@@ -414,6 +429,7 @@ MEMBERS = ["back wall", "printed U", "loose jaw", "fixed jaw", "floor", "shoulde
 
 
 def test_the_structure_table_covers_every_printed_member_of_the_loops_and_slices_each_from_its_solid(rows):
+    """Requirements 43 (overload) and 44 (creep)."""
     names = [r.member for r in rows]
     assert len(names) == len(set(names)) == 33
     for m in MEMBERS:
@@ -427,6 +443,7 @@ def test_the_structure_table_covers_every_printed_member_of_the_loops_and_slices
 
 
 def test_the_stall_force_is_the_motors_holding_torque_at_the_belt():
+    """Requirement 43 (overload)."""
     assert LT.F_STALL == pytest.approx(P.NEMA_HOLD_NM / (P.PULLEY_PD / 2000), rel=1e-9) == pytest.approx(70.7, abs=0.1)
     assert (P.DRIVER_RUN_A, P.DRIVER_PEAK_A) == (0.5, 0.7)                       # the TB6600 row the design specifies
     assert LT.F_STALL_SET == pytest.approx(29.5, abs=0.1) and LT.F_TEST == 10.0 and LT.N_CLAMP == 400.0
@@ -463,6 +480,7 @@ def test_under_a_held_10_n_no_printed_member_is_over_1_mpa(rows):
 
 
 def test_the_metal_in_the_loops_is_far_inside_its_yield(L):
+    """Requirements 42 (clamp loop in steel) and 43 (overload)."""
     for name, mpa, limit, _ in LT.metal_rows(L):
         assert mpa <= limit / 3, name
 
@@ -471,7 +489,9 @@ def test_the_joints_that_hold_by_friction_hold_twice_the_stall_load(L):
     """The belt's pull on both brackets and the arm's tie runs along a slot: only the screws'
     clamp holds it. At a hand-tight preload each still holds over twice, and both drive brackets
     over six times. The motor plate does not rest on friction alone: the belt pulls its lug up
-    against the head of the tension screw, which ends in a nut under the bracket's floor."""
+    against the head of the tension screw, which ends in a nut under the bracket's floor.
+
+    Requirement 43 (overload)."""
     fj = LT.friction_joints(L)
     assert len(fj) == 5 and all(has >= 2.0 * need for _, need, has in fj)
     by = {n.split(" (")[0]: has / need for n, need, has in fj}
@@ -488,6 +508,7 @@ TERMS = ["belt, idler to carriage", "load cell", "guide block, tilting", "column
 
 
 def test_the_budget_lists_every_member_between_the_jaws(L):
+    """Requirement 45 (stiffness budget)."""
     for cz in _heights(L).values():
         ts = LT.compliance(L, cz)
         assert [t.name for t in ts] == TERMS and all(t.um > 0 for t in ts)
@@ -499,7 +520,9 @@ def test_the_budget_lists_every_member_between_the_jaws(L):
 def test_the_belt_is_reported_by_height_and_only_the_span_above_the_carriage_is_unseen(L):
     """Both belt ends are clamped on the carriage, so the pull divides between the span down to
     the motor and the path up over the idler. The encoder on the idler misses only the stretch
-    of the span above, under its share: nothing at either end of the travel, most in the middle."""
+    of the span above, under its share: nothing at either end of the travel, most in the middle.
+
+    Requirement 45 (stiffness budget)."""
     h = _heights(L)
     give = {k: 1000 * LT.belt_give(z) for k, z in h.items()}
     assert give["mid"] > give["bottom"] > 0 and give["mid"] > give["top"] > 0
@@ -535,7 +558,9 @@ def test_the_budget_sums_to_under_12_um_per_n_at_its_worst_height_and_bought_par
 
 def test_the_column_and_arm_are_the_measured_section_and_the_photos_tolerance_moves_the_budget_little(L):
     """The profile's walls come from a photo taken off square. The budget carries the section as
-    modelled and with every wall 0.2 thinner: the difference is a tenth of a micron per newton."""
+    modelled and with every wall 0.2 thinner: the difference is a tenth of a micron per newton.
+
+    Requirements 35 (bought parts) and 45 (stiffness budget)."""
     secs = LT.extrusion_sections()
     area, inertia = secs["model"]
     assert area == pytest.approx(V.section_area(), rel=1e-6)
@@ -544,7 +569,7 @@ def test_the_column_and_arm_are_the_measured_section_and_the_photos_tolerance_mo
     thin_a, thin_i = secs["thin"]
     assert thin_a < 500.0 <= area                                                # thinner than the photo's own lower bound
     assert 0.88 <= thin_i / inertia < 1.0
-    assert P.EXT_WALL == 1.7 and P.SLOT_SKIN == 2.1 and P.EXT_WEB == 2.05        # the override was put back
+    assert P.EXT_WALL == 1.7 and P.SLOT_SKIN == 2.1 and P.EXT_WEB == 2.05        # the section as measured
     col = [t for t in LT.compliance(L, L.soft_lo) if t.name.startswith("column")][0]
     assert col.hi - col.lo <= 0.15 and col.hi == pytest.approx(col.um * inertia / thin_i)
 
@@ -553,7 +578,9 @@ def test_the_column_and_arm_are_the_measured_section_and_the_photos_tolerance_mo
 def test_the_carriage_weighs_less_than_the_motors_detent_force_at_the_belt_but_not_if_printed_solid():
     """Volumes times densities: prints at the README's 4 walls and 40 % infill, the MGN12H
     block at its catalogue weight. 11.5 % in hand at a 15 mN.m detent (the aim is 15 %): a
-    carriage printed solid would fall."""
+    carriage printed solid would fall.
+
+    Requirement 46 (holds position)."""
     w = LT.carriage_weight()
     assert set(w["grams"]) == {"mgn_carriage", "carriage_plate", "belt_clamp", "lower_jaw", "lower_knob", "lower_washers",
                                "lower_pins", "screws and nuts"}
@@ -574,7 +601,9 @@ def test_every_screw_in_the_load_train_ends_in_a_steel_nut_a_t_nut_or_a_bought_p
     with the thread right through it, except the screws into the guide block, the load cell,
     the motor and the encoder, which use those parts' own tapped holes: at least a diameter, but
     the encoder's, which take params.ENC_FACE_THREAD. Its holes' depth is on no maker's drawing,
-    so its face screws go no deeper than that; they carry the encoder and the coupler's drag only."""
+    so its face screws go no deeper than that; they carry the encoder and the coupler's drag only.
+
+    Requirement 47 (nothing loosens)."""
     owners, bought, lists = LT.train_fasteners(L, L.soft_hi)
     found = LT.anchors(owners, bought, lists)
     assert len(found) == sum(len(v) for v in lists.values()) == 73
@@ -599,6 +628,7 @@ def test_every_screw_in_the_load_train_ends_in_a_steel_nut_a_t_nut_or_a_bought_p
 
 
 def test_a_screw_that_ended_in_plastic_would_be_named(L):
+    """Requirement 47 (nothing loosens)."""
     owners, bought, lists = LT.train_fasteners(L, L.soft_hi)
     f = [f for f in lists["upper_grip"] if f.size == "M4"][0]
     stray = replace(f, head=(f.head[0] + 12.0, f.head[1], f.head[2]))            # beside the cell, into the grip's own floor
@@ -607,13 +637,13 @@ def test_a_screw_that_ended_in_plastic_would_be_named(L):
 
 
 # --- the extrusion as the photo gives it -------------------------------------------------------------
-SLOT_LIP_SEEN = (4.5, 4.75)       # docs/extrusion.md: the lip on the squared-up photo
-SLOT_SEEN_OPEN = 10.5             # ... and how deep the slot is seen to be open (the coin hides the rest)
 
 
 def test_the_load_trains_t_nut_screws_hold_over_the_lip_the_photo_gives_and_none_counts_on_the_slots_depth(L):
     """Every screw into the extrusion engages the thread its T-nut needs at either end of the
-    measured lip, and ends inside the depth the photo shows open: the arm bracket's two are M5 x 16."""
+    measured lip, and ends inside the depth the photo shows open: the arm bracket's two are M5 x 16.
+
+    Requirements 35 (bought parts) and 47 (nothing loosens)."""
     _, _, lists = LT.train_fasteners(L, L.soft_hi)
     deep = []
     for owner, fs in lists.items():
@@ -621,18 +651,20 @@ def test_the_load_trains_t_nut_screws_hold_over_the_lip_the_photo_gives_and_none
             if f.entry is None:
                 continue
             past = f.length - math.dist(f.head, f.entry)
-            assert all(past - (lip + 0.3) >= P.TNUT_ENGAGE[f.size] - 1e-9 for lip in SLOT_LIP_SEEN), (owner, past)
+            assert all(past - (lip + 0.3) >= P.TNUT_ENGAGE[f.size] - 1e-9 for lip in LIP_MEASURED), (owner, past)
             assert past < P.SLOT_DEPTH
             if past > SLOT_SEEN_OPEN:
                 deep.append((owner, round(past, 1)))
-    assert SLOT_LIP_SEEN[0] <= P.SLOT_LIP <= SLOT_LIP_SEEN[1]
+    assert LIP_MEASURED[0] <= P.SLOT_LIP <= LIP_MEASURED[1]
     assert deep == [], "a screw counts on the slot's unverified depth"
     assert HW.tnut_length(P.BRACKET_T) == 16.0 and {f.length for f in lists["arm_bracket"]} == {16.0}
 
 
 # --- the tables --------------------------------------------------------------------------------------
 def test_the_requirements_this_model_does_not_meet_are_the_ones_listed(L):
-    """The verdicts are decided from the model, not written by hand."""
+    """The verdicts are decided from the model, not written by hand.
+
+    Requirements 36 to 47."""
     verdicts = {req: v for req, v, _ in LT.standing(L)}
     assert list(verdicts) == [str(n) for n in range(36, 48)]
     assert {r for r, v in verdicts.items() if v == "not met"} == set(NOT_MET)
@@ -651,7 +683,9 @@ def _block(text: str, begin: str, end: str) -> str:
 
 def test_the_docs_tables_are_the_ones_this_model_prints(L):
     """docs/loadtrain.md carries its tables between markers; they are generated, not copied.
-    If this fails, the model changed: run `.venv/bin/python loadtrain.py` and read the diff."""
+    If this fails, the model changed: run `.venv/bin/python loadtrain.py` and read the diff.
+
+    Requirements 38 (every joint located) and 45 (stiffness budget)."""
     report, standing = LT.report(L), LT.standing_table(L)
     print("\n" + standing + "\n" + report)
     text = _doc()
@@ -659,9 +693,11 @@ def test_the_docs_tables_are_the_ones_this_model_prints(L):
     assert _block(text, LT.BEGIN, LT.END) == report.strip()
 
 
-def test_the_docs_prose_quotes_todays_numbers(L, rows):
+def test_the_docs_prose_quotes_the_models_numbers(L, rows):
     """The hand-written half of the doc (what fails, what is marginal) names numbers too. Each
-    is formatted from the model here and must be found there."""
+    is formatted from the model here and must be found there.
+
+    Requirements 43 (overload), 44 (creep) and 45 (stiffness budget)."""
     text = _doc()
     prose = text[:text.index(LT.BEGIN_STANDING)] + text[text.index(LT.END_STANDING):text.index(LT.BEGIN)]
     by = {r.member: r for r in rows}

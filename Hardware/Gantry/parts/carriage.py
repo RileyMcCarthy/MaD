@@ -306,5 +306,6 @@ def moving_parts_at_zero() -> dict[str, Part]:
 
 
 def print_parts(L) -> dict[str, Part]:
+    """The carriage plate and the belt clamp, built at mid-travel."""
     cz = (L.soft_lo + L.soft_hi) / 2
     return {"carriage_plate": carriage_plate(cz), "belt_clamp": belt_clamp(cz)}

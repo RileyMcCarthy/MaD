@@ -22,17 +22,6 @@ PRINTED = ("motor_bracket", "motor_plate", "idler_bracket", "idler_guard", "enco
            "encoder_cover", "motor_lead_arm")
 GLANDS = (V.GLAND, *V.GLAND_ENDS)             # the gland drawn, and the four ends of what the sources ship
 COVERS = ("motor_cover", "encoder_cover")
-FLAT = P.HALF - P.EXT_R                       # each column face is flat only this far from its centre line
-
-
-@pytest.fixture(scope="module")
-def L():
-    return A.layout()
-
-
-@pytest.fixture(scope="module")
-def statics(L):
-    return A.static_parts(L)
 
 
 @pytest.fixture(scope="module")
@@ -52,6 +41,7 @@ def _fasteners(drive):
 # --- printing ---------------------------------------------------------------------------
 @pytest.mark.parametrize("name", PRINTED)
 def test_each_drive_part_is_one_valid_solid_that_prints_without_support(drive, name):
+    """Requirement 17 (no supports)."""
     p = drive[name]
     assert p.is_valid and len(p.solids()) == 1
     bed = A.on_bed(name, p)
@@ -62,6 +52,7 @@ def test_each_drive_part_is_one_valid_solid_that_prints_without_support(drive, n
 
 @pytest.mark.parametrize("name", PRINTED)
 def test_no_sliver_faces_or_edges(drive, name):
+    """Requirement 17 (no supports)."""
     p = drive[name]
     assert [f.area for f in p.faces() if f.area < 0.5] == []
     assert [e.length for e in p.edges() if e.length < 0.3] == []
@@ -69,17 +60,20 @@ def test_no_sliver_faces_or_edges(drive, name):
 
 # --- fit -------------------------------------------------------------------------------
 def test_the_drive_parts_clear_each_other_and_the_column(drive, column):
+    """Requirement 25 (clearances)."""
     assert A.clashes(drive, drive) == []
     env = {"motor_env": V.motor_envelope()}           # the motor STEP is a shell: booleans can't see it
     assert A.clashes(env, {k: drive[k] for k in PRINTED}) == []
     assert A.clashes({k: drive[k] for k in PRINTED}, {"column": column}) == []
 
 
-def test_the_carriage_travel_is_still_set_where_it_was(drive):
+def test_the_travel_stops_on_the_motor_brackets_top_and_the_idler_brackets_bottom(drive):
     """The bisection in assembly.layout() stops on the motor bracket's top and the idler
-    bracket's bottom; neither moved. The pod stops at the bracket's bottom and the turret's
+    bracket's bottom. The pod stops at the bracket's bottom and the turret's
     roof at the bracket's top; only the turret's rear corner (the pod's, for the pair's sake)
-    stands above it, behind the carriage's way."""
+    stands above it, behind the carriage's way.
+
+    Requirement 2 (travel)."""
     top, bottom = P.MOTOR_Z + D.MB_HALF, P.IDLER_Z - D.IDLER_BOTTOM
     assert drive["motor_bracket"].bounding_box().max.Z == pytest.approx(top)
     assert drive["idler_bracket"].bounding_box().min.Z == pytest.approx(bottom)
@@ -90,6 +84,7 @@ def test_the_carriage_travel_is_still_set_where_it_was(drive):
 
 
 def test_both_pulleys_are_stock_16_mm_pulleys_with_their_hubs_toward_plus_x(drive):
+    """Requirement 35 (bought parts)."""
     f0, f1, h0, h1 = V.pulley_span(+1)
     assert (h1 - f0) == pytest.approx(16.0) and (h1 - h0) == pytest.approx(P.PULLEY_HUB_L)
     assert (f0 + f1) / 2 == pytest.approx(P.BELT_X)
@@ -105,7 +100,9 @@ def test_either_sources_pulley_fits_without_reprinting(drive):
     """Requirement 71: the buy list's limits on the pulley (PULLEY_HUB_L_MAX, PULLEY_FLANGE_D_MAX)
     are what both pockets take. A hub that long still clears the motor's pilot and the idler
     pocket's bearing side by 0.5; a flange that large clears the idler pocket's walls and roof
-    by 1.0 (so does the drive pulley's in the motor pocket, over the tension travel)."""
+    by 1.0 (so does the drive pulley's in the motor pocket, over the tension travel).
+
+    Requirements 35 (bought parts) and 71 (bought from McMaster-Carr or Digi-Key)."""
     _, f1, _, _ = V.pulley_span(+1)
     assert P.PULLEY_HUB_L <= P.PULLEY_HUB_L_MAX and P.PULLEY_FLANGE_D <= P.PULLEY_FLANGE_D_MAX
     assert V.MOTOR_FACE_X - P.NEMA_BOSS_H - f1 - 0.5 >= P.PULLEY_HUB_L_MAX
@@ -121,7 +118,9 @@ def test_the_encoder_plate_stands_for_the_longest_shaft_sold_and_holds_the_short
     face is placed for the longest, so its tip reaches no deeper than COUPLER_X1 - 11 (the
     coupler's own half and a millimetre's gap to the idler shaft's end); the shortest still
     has 8 mm inside the coupler. A body up to ENC_BODY_D_MAX x ENC_BODY_L_MAX fits the pod
-    with the air behind it."""
+    with the air behind it.
+
+    Requirements 35 (bought parts) and 71 (bought from McMaster-Carr or Digi-Key)."""
     lo, hi = P.ENC_SHAFT_L_RANGE
     assert lo <= P.ENC_SHAFT_L <= hi
     for length in (lo, hi):
@@ -143,7 +142,9 @@ def test_the_encoders_gland_is_a_rigid_hex_and_the_one_drawn_is_14_out_15_from_t
     (gland_tip) is where its path and its first bend start. The gland is part of the encoder's
     solid at whatever clock it is given, so every clash and sweep check sees it. A gland is
     given as (tip above the body's side, axis from the body's FACE): the face is the plate's
-    datum, and the sources' bodies differ in length."""
+    datum, and the sources' bodies differ in length.
+
+    Requirements 35 (bought parts) and 63 (the harness is part of the model)."""
     assert (P.ENC_OUTLET_H, P.ENC_OUTLET_IN, P.ENC_GLAND_AF, P.ENC_LEAD_D) == (14.0, 15.0, 10.0, 5.0)
     assert P.ENC_LEAD_D_MAX >= P.ENC_LEAD_D and P.ENC_OUTLET_CLOCK == 56.0
     assert V.GLAND == (P.ENC_OUTLET_H, P.ENC_L - P.ENC_OUTLET_IN) == (14.0, 20.0)
@@ -175,7 +176,9 @@ def test_the_gland_ranges_are_what_the_sources_ship_and_the_room_checks_stand_at
     body (Ø39) stands half a millimetre further out, and along the body the gland lies anywhere
     from 17 in on a 35 mm body to 5 in on the longest (36.5), 18 to 31.5 mm from the face. The
     one drawn lies inside all of them. The largest gland for the checks is a round across the
-    hex's corners: how its flats stand is not known."""
+    hex's corners: how its flats stand is not known.
+
+    Requirements 35 (bought parts) and 71 (bought from McMaster-Carr or Digi-Key)."""
     assert P.ENC_OUTLET_H_RANGE == (3.0, 15.0) and P.ENC_OUTLET_IN_RANGE == (5.0, 17.0)
     assert (P.ENC_GLAND_AF_MAX, P.ENC_LEAD_D_MAX, P.ENC_BODY_D_MAX, P.ENC_BODY_L_MAX) == (13.0, 7.0, 39.0, 36.5)
     assert V.GLAND_OUT_RANGE == (3.0, 15.5) and V.GLAND_ALONG_RANGE == (18.0, 31.5)
@@ -202,7 +205,9 @@ def test_a_substitute_motor_must_fall_inside_the_limits_the_buy_list_prints():
     """Requirement 71: the LDO-42STH40-1684AC is the motor drawn and counted; a substitute fits if
     its torque per amp, phase resistance and rated current lie inside the limits, and so does
     the motor drawn. Its lead plugs into a socket on the body's underside at its rear end,
-    which the deck's lead window lies under."""
+    which the deck's lead window lies under.
+
+    Requirements 43 (overload) and 71 (bought from McMaster-Carr or Digi-Key)."""
     kt = P.NEMA_HOLD_NM / P.NEMA_RATED_A
     assert P.NEMA_KT_RANGE[0] <= kt <= P.NEMA_KT_RANGE[1], kt
     assert P.NEMA_R_PHASE <= P.NEMA_R_MAX and P.NEMA_RATED_A >= P.NEMA_RATED_MIN
@@ -217,7 +222,9 @@ def test_a_substitute_motor_must_fall_inside_the_limits_the_buy_list_prints():
 def test_nothing_printed_comes_near_the_motors_socket_wherever_it_stands_in_the_bodys_rear_half(drive):
     """Where the lead's socket stands along the motor's body is on no drawing. Drawn at the rear
     end or half the body's length nearer the plate, at either end of the tension travel, it is
-    over the deck's lead window and 10 mm or more from every printed drive part."""
+    over the deck's lead window and 10 mm or more from every printed drive part.
+
+    Requirement 35 (bought parts)."""
     x0, x1, y0, y1 = P.MOTOR_LEAD_WINDOW
     printed = [drive[n] for n in ("motor_bracket", "motor_plate", "motor_cover", "motor_lead_arm")]
     for back in (0.0, P.NEMA_L / 2):
@@ -232,7 +239,9 @@ def test_the_rail_is_placed_by_its_top_end_and_either_length_takes_its_screws():
     """Requirement 71: the two sellers stock 595 and 600 mm rails. Its top end is fixed at
     RAIL_TOP_Z; at either length its holes stand symmetric about its middle, at least
     RAIL_END_MIN from each end, and both lengths have the same count (24). The counterbore
-    is HIWIN's."""
+    is HIWIN's.
+
+    Requirements 2 (travel) and 71 (bought from McMaster-Carr or Digi-Key)."""
     for length in P.RAIL_LENGTHS:
         holes = int((length - 2 * P.RAIL_END_MIN) // P.RAIL_PITCH) + 1
         end = (length - (holes - 1) * P.RAIL_PITCH) / 2
@@ -266,7 +275,9 @@ def test_the_bought_635_rail_cuts_to_a_length_the_frame_takes_whatever_its_end_h
     past its last hole kept (17.5 ends: 5 off one end and 30 off the other; 5 ends: 17.5 off
     each), and has 600 with 24 holes. With a factory 10 at one end, that end stays and the other
     is cut 10 past its last hole: 595 with 24 holes and 10 at each end. Both are lengths the
-    frame takes (RAIL_LENGTHS); one 35 mm cut, leaving 17.5 and 7.5, is not."""
+    frame takes (RAIL_LENGTHS); one 35 mm cut, leaving 17.5 and 7.5, is not.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     assert P.RAIL_PITCH == 25.0 and P.RAIL_END == 12.5 == P.RAIL_PITCH / 2 and P.RAIL_LENGTHS == (595.0, 600.0)
     layouts = {"HIWIN 17.5": ((17.5, 17.5), 25), "HIWIN 5": ((5.0, 5.0), 26), "factory 10": ((10.0, 25.0), 25)}
     for ends, holes in layouts.values():
@@ -283,6 +294,7 @@ def test_the_bought_635_rail_cuts_to_a_length_the_frame_takes_whatever_its_end_h
 
 
 def test_the_idler_grub_can_be_reached_from_below_before_the_guard_goes_in(drive):
+    """Requirement 20 (reach, in the order it is built)."""
     (gx, gy, gz), d = V.pulley_grub(P.IDLER_Z)
     assert d == (0, 0, 1)
     tool = cyl_z(gz - 0.3 - T.TOOL_L, gz - 0.3, gx, gy, P.KEY["M2"] + 2.0)       # 1.5 mm key (M3 grub)
@@ -292,19 +304,23 @@ def test_the_idler_grub_can_be_reached_from_below_before_the_guard_goes_in(drive
 
 def test_the_drive_grub_is_set_on_the_bench_before_the_motor_goes_on_its_plate(drive):
     """With the bare motor on the bench nothing is round the hub: only the motor's own
-    boss is near, and the grub's key clears it."""
+    boss is near, and the grub's key clears it.
+
+    Requirement 20 (reach, in the order it is built)."""
     (gx, gy, gz), _ = V.pulley_grub(P.MOTOR_Z)
     tool = cyl_z(gz - 0.3 - T.TOOL_L, gz - 0.3, gx, gy, P.KEY["M2"] + 2.0)
     assert (tool & V.motor_envelope()).volume < 0.5
 
 
 def test_the_idler_pulley_drops_into_its_pocket_from_below(drive):
+    """Requirement 20 (reach, in the order it is built)."""
     ip = drive["idler_pulley"]
     for dz in (0.0, 5.0, 10.0, 20.0, 30.0):
         assert (Pos(0, 0, -dz) * ip & drive["idler_bracket"]).volume < 1e-3
 
 
 def test_the_guard_slides_in_from_the_front_with_the_pulley_in_place(drive):
+    """Requirement 20 (reach, in the order it is built)."""
     others = {k: drive[k] for k in ("idler_bracket", "idler_pulley", "idler_shaft", "bearings")}
     y0 = D.ARM_Y[0][0]
     span = (P.POCKET_Y1 - D.GUARD_GAP) - y0
@@ -313,7 +329,9 @@ def test_the_guard_slides_in_from_the_front_with_the_pulley_in_place(drive):
 
 
 def test_the_guard_sits_on_its_45_degree_lips(drive):
-    """Dropped 0.5 mm, the guard meets the bracket: its lips carry it."""
+    """Dropped 0.5 mm, the guard meets the bracket: its lips carry it.
+
+    Requirement 11 (pinch points)."""
     g = Pos(0, 0, -0.5) * drive["idler_guard"]
     assert (g & drive["idler_bracket"]).volume > 1.0
 
@@ -324,7 +342,9 @@ def test_the_guards_way_has_no_ledge_over_it_and_its_way_in_is_one_bridge_clear_
     no flat ledge hangs over it. Through the front wall the way in keeps its width under one
     flat bridge, held on both walls and under the printer's limit, GUARD_ENTRY_SAG above the
     guard's room so its sag never reaches the guard, and no opening taller than that is left
-    over the guard there."""
+    over the guard there.
+
+    Requirement 17 (no supports)."""
     ib, guard = drive["idler_bracket"], drive["idler_guard"]
     _, zb, _, g0 = D._idler_z()
     gd = D.GROOVE_D
@@ -350,7 +370,9 @@ def test_the_guards_way_has_no_ledge_over_it_and_its_way_in_is_one_bridge_clear_
 
 def test_the_guards_long_edges_end_in_a_flat_not_a_knife_edge(drive):
     """The guard prints wide face down with GUARD_GAP a side in its groove. Its two long edges
-    are cut back to a GUARD_EDGE flat, so the first layers' spread is inside the fit."""
+    are cut back to a GUARD_EDGE flat, so the first layers' spread is inside the fit.
+
+    Requirement 17 (no supports)."""
     guard = drive["idler_guard"]
     _, _, _, g0 = D._idler_z()
     t, e = D.GUARD_T, D.GUARD_EDGE
@@ -369,6 +391,7 @@ def test_the_guards_long_edges_end_in_a_flat_not_a_knife_edge(drive):
 
 
 def test_the_motor_plate_slides_in_and_runs_its_tension_travel(drive):
+    """Requirement 25 (clearances)."""
     group = {k: drive[k] for k in ("motor_plate", "drive_pulley")} | {"motor": V.motor_envelope()}   # the STEP is a shell
     for move in [Pos(dx, 0, 0) for dx in (0.0, 5.0, 15.0, 30.0)] + [Pos(0, 0, s) for s in (-D.TENSION, D.TENSION)]:
         assert A.clashes({k + "_": move * v for k, v in group.items()}, {"motor_bracket": drive["motor_bracket"]}) == []
@@ -376,6 +399,7 @@ def test_the_motor_plate_slides_in_and_runs_its_tension_travel(drive):
 
 @pytest.mark.parametrize("cz", [200.0, 450.0, 690.0])
 def test_the_belt_runs_through_the_guard_slots(drive, cz):
+    """Requirement 11 (pinch points)."""
     guards = {k: drive[k] for k in ("motor_bracket", "motor_plate", "idler_bracket", "idler_guard")}
     assert A.clashes({"belt": V.belt(cz)}, guards) == []
 
@@ -457,6 +481,7 @@ def test_the_motor_pocket_opens_only_at_the_belt_slots_and_the_tension_keys_hole
 
 
 def test_the_idler_pocket_has_no_opening_bigger_than_a_belt_slot(drive, column):
+    """Requirement 11 (pinch points)."""
     blockers = [drive[k] for k in ("idler_bracket", "idler_guard", "idler_shaft", "bearings", "idler_pulley")] + [column]
     blockers += [HW.screw(f) for f in _fasteners(drive)]
     z, zb, zt, g0 = D._idler_z()
@@ -471,6 +496,7 @@ def test_the_idler_pocket_has_no_opening_bigger_than_a_belt_slot(drive, column):
 
 
 def test_the_opening_check_catches_a_hole_in_a_wall():
+    """Requirement 11 (pinch points)."""
     wall = box(0, 3, -10, 10, -10, 10) - cyl_x(-1, 4, 0, 0, 5.0)
     assert [o for o in _openings(box(0.05, 2.95, -5, 5, -5, 5), [wall], "x") if not _slot_ok(*o)]
     slotted = box(0, 3, -10, 10, -10, 10) - box(-1, 4, -4, 4, -1.5, 1.5)          # an 8 x 3 slot passes
@@ -479,6 +505,7 @@ def test_the_opening_check_catches_a_hole_in_a_wall():
 
 # --- fasteners -------------------------------------------------------------------------
 def test_every_extrusion_screw_fully_engages_its_t_nut_without_bottoming(drive):
+    """Requirements 19 (no inserts, no tapping) and 47 (nothing loosens)."""
     frame = [f for f in _fasteners(drive) if f.entry is not None]
     assert len(frame) == 6                              # four at the motor bracket, two at the idler bracket
     for f in frame:
@@ -498,7 +525,9 @@ def _roof_skins() -> list:
 
 def test_screws_clear_their_holes_and_nuts_sit_in_their_slots(drive):
     """Every screw passes its holes and every nut sits free in its slot. The motor bracket's
-    sacrificial roof skins are the only printed material a screw has to go through."""
+    sacrificial roof skins are the only printed material a screw has to go through.
+
+    Requirement 19 (no inserts, no tapping)."""
     printed = {k: drive[k] for k in PRINTED}
     skins = sum(_roof_skins()[1:], _roof_skins()[0])
     printed["motor_bracket"] = printed["motor_bracket"] - skins
@@ -512,7 +541,9 @@ def test_each_m4_nut_slots_roof_in_the_motor_bracket_prints_as_one_bridge_under_
     """Printed +X up, each M4 side slot's roof is a bridge the nut is pulled up against. The
     screw's hole starts ROOF_SKIN (one layer) above it, so the bridge has no hole in it and no
     line of it ends in mid-air, and the slot is one layer deeper than the nut's room for the
-    bridge's sag. The nut still slides in from the side."""
+    bridge's sag. The nut still slides in from the side.
+
+    Requirements 17 (no supports) and 19 (no inserts, no tapping)."""
     mb = drive["motor_bracket"]
     t = P.NUT_H["M4"] + 0.4
     roof = D.EAR_NUT_X0 + t
@@ -534,7 +565,9 @@ def test_each_m4_nut_slots_roof_in_the_motor_bracket_prints_as_one_bridge_under_
 
 def test_every_drive_screw_can_be_reached_in_assembly_order(drive):
     """The straight-driver check of test_fit, but against the part itself too (test_fit's
-    prefix match on `before` drops "motor_bracket" along with "motor")."""
+    prefix match on `before` drops "motor_bracket" along with "motor").
+
+    Requirement 20 (reach, in the order it is built)."""
     everything = drive | A.moving_parts((P.MOTOR_Z + P.IDLER_Z) / 2)
     blocked = []
     for f in _fasteners(drive):
@@ -549,7 +582,9 @@ def test_every_drive_screw_can_be_reached_in_assembly_order(drive):
 
 def test_both_brackets_take_m5_x_16_into_the_column(drive):
     """The column screws' heads sit COL_CLAMP from the column face, which makes them M5 x 16,
-    the machine's most common screw."""
+    the machine's most common screw.
+
+    Requirement 19 (no inserts, no tapping)."""
     frame = [f for f in _fasteners(drive) if f.entry is not None]
     assert [f.length for f in frame] == [16.0] * 6
     for f in frame:
@@ -561,7 +596,9 @@ def test_the_column_screws_keep_half_a_millimetre_in_hand_on_the_measured_slot_l
     """hardware.tnut_length asks for the lip, 0.3 and the thread the T-nut needs. On the lip
     measured at 4.6 a 6.5 mm clamp wall leaves 0.6 mm of an M5 x 16 in hand. The screw still
     fully engages at the deepest lip measured (4.75), and its tip stays inside the depth the
-    photo shows the slot open to (10.5)."""
+    photo shows the slot open to (10.5).
+
+    Requirements 19 (no inserts, no tapping) and 35 (bought parts)."""
     need = D.COL_CLAMP + P.SLOT_LIP + 0.3 + P.TNUT_ENGAGE["M5"]
     assert HW.tnut_length(D.COL_CLAMP) == 16.0 and 16.0 - need >= 0.5
     assert 16.0 - D.COL_CLAMP - (4.75 + 0.3) >= P.TNUT_ENGAGE["M5"]
@@ -571,7 +608,9 @@ def test_the_column_screws_keep_half_a_millimetre_in_hand_on_the_measured_slot_l
 
 def test_the_idler_key_fits_the_narrowest_slot_mouth_measured_and_stops_short_of_the_t_nut(drive, column):
     """The four mouths measure 8.0..8.3 and the hooks are SLOT_LIP deep: the key keeps 0.2 a
-    side in the narrowest and ends above the T-nut that sits under the hooks."""
+    side in the narrowest and ends above the T-nut that sits under the hooks.
+
+    Requirement 35 (bought parts)."""
     assert 8.0 - D.KEY_W >= 0.39 and P.SLOT_OPEN - D.KEY_W == pytest.approx(2 * P.FIT)
     assert P.SLOT_LIP + 0.3 - D.KEY_D >= 1.0
     ib = drive["idler_bracket"]
@@ -584,27 +623,30 @@ def test_the_idler_key_fits_the_narrowest_slot_mouth_measured_and_stops_short_of
 
 @pytest.mark.parametrize("name", ["motor_bracket", "idler_bracket"])
 def test_the_brackets_bear_on_the_columns_flats_either_side_of_the_slot(drive, column, name):
-    """Each +X face is flat only within FLAT (15.5) of its centre line, then the R4.5 corner
+    """Each +X face is flat only within P.FLAT_HALF (15.5) of its centre line, then the R4.5 corner
     falls away. Each bracket lies on the flat on both sides of the slot mouth, at least 8 mm
-    wide a side, with its column screws between the two strips; nothing bears past the flat."""
+    wide a side, with its column screws between the two strips; nothing bears past the flat.
+
+    Requirement 35 (bought parts)."""
     part = drive[name]
     bb = part.bounding_box()
     z0, z1 = (P.MOTOR_Z - D.MB_HALF, P.MOTOR_Z + D.MB_HALF) if name == "motor_bracket" else (bb.min.Z, bb.max.Z)
     for s in (-1, 1):
-        y0, y1 = sorted((s * P.SLOT_OPEN / 2, s * FLAT))
+        y0, y1 = sorted((s * P.SLOT_OPEN / 2, s * P.FLAT_HALF))
         strip = box(P.HALF, P.HALF + 0.2, y0, y1, z0 + 2.0, z1 - 2.0)
         width = (strip & part).volume / (0.2 * (z1 - z0 - 4.0))
         assert width >= 8.0, (name, s, width)
         skin = box(P.HALF - 0.2, P.HALF, y0 + 0.01, y1 - 0.01, z0 + 2.0, z1 - 2.0)        # the column is there, and flat
         assert (skin & column).volume == pytest.approx(skin.volume, rel=1e-6)
-    past = box(P.HALF - 2.0, P.HALF - 0.01, FLAT + 0.5, P.HALF + 5.0, z0, z1) + \
-        box(P.HALF - 2.0, P.HALF - 0.01, -P.HALF - 5.0, -FLAT - 0.5, z0, z1)
+    past = box(P.HALF - 2.0, P.HALF - 0.01, P.FLAT_HALF + 0.5, P.HALF + 5.0, z0, z1) + \
+        box(P.HALF - 2.0, P.HALF - 0.01, -P.HALF - 5.0, -P.FLAT_HALF - 0.5, z0, z1)
     assert (past & part).volume < 1e-6                         # nothing reaches round the corner radius
     for f in [f for f in part.fasteners if f.entry is not None]:
         assert abs(f.entry[1]) < P.SLOT_OPEN / 2
 
 
 def test_the_motor_bracket_spotfaces_three_column_screws_into_the_pocket_and_takes_a_fourth_in_the_apron(drive):
+    """Requirement 19 (no inserts, no tapping)."""
     mb = drive["motor_bracket"]
     r = D.COL_CBORE_D / 2
     frame = sorted((f for f in mb.fasteners if f.entry is not None), key=lambda f: f.head[2])
@@ -643,7 +685,9 @@ def test_the_idler_bracket_takes_one_m5_down_a_counterbore_and_one_in_a_tower(dr
     HEAD travels that whole way to its seat (the bay between the arms is narrower than the head
     on that side), not only the 4 mm key. It leaves IDLER_ROOF_SKIN of solid over the pocket
     roof where its teardrop is cut flat. The second stands in a tower above the block, its head
-    on the tower's face: no hole near the nip."""
+    on the tower's face: no hole near the nip.
+
+    Requirements 19 (no inserts, no tapping) and 20 (reach, in the order it is built)."""
     ib = drive["idler_bracket"]
     block, tower = sorted((f for f in ib.fasteners if f.entry is not None), key=lambda f: f.head[2])
     hx, _, zs = block.head
@@ -685,7 +729,9 @@ def _nut_slot_walls(face, y_axis, ym, size):
 def test_side_nut_slots_keep_1_2_mm_walls_and_open_where_a_cover_hides_them(drive):
     """The motor bracket's M4 slots open on its cheeks' outer faces, under the turret's walls.
     The idler arms' M3 slots open into the coupler bay, under the pod: none shows from the
-    front (requirement 50)."""
+    front (requirement 50).
+
+    Requirements 19 (no inserts, no tapping) and 50 (no raw ends)."""
     for y in D.EAR_Y:                                           # motor bracket, M4
         inner = D.MB_Y0 + D.CHEEK if y < 0 else D.MB_Y1 - D.CHEEK
         assert _nut_slot_walls(inner, "y", y, "M4") >= 1.2
@@ -710,7 +756,9 @@ def test_side_nut_slots_keep_1_2_mm_walls_and_open_where_a_cover_hides_them(driv
 
 
 def test_the_motor_plate_slots_stay_closed_inside_the_plate():
-    """The ear slots, at their ends, keep a wall to the plate's edge and rounded corner."""
+    """The ear slots, at their ends, keep a wall to the plate's edge and rounded corner.
+
+    Requirement 17 (no supports)."""
     z = P.MOTOR_Z
     for y in D.EAR_Y:
         top = z + D.EAR_DZ + D.TENSION + P.CLR["M4"] / 2
@@ -737,7 +785,9 @@ def test_the_clamp_ring_holds_the_encoder_flat_at_any_angle_on_either_hole_circl
     - the ring's lugs pilot it in the bore and its own bore centres the encoder's spigot, RING_FIT
       a side each: the shaft stays within 0.2 mm of the idler's line, which the coupler takes;
     - each screw's head bears on solid ring both sides of its slot, and an M3 x 10 takes
-      ENC_FACE_THREAD in the body: no deeper than a stock length must."""
+      ENC_FACE_THREAD in the body: no deeper than a stock length must.
+
+    Requirement 35 (bought parts)."""
     ep, ring = drive["encoder_plate"], drive["encoder_ring"]
     x0, x1 = V.ENC_BOSS_FACE, V.ENC_BODY_FACE
     y, z = P.PULLEY_Y, P.IDLER_Z
@@ -799,7 +849,9 @@ def test_the_ring_and_the_face_screws_heads_clear_the_arms_at_any_angle(drive, p
     a circle about the encoder's axis whose roof leans well under 45 degrees (the bracket prints
     Z up), stays 0.8 clear of the arm's plate screws and their nut slots, leaves 6 mm of the
     front arm, and leaves a whole wall in front of the blind end of the pod screw's hole in the
-    rear arm."""
+    rear arm.
+
+    Requirement 35 (bought parts)."""
     ib = drive["idler_bracket"]
     x0, y, z = V.ENC_BOSS_FACE, P.PULLEY_Y, P.IDLER_Z
     air = D.ENC_HEAD_AIR - 0.05
@@ -836,7 +888,9 @@ def test_the_ring_and_the_face_screws_heads_clear_the_arms_at_any_angle(drive, p
 
 # --- colours and the motor's current -----------------------------------------------------
 def test_the_coupler_is_bought_aluminium_and_no_drive_part_wears_a_safety_colour():
-    """Red and yellow belong to the E-stop alone (spec 33); the coupler is aluminium."""
+    """Red and yellow belong to the E-stop alone (spec 33); the coupler is aluminium.
+
+    Requirement 33 (colour)."""
     import parts
     assert D.KIND["coupler"] == "alu" and parts.KIND["coupler"] == "alu"
     assert [k for k, v in D.KIND.items() if v in ("red", "esd", "yellow")] == []
@@ -881,7 +935,9 @@ def test_the_tb6600_row_drives_a_10_n_test_with_margin_on_an_honest_force_budget
     the test load, the carriage's whole weight, guide and belt friction and the force to reach
     top speed, as if they all opposed the motor at once (in a test the weight helps). Against
     that the motor is counted at PULL_OUT of its holding torque: at least 1.25 times the need.
-    Holding still, it has at least 1.7 times."""
+    Holding still, it has at least 1.7 times.
+
+    Requirements 26 (heat) and 43 (overload)."""
     rated, row = _stall_n(P.NEMA_RATED_A), _stall_n(P.DRIVER_PEAK_A)
     assert (P.DRIVER_RUN_A, P.DRIVER_PEAK_A) == (0.5, 0.7) and P.DRIVER_PEAK_A < P.NEMA_RATED_A
     assert rated == pytest.approx(70.7, abs=1.0) and row == pytest.approx(29.5, abs=0.5)
@@ -944,7 +1000,9 @@ def test_both_brackets_hold_five_times_the_belts_pull_along_the_slot(drive):
     """The belt pulls the motor bracket up the +X slot with both spans' pretension and the
     motor's stall force at rated current, and the idler bracket down it with the pretension.
     Clamp friction is all that holds a bracket along a slot, and PETG relaxes, so each has the
-    screws to hold five times that: four at the motor, two at the idler."""
+    screws to hold five times that: four at the motor, two at the idler.
+
+    Requirement 43 (overload)."""
     stall = _stall_n(P.NEMA_RATED_A)
     pulls = {"motor_bracket": 2 * P.BELT_PRETENSION + stall, "idler_bracket": 2 * P.BELT_PRETENSION}
     screws = {k: [f for f in drive[k].fasteners if f.entry is not None] for k in pulls}
@@ -968,7 +1026,9 @@ def test_a_tension_screw_driven_from_above_holds_the_motor_plate_against_the_bel
     the pocket's floor into a nut trapped in the floor: the belt cannot pull the plate up
     without pulling the nut through the floor. Turning the screw sets the tension; the four M4
     then only clamp. The screw goes in and is turned from above, through a hole in the
-    bracket's roof that the turret's roof covers."""
+    bracket's roof that the turret's roof covers.
+
+    Requirement 43 (overload)."""
     mb, mp, mc = drive["motor_bracket"], drive["motor_plate"], drive["motor_cover"]
     (f,) = [f for f in mp.fasteners if f.dir == (0, 0, -1)]
     assert [g for g in mb.fasteners if g.size == "M3"] == []                    # the bracket has no screw of its own for it
@@ -1046,7 +1106,9 @@ def test_the_tension_screws_holes_lie_across_both_prints_and_have_teardrop_roofs
     """The tension screw runs along Z; the bracket prints +X up and the plate -X up, so its 3.4 mm
     holes through the bracket's floor and the plate's lug lie across the layers. Each has a
     45-degree teardrop roof toward its own print's up: open between the round and the peak on
-    that side, round on the other."""
+    that side, round on the other.
+
+    Requirement 17 (no supports)."""
     tx, ty = D.TENSION_XY
     r = P.CLR["M3"] / 2
     assert 2 * r > 3.0                                                                     # over the size a round hole bridges
@@ -1067,7 +1129,9 @@ def test_the_upper_rear_plate_screws_hole_opens_into_the_m5_heads_relief_as_a_v(
     column screw's head sits in: too thin to print. Its hole is opened into the relief instead,
     as a V toward the bay: the roof climbs at 45 degrees from the hole's own teardrop peak and
     the floor falls at 45 degrees (the bracket prints Z up), so nothing thinner than a wall is
-    left between them. The lower rear hole, with no relief beside it, stays a plain teardrop."""
+    left between them. The lower rear hole, with no relief beside it, stays a plain teardrop.
+
+    Requirement 17 (no supports)."""
     ib = drive["idler_bracket"]
     ym, r = D.ENC_SCREW_Y[1], P.CLR["M3"] / 2
     zz = P.IDLER_Z + D.ENC_DZ
@@ -1086,7 +1150,9 @@ def test_the_upper_rear_plate_screws_hole_opens_into_the_m5_heads_relief_as_a_v(
 def test_the_tension_screw_is_reached_with_a_straight_key_once_the_turret_is_lifted_and_nothing_else(L, statics, drive):
     """Requirement 20. The key comes straight down through the roof's hole. With the turret off
     and everything else in place (both front lids, both rear lids, the drip tray, the carriage
-    at either end of its travel) nothing is in its way; the turret alone covers it."""
+    at either end of its travel) nothing is in its way; the turret alone covers it.
+
+    Requirements 20 (reach, in the order it is built) and 21 (tools)."""
     (f,) = [f for f in statics["motor_plate"].fasteners if f.dir == (0, 0, -1)]
     assert f.before == ("motor_cover",) and {"lid_fl", "lid_fr", "lid_rl", "lid_rr"} <= set(statics)
     for cz in (L.soft_lo, L.soft_hi):
@@ -1098,7 +1164,9 @@ def test_the_tension_screw_is_reached_with_a_straight_key_once_the_turret_is_lif
 
 def test_the_belt_is_tensioned_to_30_n_a_span_by_the_pitch_of_its_back_span():
     """params.BELT_PRETENSION, and how to set it: the back span is free from pulley to pulley
-    whatever the carriage's height, and plucks at sqrt(T / m) / (2 x span): about 48 Hz."""
+    whatever the carriage's height, and plucks at sqrt(T / m) / (2 x span): about 48 Hz.
+
+    Requirement 45 (stiffness budget)."""
     span = (P.IDLER_Z - P.MOTOR_Z) / 1000.0
     hz = math.sqrt(P.BELT_PRETENSION / P.BELT_KG_PER_M) / (2 * span)
     assert P.BELT_PRETENSION == 30.0 and hz == pytest.approx(48.0, abs=1.5)
@@ -1138,7 +1206,9 @@ def test_the_two_covers_are_built_as_a_pair(drive):
     cord's turn sizes: the turret's is the same section on its own rear plane and roof), the
     plinth louvres' 3 mm slots at 6 mm pitch in the rear wall under the corner's foot, the way each prints (closed end
     down), and one M3 x 10 (2.5 mm key) from the rear into a nut that sits COVER_NUT_SKIN under
-    the bracket's face."""
+    the bracket's face.
+
+    Requirements 48 (motor in a turret) and 49 (encoder in a matching pod)."""
     mc, pod = drive["motor_cover"], drive["encoder_cover"]
     w = D.COVER_WALL
     assert w == P.WALL_SHELL and 2.4 <= w <= 3.0
@@ -1251,7 +1321,9 @@ def test_the_turret_stands_in_the_pods_outline_from_the_deck_reveal_to_the_brack
 
 def test_the_turrets_roof_rests_on_the_brackets_shoulders_flush_round_the_land(drive):
     """The roof sits on the two shoulders (so the turret hangs on the bracket, located in Z),
-    and its notch leaves a reveal round the land the belt comes out of: one flush top."""
+    and its notch leaves a reveal round the land the belt comes out of: one flush top.
+
+    Requirements 48 (motor in a turret) and 49 (encoder in a matching pod)."""
     mc, mb = drive["motor_cover"], drive["motor_bracket"]
     z1 = P.MOTOR_Z + D.MB_HALF
     assert A.clashes({"motor_cover": mc}, {"motor_bracket": mb}) == []
@@ -1278,7 +1350,9 @@ def test_the_turrets_roof_rests_on_the_brackets_shoulders_flush_round_the_land(d
 def test_the_motor_bracket_has_an_apron_that_closes_the_turrets_open_side(drive):
     """The turret is open toward the column. The apron (one wall thick, on the column face, from
     the bracket down to the turret's foot) closes that side under the bracket, with the turret's
-    walls lapping its edges. Only the fourth column screw's boss stands out of it."""
+    walls lapping its edges. Only the fourth column screw's boss stands out of it.
+
+    Requirements 48 (motor in a turret) and 49 (encoder in a matching pod)."""
     mb = drive["motor_bracket"]
     x0, _, y0, y1, z0, _ = D.motor_cover_box()
     zb = P.MOTOR_Z - D.MB_HALF
@@ -1300,7 +1374,9 @@ def test_the_idler_bracket_has_an_apron_that_closes_the_pods_open_side(drive):
     """The pod is open toward the column too. The idler bracket's apron (one wall thick, on the
     column's face) closes that side in front of the block and above it, up to half a
     millimetre under the pod's roof, with the pod's walls lapping its edges: from the -X side
-    nothing inside the pod shows in front of the column."""
+    nothing inside the pod shows in front of the column.
+
+    Requirements 48 (motor in a turret) and 49 (encoder in a matching pod)."""
     ib, pod = drive["idler_bracket"], drive["encoder_cover"]
     w = D.COVER_WALL
     x0, _, y0, _, z0, z1 = D.encoder_cover_box()
@@ -1362,6 +1438,7 @@ def test_the_turret_breathes_through_its_rear_low_in_and_high_out(drive):
 
 
 def test_the_turret_keeps_2_mm_of_air_round_the_motor_over_the_whole_tension_travel(drive):
+    """Requirements 26 (heat) and 48 (motor in a turret)."""
     mc = drive["motor_cover"]
     for dz in (-D.TENSION, 0.0, D.TENSION):
         mv = Pos(0, 0, dz)
@@ -1392,7 +1469,9 @@ def test_each_cover_slides_off_toward_plus_x_with_only_its_screw_removed(L, driv
     encoder, not the fitted belt, the column or any other screw, and the pod not the largest
     hex or the largest cord of any gland the sources ship, at any clock the builder may leave
     it at, nor any piece of the harness's encoder cables. (The motor plate is taken at full
-    up-tension as well.)"""
+    up-tension as well.)
+
+    Requirements 23 (service), 48 (motor in a turret) and 49 (encoder in a matching pod)."""
     cover = drive[name]
     cb = cover.bounding_box()
     others = {k: v for k, v in drive.items() if k not in (name, "motor")}
@@ -1428,7 +1507,10 @@ COVER_SEATS = [("motor_cover", "motor_bracket", "motor_plate", P.POCKET_X1),
 def test_each_cover_nut_is_boxed_in_by_its_bracket_and_the_plate_bolted_over_it(drive, name, bracket, plate, x_face):
     """The nut's pocket opens only in the bracket's +X face, and the plate bolted onto that face
     closes it: the nut cannot fall out, slide or turn, with the cover on or off. The screw's
-    hole is blind (no opening into the pulley pocket or the coupler bay)."""
+    hole is blind (no opening into the pulley pocket or the coupler bay).
+
+    Requirements 19 (no inserts, no tapping), 48 (motor in a turret) and 49 (encoder in a matching
+    pod)."""
     (f,) = drive[name].fasteners
     br, pl = drive[bracket], drive[plate]
     nut = HW.hexnut(f)
@@ -1540,7 +1622,9 @@ def test_the_pods_underside_is_the_brackets_own_bottom_face_with_a_reveal_round_
     a reveal all round, and the bracket's bottom face fills the cut-out flush: the belt and the
     carriage come up to the plane they always did. What is left of the floor closes the gap in
     front of the bracket and the coupler bay, and under the encoder lies either side of a slot
-    along the body's lowest line."""
+    along the body's lowest line.
+
+    Requirements 11 (pinch points), 32 (seams) and 49 (encoder in a matching pod)."""
     pod, ib = drive["encoder_cover"], drive["idler_bracket"]
     w = D.COVER_WALL
     x0, x1, y0, y1, z0, z1 = D.encoder_cover_box()
@@ -1588,7 +1672,9 @@ def test_the_encoder_plate_sits_inside_the_pod_and_its_finger_ties_the_cord_by_t
     them, tie windows through the web and a rung left past each. Wherever along the body the
     bought gland stands, its cord passes a rung: the tie goes through the windows either side,
     round the rung and round the cord within 40 mm of the gland (requirement 64), so a pull on
-    the cord stops at the plate and never reaches the encoder."""
+    the cord stops at the plate and never reaches the encoder.
+
+    Requirements 49 (encoder in a matching pod) and 64 (strain relief at every end)."""
     ep, pod = drive["encoder_plate"], drive["encoder_cover"]
     eb = ep.bounding_box()
     inn = D.COVER_WALL + P.FIT
@@ -1741,7 +1827,9 @@ def test_the_pods_section_gives_the_cord_room_to_turn_off_its_gland(drive):
     right angle at most one radius out). The pod's section must reach that far, with the largest
     cord and its air round it, along the gland's axis at the clock it is set to: the roof and
     rear wall of the pod's rear-top corner, measured from the encoder's axis. The pod's own
-    roof and rear wall fall short of it, which is why the corner stands proud."""
+    roof and rear wall fall short of it, which is why the corner stands proud.
+
+    Requirements 49 (encoder in a matching pod) and 66 (bends)."""
     _, _, _, y1, _, z1 = D.encoder_cover_box()
     cn = D.pod_corner()
     w = D.COVER_WALL
@@ -1771,7 +1859,9 @@ def test_the_pods_rear_top_corner_is_a_duct_just_big_enough_for_the_cords_turn(d
     GLAND_AIR (1 mm) off the corner's two faces, and from one of them comes within 0.3 more of
     each. Every gland's turn is aimed at one lane in the corner (cord_lane), LANE_RUN toward the
     column from the gland drawn. Between the duct's open end and the pod's rim the roof and the
-    rear wall are cut away on the duct's section, so the pod still slides off over the cord."""
+    rear wall are cut away on the duct's section, so the pod still slides off over the cord.
+
+    Requirements 49 (encoder in a matching pod) and 66 (bends)."""
     pod = drive["encoder_cover"]
     w = D.COVER_WALL
     x0, x1, y0, y1, z0, z1 = D.encoder_cover_box()
@@ -1855,7 +1945,9 @@ def test_the_cord_as_the_harness_lays_it_keeps_its_air_off_the_pod_at_any_height
     cord as harness.py lays it (run W2) from every encoder the prints take keeps GLAND_AIR off
     the pod all the way, out through the rear notch too. The corner's lane and flanks are sized
     over the band; the notch is cut NOTCH_BACK deep, and cut only as deep as one and a half
-    reveals it would not leave the cord its air."""
+    reveals it would not leave the cord its air.
+
+    Requirements 49 (encoder in a matching pod) and 63 (the harness is part of the model)."""
     import inspect
     import harness as HR
     assert inspect.signature(A.layout).parameters["step"].default == D.TOP_BAND
@@ -1902,7 +1994,9 @@ def test_the_printed_pod_plate_and_ring_take_every_gland_the_sources_ship(drive,
     gland a millimetre longer puts the cord into the corner's air (the pod at its lowest), a
     millimetre further from the body's face puts the hex in the pod's end wall, and a millimetre
     nearer the face leaves the cord no length for its two bends. A shorter gland only has more
-    room."""
+    room.
+
+    Requirements 35 (bought parts) and 49 (encoder in a matching pod)."""
     assert V.GLAND_OUT_RANGE == (3.0, 15.5) and V.GLAND_ALONG_RANGE == (18.0, 31.5) and len(V.GLAND_ENDS) == 4
     assert set(V.GLAND_ENDS) == {(o, a) for o in V.GLAND_OUT_RANGE for a in V.GLAND_ALONG_RANGE}
     lane = D.cord_lane()
@@ -1938,7 +2032,9 @@ def test_the_pods_front_wall_ends_in_a_flat_foot_beside_the_apron(drive):
     """At the rim the pod's floor is cut away in front of the bracket's apron, from the front
     wall's inner face. That face meets the round of the pod's bottom front edge a third of a
     millimetre up, which left the wall's foot a knife edge along the round (the pod prints rim
-    up: a 57-degree tip in every layer there). The foot ends in a flat RIM_FOOT_FLAT wide."""
+    up: a 57-degree tip in every layer there). The foot ends in a flat RIM_FOOT_FLAT wide.
+
+    Requirements 17 (no supports) and 49 (encoder in a matching pod)."""
     pod = drive["encoder_cover"]
     x0, _, y0, _, zb, _ = D.encoder_cover_box()
     w, f = D.COVER_WALL, D.RIM_FOOT_FLAT
@@ -1953,10 +2049,12 @@ def test_the_pods_front_wall_ends_in_a_flat_foot_beside_the_apron(drive):
 
 
 def test_the_pods_screw_lug_never_sweeps_the_cord_or_the_gland_at_any_clock(drive):
-    """The pod-lug defect: as the pod slides on or off along X, its screw lug on the rear arm
+    """As the pod slides on or off along X, its screw lug on the rear arm
     sweeps a tunnel from its seat out past the pod's end. Whichever gland the sources ship and
     at every clock it may be left at, neither its largest hex nor the largest cord with air
-    reaches into that tunnel."""
+    reaches into that tunnel.
+
+    Requirements 49 (encoder in a matching pod) and 63 (the harness is part of the model)."""
     pod = drive["encoder_cover"]
     (f,) = pod.fasteners
     _, x1, _, y1, _, _ = D.encoder_cover_box()
@@ -2050,6 +2148,7 @@ def test_the_motor_leads_are_tied_to_an_arm_under_a_plate_screw_not_to_a_cover(d
 
 
 def test_harness_anchors_gives_every_drive_tie_its_position_direction_and_kind():
+    """Requirements 64 (strain relief at every end) and 65 (held along the way)."""
     h = D.harness_anchors()
     assert sorted(h) == ["ENC-EXIT", "ENC-FINGER", "MOTOR-ARM"] and h == D.harness_anchors(None)
     assert {k: v[2] for k, v in h.items()} == {"ENC-EXIT": "hand-over", "ENC-FINGER": "tie saddle", "MOTOR-ARM": "tie saddle"}
@@ -2094,6 +2193,7 @@ def _unhidden(target, axis: str, viewer: int, planes, occluders, e: float = 0.2)
 
 
 def test_the_unhidden_check_sees_through_a_hole_and_past_an_edge():
+    """Requirements 24 (cables) and 50 (no raw ends)."""
     target = box(0, 10, 20, 30, 0, 10)
     wall = box(-1, 11, 0, 2, -1, 11)
     assert _unhidden(target, "y", -1, [1.0], [wall]) == pytest.approx(0.0, abs=1e-6)
@@ -2141,6 +2241,7 @@ def test_no_motor_or_encoder_metal_or_lead_shows_from_the_front_or_the_sides(dri
 
 # --- the covers on the whole machine (these need the layout) -------------------------------
 def test_the_covers_clear_the_rest_of_the_machine_and_the_carriage_at_both_hard_stops(L, statics, drive):
+    """Requirement 25 (clearances)."""
     covers = {k: statics[k] for k in COVERS} | D.fitted_parts(L)
     pod = covers["encoder_cover"]
     under_cap = pod & box(P.HALF, P.HEAD_HALF_X + P.REVEAL - 0.01, -100, 100, 0, L.column_h + 50)
@@ -2176,6 +2277,7 @@ def test_the_covers_clear_the_rest_of_the_machine_and_the_carriage_at_both_hard_
 
 
 def test_each_covers_screw_is_reached_from_the_rear_with_a_straight_key_on_the_built_machine(L, statics, drive):
+    """Requirement 20 (reach, in the order it is built)."""
     everything = statics | A.moving_parts(L.soft_lo)
     for name in COVERS:
         (f,) = statics[name].fasteners

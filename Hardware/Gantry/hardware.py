@@ -10,7 +10,7 @@ check that every T-nut lands in a slot cavity and every shank in a slot mouth.
 import math
 from dataclasses import dataclass, replace
 
-from build123d import Cylinder, Part, Plane, Polygon, Pos, Rot, Vector, extrude
+from build123d import Compound, Cone, Cylinder, Part, Plane, Polygon, Pos, Rot, Vector, extrude
 
 from geom import box, hex_x, hex_y, hex_z
 import params as P
@@ -92,7 +92,6 @@ def screw(f: Fastener) -> Part:
         head = Pos(0, 0, -k / 2) * Cylinder(dc / 2, k)
         head -= Pos(0, 0, -k + k * 0.3) * Cylinder(P.KEY[f.size] / 2, k * 0.6)       # hex socket (round, close enough)
     elif f.countersunk:
-        from build123d import Cone
         cd = P.CSK_D[f.size]
         h = (cd - d) / 2                                    # 90-degree head, flush at `head`
         head = Pos(0, 0, h / 2) * Cone(cd / 2, d / 2, h)
@@ -192,5 +191,4 @@ def parts_for(fs: list[Fastener]) -> dict[str, Part]:
             out["tnuts"].append(t)
         if (n := hexnut(f)) is not None:
             out["nuts"].append(n)
-    from build123d import Compound
     return {k: Compound(children=v) for k, v in out.items() if v}
