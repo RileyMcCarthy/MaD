@@ -46,7 +46,7 @@ export default function TestRunner({ onChanged }: TestRunnerProps) {
   const connected = useStore((s) => s.connection === 'connected');
   const testRunning = useStore((s) => Boolean(s.machineState?.testRunning));
   const folderReady = useStore((s) => s.dataFolderReady);
-  const setSampleProfile = useStore((s) => s.setSampleProfile);
+  const applySampleProfile = useStore((s) => s.applySampleProfile);
   const followed = useStore((s) => s.run);
   const followRun = useStore((s) => s.followRun);
   const failRunStart = useStore((s) => s.failRunStart);
@@ -104,12 +104,6 @@ export default function TestRunner({ onChanged }: TestRunnerProps) {
     [parsedMotion],
   );
   const motionRefused = motionProblems.length > 0;
-
-  // Reflect the chosen sample as the active profile so the live charts show its
-  // force/displacement (and stress/strain) limit lines as soon as it's selected.
-  useEffect(() => {
-    if (selectedSample) setSampleProfile(selectedSample);
-  }, [sampleId, selectedSample, setSampleProfile]);
 
   // The store records the run's ending; the history refreshes with it.
   const endedRun = followed?.phase === 'ended' ? followed.testName : null;
@@ -241,8 +235,14 @@ export default function TestRunner({ onChanged }: TestRunnerProps) {
       // test never runs on the previous profile's limits; a failed start puts
       // motion back as the operator had it.
       const motionWasEnabled = useStore.getState().machineState?.motionEnabled === true;
+      // The sample profile goes through the store, which then shows it as the
+      // machine's active profile.
       const started = await startTestOnDevice(
-        deviceClient,
+        {
+          setMotionEnabled: (enabled) => deviceClient.setMotionEnabled(enabled),
+          writeSampleProfile: applySampleProfile,
+          runTest: (params) => deviceClient.runTest(params),
+        },
         dataStore,
         selectedSample,
         {

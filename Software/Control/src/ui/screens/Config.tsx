@@ -30,8 +30,8 @@ const NEEDS_RESTART =
 /** What each choice of the drive's ready input means, for the editor. */
 const DRIVE_READY_CHOICES: ReadonlyArray<{ value: DriveReadyInput; label: string }> = [
   { value: DriveReadyInput.NOT_WIRED, label: 'Not wired (ignored)' },
-  { value: DriveReadyInput.READY_WHEN_HIGH, label: 'High means ready' },
-  { value: DriveReadyInput.READY_WHEN_LOW, label: 'Low means ready' },
+  { value: DriveReadyInput.READY_WHEN_HIGH, label: 'Ready when high' },
+  { value: DriveReadyInput.READY_WHEN_LOW, label: 'Ready when low' },
 ];
 
 /** What a field means, in plain words, where its name alone does not say. */

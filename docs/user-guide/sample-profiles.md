@@ -22,9 +22,11 @@ A sample profile is one half of a test — the other half is a
 | **Serial / name** | — | An identifier for this sample/material |
 
 !!! info "Limits are enforced by the firmware"
-    Max force and max displacement aren't just UI hints — the firmware **stops
-    the running test** if the sample exceeds either, raising a warning
-    notification. This protects both the sample and the machine.
+    Max force and max displacement aren't just UI hints. Once a sample profile
+    is applied, the machine holds its limits in manual moves and in tests until
+    another is applied: past either it is restricted, and a running test
+    **stops**, raising a warning notification. This protects both the sample
+    and the machine.
 
     Max velocity is held the same way the machine's own Velocity Max is: a
     straight move written faster runs at Max velocity, and the machine warns
@@ -57,7 +59,8 @@ into **strain** — that's what produces the stress–strain curve in the
   the profile keep their own copy of it.
 - **Import `.sp`** loads a profile from a JSON `.sp` file (interchangeable with
   saved profiles). See the [file formats reference](file-formats.md).
-- There is nothing to send to the machine from here: when you start a test,
-  the app writes the selected sample profile to the machine for that test.
+- Profiles are sent to the machine from the **Control** screen: **Sample
+  limits** applies a saved profile for manual moves, and starting a test
+  applies the test's own (see [Manual control](manual-control.md#sample-limits)).
 - The save button shows **Saved ✓** when it worked, and leaving with unsaved
   changes asks first.

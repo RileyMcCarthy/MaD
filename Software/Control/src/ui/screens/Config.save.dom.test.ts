@@ -166,9 +166,9 @@ describe('writing the machine configuration', () => {
     {
       id: 'ui.config-drive-ready-input',
       covers: 'src/ui/screens/Config.tsx#Config',
-      given: "the machine configuration screen with the drive's ready input set to Low means ready and Write to device pressed",
+      given: "the machine configuration screen with the drive's ready input set to Ready when low and Write to device pressed",
       expect: {
-        'three-choices': 'the ready input offers not wired, high means ready and low means ready',
+        'three-choices': 'the ready input offers not wired, ready when high and ready when low',
         'written': 'the configuration written to the machine says a low ready input means the drive is ready',
       },
     },
@@ -177,8 +177,8 @@ describe('writing the machine configuration', () => {
       const select = document.querySelector<HTMLSelectElement>('[data-testid="drive-ready-input"]')!;
       expect([...select.options].map((o) => o.textContent)).toEqual([
         'Not wired (ignored)',
-        'High means ready',
-        'Low means ready',
+        'Ready when high',
+        'Ready when low',
       ]);
 
       act(() => {

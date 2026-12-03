@@ -76,6 +76,11 @@ When the test ends the machine says how, and History records it:
   is marked **completed**.
 - *Test aborted: …*: something ended the test early (see below). The run is marked **error**, with the machine's words under the
   badge, and the panel says *Test 000012 did not finish: …*.
+- *Test refused: …*: before anything moved, the machine's check of the program
+  found a line it would not run (see below). The run is marked **error**, and
+  the reason names that line of the program, counted from 1, and the rule it
+  breaks, e.g. *the machine refused its program: line 9 (G1 X210 F5) would
+  leave the travel, 0 to Position Max.*
 - *Failed to open test gcode '000012'*: the machine couldn't read the program
   from its SD card. The run is marked **error** the same way.
 
@@ -97,7 +102,16 @@ program, its own sample limits and its own recording.
 If the sample reaches its **Max force** or **Max displacement**, the machine
 stops the test and the app shows a warning toast (*Test stopped: sample limit
 exceeded*). No move of the test runs faster than the sample's **Max velocity**
-(see [Sample profiles](sample-profiles.md)). Disabling motion, with **STOP** or **Disable motion**, also ends
+(see [Sample profiles](sample-profiles.md)).
+
+Before the test moves, the machine reads its whole program once and checks
+every line by the rules it runs moves by: a speed above 0 (a **G28** needs
+**Homing Velocity** and **Restricted Velocity** above 0), a target inside 0 to
+**Position Max**, and a sine or chirp of a known shape that the machine and the
+sample's **Max velocity** can deliver. The first line that breaks one refuses
+the test, and nothing moves.
+
+Disabling motion, with **STOP** or **Disable motion**, also ends
 the test (*Test aborted: motion disabled*), and so does any
 [fault](../troubleshooting/faults.md). A move the machine refuses ends the test
 where it is (*Test aborted: move refused*), after a toast saying why: one that

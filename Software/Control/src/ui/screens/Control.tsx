@@ -23,6 +23,7 @@ import LiveCombinedChart from '@/ui/components/LiveCombinedChart';
 import LiveStressStrainChart from '@/ui/components/LiveStressStrainChart';
 import NumberField from '@/ui/components/NumberField';
 import TestRunner from '@/ui/components/TestRunner';
+import SampleLimitsPanel from '@/ui/components/SampleLimitsPanel';
 
 const READOUT_HINTS: Record<string, string> = {
   'Machine Force': 'Absolute force reading.',
@@ -187,6 +188,8 @@ export default function Control() {
           </span>
         </div>
       </div>
+
+      <SampleLimitsPanel />
 
       <div className="panel">
         <h2>Controls</h2>

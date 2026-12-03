@@ -21,8 +21,8 @@ import StaticScatterChart from '@/ui/components/StaticScatterChart';
 /** How each choice of the drive's ready input reads. */
 const DRIVE_READY_LABEL: Record<DriveReadyInput, string> = {
   [DriveReadyInput.NOT_WIRED]: 'Not wired',
-  [DriveReadyInput.READY_WHEN_HIGH]: 'High means ready',
-  [DriveReadyInput.READY_WHEN_LOW]: 'Low means ready',
+  [DriveReadyInput.READY_WHEN_HIGH]: 'Ready when high',
+  [DriveReadyInput.READY_WHEN_LOW]: 'Ready when low',
 };
 
 /** A machine configuration setting as the operator reads it. */
