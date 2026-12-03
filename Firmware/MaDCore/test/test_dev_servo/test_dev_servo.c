@@ -2879,6 +2879,41 @@ void test_a_chirp_with_holds_is_refused(void)
     TEST_ASSERT_FALSE(dev_servo_startWaveform(CH, &wf));
 }
 
+void test_a_chirp_that_is_not_a_plain_sine_is_of_an_unknown_shape(void)
+{
+    VIBES_TEST("servo.chirp-shape-known",
+               "src/DEV/dev_servo.c#dev_servo_waveformShapeKnown",
+               "slow, short waves well inside the machine's speed and acceleration, each sweeping its frequency or not, with a triangle, a hold at either peak, or skew");
+    VIBES_EXPECT_WHY("chirp-variants-unknown",
+                     "a sweeping wave with a triangle, a hold or skew is of a shape the driver does not know",
+                     "the operator is told the program asks for a shape the firmware cannot lay out, which no slower setting would fix");
+    VIBES_EXPECT("plain-chirp-known", "a sweeping plain sine is of a known shape");
+    VIBES_EXPECT("steady-variants-known",
+                 "the same triangle, holds and skew at a steady frequency are of a known shape");
+    servo_init();
+    dev_servo_waveform_S wf = *WF(2000, 2000, 200000U, 3U, DEV_SERVO_WAVE_SINE);
+    wf.endFreqMicroHz = 500000U;
+    TEST_ASSERT_TRUE(dev_servo_waveformShapeKnown(&wf));
+
+    dev_servo_waveform_S tri = wf;
+    tri.shape = DEV_SERVO_WAVE_TRIANGLE;
+    dev_servo_waveform_S high = wf;
+    high.dwellHighUs = 500000U;
+    dev_servo_waveform_S low = wf;
+    low.dwellLowUs = 500000U;
+    dev_servo_waveform_S skew = wf;
+    skew.skewPerMille = 800U;
+    dev_servo_waveform_S *const variants[] = { &tri, &high, &low, &skew };
+    for (uint32_t i = 0U; i < (sizeof(variants) / sizeof(variants[0])); i++)
+    {
+        TEST_ASSERT_FALSE(dev_servo_waveformShapeKnown(variants[i]));
+        TEST_ASSERT_FALSE(dev_servo_waveformFeasible(CH, variants[i]));
+        variants[i]->endFreqMicroHz = 0U;
+        TEST_ASSERT_TRUE(dev_servo_waveformShapeKnown(variants[i]));
+        TEST_ASSERT_TRUE(dev_servo_waveformFeasible(CH, variants[i]));
+    }
+}
+
 void test_the_machine_reproduces_the_commanded_waveform_to_one_micron(void)
 {
     VIBES_TEST("servo.waveform-tracks-to-one-micron",
@@ -4599,6 +4634,7 @@ int main(void)
     RUN_TEST(test_a_chirp_sweeps_its_frequency_and_ends_where_it_started);
     RUN_TEST(test_a_chirp_too_fast_at_its_end_is_refused);
     RUN_TEST(test_a_chirp_with_holds_is_refused);
+    RUN_TEST(test_a_chirp_that_is_not_a_plain_sine_is_of_an_unknown_shape);
     RUN_TEST(test_the_machine_reproduces_the_commanded_waveform_to_one_micron);
     RUN_TEST(test_the_phase_accumulator_loses_nothing_over_whole_cycles);
     RUN_TEST(test_tracking_does_not_degrade_along_the_machine);

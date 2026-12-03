@@ -34,8 +34,18 @@ const STORE = '/src/store/useStore.ts';
 const SESSION = '/src/device/session.ts';
 
 /** The firmware's words for the end of a test (app_testManagement.c enterEnding). */
-export const END_RE = /^(Test Complete!|Test stopped|Test aborted|Failed to open test gcode)/;
+export const END_RE = /^(Test Complete!|Test stopped|Test aborted|Test refused|Failed to open test gcode)/;
 export const COMPLETE = 'Test Complete!';
+/** The firmware's refusal of a program with a waveform it cannot run (too fast for
+ * the machine or the sample, or of a shape it does not know), from the check it
+ * makes of the whole program before anything moves (app_testManagement.c
+ * refuseProgram). */
+export const WAVE_REFUSED_TEXT = 'Test refused: program record N is a waveform …';
+export const WAVE_REFUSED = /^Test refused: program record \d+ is a waveform (too fast for the machine or the sample|of a shape this firmware does not know)$/;
+/** The same refusal for a waveform the firmware cannot lay out at any speed: an unknown
+ * traverse, or a chirp that is not a plain sine (a triangle, a hold or skew). */
+export const WAVE_SHAPE_REFUSED_TEXT = 'Test refused: program record N is a waveform of a shape this firmware does not know';
+export const WAVE_SHAPE_REFUSED = /^Test refused: program record \d+ is a waveform of a shape this firmware does not know$/;
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const f3 = (x) => (Number.isFinite(x) ? x.toFixed(3) : String(x));

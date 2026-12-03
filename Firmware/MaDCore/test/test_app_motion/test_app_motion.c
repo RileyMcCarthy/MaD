@@ -260,6 +260,14 @@ bool dev_servo_waveShapeFromWire(uint8_t wire, dev_servo_wave_E *shape)
     return true;
 }
 
+bool dev_servo_waveformShapeKnown(const dev_servo_waveform_S *waveform)
+{
+    TEST_ASSERT_NOT_NULL(waveform);
+    return (waveform->endFreqMicroHz == 0U) ||
+           ((waveform->shape == DEV_SERVO_WAVE_SINE) && (waveform->dwellHighUs == 0U) &&
+            (waveform->dwellLowUs == 0U) && (waveform->skewPerMille == DEV_SERVO_SKEW_SYMMETRIC));
+}
+
 bool dev_servo_waveformFeasible(dev_servo_channel_E ch, const dev_servo_waveform_S *waveform)
 {
     TEST_ASSERT_EQUAL_INT(DEV_SERVO_CHANNEL_MAIN, ch);
@@ -2139,10 +2147,8 @@ void test_waveform_is_handed_to_the_driver_in_the_drivers_units(void)
     wf.wave.dwellHighMs = 250U;
     wf.wave.dwellLowMs = 40U;
     wf.wave.skewPerMille = 700U;
-    wf.wave.endFreqMicroHz = 750000U;
     TEST_ASSERT_TRUE(app_motion_addMove(&wf));
     app_motion_run(); /* pop + start */
-    TEST_ASSERT_EQUAL_UINT32(750000U, d_lastWaveEndFreq);
 
     TEST_ASSERT_EQUAL_UINT32(1U, d_waveformCount);
     TEST_ASSERT_EQUAL_INT32(4321 + 500, d_lastWaveCentre);
@@ -2158,6 +2164,22 @@ void test_waveform_is_handed_to_the_driver_in_the_drivers_units(void)
     TEST_ASSERT_EQUAL_UINT32(250000U, d_lastWaveDwellHighUs);
     TEST_ASSERT_EQUAL_UINT32(40000U, d_lastWaveDwellLowUs);
     TEST_ASSERT_EQUAL_UINT16(700U, d_lastWaveSkew);
+}
+
+void test_a_chirp_is_handed_to_the_driver_with_its_end_frequency(void)
+{
+    VIBES_TEST("motion.chirp-handed-to-driver",
+               "src/APP/app_motion.c#app_motion_private_moveManager_start",
+               "a plain sine G123 record that sweeps from 0.25 Hz to 0.75 Hz");
+    VIBES_EXPECT("end-frequency-in-microhertz", "the driver is asked for a wave that sweeps to 750000 microhertz");
+    motion_driveToWaiting();
+    d_waveformCount = 0U;
+    app_motion_move_t wf = make_waveform(50000, 250000U, 3U, 0U);
+    wf.wave.endFreqMicroHz = 750000U;
+    TEST_ASSERT_TRUE(app_motion_addMove(&wf));
+    app_motion_run();
+    TEST_ASSERT_EQUAL_UINT32(1U, d_waveformCount);
+    TEST_ASSERT_EQUAL_UINT32(750000U, d_lastWaveEndFreq);
 }
 
 void test_a_sine_shape_bit_selects_a_sine(void)
@@ -2534,7 +2556,7 @@ void test_the_program_check_names_the_first_record_that_breaks_a_rule(void)
 {
     VIBES_TEST("motion.program-check-names-the-breaking-record",
                "src/APP/app_motion.c#app_motion_checkMove",
-               "programs on a 200 mm travel, checked from 0 mm: one whose third record is a relative move that takes the gantry past the travel after two that stay inside it, one with a move whose speed is zero, one homing on a profile whose Homing Velocity is 0, one with a waveform the machine cannot deliver, one with a waveform of an unknown shape, and one whose waveform's far peak is past the travel");
+               "programs on a 200 mm travel, checked from 0 mm: one whose third record is a relative move that takes the gantry past the travel after two that stay inside it, one with a move whose speed is zero, one homing on a profile whose Homing Velocity is 0, one with a waveform the machine cannot deliver, one with a waveform of an unknown shape, one with a chirp that holds at its peak, and one whose waveform's far peak is past the travel");
     VIBES_EXPECT_WHY("travel-from-the-moves-before",
                      "the relative move is the record named, as leaving the travel",
                      "where a relative move ends depends on every move before it, so only a check of the whole program in order can judge it");
@@ -2542,6 +2564,8 @@ void test_the_program_check_names_the_first_record_that_breaks_a_rule(void)
     VIBES_EXPECT("homing-no-speed", "the home command is named, as having no speed");
     VIBES_EXPECT("waveform-too-fast", "the waveform the machine cannot deliver is named, as one it cannot run");
     VIBES_EXPECT("waveform-shape", "the waveform of an unknown shape is named, as one of a shape the firmware does not know");
+    VIBES_EXPECT_WHY("chirp-shape", "the chirp that holds is named, as one of a shape the firmware does not know",
+                     "a chirp is laid out only as a plain sine, so a hold in one is a shape the firmware cannot run at any speed");
     VIBES_EXPECT("waveform-travel", "the waveform whose far peak is past the travel is named, as leaving the travel");
     VIBES_EXPECT("nothing-moves", "nothing is sent to the drive for any of them");
     motion_driveToWaiting();
@@ -2586,6 +2610,16 @@ void test_the_program_check_names_the_first_record_that_breaks_a_rule(void)
         make_waveform(50000, 1000000U, 2U, 7U),
     };
     TEST_ASSERT_EQUAL_UINT32(1U, check_program(odd, 2U, &failure, &point));
+    TEST_ASSERT_EQUAL_INT(APP_MOTION_FAILURE_WAVEFORM_SHAPE, failure);
+
+    app_motion_move_t heldChirp = make_waveform(10000, 200000U, 3U, 0U);
+    heldChirp.wave.endFreqMicroHz = 500000U;
+    heldChirp.wave.dwellHighMs = 500U;
+    const app_motion_move_t held[] = {
+        make_move((uint8_t)G1_LINEAR_MOVE, 50000, 5000, 0),
+        heldChirp,
+    };
+    TEST_ASSERT_EQUAL_UINT32(1U, check_program(held, 2U, &failure, &point));
     TEST_ASSERT_EQUAL_INT(APP_MOTION_FAILURE_WAVEFORM_SHAPE, failure);
 
     const app_motion_move_t wide[] = {
@@ -2722,6 +2756,7 @@ int main(void)
     RUN_TEST(test_isIdle_false_when_move_queued);
 
     RUN_TEST(test_waveform_is_handed_to_the_driver_in_the_drivers_units);
+    RUN_TEST(test_a_chirp_is_handed_to_the_driver_with_its_end_frequency);
     RUN_TEST(test_a_negative_amplitude_falls_first);
     RUN_TEST(test_a_sine_shape_bit_selects_a_sine);
     RUN_TEST(test_a_waveform_carries_its_speed_limit_to_the_driver);

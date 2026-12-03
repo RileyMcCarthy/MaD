@@ -33,7 +33,7 @@ export const ARTIFACTS = join(dirname(fileURLToPath(import.meta.url)), '..', 'ar
 /** The firmware's own words (app_testManagement.c enterEnding / runState). */
 export const COMPLETE = 'Test Complete!';
 export const OPEN_FAILED_RE = /^Failed to open test gcode/;
-export const END_RE = /^(Test Complete!|Test stopped|Test aborted|Failed to open test gcode)/;
+export const END_RE = /^(Test Complete!|Test stopped|Test aborted|Test refused|Failed to open test gcode)/;
 
 export const esc = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const fmt = (n, d = 3) => (Number.isFinite(n) ? n.toFixed(d) : String(n));

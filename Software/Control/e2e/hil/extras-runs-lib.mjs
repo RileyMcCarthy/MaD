@@ -29,7 +29,7 @@ export const ARTIFACTS = join(dirname(fileURLToPath(import.meta.url)), '..', 'ar
 /** The firmware's own words for the end of a test (app_testManagement.c, enterEnding). */
 export const COMPLETE = 'Test Complete!';
 export const LIMIT_STOP = 'Test stopped: sample limit exceeded';
-export const END_RE = /^(Test Complete!|Test stopped|Test aborted|Failed to open test gcode)/;
+export const END_RE = /^(Test Complete!|Test stopped|Test aborted|Test refused|Failed to open test gcode)/;
 
 export const esc = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

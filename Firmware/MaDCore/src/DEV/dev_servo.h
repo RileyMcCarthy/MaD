@@ -132,6 +132,14 @@ typedef struct
 /* The symmetric, dwell-free case -- a plain sinusoid or triangle. */
 #define DEV_SERVO_SKEW_SYMMETRIC 500U
 
+/* Whether the request is a wave this driver can lay out at all, whatever its
+ * speed: a traverse profile it implements, and a chirp only as a plain sine
+ * (no holds, no skew, no triangle), because holds and skew are laid out as
+ * shares of a period, which a sweeping frequency would stretch unevenly. A
+ * request that fails this is of a shape the driver does not know, not one too
+ * fast for the machine, and is refused as such. */
+bool dev_servo_waveformShapeKnown(const dev_servo_waveform_S *waveform);
+
 /* Per-channel wiring + tuning. All control quantities are in ENCODER COUNTS
  * (counts, counts/s, counts/s^2) so the encoder is the one unit of truth; the
  * APP layer converts mm <-> counts. Gains are fixed-point fractions:

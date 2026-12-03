@@ -855,20 +855,7 @@ static bool dev_servo_private_planWaveform(float maxVel, float maxAccel,
     {
         return false;
     }
-    /* A traverse profile this driver does not implement is REFUSED, not
-     * quietly run as a sine. A newer host asking for a shape an older
-     * firmware has never heard of must fail loudly -- silently substituting
-     * one is the failure mode that produces a plausible-looking result from a
-     * test that was never performed. */
-    if ((wf->shape != DEV_SERVO_WAVE_SINE) && (wf->shape != DEV_SERVO_WAVE_TRIANGLE))
-    {
-        return false;
-    }
-    /* A chirp is a plain sine: holds and skew are laid out in fractions of a
-     * period, which a sweeping frequency would stretch and squeeze unevenly. */
-    if ((wf->endFreqMicroHz != 0U) &&
-        ((wf->shape != DEV_SERVO_WAVE_SINE) || (wf->dwellHighUs != 0U) || (wf->dwellLowUs != 0U) ||
-         (wf->skewPerMille != 500U)))
+    if (!dev_servo_waveformShapeKnown(wf))
     {
         return false;
     }
@@ -1726,6 +1713,25 @@ void dev_servo_setVelocity(dev_servo_channel_E ch, int32_t velCountsPerSec)
     dev_servo_data.channel[ch].out.atTarget = false;
     dev_servo_data.channel[ch].req.nextValid = false;
     DEV_SERVO_LOCK_REL();
+}
+
+bool dev_servo_waveformShapeKnown(const dev_servo_waveform_S *waveform)
+{
+    /* A traverse profile this driver does not implement is REFUSED, not
+     * quietly run as a sine. A newer host asking for a shape an older
+     * firmware has never heard of must fail loudly -- silently substituting
+     * one is the failure mode that produces a plausible-looking result from a
+     * test that was never performed. */
+    bool known = (waveform != NULL) &&
+                 ((waveform->shape == DEV_SERVO_WAVE_SINE) || (waveform->shape == DEV_SERVO_WAVE_TRIANGLE));
+    /* A chirp is a plain sine: holds and skew are laid out in fractions of a
+     * period, which a sweeping frequency would stretch and squeeze unevenly. */
+    if (known && (waveform->endFreqMicroHz != 0U))
+    {
+        known = (waveform->shape == DEV_SERVO_WAVE_SINE) && (waveform->dwellHighUs == 0U) &&
+                (waveform->dwellLowUs == 0U) && (waveform->skewPerMille == DEV_SERVO_SKEW_SYMMETRIC);
+    }
+    return known;
 }
 
 bool dev_servo_waveformFeasible(dev_servo_channel_E ch, const dev_servo_waveform_S *waveform)

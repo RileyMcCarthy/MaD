@@ -435,7 +435,7 @@ export function watchRun(page, baseId, timeoutMs, { stillMs = 600, holdMs = 1000
         }
         if (!end) {
           const n = st.notifications.find(
-            (x) => x.id > baseId && /^(Test (Complete|stopped|aborted)|Failed to open test gcode)/i.test(String(x.Message).trim()),
+            (x) => x.id > baseId && /^(Test (Complete|stopped|aborted|refused)|Failed to open test gcode)/i.test(String(x.Message).trim()),
           );
           if (n) {
             end = { msg: String(n.Message).trim(), afterMs: Math.round(now - t0) };

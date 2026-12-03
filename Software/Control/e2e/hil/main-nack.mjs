@@ -315,7 +315,7 @@ async function nackScenario(H) {
           advanced: w3.samples.length ? w3.samples[w3.samples.length - 1][1] - w3.samples[0][1] : NaN,
         };
         const tEnd = ex3.t0;
-        during.complete = (await within(async () => (await toastsSince(page, tEnd)).find((x) => /^Test (Complete!|aborted|stopped)/.test(x.msg)) ?? null, 20_000, 250))?.msg ?? null;
+        during.complete = (await within(async () => (await toastsSince(page, tEnd)).find((x) => /^Test (Complete!|aborted|refused|stopped)/.test(x.msg)) ?? null, 20_000, 250))?.msg ?? null;
         if (during.complete !== 'Test Complete!' && (await stallSeen(page))) throw new Error(`the 25 mm test stalled ('${during.complete}')`);
         await awaitTest(page, 'idle', 10_000).catch(() => {});
         during.runTx = txOf(await readT(), 'WRITE_TEST_RUN').length;
