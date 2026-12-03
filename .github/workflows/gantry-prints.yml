@@ -139,6 +139,13 @@ jobs:
       - name: Collect the guide's inputs from the model
         run: python -m guide.facts "$RUNNER_TEMP/guide/facts"
 
+      # The 3D model is fetched by every page that has a view: a phone has to be able to take it.
+      - name: Check the guide's 3D model is no more than 8 MB
+        run: test "$(stat -c %s "$RUNNER_TEMP/guide/facts/guide.glb")" -le 8000000
+
+      - name: Check the guide's page script parses
+        run: cp guide/static/guide.js "$RUNNER_TEMP/guide.mjs" && node --check "$RUNNER_TEMP/guide.mjs"
+
       - name: Write the order files and the harness cut list
         run: python -m guide.orders --facts "$RUNNER_TEMP/guide/facts" --out "$RUNNER_TEMP/guide/orders"
 

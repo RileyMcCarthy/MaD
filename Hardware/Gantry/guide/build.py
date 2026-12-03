@@ -33,6 +33,7 @@ import subprocess
 import sys
 from collections import Counter
 from html import escape
+from itertools import zip_longest
 from pathlib import Path
 from urllib.parse import quote_plus, urlencode
 
@@ -49,6 +50,10 @@ FASTADD = "https://www.digikey.com/classic/ordering/fastadd.aspx"
 FASTADD_MAX = 1700             # a FastAdd link longer than this is not sent whole: the CSV takes its place
 CREF = "MaD"                   # the customer reference on every Digi-Key line (it prints on the bags)
 START = "0"
+PRINTED = "Printed parts"
+NUTS = ("nuts", "black_nuts")
+OUT = ' target="_blank" rel="noopener"'      # a link out of the guide opens beside it
+SHOW = '<button type="button" class="mad-show-button" title="Show this part in the 3D view">Show</button>'
 PAGE = {START: "start.md"}     # step id -> page; the README's steps are step<N>.md
 # README sections the guide carries in its own pages, and the one it sends the builder to besides those its words
 # link: the buy page and the part sheets' checks point at the arrival checks.
@@ -265,6 +270,8 @@ class Guide:
         for a in self.reference:
             self.links.local[a] = f"readme/{a}.md"
             self.links.local |= {sub: f"readme/{a}.md#{sub}" for sub in self.readme[a]["subs"]}
+        self.items = self.item_index()
+        self.pages = self.view_pages()
 
     def reference_pages(self) -> list[str]:
         """The README sections the guide's words link to (and READ_TOO), in the README's order: each is a guide page."""
@@ -287,7 +294,7 @@ class Guide:
 
     def step_link(self, step: str, up: str = "", md: bool = False) -> str:
         """A link to a step: from a Markdown page (md), or from a part sheet's description (to the built page)."""
-        anchor = f"#sub-{step.replace('.', '-')}" if "." in step else ""
+        anchor = f"#{sub_anchor(step)}" if "." in step else ""
         target = page(step) if md else html(page(step))
         return f"[{'step ' + step if step != START else 'before you start'}]({up}{target}{anchor})"
 
@@ -309,19 +316,86 @@ class Guide:
                         f"| {name} | not pinned: [its releases]({self.links.releases(key)}) | |")
         steps = "\n".join(f"1. [.]({page(s)}){{step}}" for s in [START] + [x["id"] for x in self.steps])
         t = self.f["totals"]
+        first = self.steps[0]["id"]
         return "\n".join([
-            f"# {TITLE}", "", self.version_note(), "", "\n".join(rows), "",
+            f"# {TITLE}", "", self.version_note(), "",
             readme_md(self.f["order"]["intro"], self.links), "",
-            viewer_div("all", [{"label": "The whole machine", "upto": len(self.rank), "focus": []}]), "",
+            f'<p class="mad-start"><a class="mad-button" href="{html(page(first))}">Start building: step {first}</a> '
+            f'<a href="{html(page(START))}">Before you start: print and tools</a></p>', "",
+            "Every part of the machine, in 3D and as a list. Click a part in the view to find it in the list; click "
+            "a row to see where the part is. Each row links the step that fits it and where to buy it.", "",
+            f'<div class="mad-explorer">{view_div("index", self.pages["index"])}{self.bom_block()}</div>', "",
             "## The steps", "", steps, "",
             "## Buying", "",
-            f"Everything to buy is in the [bill of materials]{{BOM}}; the [Buy](buy.md) page orders it, one step per "
-            f"seller. The priced lines come to {money(t['reference'])} for the reference build and "
-            f"{money(t['budget'])} with every budget option taken; shipping, tax, the boards and the optional "
+            f"The [Buy](buy.md) page orders everything, one step per seller; the same list as a plain page and CSV "
+            f"is the [bill of materials]{{BOM}}. The priced lines come to {money(t['reference'])} for the reference "
+            f"build and {money(t['budget'])} with every budget option taken; shipping, tax, the boards and the optional "
             f"[workshop](workshop.md) (the filament, tools and supplies you may already own: {self.workshop_totals()}) "
             "are not in either.",
             "", "The harness: [cut list](harness.md).", "",
+            "## Versions", "", "\n".join(rows), "",
             readme_md(self.f["order"]["after"], self.links), ""])
+
+    # the parts, as the first page lists them and the 3D views name them
+    def item_index(self) -> dict[str, dict]:
+        """{key: item}: every sourcing record ("r-<id>") and printed part ("p-<name>") with its quantity over all
+        steps, the steps that fit it, its nodes in the 3D model, its sheet and where it comes from: a record's
+        seller and its budget option, a printed part's files."""
+        total: Counter = Counter()
+        for s in self.f["steps"].values():
+            total.update(s["records"])
+        out = {}
+        for k, r in self.records.items():
+            label, url = source_link(r["primary"], r)
+            budget = None
+            if r["budget"]:
+                b = r["budget"]["primary"]
+                budget = dict(zip(("label", "url"), source_link(b, r))) if b else {"text": self.budget_text(r, plain=True)}
+            out[record_key(k)] = {
+                "title": self.labels[k], "group": r["group"], "sheet": f"Parts/{k}.html", "qty": qty_text(total[k]),
+                "steps": sorted(self.used_at("records", k), key=self.rank.get),
+                "nodes": [n["name"] for n in self.f["nodes"] if k in n["records"]],
+                "buy": {"label": label, "url": url}, "budget": budget, "files": None}
+        for k, p in self.printed.items():
+            out[printed_key(k)] = {
+                "title": self.labels[k], "group": PRINTED, "sheet": f"Printed/{k}.html", "qty": str(p["qty"]),
+                "steps": sorted(self.used_at("printed", k), key=self.rank.get), "nodes": p["nodes"],
+                "buy": None, "budget": None,
+                "files": {ext: self.links.printed_file(p, ext)[1] for ext in ("stl", "step")}}
+        return out
+
+    def step_ref(self, step: str) -> tuple[str, str]:
+        """(label, link from the site's root) of a step or numbered sub-step."""
+        if step == START:
+            return "Before you start", html(page(START))
+        return f"Step {step}", html(page(step)) + (f"#{sub_anchor(step)}" if "." in step else "")
+
+    def bom_block(self) -> str:
+        """The first page's list of every part, one line of HTML: a filter and one table, a body per buy-list
+        group and one for the printed parts. Each row is an item of the model index (data-item)."""
+        def link(label: str, url: str, out: bool = False) -> str:
+            return f'<a href="{escape(url)}"{OUT if out else ""}>{escape(label)}</a>'
+
+        def row(key: str, it: dict) -> str:
+            show = f' {SHOW}' if it["nodes"] else ""
+            steps = ", ".join(link(*self.step_ref(s)) for s in it["steps"])
+            if it["files"]:
+                source = " · ".join(link(ext.upper(), url, True) for ext, url in it["files"].items())
+            else:
+                source = link(it["buy"]["label"], it["buy"]["url"], True)
+                if it["budget"]:
+                    b = it["budget"]
+                    source += f'<br><span class="mad-budget">budget: {link(b["label"], b["url"], True) if "url" in b else escape(b["text"])}</span>'
+            return (f'<tr id="bom-{key}" data-item="{key}"><td>{escape(it["qty"])}</td><td>{escape(it["title"])}{show}</td>'
+                    f'<td>{steps}</td><td>{source}</td><td>{link("Sheet", it["sheet"])}</td></tr>')
+
+        bodies = []
+        for group in [*self.f["groups"], PRINTED]:
+            rows = [row(k, it) for k, it in self.items.items() if it["group"] == group]
+            bodies.append(f'<tbody><tr class="mad-group"><th colspan="5">{escape(group)}</th></tr>{"".join(rows)}</tbody>')
+        head = "<thead><tr><th>Qty</th><th>Part</th><th>Fitted at</th><th>Where to get it</th><th></th></tr></thead>"
+        return ('<div class="mad-bom"><input type="search" class="mad-filter" placeholder="Filter parts" '
+                f'aria-label="Filter parts"><table>{head}{"".join(bodies)}</table></div>')
 
     def refs(self, step_ids: list[str]) -> tuple[list[str], list[str]]:
         """The reference lines and the hidden quantity links for the parts of these steps."""
@@ -335,49 +409,194 @@ class Guide:
         qty += [f"[{self.labels[k]}]{{Qty: {n}, Cat: printed}}" for k, n in prints.items()]
         return refs, qty
 
-    def views(self, step: dict) -> list[dict]:
-        own = [step["id"]] + [x["id"] for x in step["subs"] if x["id"]]
-        end = max(self.rank[s] for s in own) + 1
-        out = [{"label": "This step", "upto": end, "focus": [self.rank[s] for s in own]}]
-        for x in step["subs"]:
-            if x["id"] and self.f["steps"][x["id"]]["nodes"]:
-                out.append({"label": x["id"], "upto": self.rank[x["id"]] + 1, "focus": [self.rank[x["id"]]]})
-        cables = [n for s in own for n in self.f["steps"][s]["nodes"] if self.nodes[n]["run"]]
-        if cables:
-            out.append({"label": "Its cables", "upto": end, "names": cables})
+    # the 3D views: what each page shows, and how its parts come together
+    def own_ids(self, step: dict) -> list[str]:
+        return [step["id"]] + [x["id"] for x in step["subs"] if x["id"]]
+
+    def step_stages(self, step: dict) -> list[tuple[str, list[str]]]:
+        """[(stage, its nodes)] of a step after the bench, in the order its page reads: the step's own line, each
+        sub-step that fits something, then the cables the step's own line lays. A part is in its body's stage; a
+        screw, nut or T-nut in the stage of the part that lists it, or in the sub-step that puts it in."""
+        own = self.own_ids(step)
+        named = {p: stage for stage, parts in self.f["stages"].get(step["id"], {}).items() for p in parts}
+        main, cables = f"Step {step['id']}", "Cables"
+
+        def of_part(name: str) -> str:
+            at = self.nodes[self.nodes[name]["body"]]["step"]
+            return at if at != step["id"] else named.get(self.nodes[name]["body"], main)
+
+        stages: dict[str, list[str]] = {s: [] for s in [main] + [x["stage"] for x in step["subs"]] + [cables]}
+        for n in self.f["nodes"]:
+            if n["step"] not in own:
+                continue
+            if n["run"]:
+                stage = n["step"] if n["step"] != step["id"] else cables
+            elif "hw" in n:
+                stage = of_part(n["owner"]) if n["step"] == self.nodes[n["owner"]]["step"] else n["step"]
+            else:
+                stage = of_part(n["name"])
+            stages[stage].append(n["name"])
+        return [(k, v) for k, v in stages.items() if v]
+
+    def bench_stages(self) -> list[tuple[str, list[str]]]:
+        """[(bench sub-step, the parts it names and the screws, nuts and T-nuts that go into them before they reach
+        the machine)]; a screw is in the first sub-step that names its part."""
+        taken: set[str] = set()
+        out = []
+        for title, names in self.f["bench"]["parts"].items():
+            hw = [n["name"] for n in self.f["nodes"] if n.get("early") and n["owner"] in names and n["name"] not in taken]
+            taken |= set(hw)
+            out.append((title, list(names) + hw))
         return out
 
-    def bench_views(self, bench: dict[str, list[str]]) -> list[dict]:
-        everything = sorted({n for names in bench.values() for n in names})
-        return [{"label": "The bench", "only": everything, "focus": everything}] + \
-               [{"label": t, "only": list(n), "focus": list(n)} for t, n in bench.items()]
+    def acts(self, names: list[str], bench: bool) -> list[tuple[float, list[tuple[str, str]], list[str]]]:
+        """A stage as acts in order: (weight, [(node, the fit it moves by)], the nodes that fade in).
 
-    def bay_views(self, step: dict, bays: dict[str, list[str]]) -> list[dict]:
-        """One view per bay: the machine as the step leaves it, the bay's parts lit."""
-        end = max(self.rank[s] for s in [step["id"]] + [x["id"] for x in step["subs"] if x["id"]]) + 1
-        return [{"label": t, "upto": end, "names": list(n)} for t, n in bays.items()]
+        Parts fitted to one another before they reach the machine come together in order: each with its T-nuts
+        and nuts before it; a riding part's screws right after it, the screws of the part the others ride on
+        last. On the bench that is the stage, its bodies side by side. After the bench a body moves as one: the
+        parts that ride on it and were not fitted to it on the bench join it first, while it is still apart;
+        then its T-nuts and nuts, the body, and its screws. A body shown in place comes first, and the rest goes
+        into it there. T-nuts put in ahead of their part come before everything, the cables after."""
+        mine = set(names)
+        parts = [n for n in names if "hw" not in self.nodes[n] and not self.nodes[n]["run"]]
+        hw = [self.nodes[n] for n in names if "hw" in self.nodes[n]]
+        Act = tuple[float, list[tuple[str, str]], list[str]]
 
-    def step_page(self, step: dict, bench: dict[str, list[str]]) -> str:
-        own = [step["id"]] + [x["id"] for x in step["subs"] if x["id"]]
-        refs, qty = self.refs(own)
-        is_bench = step["id"] == "1"
-        bays = self.f["bays"]["views"] if step["id"] == self.f["bays"]["step"] else {}
-        views = self.bench_views(bench) if is_bench else self.views(step) + self.bay_views(step, bays)
-        named = bench if is_bench else bays
+        def act(weight: float, moving: list[str], fit: str = "fit") -> list[Act]:
+            moves = [(n, fit) for n in moving if self.nodes[n][fit]["dist"]]
+            fades = [n for n in moving if not self.nodes[n][fit]["dist"]]
+            return [(weight if moves else weight / 2, moves, fades)] if moves or fades else []
+
+        def of(owners: list[str], early: bool, *kinds: str) -> list[str]:
+            return [h["name"] for h in hw if h["owner"] in owners and h["early"] == early and h["hw"] in kinds]
+
+        def rides(p: str) -> bool:
+            return "bench_fit" in self.nodes[p] and self.f["rides_on"][p] in mine
+
+        def gathered(group: list[str]) -> list[Act]:
+            out = []
+            for p in group:
+                out += act(0.5, of([p], True, "tnuts")) + act(0.5, of([p], True, *NUTS))
+                if rides(p):
+                    out += act(1.0, [p], "bench_fit") + act(0.5, of([p], True, "screws"))
+            return out + act(0.5, of([p for p in group if not rides(p)], True, "screws"))
+
+        bodies = {root: [p for p in parts if self.nodes[p]["body"] == root]
+                  for root in dict.fromkeys(self.nodes[p]["body"] for p in parts)}
+        if bench:
+            rows = [[a for a in row if a] for row in zip_longest(*(gathered(body) for body in bodies.values()))]
+            return [(max(a[0] for a in row), [m for a in row for m in a[1]], [n for a in row for n in a[2]]) for row in rows]
+        out = act(0.5, [h["name"] for h in hw if h["owner"] not in mine])
+        for root, body in bodies.items():
+            joins = gathered([p for p in body if p != root and not self.nodes[p]["benched"]])
+            before = act(0.5, of(body, False, "tnuts")) + act(0.5, of(body, False, *NUTS))
+            arrive = act(1.0, body)
+            out += joins + before + arrive if self.nodes[root]["fit"]["dist"] else arrive + joins + before
+            out += act(0.5, of(body, False, "screws"))
+        return out + act(0.5, [n for n in names if self.nodes[n]["run"]])
+
+    def carried_by(self, name: str, names: set[str], bench: bool) -> list[tuple[str, str]]:
+        """The moves a screw, nut or T-nut shares in besides its own: [(the part whose move it is, which fit)]. A
+        nut put into a riding part's trap before that part joins the others goes with it. After the bench, what
+        is in a body before it reaches the machine arrives with it: the screws put in early, and a nut whose trap
+        is in the body."""
+        n = self.nodes[name]
+        if "hw" not in n:
+            return []
+        out = []
+        if n["early"] and n["host"] == n["owner"]:
+            out.append((n["owner"], "bench_fit"))
+        if not bench and (n["early"] or (n["host"] and self.nodes[n["host"]]["body"] == n["body"])):
+            out.append((n["body"], "fit"))
+        return out
+
+    def timeline(self, stages: list[tuple[str, list[str]]], bench: bool) -> dict:
+        """A page's stages on one clock from 0 to 1: each stage's span, and per node the moves it makes ([start, end,
+        the offset it starts the move at]: its own, and those it is carried through) and the span it fades in
+        over. A viewer only interpolates."""
+        staged = [(stage, names, self.acts(names, bench)) for stage, names in stages]
+        total = sum(w for _, _, acts in staged for w, _, _ in acts) or 1.0
+        out = {"stages": [], "moves": {}, "fades": {}}
+        clock = 0.0
+        for stage, names, acts in staged:
+            start = clock
+            moved: dict[tuple[str, str], list[float]] = {}
+            faded: dict[str, list[float]] = {}
+            for w, moves, fades in acts:
+                span = [round(clock / total, 4), round((clock + w) / total, 4)]
+                clock += w
+                moved |= {m: span for m in moves}
+                faded |= {n: span for n in fades}
+            for name in names:
+                through = [(name, fit) for fit in ("bench_fit", "fit")] + self.carried_by(name, set(names), bench)
+                for of, fit in through:
+                    if (of, fit) in moved:
+                        f = self.nodes[of][fit]
+                        out["moves"].setdefault(name, []).append([*moved[of, fit], *(round(v * f["dist"], 1) for v in f["dir"])])
+                fade = next((faded[of] for of, _ in [(name, "")] + through[2:] if of in faded), None)
+                if fade and name not in out["fades"]:
+                    out["fades"][name] = fade
+            out["stages"].append({"id": stage, "nodes": names, "weight": round(clock - start, 2),
+                                  "span": [round(start / total, 4), round(clock / total, 4)]})
+        return out
+
+    def view_pages(self) -> dict[str, dict]:
+        """{page: what its 3D view shows}: the first page the whole machine; a step the machine as far as it
+        ("first": the rank its own parts start at), its stages coming together; the bench its parts alone."""
+        out = {"index": {"mode": "home"}}
+        for s in self.steps:
+            bench = s["id"] == self.f["bench"]["step"]
+            stages = self.bench_stages() if bench else self.step_stages(s)
+            out[f"step{s['id']}"] = {"mode": "bench" if bench else "step", "first": self.rank[s["id"]],
+                                     **self.timeline(stages, bench)}
+        return out
+
+    def model_index(self) -> dict:
+        """What the 3D views and the first page's list share (assets/model.json): every node of the model with the
+        parts it is (a cable: its row of the cut list, "cut"), every part with its nodes, steps and sources, and
+        each page's view."""
+        def node_items(n: dict) -> list:
+            if n["print"]:
+                return [[printed_key(n["print"]), 1]]
+            return [[record_key(k), n["group"].get(k, 0)] for k in n["records"]]
+
+        def item(it: dict) -> dict:
+            return {k: v for k, v in it.items() if k != "group"} | {"steps": [list(self.step_ref(s)) for s in it["steps"]]}
+
+        return {"nodes": {n["name"]: {"rank": self.rank[n["step"]], "title": n["title"], "what": n["what"],
+                                      "items": node_items(n),
+                                      "cut": f"harness.html#{run_anchor(n['run'])}" if n["run"] else None}
+                          for n in self.f["nodes"]},
+                "items": {k: item(it) for k, it in self.items.items()},
+                "pages": self.pages}
+
+    def step_nav(self, step: dict) -> str:
+        """Previous step, where this one is, next step, and the way back to every part: one line of HTML."""
+        ids = [s["id"] for s in self.steps]
+        k = ids.index(step["id"])
+        before = html(page(ids[k - 1])) if k else html(page(START))
+        links = [f'<a rel="prev" href="{before}">Previous: {escape(self.step_title(ids[k - 1]) if k else "Before you start")}</a>',
+                 f'<span>{k + 1} of {len(ids)}</span>']
+        if k + 1 < len(ids):
+            links.append(f'<a rel="next" href="{html(page(ids[k + 1]))}">Next: {escape(self.step_title(ids[k + 1]))}</a>')
+        links.append('<a href="index.html">All parts</a>')
+        return f'<nav class="mad-steps-nav" aria-label="Steps">{"".join(links)}</nav>'
+
+    def step_page(self, step: dict) -> str:
+        refs, qty = self.refs(self.own_ids(step))
+        staged = {s["id"] for s in self.pages[f"step{step['id']}"]["stages"]}
         items = []
         for i, x in enumerate(step["subs"], 1):
             mark = f"{i}." if x["id"] else "-"
-            if x["id"] and self.f["steps"][x["id"]]["nodes"]:
-                show = x["id"]
-            else:
-                show = x["title"] if x["title"] in named else ""
-            anchor = f'<a id="sub-{x["id"].replace(".", "-")}"></a>' if x["id"] else ""
-            button = f'<span class="mad-show" data-view="{escape(show)}"></span> ' if show else ""
+            anchor = f'<a id="{sub_anchor(x["id"])}"></a>' if x["id"] else ""
+            button = (f'<button type="button" class="mad-stage-button" data-stage="{escape(x["stage"])}" '
+                      'aria-pressed="false" title="Show how these parts go on">Show</button> ') if x["stage"] in staged else ""
             lead = f"**{x['title']}{x['stop']}** " if x["title"] else ""
             items.append(f"{mark} {anchor}{button}{lead}{readme_md(x['text'], self.links)}")
         return "\n".join([
-            *refs, "", f"# Step {step['id']}: {step['title']}", "", "{{BOM}}", "",
-            viewer_div(step["id"], views), "",
+            *refs, "", f"# Step {step['id']}: {step['title']}", "", self.step_nav(step), "",
+            view_div(key := f"step{step['id']}", self.pages[key]), "", "{{BOM}}", "",
             readme_md(step["text"], self.links), "", *items, "",
             '<div class="mad-qty" hidden>', "", *[f"* {q}" for q in qty], "", "</div>", ""])
 
@@ -495,11 +714,13 @@ class Guide:
         return [f"**Its files:** the {BOARD_FILES[r['id']]} Gerber, BOM and placement files in the "
                 f"[boards release]({self.links.releases('boards')})."]
 
-    def budget_text(self, r: dict) -> str:
-        """A budget option with no order of its own: what it is cut from, or that it buys nothing."""
+    def budget_text(self, r: dict, plain: bool = False) -> str:
+        """A budget option with no order of its own: what it is cut from (a link to it, or `plain`), or that it
+        buys nothing."""
         b = r["budget"]
         if b["cut_from"]:
-            return f"cut from the [{self.labels[b['cut_from']]}] pack"
+            name = self.labels[b["cut_from"]]
+            return f"cut from the {name if plain else f'[{name}]'} pack"
         return "nothing bought"
 
     def budget_without_line(self) -> list[str]:
@@ -598,21 +819,6 @@ class Guide:
         sec = self.readme[a]
         return "\n".join([f"# {sec['title']}", "", readme_md(demote(sec["text"]), self.links, "../"), ""])
 
-    def group_page(self, n: dict) -> str:
-        """A 3D node that is several parts (a step's screws, nuts or T-nuts): each part, how many, its sheet, and the
-        steps it goes in at (a screw put in on the bench reaches the machine with its part)."""
-        rows = sorted(n["group"].items(), key=lambda kv: self.labels[kv[0]])
-
-        def fitted(rid: str) -> str:
-            at = sorted(n["fitted"][rid].items(), key=lambda kv: self.rank[kv[0]])
-            return ", ".join(self.step_link(s, "../", md=True) + (f" ({qty_text(c)})" if len(at) > 1 else "") for s, c in at)
-        return "\n".join([
-            *[f"[{self.labels[k]}]:../Parts.yaml#{k}" for k, _ in rows], "",
-            f"# {n['title']}, step {n['step']}", "",
-            f"{n['what']} In the 3D view they are one part, shown from {self.step_link(n['step'], '../', md=True)} on.", "",
-            "| Part | How many | Fitted at |", "|---|---|---|",
-            *[f"| [{self.labels[k]}] | {qty_text(c)} | {fitted(k)} |" for k, c in rows], ""])
-
     # part libraries
     def part_library(self) -> dict:
         lib = {}
@@ -640,6 +846,7 @@ class Guide:
         if used:
             out += [("**Used at:** " if r["id"] in self.f["workshop"] else "**Fitted at:** ") +
                     ", ".join(self.step_link(s, "../") for s in used), ""]
+        out += self.in_the_model(record_key(r["id"]))
         if is_board(r):
             out += self.board_files(r, "../") + [""]
         out += ["**Where to buy**", "", "| | Seller | Part number | Unit | Order | Price seen | Stock seen | Read |",
@@ -692,41 +899,26 @@ class Guide:
                     for k, c in sorted(p["fasteners"].items(), key=lambda kv: self.labels[kv[0]])) + ".", ""]
             if used:
                 text += ["**Fitted at:** " + ", ".join(self.step_link(s, "../") for s in used), ""]
+            text += self.in_the_model(printed_key(k))
             lib[k] = {"Name": self.labels[k], "Description": "\n".join(text),
                       "Specs": {"Quantity": str(p["qty"]), "Colour": p["colour"], "Mass": f"{p['grams']} g"}}
         return lib
+
+    def in_the_model(self, key: str) -> list[str]:
+        """A part sheet's way to the part in the first page's 3D view, for a part the model draws."""
+        return [f"**In the model:** [show it](../index.html#bom-{key})", ""] if self.items[key]["nodes"] else []
 
     def project_link(self, name: str) -> str:
         """A Bambu Studio project: the frame release's file, else its name (the frame release attaches it)."""
         url = self.links.assets("frame").get(name)
         return f"[{name}]({url})" if url else name
 
-    def groups(self) -> list[dict]:
-        return [n for n in self.f["nodes"] if n["group"]]
-
-    def sheet(self, n: dict) -> str:
-        """Where a click on a node in the 3D view goes: its printed part, its harness run, its group of parts, its
-        bought part, else its step."""
-        if n["print"]:
-            return f"Printed/{n['print']}.html"
-        if n["run"]:
-            return f"harness.html#{run_anchor(n['run'])}"
-        if n["group"]:
-            return f"groups/{n['name']}.html"
-        if n["records"]:
-            return f"Parts/{n['records'][0]}.html"
-        return html(page(n["step"]))
-
-    def node_index(self) -> dict:
-        """{node: [rank, title, sheet]}: what the 3D views show and where a click on a part goes."""
-        return {n["name"]: [self.rank[n["step"]], n["title"], self.sheet(n)] for n in self.f["nodes"]}
-
     def buildconf(self) -> dict:
         return {
             "Title": TITLE, "Authors": ["the MaD project"], "LandingPage": "index.md",
             "PageBOMTitle": "### For this step", "Fussy": False,
             "CustomCategories": {**{category(g): {"Reuse": False, "DisplayName": g} for g in self.f["groups"]},
-                                 "printed": {"Reuse": False, "DisplayName": "Printed parts"}},
+                                 "printed": {"Reuse": False, "DisplayName": PRINTED}},
             "Exclude": ["README.md"],
             "Navigation": [
                 {"Title": "Before you start", "Link": "start.md"},
@@ -734,12 +926,11 @@ class Guide:
                     {"Title": f"{s['id']}. {s['title']}", "Link": page(s["id"])} for s in self.steps]},
                 {"Title": "Buy", "Link": "buy.md"},
                 {"Title": "Workshop", "Link": "workshop.md"},
-                {"Title": "Bill of materials", "Link": "index_BOM.md"},
                 {"Title": "Harness cut list", "Link": "harness.md"},
                 {"Title": "Reference", "Link": f"readme/{self.reference[0]}.md", "SubNavigation": [
                     {"Title": self.readme[a]["title"], "Link": f"readme/{a}.md"} for a in self.reference]}]}
 
-    def write(self, out: Path, glb: Path, three: Path, bench: dict[str, list[str]]) -> None:
+    def write(self, out: Path, glb: Path, three: Path) -> None:
         self.out = out
         if out.exists():
             shutil.rmtree(out)
@@ -752,18 +943,15 @@ class Guide:
         (out / "index.md").write_text(self.overview())
         (out / "start.md").write_text(self.start_page())
         for s in self.steps:
-            (out / page(s["id"])).write_text(self.step_page(s, bench))
+            (out / page(s["id"])).write_text(self.step_page(s))
         (out / "buy.md").write_text(self.buy_page())
         (out / "workshop.md").write_text(self.workshop_page())
         (out / "harness.md").write_text(self.harness_page())
         (out / "readme").mkdir()
         for a in self.reference:
             (out / "readme" / f"{a}.md").write_text(self.reference_page(a))
-        (out / "groups").mkdir()
-        for n in self.groups():
-            (out / "groups" / f"{n['name']}.md").write_text(self.group_page(n))
         shutil.copy(glb, out / "assets" / "guide.glb")
-        (out / "assets" / "nodes.json").write_text(json.dumps(self.node_index()))
+        (out / "assets" / "model.json").write_text(json.dumps(self.model_index(), ensure_ascii=False, separators=(",", ":")))
         (out / "assets" / "guide.json").write_text(json.dumps(self.page_info()))
         for src, dst in THREE_FILES:
             target = out / "assets" / "three" / dst
@@ -801,8 +989,48 @@ def qty_text(n: float) -> str:
     return f"{n:g}" if float(n).is_integer() else f"{n:.2f} m"
 
 
-def viewer_div(key: str, views: list[dict]) -> str:
-    return f'<div class="mad-step-view" data-key="{escape(key)}" data-views="{escape(json.dumps(views))}"></div>'
+def sub_anchor(step: str) -> str:
+    return f"sub-{step.replace('.', '-')}"
+
+
+def record_key(record: str) -> str:
+    return f"r-{record}"
+
+
+def printed_key(name: str) -> str:
+    return f"p-{name}"
+
+
+def view_div(page_key: str, view: dict) -> str:
+    """A page's 3D view, one line of HTML: its controls (those its view has no use for hidden), the canvas's place
+    and the panel that says what was clicked. The page holds their room from the start; the guide's script fills
+    them from the page's entry in assets/model.json."""
+    stages = view.get("stages", [])
+    timed = "" if any(s["weight"] > 0 for s in stages) else " hidden"
+    ghost = "" if view["mode"] == "step" and stages else " hidden"
+    several = "" if len(stages) > 1 else " hidden"
+
+    def button(name: str, text: str, title: str, more: str = "") -> str:
+        return f'<button type="button" class="mad-{name}" title="{title}"{more}>{text}</button>'
+
+    def arrow(name: str, text: str, title: str) -> str:
+        return button(name, text, title, f' aria-label="{title}"')
+
+    return (f'<div class="mad-view" data-page="{escape(page_key)}"><div class="mad-bar">'
+            f'{button("play", "Play", "Bring the parts together", timed)}'
+            f'{button("restart", "Restart", "Take the parts apart again", timed)}'
+            f'<label class="mad-scrub"{timed}>Apart<input type="range" min="0" max="1000" step="1" '
+            'aria-label="Apart to fitted">Fitted</label>'
+            f'<label class="mad-check"{ghost}><input type="checkbox" checked>Ghost earlier parts</label>'
+            f'<span class="mad-stages"{several}>'
+            f'{arrow("earlier", "‹", "The stage before")}'
+            '<span class="mad-scope"></span>'
+            f'{arrow("later", "›", "The next stage")}'
+            f'{button("whole", "Whole step", "Show every part of this step")}</span>'
+            f'{button("reset", "Reset view", "Turn the view back to where it started")}</div>'
+            '<div class="mad-canvas" tabindex="0" role="application" aria-label="3D view. Drag to turn it, scroll to '
+            'zoom, click a part to see what it is."></div>'
+            '<div class="mad-info" aria-live="polite">Loading the model...</div></div>')
 
 
 # --- running it ----------------------------------------------------------------------------------
@@ -823,7 +1051,7 @@ def three_dir() -> Path:
 def build(facts: dict, glb: Path, manifest: dict | None, out: Path, three: Path | None = None) -> Path:
     """Write the GitBuilding project to out/project and build it; returns the site folder."""
     project = out / "project"
-    Guide(facts, manifest).write(project, glb, three or three_dir(), facts["bench"])
+    Guide(facts, manifest).write(project, glb, three or three_dir())
     subprocess.run([gitbuilding(), "build-html", "--hardwarnings", "--promotefussy"], cwd=project, check=True)
     return project / "_site"
 

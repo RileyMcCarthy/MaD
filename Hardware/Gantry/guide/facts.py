@@ -2,18 +2,20 @@
 
     .venv/bin/python -m guide.facts OUT_DIR [--glb viewer/machine.glb]
 
-writes OUT_DIR/facts.json and, from the viewer's GLB, OUT_DIR/guide.glb. The frame release attaches
-both, so a guide is built from exactly the frame it documents, without the CAD model.
+writes OUT_DIR/facts.json and OUT_DIR/guide.glb. The frame release attaches both, so a guide is built from
+exactly the frame it documents, without the CAD model.
 
 facts.json holds the README's assembly order (its words); every sourcing record with the model's
 count, its one seller's order and its budget option; the buy list's order lists of the reference and
 the budget build, their totals and each shop's subtotal, and the optional workshop apart (viewer_export); every
-printed part with its batch and its plates (tools/release.py's plan); and per step: the records,
-printed parts and model nodes it fits.
+printed part with its batch and its plates (tools/release.py's plan); per step: the records,
+printed parts and model nodes it fits; and per node: the body it reaches the machine with and the way it
+goes on (guide/fit.py).
 
-guide.glb is the viewer's machine.glb with its seven fastener nodes split by step (hw_<step>_<kind>, 5.1 as 5-1),
-so a step can show its own screws, and with a material per part kind (render.STYLE), so any glTF
-viewer shows the machine in its colours.
+guide.glb is the machine as the guide's 3D views take it apart: one node per part and per cable (the viewer's
+meshes, read from its GLB), the belt, and the screws, T-nuts and nuts as the nodes that move
+as one (a part's screws along one axis, its T-nuts along one axis, each nut on its own), each with its part
+kind's material (render.STYLE).
 """
 
 from __future__ import annotations
@@ -22,10 +24,14 @@ import argparse
 import json
 import os
 import re
+import struct
 import subprocess
+import sys
 from collections import Counter, defaultdict
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
+
+from build123d import Cylinder, Pos
 
 import assembly as A
 import hardware as HW
@@ -35,13 +41,22 @@ import sourcing as S
 import vitamins as V
 import viewer_export as VE
 from parts import plinth as PL
+from tools import accesscheck as AC
 from tools import release
 
 from guide import buildsteps as B
+from guide import fit
 
 GANTRY = Path(__file__).resolve().parent.parent
 START = "0"                    # the guide's own first page: print the parts, gather the tools
-HW_PREFIX = "hw_"              # the viewer's fastener nodes
+HW_PREFIX = "hw_"              # the fastener nodes
+BELT = "belt"
+INDEX_16 = 1 << 16             # a mesh of fewer vertices than this is indexed with 16-bit numbers
+BOARD_TRIANGLES = 60_000       # the Edge board's display mesh is thinned to about this many: it is 40 % of the model's otherwise
+THINNED = ("edge_board",)
+SHANK_RING = 0.75              # what a screw holds is felt this many thread diameters out from its axis: inside its head's rim
+SHANK_ENDS = 0.3               # ... along its shank but this much at each end
+SHANK_OVERLAP = 0.01           # ... where a part has more than this much material, mm3
 GRIP_PRINTS = {"lower_jaw": "grip_jaw", "upper_jaw": "grip_jaw", "lower_knob": "grip_knob", "upper_knob": "grip_knob"}
 
 # The records the model neither draws nor counts (viewer_export.NOT_DRAWN), at the step that uses them first.
@@ -157,10 +172,20 @@ def _printed(printed: dict[str, dict], nodes: list[str], fasteners: dict[str, Co
              "kit_plate": kit[name], "fasteners": dict(fasteners.get(name, {}))} for name, d in printed.items()]
 
 
+def _run_records(r: harness.Run) -> list[str]:
+    """The records a harness run is made of: the wire it is cut from (none for a cable that comes on its device),
+    then what its ends take (as harness.terminations counts them over every run)."""
+    wire = [VE.WIRE_RECORDS[harness.BUY[r.wire]]] if r.wire in harness.BUY else []
+    housings = [harness.HOUSING[c.ref] for c in r.crimps]
+    fitted = [rid for f in r.fits
+              for rid in ([harness.FERRULE[mm2] for mm2 in harness.STOCK[r.wire].copper] if f.kind == "ferrule" else [f.kind])]
+    return list(dict.fromkeys(wire + housings + [harness.CONTACT[h] for h in housings] + fitted))
+
+
 def _order_json() -> dict:
     o = B.order()
     return {"intro": o.intro, "after": o.after,
-            "steps": [{"id": s.id, "title": s.title, "text": s.text, "subs": [asdict(x) for x in s.subs]} for s in o.steps]}
+            "steps": [{"id": s.id, "title": s.title, "text": s.text, "subs": [asdict(x) | {"stage": B.stage_name(x)} for x in s.subs]} for s in o.steps]}
 
 
 def _section(title: str, upto: str) -> str:
@@ -169,12 +194,73 @@ def _section(title: str, upto: str) -> str:
     return text.split(f"\n## {title}\n", 1)[1].split(f"\n{upto}\n", 1)[0].strip()
 
 
-def collect(L=None) -> tuple[dict, dict]:
-    """(facts, {node name: [fastener ...]} of the steps' screws, for the GLB)."""
+@dataclass
+class Hardware:
+    """A fastener node of the 3D model: the screws (or T-nuts) of one part along one axis, or one nut."""
+    kind: str                          # screws, tnuts, nuts or black_nuts (assembly.drawn_hardware)
+    owner: str                         # the part they are fitted with (fitted_with)
+    fasteners: list[HW.Fastener]       # where the machine has them (a carriage part's at the top soft limit)
+    host: str | None = None            # a nut: the part its trap is in
+
+
+def _hardware_title(kind: str) -> str:
+    return VE.INFO.get(f"{HW_PREFIX}{kind}", (kind.replace("_", " ").capitalize(), ""))[0]
+
+
+class Boxed:
+    """The model's parts as their solids, each with its box, worked out the first time a part is asked for: a board
+    is hundreds of solids, and only those near a screw pay for a boolean."""
+
+    def __init__(self, parts: dict):
+        self.parts = parts
+        self._solids: dict[str, list] = {}
+
+    def meets(self, name: str, shape) -> bool:
+        """The part's material and `shape` overlap."""
+        if name not in self._solids:
+            self._solids[name] = [(s, A._bounds(s)) for s in self.parts[name].solids()]
+        box = A._bounds(shape)
+        return any(not A._apart(b, box) and sum(x.volume for x in s.intersect(shape) or ()) > SHANK_OVERLAP
+                   for s, b in self._solids[name])
+
+
+def through(f: HW.Fastener, boxed: Boxed, names: list[str]) -> list[str]:
+    """Those of `names` a screw passes through or ends in: the parts with material round its shank, inside the rim
+    of its head, anywhere along it."""
+    reach = f.length - 2 * SHANK_ENDS
+    sleeve = Pos(*f.head) * (AC._turn(f.dir) * Pos(0, 0, SHANK_ENDS + reach / 2) * Cylinder(SHANK_RING * float(f.size[1:]), reach))
+    return [n for n in names if boxed.meets(n, sleeve)]
+
+
+def fitted_with(lister: str, f: HW.Fastener, frame: dict, boxed: Boxed) -> tuple[str, str | None]:
+    """(the part a screw is fitted with, the part its nut's trap is in), among the parts of the lister's `frame`
+    (the machine's still parts, or the carriage's). A screw goes in with the last part to reach the machine of
+    the one that lists it, the one its nut lies in and those it passes through: the trays list the screws that
+    hold the Edge board down and hang the host-port block on a wall; they go in when the board and the block do."""
+    order = AC.arrival()
+    host = AC.nut_host(f, frame, lister) if f.nut_at is not None else None
+    owner = host if host is not None and AC.on_before(lister, host) else lister
+    later = through(f, boxed, [n for n in frame if AC.on_before(owner, n, order)])
+    return max(later, key=order.get, default=owner), host
+
+
+def early(owner: str, f: HW.Fastener) -> bool:
+    """A screw that is in before its part's body reaches the machine: one put in on the bench, and any screw of a
+    part that rides on another."""
+    return f.bench or owner in B.RIDES_ON
+
+
+def benched(name: str) -> bool:
+    """A riding part that a bench sub-step fits to the part it rides on (the others join it at their own step)."""
+    return any(name in names and B.RIDES_ON.get(name) in names for names in B.BENCH.values())
+
+
+def collect(L=None) -> tuple[dict, dict[str, Hardware]]:
+    """(facts without the ways in, {fastener node name: its screws}): fit.add works the ways in from the meshes."""
     L = L or A.layout()
     counts = VE.bought_counts(L)
-    st = A.static_parts(L) | A._moving_at_zero()
-    moving = set(A._moving_at_zero())
+    static, at_zero = A.static_parts(L), A._moving_at_zero()
+    st = static | at_zero
     parts_at = B.part_steps()
 
     per_step: dict[str, Counter] = defaultdict(Counter)
@@ -185,20 +271,50 @@ def collect(L=None) -> tuple[dict, dict]:
         for rid, how in recs:
             in_node[name][rid] += {"one": 1, "solids": len(solid.solids()), "with": 0}[how]
         per_step[parts_at[name]].update(in_node[name])
-    screws: dict[str, list[HW.Fastener]] = defaultdict(list)
-    # step -> kind -> record -> the steps they go in at
-    drawn: dict[str, dict[str, dict[str, Counter]]] = defaultdict(lambda: defaultdict(lambda: defaultdict(Counter)))
     printed = release.printed(L)
     printed_names = set(printed)
     on_print: dict[str, Counter] = defaultdict(Counter)
-    for owner, f in VE._owners(L):
+
+    boxed = Boxed(st)
+    hardware: dict[str, Hardware] = {}
+    hw_facts: dict[str, dict] = {}
+    grouped: dict[tuple, str] = {}                   # the screws or T-nuts that move as one -> their node
+    numbered: Counter = Counter()
+
+    def node_for(key: tuple, f: HW.Fastener, host: str | None) -> str:
+        """The node of the fastener's solid of a kind: one per nut; one for the screws (or T-nuts) alike in `key`."""
+        owner, kind, before, _, shown = key
+        one_each = kind not in ("screws", "tnuts")
+        if not one_each and key in grouped:
+            hardware[grouped[key]].fasteners.append(f)
+            return grouped[key]
+        numbered[owner, kind] += 1
+        name = f"{HW_PREFIX}{owner}_{kind}_{numbered[owner, kind]}"
+        hardware[name] = Hardware(kind, owner, [f], host if one_each else None)
+        hw_facts[name] = {"name": name, "step": shown, "kind": render.KIND[f"{HW_PREFIX}{kind}"],
+                          "title": _hardware_title(kind), "what": f"Fastens: {VE.INFO.get(owner, (owner,))[0]}.",
+                          "print": None, "run": None, "group": Counter(), "fitted": defaultdict(Counter),
+                          "hw": kind, "owner": owner, "early": before, "host": host if one_each else None}
+        grouped[key] = name
+        return name
+
+    for lister, f in VE._owners(L):
+        owner, host = fitted_with(lister, f, at_zero if lister in at_zero else static, boxed)
         on = parts_at[owner]               # a screw put in on the bench reaches the machine with its part
-        for rid, kind in VE.fastener_parts(owner, f):
-            per_step[B.fastener_step(owner, f)][rid] += 1
-            drawn[on][kind][rid][B.fastener_step(owner, f)] += 1
-            if (p := print_of(owner, printed_names)) is not None:
+        at = {"screws": B.fastener_step(owner, f),
+              "tnuts": B.tnut_step(owner, f, AC._extrusion_of(f, static) if f.entry is not None else None)}
+        placed = HW.moved(f, dz=L.soft_hi) if lister in at_zero else f
+        before = early(owner, f)
+        mine = {kind: node_for((owner, kind, before, f.dir, on if before else at.get(kind, at["screws"])), placed, host)
+                for kind in A.drawn_hardware([placed])}
+        for rid, kind in VE.fastener_parts(lister, f):
+            step = at.get(kind, at["screws"])
+            per_step[step][rid] += 1
+            node = hw_facts[mine.get(kind, mine["screws"])]    # a nut drawn with nothing of its own: with its screw
+            node["group"][rid] += 1
+            node["fitted"][rid][step] += 1
+            if (p := print_of(lister, printed_names)) is not None:
                 on_print[p][rid] += 1
-        screws[on].append(HW.moved(f, dz=L.soft_hi) if owner in moving else f)
     harness_step = B.harness_step()
     wired = set(VE.WIRE_RECORDS.values()) | {"tie_100"} | set(harness.terminations())
     for rid in wired:
@@ -208,7 +324,7 @@ def collect(L=None) -> tuple[dict, dict]:
         per_step[UNDRAWN_STEPS[rid]][rid] += _undrawn_count(S.record(rid))
 
     runs = VE.cable_info(L)
-    node_step = {n: s for n, s in parts_at.items() if n in st}
+    node_step = {n: s for n, s in parts_at.items() if n in st or n == BELT}
     node_step |= {r.part: B.cable_step(r.id) for r in harness.RUNS}
     run_of = {r.part: r.id for r in harness.RUNS}
     printed_rows = _printed(printed, list(node_step), on_print)
@@ -224,26 +340,17 @@ def collect(L=None) -> tuple[dict, dict]:
         title, what = runs.get(name) or VE.INFO.get(name, (name.replace("_", " ").capitalize(), ""))
         recs = [rid for rid, how in VE.VITAMIN_RECORDS.get(name, ()) if how != "with"] or \
                [rid for rid, how in VE.VITAMIN_RECORDS.get(name, ())]
-        group = {rid: n for rid, n in in_node.get(name, Counter()).items() if n} if len(recs) > 1 else {}
+        if name in run_of:
+            recs = _run_records(harness.RUN[run_of[name]])
+        group = {rid: n for rid, n in in_node.get(name, Counter()).items() if n}
         nodes.append({"name": name, "step": step, "kind": render.kind(name), "title": title, "what": what,
                       "print": print_of(name, printed_names), "records": recs, "run": run_of.get(name), "group": group,
-                      "fitted": {rid: {step: n} for rid, n in group.items()}})
-    hw_nodes = {}
-    for step, fs in screws.items():
-        solids = A.drawn_hardware(fs)
-        groups = drawn[step]
-        for kind in [k for k in groups if k not in solids]:      # a nut drawn with nothing of its own: with the screws
-            for rid, at in groups.pop(kind).items():
-                groups["screws"][rid].update(at)
-        for kind, solid in solids.items():
-            name = f"{HW_PREFIX}{step.replace('.', '-')}_{kind}"     # glTF loaders drop dots from node names
-            hw_nodes[name] = solid
-            nodes.append({"name": name, "step": step, "kind": render.KIND[f"{HW_PREFIX}{kind}"],
-                          "title": VE.INFO.get(f"{HW_PREFIX}{kind}", (kind.replace("_", " ").capitalize(), ""))[0],
-                          "what": f"The screws, nuts and T-nuts that are in place once step {step} is done.", "print": None,
-                          "records": sorted(groups[kind]), "run": None,
-                          "group": {rid: sum(at.values()) for rid, at in groups[kind].items()},
-                          "fitted": {rid: dict(at) for rid, at in groups[kind].items()}})
+                      "fitted": {rid: {step: n} for rid, n in group.items()},
+                      "body": B.root(name), "benched": benched(name),
+                      "moving": name in at_zero})
+    for n in hw_facts.values():
+        nodes.append(n | {"records": sorted(n["group"]), "group": dict(n["group"]),
+                          "fitted": {rid: dict(at) for rid, at in n["fitted"].items()}, "body": B.root(n["owner"])})
 
     reference, budget, unpriced = VE.build_costs(counts)
     workshop = [r.id for r in VE.workshop()]
@@ -266,39 +373,104 @@ def collect(L=None) -> tuple[dict, dict]:
                    "workshop_budget": VE.workshop_cost(counts, budget=True), "unpriced": unpriced,
                    "shops": {"reference": VE.shop_totals(counts, False), "budget": VE.shop_totals(counts, True)}},
         "harness": harness.table(L),
-        "bench": {k: list(v) for k, v in B.BENCH.items()},
-        "bays": {"step": B.electronics_step(), "views": {k: list(v) for k, v in B.BAYS.items()}},
+        "bench": {"step": B.BENCH_STEP, "parts": {k: list(v) for k, v in B.BENCH.items()}},
+        "stages": {step: {k: list(v) for k, v in named.items()} for step, named in B.stages().items()},
+        "rides_on": dict(B.RIDES_ON),
         "readme": {k: asdict(v) for k, v in B.sections().items()},
         "colours": {k: v["color"] for k, v in render.STYLE.items()},
     }
-    return facts, hw_nodes
+    return facts, hardware
 
 
-def write_glb(glb_in: Path, glb_out: Path, facts: dict, hw_nodes: dict) -> None:
-    """The viewer's GLB with its fastener nodes split by step and a material per part kind."""
+def _trimesh(solid, **how):
     import numpy as np
     import trimesh
-    from trimesh.visual.material import PBRMaterial
-    scene = trimesh.load(glb_in, force="scene")
-    kinds = {n["name"]: n["kind"] for n in facts["nodes"]}
-    out = trimesh.Scene()
-    materials = {k: PBRMaterial(name=k, baseColorFactor=[*(int(v["color"][i:i + 2], 16) for i in (1, 3, 5)), 255],
-                                metallicFactor=v["metallic"], roughnessFactor=v["roughness"])
-                 for k, v in render.STYLE.items()}
+    m = render.mesh(solid, **how)
+    return trimesh.Trimesh(vertices=np.asarray(m.points), faces=m.faces.reshape(-1, 4)[:, 1:], process=False)
 
-    def add(name: str, mesh) -> None:
-        mesh.visual = trimesh.visual.TextureVisuals(material=materials[kinds[name]])
-        out.add_geometry(mesh, node_name=name, geom_name=name)
 
-    for name in scene.graph.nodes_geometry:
-        if name.startswith(HW_PREFIX) and not name[len(HW_PREFIX):][:1].isdigit():
-            continue
-        transform, geom = scene.graph[name]
-        add(name, scene.geometry[geom].copy().apply_transform(transform))
-    for name, solid in hw_nodes.items():
-        m = render.mesh(solid, **VE.PART_MESH)
-        add(name, trimesh.Trimesh(vertices=np.asarray(m.points), faces=m.faces.reshape(-1, 4)[:, 1:], process=False))
-    out.export(glb_out)
+def meshes(facts: dict, hardware: dict[str, Hardware], L=None, glb: Path | None = None, boxed: tuple[str, ...] = ()) -> dict:
+    """{node name: its mesh, in the machine's frame}: the parts' and cables' from the viewer's GLB, or tessellated
+    as viewer_export does when a test asks for them without one (a part named in `boxed` as the boxes round its
+    solids: enough to try the ways on, where the Edge board's mesh alone takes minutes); the belt's and the fasteners' from their
+    solids."""
+    import trimesh
+    L = L or A.layout()
+    names = [n["name"] for n in facts["nodes"] if n["name"] not in hardware and n["name"] != BELT]
+    if glb is not None:
+        scene = trimesh.load(glb, force="scene")
+        out = {}
+        for name in names:
+            transform, geom = scene.graph[name]
+            out[name] = scene.geometry[geom].copy().apply_transform(transform)
+    else:
+        asm = A.full(L.soft_hi, hardware=False)
+        cables = {n["name"] for n in facts["nodes"] if n["run"]}
+        out = {}
+        for name in names:
+            if name in boxed:
+                boxes = [s.bounding_box() for s in asm[name].solids()]
+                out[name] = trimesh.util.concatenate([trimesh.creation.box(bounds=[tuple(b.min), tuple(b.max)]) for b in boxes])
+            else:
+                out[name] = _trimesh(asm[name], **(VE.CABLE_MESH if name in cables else VE.PART_MESH))
+    out[BELT] = _trimesh(V.belt(L.soft_hi), **VE.PART_MESH)
+    for name, h in hardware.items():
+        out[name] = _trimesh(A.drawn_hardware(h.fasteners)[h.kind], **VE.PART_MESH)
+    return out
+
+
+def _thinned(mesh, triangles: int):
+    """A display mesh cut down to about `triangles` (VTK's quadric decimation)."""
+    import numpy as np
+    import pyvista as pv
+    import trimesh
+    faces = np.hstack([np.full((len(mesh.faces), 1), 3), mesh.faces]).astype(np.int64).ravel()
+    out = pv.PolyData(np.asarray(mesh.vertices, float), faces).decimate(1 - triangles / len(mesh.faces))
+    return trimesh.Trimesh(vertices=np.asarray(out.points), faces=out.faces.reshape(-1, 4)[:, 1:], process=False)
+
+
+def write_glb(path: Path, facts: dict, node_meshes: dict) -> None:
+    """The guide's model: one node per fact node, named as it, its positions and triangle indices only (a viewer
+    shades it flat), a material per part kind. Indices are 16-bit wherever the mesh allows: they are most of the
+    file."""
+    import numpy as np
+    styles = list(render.STYLE)
+    gltf = {"asset": {"version": "2.0", "generator": "MaD guide/facts.py"}, "scene": 0, "scenes": [{"nodes": []}],
+            "nodes": [], "meshes": [], "accessors": [], "bufferViews": [], "buffers": [{}],
+            "materials": [{"name": k, "pbrMetallicRoughness": {
+                "baseColorFactor": [*(int(v["color"][i:i + 2], 16) / 255 for i in (1, 3, 5)), 1.0],
+                "metallicFactor": v["metallic"], "roughnessFactor": v["roughness"]}} for k, v in render.STYLE.items()]}
+    blob = bytearray()
+
+    def view(data: bytes, target: int) -> int:
+        blob.extend(b"\0" * (-len(blob) % 4))
+        gltf["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(data), "target": target})
+        blob.extend(data)
+        return len(gltf["bufferViews"]) - 1
+
+    for n in facts["nodes"]:
+        mesh = node_meshes[n["name"]]
+        if n["name"] in THINNED:
+            mesh = _thinned(mesh, BOARD_TRIANGLES)
+        v = np.asarray(mesh.vertices, dtype="<f4")
+        wide = len(v) >= INDEX_16
+        i = np.asarray(mesh.faces, dtype="<u4" if wide else "<u2").ravel()
+        gltf["accessors"] += [
+            {"bufferView": view(v.tobytes(), 34962), "componentType": 5126, "count": len(v), "type": "VEC3",
+             "min": v.min(0).tolist(), "max": v.max(0).tolist()},
+            {"bufferView": view(i.tobytes(), 34963), "componentType": 5125 if wide else 5123, "count": len(i),
+             "type": "SCALAR"}]
+        a = len(gltf["accessors"])
+        gltf["meshes"].append({"name": n["name"], "primitives": [
+            {"attributes": {"POSITION": a - 2}, "indices": a - 1, "material": styles.index(n["kind"])}]})
+        gltf["nodes"].append({"name": n["name"], "mesh": len(gltf["meshes"]) - 1})
+        gltf["scenes"][0]["nodes"].append(len(gltf["nodes"]) - 1)
+    gltf["buffers"][0]["byteLength"] = len(blob)
+    head = json.dumps(gltf, separators=(",", ":")).encode()
+    head += b" " * (-len(head) % 4)
+    blob.extend(b"\0" * (-len(blob) % 4))
+    chunks = struct.pack("<II", len(head), 0x4E4F534A) + head + struct.pack("<II", len(blob), 0x004E4942) + bytes(blob)
+    path.write_bytes(struct.pack("<III", 0x46546C67, 2, 12 + len(chunks)) + chunks)
 
 
 def main() -> None:
@@ -307,11 +479,16 @@ def main() -> None:
     ap.add_argument("--glb", type=Path, default=VE.OUT / "machine.glb", help="the viewer's GLB (viewer_export.py)")
     ap.add_argument("--no-glb", action="store_true", help="facts.json only")
     args = ap.parse_args()
+    if not args.glb.exists():
+        sys.exit(f"{args.glb} not found: run viewer_export.py first")
     args.out.mkdir(parents=True, exist_ok=True)
-    facts, hw_nodes = collect()
+    L = A.layout()
+    facts, hardware = collect(L)
+    node_meshes = meshes(facts, hardware, L, args.glb)
+    fit.add(facts, node_meshes, hardware)
     (args.out / "facts.json").write_text(json.dumps(facts, indent=1))
     if not args.no_glb:
-        write_glb(args.glb, args.out / "guide.glb", facts, hw_nodes)
+        write_glb(args.out / "guide.glb", facts, node_meshes)
     print(f"{len(facts['records'])} records, {len(facts['printed'])} printed parts, {len(facts['nodes'])} nodes")
 
 
