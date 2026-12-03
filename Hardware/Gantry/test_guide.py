@@ -323,7 +323,7 @@ def test_the_digikey_order_carries_every_line_in_digikeys_units(site, facts, whi
 
 def test_the_buy_pages_totals_are_the_buy_lists(site, L):
     """Both builds' totals and every shop's subtotal are viewer_export's (the README's), and the workshop is a page
-    of its own with its subtotal, in neither build."""
+    of its own with its two subtotals (every line, and with its budget options), optional and in neither build."""
     counts = VE.bought_counts(L)
     reference, budget, _ = VE.build_costs(counts)
     buy = (site / "buy.html").read_text()
@@ -335,20 +335,28 @@ def test_the_buy_pages_totals_are_the_buy_lists(site, L):
             if total:
                 assert re.search(rf"{re.escape(shop)}: \d+ lines?[^,]*, {re.escape(GB.money(total))} priced", part), (is_budget, shop)
     workshop = (site / "workshop.html").read_text()
-    assert f"Workshop subtotal, every line: <strong>{GB.money(VE.workshop_cost(counts))}</strong>" in workshop
-    assert GB.money(VE.workshop_cost(counts)) in buy
+    every, cheaper = (GB.money(VE.workshop_cost(counts, budget=b)) for b in (False, True))
+    assert (f"Workshop subtotal, every line: <strong>{every}</strong>; with its budget options taken: "
+            f"<strong>{cheaper}</strong>") in workshop
+    assert every in buy and cheaper in buy
+    assert "buy only what you do not already have" in workshop and "buy only what you do not already have" in buy
     for r in VE.workshop():
         assert f"Parts/{r.id}.html" in workshop, r.id
-    assert all(r.group != S.WORKSHOP for shop in VE.shop_lists(counts, True).values() for r, *_ in shop)
+        if r.budget:
+            assert VE.budget_seller(r).split(",")[0] in re.sub(r"<[^>]+>", "", workshop), r.id
+    for is_budget in plans:
+        assert all(r.group != S.WORKSHOP for shop in VE.shop_lists(counts, is_budget).values() for r, *_ in shop)
 
 
 def test_a_budget_option_that_buys_nothing_says_so(site, facts):
-    """A screw cut from a longer one's pack names that pack; a part printed in the other colour buys nothing."""
-    page = (site / "buy.html").read_text()
+    """A screw cut from a longer one's pack names that pack; a part printed in the other colour buys nothing. Each
+    says so on its sheet and on the page that lists it: the buy page, or the workshop page for a workshop line."""
     labels = GB.Guide(facts, None).labels
     none = [r for r in facts["records"] if r["budget"] and r["budget"]["primary"] is None]
     assert {bool(r["budget"]["cut_from"]) for r in none} == {True, False}
+    assert {r["id"] in facts["workshop"] for r in none} == {True, False}
     for r in none:
+        page = (site / ("workshop.html" if r["id"] in facts["workshop"] else "buy.html")).read_text()
         text = f"cut from the {labels[r['budget']['cut_from']]} pack" if r["budget"]["cut_from"] else "nothing bought"
         assert text in re.sub(r"<[^>]+>", "", page), r["id"]
         assert text in re.sub(r"<[^>]+>", "", (site / "Parts" / f"{r['id']}.html").read_text()), r["id"]

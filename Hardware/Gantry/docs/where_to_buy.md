@@ -1,6 +1,6 @@
 # Where to buy the parts
 
-Written by `viewer_export.py --readme` from `sourcing.py`, one record per bought part, with the quantity the model uses (requirement 71). Every part is defined by a published standard, a maker's part number or a McMaster-Carr catalogue number with its drawing, and is bought from one seller: McMaster-Carr or Digi-Key. The named exceptions are bought elsewhere, say why, and name a second seller. **Order** is the seller's units for the model's count. **Last read** is the date a seller's page was read; re-read every source before ordering (README, 'Check sources'). Some parts also have a budget option, optional and per part: 'Budget build', at the end, lists them with what each gives up, the order list per shop and both totals. The workshop group is the tools and supplies a builder may already own: priced on their own, in neither total.
+Written by `viewer_export.py --readme` from `sourcing.py`, one record per bought part, with the quantity the model uses (requirement 71). Every part is defined by a published standard, a maker's part number or a McMaster-Carr catalogue number with its drawing, and is bought from one seller: McMaster-Carr or Digi-Key. The named exceptions are bought elsewhere, say why, and name a second seller. **Order** is the seller's units for the model's count. **Last read** is the date a seller's page was read; re-read every source before ordering (README, 'Check sources'). Some parts also have a budget option, optional and per part: 'Budget build', at the end, lists them with what each gives up, the order list per shop and both totals. The workshop group is the filament, tools and supplies a builder may already own. It is optional: buy only what you do not already have. It is priced on its own, in neither total and in no order list.
 
 ## Frame
 
@@ -1167,7 +1167,7 @@ Check:
 |---|---|---|---|---|---|---|---|---|
 | seller | [McMaster-Carr](https://www.mcmaster.com/93925A420) | 93925A420 | pack of 100 | 1 x pack of 100 | 2026-11-29 | $4.38 per pack of 100 | not confirmed | zinc: it bonds the frame better than black oxide |
 
-## Consumables
+## Workshop
 
 ### PETG 1.75 mm, charcoal, one maker and colour
 
@@ -1194,8 +1194,6 @@ Check:
 |---|---|---|---|---|---|---|---|---|
 | seller | [Prusa Research shop](https://www.prusa3d.com/product/prusament-petg-urban-grey-1kg/) | Prusament PETG Urban Grey 1kg | 1 kg spool |  | 2026-11-30 | $23.99 each (a sale; regular $29.99) | in stock | US shipping; preparation 4-7 business days |
 | second seller | [Amazon](https://www.amazon.com/s?k=Prusament+PETG+Urban+Grey+1kg) | search "Prusament PETG Urban Grey 1kg" | each |  | a search, not opened |  | not confirmed |  |
-
-## Workshop
 
 ### Medium threadlocker, Loctite 243, 10 ml
 
@@ -1260,15 +1258,15 @@ Check:
 |---|---|---|---|---|---|---|---|---|
 | seller | [McMaster-Carr](https://www.mcmaster.com/7289K1) | 7289K1 | each |  | 2026-12-01 | $30.73 each | not confirmed |  |
 
-### Ratcheting crimper for square-crimped wire ferrules, 26-8 AWG
+### Crimper for wire ferrules, 26-8 AWG
 
-- **Defined by:** Molex 2002180600 (Molex 2002180600)
+- **Defined by:** Phoenix Contact 1031721 (Phoenix Contact 1031721)
 - **Quantity:** 1
-- **Note:** The smallest ferrule is 0.14 mm2 (26 AWG): a crimper whose range stops at 24 AWG does not close it.
+- **Note:** The smallest ferrule is 0.14 mm2 (26 AWG): a crimper whose range stops at 24 AWG is not specified for it.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| seller | [Digi-Key](https://www.digikey.com/en/products/detail/molex/2002180600/7066389) | WM16545-ND | each |  | 2026-12-01 | $267.99 each | 44 | 'FERRULE HAND TOOL-SQUARE FERR 26' |
+| seller | [Digi-Key](https://www.digikey.com/en/products/detail/phoenix-contact/1031721/9467394) | 277-17730-ND | each |  | 2026-12-02 | $167.04 each | 87 | 'TOOL HAND CRIMPER 8-26AWG', CrimpFox series, for ferrules, no ratchet |
 
 ### IEC C13 to NEMA 5-15P mains cord, 18 AWG, UL
 
@@ -1310,7 +1308,9 @@ Not this: charge-only Micro-B cable.
 
 ## Budget build
 
-Optional, part by part. The reference part above is what the model is drawn and checked against; a budget option is a cheaper part for a builder who does not need what the reference part gives, held to the reference part's checks and its own. Take any of them, all or none. Each is bought from one seller: McMaster-Carr, Digi-Key or one of the other shops in the budget list (Zyltech, AutomationDirect, RobotShop); some buy nothing, a screw cut from a longer one or a part printed in the other colour; the safety-path parts keep their listing.
+Optional, part by part. The reference part above is what the model is drawn and checked against; a budget option is a cheaper part for a builder who does not need what the reference part gives, held to the reference part's checks and its own. Take any of them, all or none. Each is bought from one seller: McMaster-Carr, Digi-Key or one of the other shops in the budget list (Zyltech, AutomationDirect, RobotShop); some buy nothing, a screw cut from a longer one or a part printed in the other colour; the safety-path parts keep their listing. The build's options come first: their savings add to the difference between the two builds' totals. The workshop's follow: a cheaper choice within the workshop, like it optional, in neither build's total and in no order list.
+
+### The build's budget options
 
 | Part | Reference | Budget | Saves |
 |---|---|---|---|
@@ -1327,8 +1327,15 @@ Optional, part by part. The reference part above is what the model is drawn and 
 | Heat-shrink 2:1 polyolefin assortment 1.5-6.5 mm | McMaster-Carr 7496K21 $43.36 | Digi-Key Q2F2-KIT-ND + Q2F3-KIT-ND + Q2F4-KIT-ND + Q2F6-KIT-ND + Q2F7-KIT-ND $9.18 | $34.18 |
 | M3 x 6 socket head, 12.9 black | McMaster-Carr 91290A111 $11.59 | cut from the ISO 4762 M3 x 8 $0.00 | $11.59 |
 | M5 x 16 countersunk, 10.9 black | McMaster-Carr 91294A212 $10.56 | cut from the ISO 10642 M5 x 25 $0.00 | $10.56 |
+| **Every one taken** | | | **$550.76** |
+
+### The workshop's budget options
+
+| Part | Reference | Budget | Saves |
+|---|---|---|---|
 | PETG 1.75 mm, charcoal, one maker and colour | Prusa Research shop $71.97 | Zyltech FMT-PETG-HF-GRY $49.23 | $22.74 |
 | PETG 1.75 mm, light grey | Prusa Research shop $23.99 | nothing bought $0.00 | $23.99 |
+| **Every one taken** | | | **$46.73** |
 
 ### T-nut, slot 8, 40 series, M5, hammer-head, 3 mm boss
 
@@ -1476,7 +1483,7 @@ Its own checks, besides the reference part's:
 
 ### Order lists, every budget option taken
 
-Grouped by shop; a budget part is marked. Without a budget option its line moves back to the reference part's seller. A budget option that buys nothing has no line.
+Grouped by shop; a budget part is marked. Without a budget option its line moves back to the reference part's seller. A budget option that buys nothing has no line, and the workshop is in none of the lists.
 
 #### McMaster-Carr: 33 lines, $348.56 priced
 
@@ -1569,12 +1576,11 @@ Grouped by shop; a budget part is marked. Without a budget option its line moves
 | Ring terminal #10 / M5, 22-18 AWG, red | Digi-Key | 298-10080-ND | 1 | $0.79 |
 | Cable tie nylon 6.6, 290 x 3.6 mm | Digi-Key | 298-1052-ND | 2 | $1.32 |
 
-#### Zyltech: 2 lines, $111.68 priced
+#### Zyltech: 1 line, $62.45 priced
 
 | What | Seller | Part number | Order | Line |
 |---|---|---|---|---|
 | Budget option for: MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600 | Zyltech | HW-MGN12 | 1 x 1000 mm rail and one MGN12H block | $62.45 |
-| Budget option for: PETG 1.75 mm, charcoal, one maker and colour | Zyltech | FMT-PETG-HF-GRY | 3 x 1 kg spool | $49.23 |
 
 #### AutomationDirect: 2 lines, $46.25 priced
 
@@ -1600,10 +1606,10 @@ Grouped by shop; a budget part is marked. Without a budget option its line moves
 
 ### Totals
 
-- **Reference build, the priced lines:** $1,684.23
-- **Budget build, the priced lines with every budget option taken:** $1,086.74 ($597.49 less)
-- **Workshop, in neither:** $408.34 if every tool and supply is bought
+- **Reference build, the priced lines:** $1,588.27
+- **Budget build, the priced lines with every budget option taken:** $1,037.51 ($550.76 less)
+- **Workshop, optional, in neither:** $403.35 if every line is bought, $356.62 with its budget options taken
 
-Neither is the whole cost of a machine. Not in either: shipping and tax, the workshop, and the lines with no price to add (MaD Edge v0.3 board; DS2 Addon board: the project boards are quoted by the PCB house that builds them).
+Neither is the whole cost of a machine. Not in either: shipping and tax, the workshop (the filament, tools and supplies a builder may already own: buy only what you do not already have), and the lines with no price to add (MaD Edge v0.3 board; DS2 Addon board: the project boards are quoted by the PCB house that builds them).
 
 Each line is its order (the record's, else the model's count in the seller's units) at the price its seller's page showed, at the price break the order reaches.

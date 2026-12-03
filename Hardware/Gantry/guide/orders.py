@@ -6,7 +6,8 @@ OUT/
     digikey-<plan>.csv      Digi-Key's cart upload (the Buy page's Digi-Key step)
     mcmaster-<plan>.txt     McMaster-Carr's order pad paste (the Buy page's McMaster-Carr step)
     other-<plan>.csv        every other line: seller, part, part number, order, link
-    workshop.csv            the tools and supplies a builder may already own, in neither plan
+    workshop.csv            the filament, tools and supplies a builder may already own: optional, in neither
+                            plan; a line's budget option follows it
     harness-cut-list.md     the harness runs
 
 <plan> is reference or budget, as on the Buy page. The lines are the Buy page's own (guide/build.py).
@@ -46,8 +47,12 @@ def workshop_csv(facts: dict) -> str:
     w.writerow(["Seller", "Part", "Part number", "Order", "Link"])
     for rid in facts["workshop"]:
         r = records[rid]
-        seller, url = source_link(r["primary"], r)
-        w.writerow([seller, r["name"], r["primary"]["seller_pn"], r["primary"]["order"], url])
+        lines = [(r["name"], r["primary"])]
+        if r["budget"] and r["budget"]["primary"]:
+            lines.append((f"Budget option for: {r['name']}", r["budget"]["primary"]))
+        for what, s in lines:
+            seller, url = source_link(s, r)
+            w.writerow([seller, what, s["seller_pn"], s["order"], url])
     return buf.getvalue()
 
 

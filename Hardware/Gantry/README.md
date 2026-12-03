@@ -66,14 +66,14 @@ One row per bought part, written by `viewer_export.py --readme` from the records
 
 **Order these first:** the Harwin M20-1060500 housings (back-ordered at Digi-Key), the 80/20 parts (about 4 weeks from the maker), the rail (about 20 days, shipped by a Digi-Key Marketplace seller) and the Mean Well brick (due in at Digi-Key mid-December).
 
-**Budget options**, optional and per part: some parts have a cheaper one (the Budget column) for a builder who does not need what the reference part gives. The reference part stays what the model is drawn and checked against; a budget part is held to its checks and its own. A budget part comes from one seller: McMaster-Carr, Digi-Key or one of three other shops (Zyltech, AutomationDirect, RobotShop). A few buy nothing: two screws are cut from longer ones in packs the build buys anyway, and the budget build is printed in charcoal alone. The E-stop's and RESET's keep their UL listing. Where a budget part cannot go everywhere (the hammer nuts at the roll-in sites, under the four switch brackets), the budget build still orders the reference part there. The 'Budget build' at the end of [docs/where_to_buy.md](docs/where_to_buy.md) says what each gives up and lists the orders shop by shop. The totals, at the prices the sellers' pages showed:
+**Budget options**, optional and per part: some parts have a cheaper one (the Budget column) for a builder who does not need what the reference part gives. The reference part stays what the model is drawn and checked against; a budget part is held to its checks and its own. A budget part comes from one seller: McMaster-Carr, Digi-Key or one of three other shops (Zyltech, AutomationDirect, RobotShop). A few buy nothing: two screws are cut from longer ones in packs the build buys anyway, and the workshop's light grey filament has one that prints every part in charcoal. The E-stop's and RESET's keep their UL listing. Where a budget part cannot go everywhere (the hammer nuts at the roll-in sites, under the four switch brackets), the budget build still orders the reference part there. The 'Budget build' at the end of [docs/where_to_buy.md](docs/where_to_buy.md) says what each gives up and lists the orders shop by shop. The totals, at the prices the sellers' pages showed:
 
 <!-- totals:begin -->
-- **Reference build, the priced lines:** $1,684.23
-- **Budget build, the priced lines with every budget option taken:** $1,086.74 ($597.49 less)
-- **Workshop, in neither:** $408.34 if every tool and supply is bought
+- **Reference build, the priced lines:** $1,588.27
+- **Budget build, the priced lines with every budget option taken:** $1,037.51 ($550.76 less)
+- **Workshop, optional, in neither:** $403.35 if every line is bought, $356.62 with its budget options taken
 
-Neither is the whole cost of a machine. Not in either: shipping and tax, the workshop, and the lines with no price to add (MaD Edge v0.3 board; DS2 Addon board: the project boards are quoted by the PCB house that builds them).
+Neither is the whole cost of a machine. Not in either: shipping and tax, the workshop (the filament, tools and supplies a builder may already own: buy only what you do not already have), and the lines with no price to add (MaD Edge v0.3 board; DS2 Addon board: the project boards are quoted by the PCB house that builds them).
 <!-- totals:end -->
 
 **Check sources** before ordering: re-read each seller's page (stock, price, the part number) and update its record's `last_read`. A seller that has gone counts for nothing until another is found and recorded.
@@ -146,29 +146,29 @@ Neither is the whole cost of a machine. Not in either: shipping and tax, the wor
 |  | Ring terminal #10 / M5, 22-18 AWG, red | 1 | Panduit PV18-10R | Digi-Key 298-10080-ND |  |  |
 |  | Cable tie nylon, 4 in (102 mm) x 0.10 in (2.5 mm), 18 lbf, black | 90 (58 tie points); 1 x pack of 100 | MS3367-4 (SAE AS33671) nylon cable tie, 4 in x 0.10 in x 0.04 in, 18 lbf | McMaster-Carr 7130K52 |  |  |
 |  | Cable tie nylon 6.6, 290 x 3.6 mm | 2 | Panduit PLT3I-C0 | Digi-Key 298-1052-ND |  | Two strap the TB6600 down through its four arches. |
-| Consumables | PETG 1.75 mm, charcoal, one maker and colour | 3 x 1 kg in one order | PETG 1.75 mm filament | Prusa Research shop / Amazon search (bought elsewhere) | Zyltech FMT-PETG-HF-GRY | One order: shades differ between batches. |
-|  | PETG 1.75 mm, light grey | 1 x 1 kg | PETG 1.75 mm filament | Prusa Research shop / Amazon search (bought elsewhere) | nothing bought |  |
 <!-- buy:end -->
 
 ### Workshop and things you may own
 
-The tools and supplies the build needs that a builder may already have: the crimpers for the harness's contacts, terminals and ferrules, the two drills, the threadlocker and the black paint, the mains cord and the two USB data cables. They are in neither total above; buy only what you lack.
+The filament, tools and supplies the build needs that a builder may already have: the two colours of PETG, the crimpers for the harness's contacts, terminals and ferrules, the two drills, the threadlocker and the black paint, the mains cord and the two USB data cables. This list is optional: buy only what you do not already have. It is in neither total above and in no shop's order list. The Budget column is a cheaper choice for a line, with what it gives up in [docs/where_to_buy.md](docs/where_to_buy.md).
 
 <!-- workshop:begin -->
-| What | Qty | Defined by | Buy from | Line | Note |
-|---|---|---|---|---|---|
-| Medium threadlocker, Loctite 243, 10 ml | 1 | Henkel Loctite 243, item 1329837 | McMaster-Carr 91458A115 | $18.42 | Steel on steel only: it cracks PETG. |
-| Matte black spray enamel | 1 | matte black alkyd enamel, aerosol | McMaster-Carr 7719T11 | $9.50 | Cold blue (Birchwood Casey Perma Blue) in its place works only on bare steel. |
-| 3.1 mm HSS jobber drill | 1 | DIN 338 HSS 3.1 mm | McMaster-Carr 2958A62 | $2.87 | Turn by hand in PETG. |
-| 3.0 mm HSS jobber drill | 1 | DIN 338 HSS 3.0 mm | McMaster-Carr 2951A129 | $1.76 | Turn by hand in PETG. |
-| Hand crimper for open-barrel contacts, 20-32 AWG (Engineer PA-09) | 1 | Engineer PA-09, sold as Adafruit 350 | Digi-Key 1528-350-ND | $62.44 | The Micro-Fit, SL and 2.54 mm contacts: the wire barrel first, then the insulation barrel. |
-| Crimper for insulated terminals and butt splices, 22-10 AWG, with wire cutter | 1 | McMaster-Carr 7289K1 terminal and splice crimper, 22-10 AWG insulated and noninsulated, 9-1/2 in | McMaster-Carr 7289K1 | $30.73 | The quick-connects, the butt splices and the frame bond's ring terminal. |
-| Ratcheting crimper for square-crimped wire ferrules, 26-8 AWG | 1 | Molex 2002180600 | Digi-Key WM16545-ND | $267.99 | The smallest ferrule is 0.14 mm2 (26 AWG): a crimper whose range stops at 24 AWG does not close it. |
-| IEC C13 to NEMA 5-15P mains cord, 18 AWG, UL | 1 | IEC 60320 C13 / NEMA 5-15P cord set, 18 AWG | Digi-Key Q102-ND | $7.14 | The brick has a C14 inlet and comes without a cord. |
-| USB A to USB-C data cable (CTRL) | 1 | USB 2.0 A to C data cable | Digi-Key 1528-4474-ND | $4.95 |  |
-| USB A to Micro-B data cable, not charge-only (PROG) | 1 | USB 2.0 A to Micro-B data cable | McMaster-Carr 4974T171 | $2.54 |  |
+| What | Qty | Defined by | Buy from | Line | Budget | Note |
+|---|---|---|---|---|---|---|
+| PETG 1.75 mm, charcoal, one maker and colour | 3 x 1 kg in one order | PETG 1.75 mm filament | Prusa Research shop / Amazon search (bought elsewhere) | $71.97 | Zyltech FMT-PETG-HF-GRY $49.23 | One order: shades differ between batches. |
+| PETG 1.75 mm, light grey | 1 x 1 kg | PETG 1.75 mm filament | Prusa Research shop / Amazon search (bought elsewhere) | $23.99 | nothing bought $0.00 |  |
+| Medium threadlocker, Loctite 243, 10 ml | 1 | Henkel Loctite 243, item 1329837 | McMaster-Carr 91458A115 | $18.42 |  | Steel on steel only: it cracks PETG. |
+| Matte black spray enamel | 1 | matte black alkyd enamel, aerosol | McMaster-Carr 7719T11 | $9.50 |  | Cold blue (Birchwood Casey Perma Blue) in its place works only on bare steel. |
+| 3.1 mm HSS jobber drill | 1 | DIN 338 HSS 3.1 mm | McMaster-Carr 2958A62 | $2.87 |  | Turn by hand in PETG. |
+| 3.0 mm HSS jobber drill | 1 | DIN 338 HSS 3.0 mm | McMaster-Carr 2951A129 | $1.76 |  | Turn by hand in PETG. |
+| Hand crimper for open-barrel contacts, 20-32 AWG (Engineer PA-09) | 1 | Engineer PA-09, sold as Adafruit 350 | Digi-Key 1528-350-ND | $62.44 |  | The Micro-Fit, SL and 2.54 mm contacts: the wire barrel first, then the insulation barrel. |
+| Crimper for insulated terminals and butt splices, 22-10 AWG, with wire cutter | 1 | McMaster-Carr 7289K1 terminal and splice crimper, 22-10 AWG insulated and noninsulated, 9-1/2 in | McMaster-Carr 7289K1 | $30.73 |  | The quick-connects, the butt splices and the frame bond's ring terminal. |
+| Crimper for wire ferrules, 26-8 AWG | 1 | Phoenix Contact 1031721 | Digi-Key 277-17730-ND | $167.04 |  | The smallest ferrule is 0.14 mm2 (26 AWG): a crimper whose range stops at 24 AWG is not specified for it. |
+| IEC C13 to NEMA 5-15P mains cord, 18 AWG, UL | 1 | IEC 60320 C13 / NEMA 5-15P cord set, 18 AWG | Digi-Key Q102-ND | $7.14 |  | The brick has a C14 inlet and comes without a cord. |
+| USB A to USB-C data cable (CTRL) | 1 | USB 2.0 A to C data cable | Digi-Key 1528-4474-ND | $4.95 |  |  |
+| USB A to Micro-B data cable, not charge-only (PROG) | 1 | USB 2.0 A to Micro-B data cable | McMaster-Carr 4974T171 | $2.54 |  |  |
 
-Workshop subtotal, every line: $408.34.
+Workshop subtotal, every line: $403.35; with its budget options taken: $356.62.
 <!-- workshop:end -->
 
 ### Fasteners
@@ -913,6 +913,6 @@ Each area also has its own file:
 | `test_drive.py` | Pulleys and grub access, guards, belt through the slots, the tension screw and its reach from above, the motor's force and heat budget, the turret and the pod as a pair, the encoder cable's hand-over |
 | `test_top.py` | Saddle load path and adjustment, top plate datums, the DS2 carrier, the lead clamp, cable cover, cap, rail jig, slot covers, the head's eleven seams (each 1.0 mm), the head from three seated eyes, the three cables at the head |
 | `test_loadtrain.py` | The load line, every joint's datum, clamp-loop stress, overload, creep, the stiffness budget |
-| `test_sourcing.py` | Every bought part has a record with a definition, a McMaster-Carr or Digi-Key primary and one alternative (or is a named exception with its reason and two sellers); no other seller; an order is the model's count in the seller's units; every arrival check holds the modelled value, and the extrusion's bands are built at both ends; the buy list, fastener table and docs/where_to_buy.md are what the records generate |
+| `test_sourcing.py` | Every bought part has a record with a definition and one seller, McMaster-Carr or Digi-Key (or is a named exception with its reason and a second seller); no other seller outside the exceptions and the budget options; the workshop is in neither total and no shop's order list, with its two subtotals computed from its records; an order is the model's count in the seller's units; every arrival check holds the modelled value, and the extrusion's bands are built at both ends; the buy list, fastener table and docs/where_to_buy.md are what the records generate |
 | `test_release.py` | Each batch folder's README lists its parts and each file exists; the release tool's plates hold one colour each within their share of the bed, refuse a part too big for it, and use only Bambu's own presets with the house settings |
 | `test_harness.py` | Every run: its ends on the parts' terminals, a tie within 40 mm of each end and no more than 80 mm of cable past it, ties no more than 120 mm apart, no anchor on a lid or cover, the three bend rules, every piece tangent to the next, 30 mm from the motor run, clear of the mechanism, no clash with any part, screw, nut or T-nut, no cable through another, cut lengths and the wire to buy. No list of exceptions |

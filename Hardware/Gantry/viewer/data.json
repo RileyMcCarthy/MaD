@@ -2668,7 +2668,7 @@
    "qty": "17; 19",
    "defined": "80/20 13091 (16.0 x 11.8, body 4.8, 9.3 with the leaf)",
    "from": "Digi-Key 4876-13091-ND",
-   "budget": "McMaster-Carr 6000N212, and 4 of the reference part",
+   "budget": "McMaster-Carr 6000N212, and 5 of the reference part",
    "note": "13 trays, 4 limit-switch brackets"
   },
   {
@@ -3455,7 +3455,7 @@
    "note": "1 frame bond"
   },
   {
-   "group": "Consumables",
+   "group": "Workshop",
    "what": "PETG 1.75 mm, charcoal, one maker and colour",
    "qty": "3 x 1 kg in one order",
    "defined": "PETG 1.75 mm filament",
@@ -3464,7 +3464,7 @@
    "note": "One order: shades differ between batches."
   },
   {
-   "group": "Consumables",
+   "group": "Workshop",
    "what": "PETG 1.75 mm, light grey",
    "qty": "1 x 1 kg",
    "defined": "PETG 1.75 mm filament",
@@ -3528,12 +3528,12 @@
   },
   {
    "group": "Workshop",
-   "what": "Ratcheting crimper for square-crimped wire ferrules, 26-8 AWG",
+   "what": "Crimper for wire ferrules, 26-8 AWG",
    "qty": "1",
-   "defined": "Molex 2002180600",
-   "from": "Digi-Key WM16545-ND",
+   "defined": "Phoenix Contact 1031721",
+   "from": "Digi-Key 277-17730-ND",
    "budget": "",
-   "note": "The smallest ferrule is 0.14 mm2 (26 AWG): a crimper whose range stops at 24 AWG does not close it."
+   "note": "The smallest ferrule is 0.14 mm2 (26 AWG): a crimper whose range stops at 24 AWG is not specified for it."
   },
   {
    "group": "Workshop",

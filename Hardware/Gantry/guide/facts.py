@@ -7,7 +7,7 @@ both, so a guide is built from exactly the frame it documents, without the CAD m
 
 facts.json holds the README's assembly order (its words); every sourcing record with the model's
 count, its one seller's order and its budget option; the buy list's order lists of the reference and
-the budget build, their totals and each shop's subtotal, and the workshop apart (viewer_export); every
+the budget build, their totals and each shop's subtotal, and the optional workshop apart (viewer_export); every
 printed part with its batch and its plates (tools/release.py's plan); and per step: the records,
 printed parts and model nodes it fits.
 
@@ -262,7 +262,8 @@ def collect(L=None) -> tuple[dict, dict]:
         "steps": {s: {"records": dict(per_step[s]), "printed": dict(per_step_printed[s]),
                       "nodes": [n["name"] for n in nodes if n["step"] == s]}
                   for s in [START] + B.step_ids()},
-        "totals": {"reference": reference, "budget": budget, "workshop": VE.workshop_cost(counts), "unpriced": unpriced,
+        "totals": {"reference": reference, "budget": budget, "workshop": VE.workshop_cost(counts),
+                   "workshop_budget": VE.workshop_cost(counts, budget=True), "unpriced": unpriced,
                    "shops": {"reference": VE.shop_totals(counts, False), "budget": VE.shop_totals(counts, True)}},
         "harness": harness.table(L),
         "bench": {k: list(v) for k, v in B.BENCH.items()},

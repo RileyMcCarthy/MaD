@@ -9,8 +9,10 @@ from the model (vitamins, fastener table, harness cut list) by record id, never 
 says what the seller sells in (`pack`, `unit`), so the number of the seller's units to order follows
 from the model's count (order()).
 
-The workshop (group WORKSHOP) holds the tools and supplies a builder may already own: they are listed
-on their own and priced apart from both builds.
+The workshop (group WORKSHOP) holds the filament, tools and supplies a builder may already own. It is
+optional: a builder buys only what they do not already have. Its records are listed on their own, are
+priced apart from both builds and are in no shop's order list; a budget option on one of them is a
+cheaper choice within the workshop.
 
 A budget option (Record.budget) is an addition to a record, optional to buy, for a builder who does
 not need what the reference part gives: it never replaces the reference part, and says what it
@@ -44,7 +46,7 @@ WHENS = ("before ordering", "on arrival", "on arrival, before wiring", "on arriv
 VERIFIED = ("maker's page", "datasheet", "distributor page", "search result", "measured", "")
 WORKSHOP = "Workshop"
 GROUPS = ("Frame", "Motion", "Force", "Electronics", "Power", "Controls", "Host link", "Wiring", "Fasteners",
-          "Nuts and washers", "Consumables", WORKSHOP)
+          "Nuts and washers", WORKSHOP)
 
 PRIMARY = ("McMaster-Carr", "Digi-Key")       # the two places the buy plan uses
 # The parts bought elsewhere, each with its reason (Record.exception): two the project designs, two whose
@@ -53,6 +55,7 @@ EXCEPTIONS = ("motor", "encoder", "edge_board", "ds2_addon", "petg_charcoal", "p
 READ = "2026-11-29"                           # the day the McMaster / Digi-Key findings were read
 REREAD = "2026-11-30"                         # the day the first budget options and the re-read sources were read
 BUDGET_READ = "2026-12-01"                    # the day the budget plan's swaps were read
+WORKSHOP_READ = "2026-12-02"                  # the day the workshop's ferrule crimper was read
 # The shops a budget option may be bought from besides McMaster-Carr and Digi-Key: three at the most
 # (BUDGET_SHOPS_MAX), each one used.
 BUDGET_SHOPS = ("Zyltech", "AutomationDirect", "RobotShop")
@@ -1283,9 +1286,9 @@ RECORDS: tuple[Record, ...] = (
                             notes="zinc: it bonds the frame better than black oxide"),
            verified="distributor page"),
 
-    # --- Consumables ---------------------------------------------------------------------
+    # --- Workshop: the filament, tools and supplies a builder may already own; optional, priced apart ---
     Record(
-        "petg_charcoal", "Consumables", "PETG 1.75 mm, charcoal, one maker and colour", "standard", "PETG 1.75 mm filament",
+        "petg_charcoal", WORKSHOP, "PETG 1.75 mm, charcoal, one maker and colour", "standard", "PETG 1.75 mm filament",
         maker="Prusa Research", maker_pn="Prusament PETG Anthracite Grey", qty_buy="3 x 1 kg in one order",
         used_by=("COL_PRIMARY",),
         primary=Source("Prusa Research shop", "maker_shop", "Prusa Research", "Prusament PETG Anthracite Grey 1kg",
@@ -1311,7 +1314,7 @@ RECORDS: tuple[Record, ...] = (
                           "dry the spool, print the rail jig and measure its channel with calipers",
                           "out by more: recalibrate flow and shrinkage for this filament and print the jig again"),))),
     Record(
-        "petg_light", "Consumables", "PETG 1.75 mm, light grey", "standard", "PETG 1.75 mm filament",
+        "petg_light", WORKSHOP, "PETG 1.75 mm, light grey", "standard", "PETG 1.75 mm filament",
         maker="Prusa Research", maker_pn="Prusament PETG Urban Grey", qty_buy="1 x 1 kg", used_by=("COL_ACCENT",),
         primary=Source("Prusa Research shop", "maker_shop", "Prusa Research", "Prusament PETG Urban Grey 1kg",
                        "https://www.prusa3d.com/product/prusament-petg-urban-grey-1kg/", REREAD,
@@ -1329,7 +1332,6 @@ RECORDS: tuple[Record, ...] = (
                           frozenset({"covers"}), "before ordering", "the print list's grams (viewer data) against the spools",
                           "buy one more spool of the charcoal in the same order"),))),
 
-    # --- Workshop: tools and supplies a builder may already own, priced apart -----------
     Record(
         "threadlocker", WORKSHOP, "Medium threadlocker, Loctite 243, 10 ml", "maker_pn", "Henkel Loctite 243, item 1329837",
         maker="Henkel", maker_pn="1329837",
@@ -1363,12 +1365,13 @@ RECORDS: tuple[Record, ...] = (
         qty_buy="1", primary=mcmaster("7289K1", "$30.73 each", read=BUDGET_READ),
         verified="distributor page", note="The quick-connects, the butt splices and the frame bond's ring terminal."),
     Record(
-        "crimper_ferrule", WORKSHOP, "Ratcheting crimper for square-crimped wire ferrules, 26-8 AWG", "maker_pn",
-        "Molex 2002180600", maker="Molex", maker_pn="2002180600",
-        qty_buy="1", primary=digikey("WM16545-ND", "https://www.digikey.com/en/products/detail/molex/2002180600/7066389",
-                                     "$267.99 each", "44", read=BUDGET_READ, notes="'FERRULE HAND TOOL-SQUARE FERR 26'"),
+        "crimper_ferrule", WORKSHOP, "Crimper for wire ferrules, 26-8 AWG", "maker_pn",
+        "Phoenix Contact 1031721", maker="Phoenix Contact", maker_pn="1031721",
+        qty_buy="1", primary=digikey("277-17730-ND", "https://www.digikey.com/en/products/detail/phoenix-contact/1031721/9467394",
+                                     "$167.04 each", "87", read=WORKSHOP_READ,
+                                     notes="'TOOL HAND CRIMPER 8-26AWG', CrimpFox series, for ferrules, no ratchet"),
         verified="distributor page",
-        note="The smallest ferrule is 0.14 mm2 (26 AWG): a crimper whose range stops at 24 AWG does not close it."),
+        note="The smallest ferrule is 0.14 mm2 (26 AWG): a crimper whose range stops at 24 AWG is not specified for it."),
     Record(
         "mains_cord", WORKSHOP, "IEC C13 to NEMA 5-15P mains cord, 18 AWG, UL", "standard",
         "IEC 60320 C13 / NEMA 5-15P cord set, 18 AWG", maker="Qualtek", maker_pn="312007-01",

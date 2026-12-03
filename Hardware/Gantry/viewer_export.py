@@ -243,8 +243,9 @@ WIRE_SPARE = 1.25          # wire to buy over what the runs cut: stripped ends, 
 WIRE_STEP = 0.5            # ... rounded up to this, metres
 TIE_SPARE = 1.5            # zip ties to buy over the tie points the harness uses: some are cut and redone
 ZIP_TIED = ("tie saddle", "tie arch")     # the kinds of station (harness.Station.kind) a zip tie closes
-# Bought parts the model neither draws nor counts: what goes outside the machine, the sense resistor
-# in W11f's heat-shrink, consumables and the workshop. Their quantity is the record's own.
+# Bought parts the model neither draws nor counts: what goes outside the machine, the threadlocker, the
+# sense resistor W11f's heat-shrink covers, the heat-shrink itself, and every workshop line. Their
+# quantity is the record's own.
 NOT_DRAWN = ("brick_24v", "mains_cord", "usb_c_cable", "usb_microb_cable", "jumper_ribbon", "threadlocker", "r_2k2",
              "heat_shrink_kit", "heat_shrink_white", "petg_charcoal", "petg_light", "paint_black", "drill_3_1", "drill_3_0",
              "crimper_contacts", "crimper_terminals", "crimper_ferrule")
@@ -408,13 +409,15 @@ def buy_markdown(counts: Counter) -> str:
 
 
 def workshop_markdown(counts: Counter) -> str:
-    """The README's workshop list: the tools and supplies a builder may already own, each with its
-    line, and their subtotal, kept out of both builds."""
-    out = ["| What | Qty | Defined by | Buy from | Line | Note |", "|---|---|---|---|---|---|"]
+    """The README's workshop list: the filament, tools and supplies a builder may already own, each
+    with its line and its budget option's, and their subtotals, kept out of both builds."""
+    out = ["| What | Qty | Defined by | Buy from | Line | Budget | Note |", "|---|---|---|---|---|---|---|"]
     for r in workshop():
+        budget = f"{budget_seller(r)} {_money(budget_cost(r, counts))}" if r.budget else ""
         out.append(f"| {_md(r.name)} | {_md(quantity_text(r.id, counts))} | {_md(r.defined_by)} | {_md(_sellers(r))} | "
-                   f"{_money(line_cost(r, r.primary, r.qty_buy, counts))} | {_md(r.note)} |")
-    return "\n".join(out + ["", f"Workshop subtotal, every line: {_money(workshop_cost(counts))}."])
+                   f"{_money(line_cost(r, r.primary, r.qty_buy, counts))} | {_md(budget)} | {_md(r.note)} |")
+    return "\n".join(out + ["", f"Workshop subtotal, every line: {_money(workshop_cost(counts))}; with its budget "
+                                f"options taken: {_money(workshop_cost(counts, budget=True))}."])
 
 
 def bom_markdown(L, counts: Counter) -> str:
@@ -469,8 +472,8 @@ def where_to_buy(counts: Counter) -> str:
            "units for the model's count. **Last read** is the date a seller's page was read; re-read every source "
            "before ordering (README, 'Check sources'). Some parts also have a budget option, optional and per part: "
            "'Budget build', at the end, lists them with what each gives up, the order list per shop and both totals. "
-           "The workshop group is the tools and supplies a builder may already own: priced on their own, in neither "
-           "total.", ""]
+           "The workshop group is the filament, tools and supplies a builder may already own. It is optional: buy "
+           "only what you do not already have. It is priced on its own, in neither total and in no order list.", ""]
     last = None
     for r in S.RECORDS:
         if r.group != last:
@@ -569,9 +572,11 @@ def workshop() -> list:
     return [r for r in S.RECORDS if r.group == S.WORKSHOP]
 
 
-def workshop_cost(counts: Counter) -> float:
-    """The workshop's lines together: priced apart, in neither build."""
-    return round(sum(line_cost(r, r.primary, r.qty_buy, counts) for r in workshop()), 2)
+def workshop_cost(counts: Counter, budget: bool = False) -> float:
+    """The workshop's lines together, or with each of its budget options in its line's place: priced
+    apart, in neither build."""
+    return round(sum(budget_cost(r, counts) if budget and r.budget else line_cost(r, r.primary, r.qty_buy, counts)
+                     for r in workshop()), 2)
 
 
 def build_costs(counts: Counter) -> tuple[float, float, list[str]]:
@@ -634,14 +639,20 @@ def budget_build(counts: Counter) -> list[str]:
            "reference part's checks and its own. Take any of them, all or none. Each is bought from one seller: "
            f"McMaster-Carr, Digi-Key or one of the other shops in the budget list ({', '.join(S.BUDGET_SHOPS)}); some buy "
            "nothing, a screw cut from a longer one or a part printed in the other colour; the safety-path parts keep "
-           "their listing.", "",
-           "| Part | Reference | Budget | Saves |", "|---|---|---|---|"]
-    for r in budgeted:
-        a = line_cost(r, r.primary, r.qty_buy, counts)
-        b = budget_cost(r, counts)
-        saves = _money(a - b) if a is not None and b is not None else ""
-        out.append(f"| {_md(r.name)} | {_md(_seller(r.primary))} {_money(a)} | {_md(budget_seller(r))} {_money(b)} | "
-                   f"{saves} |")
+           "their listing. The build's options come first: their savings add to the difference between the two "
+           "builds' totals. The workshop's follow: a cheaper choice within the workshop, like it optional, in "
+           "neither build's total and in no order list."]
+    for title, rows in (("The build's budget options", [r for r in budgeted if r.group != S.WORKSHOP]),
+                        ("The workshop's budget options", [r for r in budgeted if r.group == S.WORKSHOP])):
+        out += ["", f"### {title}", "", "| Part | Reference | Budget | Saves |", "|---|---|---|---|"]
+        saved = 0.0
+        for r in rows:
+            a = line_cost(r, r.primary, r.qty_buy, counts)
+            b = budget_cost(r, counts)
+            saved += a - b
+            out.append(f"| {_md(r.name)} | {_md(_seller(r.primary))} {_money(a)} | {_md(budget_seller(r))} {_money(b)} | "
+                       f"{_money(a - b)} |")
+        out.append(f"| **Every one taken** | | | **{_money(saved)}** |")
     for r in budgeted:
         b = r.budget
         out += ["", f"### {r.name}", "", f"- **Budget part:** {b.definition}", f"- **Gives up:** {_sentence(b.gives_up)}"]
@@ -654,7 +665,7 @@ def budget_build(counts: Counter) -> list[str]:
     lists = shop_lists(counts, budget=True)
     out += ["", "### Order lists, every budget option taken", "",
             "Grouped by shop; a budget part is marked. Without a budget option its line moves back to the reference "
-            "part's seller. A budget option that buys nothing has no line."]
+            "part's seller. A budget option that buys nothing has no line, and the workshop is in none of the lists."]
     for shop in S.PRIMARY + S.BUDGET_SHOPS + (ELSEWHERE,):
         rows = lists[shop]
         costs = [line_cost(r, s, q, counts) for r, s, q, _ in rows]
@@ -676,8 +687,10 @@ def totals_markdown(counts: Counter) -> str:
         f"- **Reference build, the priced lines:** {_money(reference)}",
         f"- **Budget build, the priced lines with every budget option taken:** {_money(budget)} "
         f"({_money(reference - budget)} less)",
-        f"- **Workshop, in neither:** {_money(workshop_cost(counts))} if every tool and supply is bought", "",
-        "Neither is the whole cost of a machine. Not in either: shipping and tax, the workshop, and the lines with no "
+        f"- **Workshop, optional, in neither:** {_money(workshop_cost(counts))} if every line is bought, "
+        f"{_money(workshop_cost(counts, budget=True))} with its budget options taken", "",
+        "Neither is the whole cost of a machine. Not in either: shipping and tax, the workshop (the filament, tools and "
+        "supplies a builder may already own: buy only what you do not already have), and the lines with no "
         f"price to add ({'; '.join(unpriced)}: the project boards are quoted by the PCB house that builds them)."])
 
 

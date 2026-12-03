@@ -9,7 +9,8 @@ workshop list and fastener table and docs/where_to_buy.md are what the records a
 counts generate. A budget option is bought from one seller, McMaster-Carr, Digi-Key or one of at
 most three other shops, never a marketplace, or buys nothing; its checks accept the modelled values
 as the record's do, and a safety-path part has one only if it keeps a stated listing. The workshop
-is priced apart, in neither build.
+(the filament, tools and supplies a builder may already own) is optional: priced apart, in neither
+build and in no shop's order list.
 """
 
 import math
@@ -253,7 +254,7 @@ def test_the_budget_heat_shrink_covers_every_size_the_harness_takes():
     assert "28 AWG" in S.record("dupont_contact").note
 
 
-def test_the_one_colour_budget_build_prints_from_the_charcoal_order():
+def test_the_one_colour_filament_option_prints_from_the_charcoal_order():
     """The light grey parts printed in charcoal: the three charcoal spools still cover every print.
 
     Requirements 33 (two colours) and 71 (bought from McMaster-Carr or Digi-Key)."""
@@ -659,14 +660,15 @@ def test_the_readme_and_where_to_buy_are_what_the_records_generate(L, counts):
 
 
 def test_the_workshop_is_listed_apart_and_priced_in_neither_build(counts):
-    """The tools and supplies a builder may already own (the crimpers, drills, threadlocker, paint,
-    mains cord and USB data cables) are the workshop: their own README list and subtotal, out of
-    the main buy list and out of both totals.
+    """The filament, tools and supplies a builder may already own (the two colours of PETG, the
+    crimpers, drills, threadlocker, paint, mains cord and USB data cables) are the workshop: their
+    own README list and subtotals, out of the main buy list and out of both totals.
 
     Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     ids = {r.id for r in VE.workshop()}
-    assert ids == {"threadlocker", "paint_black", "drill_3_1", "drill_3_0", "crimper_contacts", "crimper_terminals",
-                   "crimper_ferrule", "mains_cord", "usb_c_cable", "usb_microb_cable"}
+    assert ids == {"petg_charcoal", "petg_light", "threadlocker", "paint_black", "drill_3_1", "drill_3_0",
+                   "crimper_contacts", "crimper_terminals", "crimper_ferrule", "mains_cord", "usb_c_cable",
+                   "usb_microb_cable"}
     assert not any(S.record(i).name in VE.buy_markdown(counts) for i in ids)
     assert all(S.record(i).name in VE.workshop_markdown(counts) for i in ids)
     lines = {i: VE.line_cost(S.record(i), S.record(i).primary, S.record(i).qty_buy, counts) for i in ids}
@@ -675,6 +677,44 @@ def test_the_workshop_is_listed_apart_and_priced_in_neither_build(counts):
     every = sum(VE.line_cost(r, r.primary, r.qty_buy, counts) or 0.0 for r in S.RECORDS)
     assert every - reference == pytest.approx(VE.workshop_cost(counts))
     assert VE._money(VE.workshop_cost(counts)) in VE.totals_markdown(counts)
+
+
+def test_the_workshops_budget_options_are_a_second_workshop_figure_in_neither_build(counts):
+    """A workshop line's budget option (the cheaper charcoal filament; no light grey filament at all)
+    is a cheaper choice within the workshop: the list shows it, the workshop's second subtotal takes
+    it, and neither build's total moves with it.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
+    options = {r.id: VE.budget_cost(r, counts) for r in VE.workshop() if r.budget}
+    assert set(options) == {"petg_charcoal", "petg_light"} and options["petg_light"] == 0.0
+    saved = sum(VE.line_cost(S.record(i), S.record(i).primary, S.record(i).qty_buy, counts) - c for i, c in options.items())
+    assert saved > 0 and VE.workshop_cost(counts) - VE.workshop_cost(counts, budget=True) == pytest.approx(saved)
+    text = VE.workshop_markdown(counts)
+    assert all(f"{VE.budget_seller(S.record(i))} {VE._money(c)}" in text for i, c in options.items())
+    for figure in (VE.workshop_cost(counts), VE.workshop_cost(counts, budget=True)):
+        assert VE._money(figure) in text.splitlines()[-1] and VE._money(figure) in VE.totals_markdown(counts)
+    reference, budget, unpriced = VE.build_costs(counts)
+    build = [r for r in S.RECORDS if r.group != S.WORKSHOP and r.name not in unpriced]
+    assert reference == pytest.approx(sum(VE.line_cost(r, r.primary, r.qty_buy, counts) for r in build))
+    assert budget == pytest.approx(sum(VE.budget_cost(r, counts) if r.budget else VE.line_cost(r, r.primary, r.qty_buy, counts)
+                                       for r in build))
+
+
+def test_no_workshop_line_is_in_any_shops_order_list(counts):
+    """The workshop is optional, so neither build orders it: no workshop record, the filament
+    among them, and no budget option of one is a line of any shop's list, reference or budget.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
+    workshop = {r.id for r in VE.workshop()}
+    assert {"petg_charcoal", "petg_light"} <= workshop
+    for budget in (False, True):
+        lists = VE.shop_lists(counts, budget)
+        ordered = {r.id for rows in lists.values() for r, *_ in rows}
+        assert ordered == {r.id for r in S.RECORDS} - workshop - (
+            {r.id for r in S.RECORDS if r.budget and not VE.budget_lines(r)} if budget else set())
+        assert set(VE.shop_totals(counts, budget)) == set(lists)
+    # every budget shop is one the budget build orders from
+    assert set(S.BUDGET_SHOPS) <= set(VE.shop_lists(counts, True))
 
 
 def _awg(text: str) -> tuple[int, int]:
@@ -704,7 +744,8 @@ def test_the_workshops_crimpers_close_every_crimped_end_the_harness_takes():
 def test_the_budget_builds_lines_are_priced_at_the_price_break_and_parts_sold_together(counts):
     """where_to_buy.md's totals price each line at the price break its order reaches (the force
     cable's 5 ft at the 5-ft price, the contacts' 100 at the 100 price) and add parts sold together
-    (the rail and its block), and the budget build is the reference build less each option's saving.
+    (the rail and its block), and the budget build is the reference build less the saving of each
+    option outside the workshop.
 
     Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     assert VE.line_cost(S.record("shielded_6x28"), S.record("shielded_6x28").primary, "5 ft, by the foot", counts) == 33.77
@@ -727,8 +768,12 @@ def test_the_budget_builds_lines_are_priced_at_the_price_break_and_parts_sold_to
     reference, budget, unpriced = VE.build_costs(counts)
     assert unpriced == [S.record("edge_board").name, S.record("ds2_addon").name]   # the project boards only
     saved = sum(VE.line_cost(r, r.primary, r.qty_buy, counts) - VE.budget_cost(r, counts)
-                for r in S.RECORDS if r.budget and r.name not in unpriced)
+                for r in S.RECORDS if r.budget and r.group != S.WORKSHOP and r.name not in unpriced)
     assert reference - budget == pytest.approx(saved) and saved > 0
+    # the budget build's two tables each add their Saves column: the build's to that difference
+    sums = [line for line in VE.budget_build(counts) if line.startswith("| **Every one taken**")]
+    workshop = VE.workshop_cost(counts) - VE.workshop_cost(counts, budget=True)
+    assert sums == [f"| **Every one taken** | | | **{VE._money(x)}** |" for x in (saved, workshop)]
 
 
 def test_the_block_length_band_is_what_the_carriage_takes_and_no_more(L):

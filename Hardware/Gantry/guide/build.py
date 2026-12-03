@@ -317,8 +317,9 @@ class Guide:
             "## Buying", "",
             f"Everything to buy is in the [bill of materials]{{BOM}}; the [Buy](buy.md) page orders it, one step per "
             f"seller. The priced lines come to {money(t['reference'])} for the reference build and "
-            f"{money(t['budget'])} with every budget option taken; shipping, tax, the boards and the "
-            f"[workshop](workshop.md) ({money(t['workshop'])}, the tools you may already own) are not in either.",
+            f"{money(t['budget'])} with every budget option taken; shipping, tax, the boards and the optional "
+            f"[workshop](workshop.md) (the filament, tools and supplies you may already own: {self.workshop_totals()}) "
+            "are not in either.",
             "", "The harness: [cut list](harness.md).", "",
             readme_md(self.f["order"]["after"], self.links), ""])
 
@@ -407,8 +408,8 @@ class Guide:
                f"- Reference build, priced lines: **{money(t['reference'])}**",
                f"- Budget build, priced lines: **{money(t['budget'])}**",
                f"- Not in either: shipping, tax, the boards ({', '.join(t['unpriced'])}: the PCB house quotes them), and the "
-               f"[workshop](workshop.md): the tools and supplies you may already own, {money(t['workshop'])} if you "
-               "buy every one.", "",
+               "[workshop](workshop.md): the filament, tools and supplies you may already own. It is optional: buy "
+               f"only what you do not already have ({self.workshop_totals()}).", "",
                readme_md(self.check_sources(), self.links), "",
                "When the parts come, check each against the "
                f"[arrival checks]({self.links.local['arrival-checks']}).", ""]
@@ -502,31 +503,53 @@ class Guide:
         return "nothing bought"
 
     def budget_without_line(self) -> list[str]:
-        """The budget options that buy nothing of their own: a screw cut from a longer one's pack, a part printed in
-        the other colour."""
-        rows = [r for r in self.f["records"] if r["budget"] and r["budget"]["primary"] is None]
+        """The budget build's options that buy nothing of their own: a screw cut from a longer one's pack."""
+        rows = [r for r in self.f["records"]
+                if r["budget"] and r["budget"]["primary"] is None and r["id"] not in self.f["workshop"]]
         if not rows:
             return []
         return ["The budget options with no line of their own:", "",
                 *[f"- [{self.labels[r['id']]}]: {self.budget_text(r)}. {sentence(r['budget']['definition'])}" for r in rows],
                 ""]
 
+    def workshop_totals(self) -> str:
+        """The workshop's two subtotals in a sentence: every line, and with its budget options."""
+        t = self.f["totals"]
+        return f"{money(t['workshop'])} for every line, {money(t['workshop_budget'])} with its budget options taken"
+
+    def workshop_budget(self, r: dict) -> str:
+        """A workshop record's budget option as its row shows it: its seller's order and cost, or that it buys
+        nothing."""
+        b = r["budget"]
+        if b is None:
+            return ""
+        s = b["primary"]
+        if s is None:
+            return f"{self.budget_text(r)}. {cell(sentence(b['definition']))}"
+        seller, url = source_link(s, r)
+        return f"[{seller}]({url}) {cell(s['seller_pn'])}, {cell(s['order'])}, {money(b['cost'])}"
+
     def workshop_page(self) -> str:
-        """The tools and supplies a builder may already own: in neither build's total, with their own subtotal."""
+        """The filament, tools and supplies a builder may already own: optional, in neither build's total, with
+        their own subtotals."""
         rows = [self.records[k] for k in self.f["workshop"]]
+        t = self.f["totals"]
         out = [*[f"[{self.labels[r['id']]}]:Parts.yaml#{r['id']}" for r in rows], "",
                "# Workshop and things you may own", "",
-               "The tools and supplies the build needs that you may already have. They are in neither the reference "
-               "nor the budget build's total: buy only what you lack.", "",
-               "| Part | Qty | Seller | Part number | Order | Line | Used at |", "|---|---|---|---|---|---|---|"]
+               "The filament, tools and supplies the build needs that you may already have. This list is optional: "
+               "buy only what you do not already have. It is in neither the reference nor the budget build's total "
+               "and in no seller's order list. Where a line has a budget option, its sheet says what that gives up.", "",
+               "| Part | Qty | Seller | Part number | Order | Line | Budget option | Used at |",
+               "|---|---|---|---|---|---|---|---|"]
         for r in rows:
             s = r["primary"]
             seller, url = source_link(s, r)
             used = sorted(self.used_at("records", r["id"]), key=self.rank.get)
             out.append(f"| [{self.labels[r['id']]}] | {cell(r['qty'] or r['qty_buy'])} | [{seller}]({url}) | "
-                       f"{cell(s['seller_pn'])} | {cell(s['order'])} | {money(s['cost'])} | "
+                       f"{cell(s['seller_pn'])} | {cell(s['order'])} | {money(s['cost'])} | {self.workshop_budget(r)} | "
                        f"{', '.join(self.step_link(x, md=True) for x in used)} |")
-        return "\n".join(out + ["", f"Workshop subtotal, every line: **{money(self.f['totals']['workshop'])}**.", ""])
+        return "\n".join(out + ["", f"Workshop subtotal, every line: **{money(t['workshop'])}**; with its budget "
+                                    f"options taken: **{money(t['workshop_budget'])}**.", ""])
 
     def boards_step(self, n: int) -> list[str]:
         boards = [r for r in self.f["records"] if is_board(r)]
@@ -548,8 +571,8 @@ class Guide:
         mw = self.links.manifest.get("makerworld", "")
         petg = [r for r in self.f["records"] if r["id"].startswith("petg_")]
         out = [f"### {n}. The printed parts", "",
-               f"Print them yourself (filament: {', '.join(self.labels[r['id']] for r in petg)}, in the lists "
-               "above), or have a print service print the files. Every part and its file: "
+               f"Print them yourself (filament: {', '.join(self.labels[r['id']] for r in petg)}, in the optional "
+               "[workshop](workshop.md) list), or have a print service print the files. Every part and its file: "
                "[Before you start](start.md).", ""]
         if mw:
             out += [f"- MakerWorld: [the project]({mw})"]
@@ -611,8 +634,8 @@ class Guide:
             if text:
                 out += [f"**{label}.** {text}", ""]
         if r["id"] in self.f["workshop"]:
-            out += ["**In the workshop list:** a tool or supply you may already own, in neither build's total "
-                    "([the workshop](../workshop.html)).", ""]
+            out += ["**In the workshop list:** optional, for a builder who does not already have it; in neither "
+                    "build's total ([the workshop](../workshop.html)).", ""]
         used = sorted(self.used_at("records", r["id"]), key=self.rank.get)
         if used:
             out += [("**Used at:** " if r["id"] in self.f["workshop"] else "**Fitted at:** ") +
@@ -634,7 +657,7 @@ class Guide:
         out.append("")
         if r["budget"]:
             b = r["budget"]
-            bought = "" if b["primary"] else f" In the budget build it is {self.budget_link(r)}."
+            bought = "" if b["primary"] else f" With the option taken it is {self.budget_link(r)}."
             kept = f" The budget build still orders {b['keep']} of this part, where the budget one cannot go." if b["keep"] else ""
             out += [f"**Budget option.** {sentence(b['definition'])}{bought}{kept} Gives up: {sentence(b['gives_up'])}" +
                     (f" Not for: {sentence(b['not_for'])}" if b["not_for"] else "") +
