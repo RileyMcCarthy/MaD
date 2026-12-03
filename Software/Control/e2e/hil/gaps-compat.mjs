@@ -65,7 +65,7 @@ import {
   PROG_BRIDGE_URL,
   DEVICE_WAIT_MS,
 } from '../fixtures.mjs';
-import { BENCH_FW, BENCH_IMAGE, SAME_VERSION, dialogDesk, ensureBench, flash, imageFacts, portFacts, releaseEntry, serveReleases } from './fw-flash-lib.mjs';
+import { BENCH_FW, BENCH_IMAGE, NOT_ASKED, awaitReconnect, dialogDesk, ensureBench, flash, imageFacts, portFacts, releaseEntry, resolveTarget, serveReleases } from './fw-flash-lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CODEC = join(HERE, '..', '..', 'src', 'protocol', 'generated', 'protoemb.ts');
@@ -399,6 +399,10 @@ const bannerSeen = (page) => page.evaluate(() => window.__bannerSeen ?? []);
 
 const banner = (page) => page.getByTestId('firmware-compat');
 const bannerOf = (page, kind) => page.locator(`[data-testid="firmware-compat"][data-kind="${kind}"]`);
+/** Firmware.tsx: the held port has not reported this app's protocol, so it may be J1. */
+const HELD_MAY_BE_J1 =
+  'MaD Control is connected through a port that has not shown itself to be the control port, so it may be the programming port: ' +
+  'disconnect on the Connect page, then flash it.';
 const bannerText = async (page) => ((await banner(page).locator('span').first().textContent()) ?? '').trim();
 
 /** The app's session log; worker entries arrive in 250 ms batches, so let one land first. */
@@ -1237,14 +1241,16 @@ async function failClosed(H) {
           .map((e) => `${e.tag} ${e.tag === 'timeout' ? e.data?.command ?? '' : e.msg ?? ''}`)
           .filter((x) => x.includes(cmd));
         const refusedLog = entries.filter((e) => e.t >= t && e.cat === 'store' && /refused/.test(e.tag)).map((e) => e.tag);
-        const toasts = pick(entries, 'store', 'toast', t).map((e) => e.msg).filter((m) => /too old|firmware/i.test(m ?? ''));
-        out.push({ label, refused: wire.length === 0 && (refusedLog.length > 0 || toasts.length > 0), wire, refusedLog, toasts });
+        // Refused like jog and Enable (DQ-6): one warning carrying the banner's own sentence, nothing on the wire.
+        const banner = await bannerText(page);
+        const toasts = pick(entries, 'store', 'toast', t).map((e) => e.msg).filter((m) => m && banner.includes(m) && /too old/.test(m));
+        out.push({ label, refused: wire.length === 0 && toasts.length === 1, wire, refusedLog, toasts });
       }
       const bad = out.filter((o) => !o.refused);
       assert(bad.length === 0,
-        `with the too-old verdict (a device_info refusal made here, the state still read) ${bad.map((o) => `'${o.label}' was not refused: ${o.wire.join(', ') || 'no refusal and no reply'}`).join('; ')}; ` +
-        'zeroForce/zeroLength skip refusedForFirmware (useStore.ts:860-867) — DQ-6 asks whether the compat block should cover them');
-      return out.map((o) => `'${o.label}' ${o.how ?? `refused (${o.refusedLog.join(', ')})`}`).join('; ');
+        `with the too-old verdict (a device_info refusal made here, the state still read) ${bad.map((o) => `'${o.label}' was not refused: ` +
+          `${o.wire.join(', ') || 'nothing sent'}, ${o.toasts?.length ?? 0} warning(s) with the banner's reason`).join('; ')}`);
+      return out.map((o) => `'${o.label}' ${o.how ?? `refused with the banner's reason (${o.refusedLog.join(', ')}), nothing sent`}`).join('; ');
     });
     await motionOff(page);
     await c14.step('Disable goes through', async () => {
@@ -1301,13 +1307,26 @@ async function failClosed(H) {
       return 'from Control → #/firmware, where the button is gone and the banner stays';
     });
     const install = page.getByTestId('install-recommended');
-    await c13.step('a corrupted image fails its checksum before any reset, with the session up', async () => {
+    await c13.step('the held port that never confirmed the protocol is not flashed: disconnect first, then J1', async () => {
       await install.filter({ hasText: `Install recommended firmware (${BENCH_FW})` }).waitFor({ timeout: DEVICE_WAIT_MS });
       assert(((await install.getAttribute('class')) ?? '').includes('primary'), 'Install recommended does not lead on firmware the app cannot drive');
+      // A port that never answered this app's protocol may be J1 (a production
+      // image prints nothing there), so nothing is flashed while the session holds it.
+      const held = page.getByTestId('flash-target').filter({ hasText: HELD_MAY_BE_J1 });
+      await held.waitFor({ timeout: DEVICE_WAIT_MS });
+      assert(await install.isDisabled(), 'Install recommended is offered while the session holds a port that never answered');
+      await disconnect(page);
+      await page.goto(`${APP_URL}#/firmware`);
+      const first = await resolveTarget(page);
+      const target = ((await page.getByTestId('flash-target').textContent()) ?? '').trim();
+      assert(target === 'USB 0403:6015', `after Disconnect the programming port reads '${target}' (first '${first}')`);
+      return `connected: '${HELD_MAY_BE_J1.slice(0, 60)}…', Install disabled; after Disconnect '${first}', then '${target}'`;
+    });
+    await c13.step('a corrupted image fails its checksum before any reset', async () => {
+      await install.filter({ hasText: `Install recommended firmware (${BENCH_FW})` }).waitFor({ timeout: DEVICE_WAIT_MS });
       assert((await page.locator('[data-testid^="board-"], [data-testid="firmware-board"]').count()) === 0, 'a board choice is offered');
       await page.getByTestId('firmware-file').setInputFiles({ name: 'local-program.bin', mimeType: 'application/octet-stream', buffer: Buffer.from(aheadBody.map((b) => b ^ 0x5a)) });
       await page.getByTestId('choose-local-file').filter({ hasText: 'Choose another file' }).waitFor({ timeout: 5000 });
-      const target = ((await page.getByTestId('flash-target').textContent()) ?? '').trim();
       served.serve = (name, body) => {
         if (name === asset) body[100] ^= 0xff;
         return body;
@@ -1328,33 +1347,36 @@ async function failClosed(H) {
       const after = await tapGet(page);
       const opensAfter = await portFacts(page);
       const prompt = desk.seen[n]?.message ?? '';
-      assert(target === 'USB 0403:6015', `the programming port reads '${target}'`);
       assert(after.refusedProg === 0 && after.progOpens === before.progOpens && opensAfter.opens.programming === opens.opens.programming,
         'the app opened the programming port (a reset) for an image that failed its checksum');
-      assert(after.closeCalls === before.closeCalls && (await page.locator('.dot.connected').count()) === 1, 'the session was closed');
+      assert(opensAfter.opens.control === opens.opens.control, 'the control port was opened for an image that failed its checksum');
       assert(prompt.includes(`${asset} (firmware-v${BENCH_FW})`) && !prompt.includes('local-program.bin'), `the flash prompt does not name the recommended release: ${JSON.stringify(prompt)}`);
       await page.getByTestId('choose-local-file').filter({ hasText: 'Use a local file' }).waitFor({ timeout: 5000 });
       const status = ((await page.getByTestId('flash-status').textContent()) ?? '').trim();
-      return `the prompt named ${asset}, not the file; '${status}'; J1 not opened, the session still up; the file choice dropped`;
+      return `the prompt named ${asset}, not the file; '${status}'; neither port opened; the file choice dropped`;
     });
-    await c13.step('the correct image is written over J1 and the session comes back on the control port, ok', async () => {
+    await c13.step('the correct image is written over J1, then Connect on the control port gives ok', async () => {
       const start = await portFacts(page);
       await tapSet(page, { clearReadsOnProg: true });
-      const r = await flash(page, desk, { recommended: true });
+      const r = await flash(page, desk, { recommended: true, reconnect: false });
       const problems = [];
-      // The bench already runs BENCH_FW (only device_info is faked), so the board reports the version it ran before.
-      if (!r.end || r.end.error || SAME_VERSION.exec(r.end.text)?.[2] !== BENCH_FW) problems.push(`the flash ended "${r.end?.text ?? '(did not end)'}"`);
-      const b = r.back;
-      if (!b || b.timedOut) problems.push(`no reconnect by itself (${JSON.stringify(b?.conn ?? [])})`);
+      // With no session the app cannot ask the board what it now runs: it says the bytes were sent and to connect to check.
+      if (!r.end || r.end.error || !NOT_ASKED.test(r.end.text)) problems.push(`the flash ended "${r.end?.text ?? '(did not end)'}"`);
+      if ((await page.locator('.dot.connected').count()) !== 0) problems.push('the app connected by itself after a flash made with no session');
+      const tConnect = Date.now();
+      await reconnect(page);
+      const b = await awaitReconnect(page, tConnect, 60_000);
+      if (!b || b.timedOut) problems.push(`Connect gave no verdict (${JSON.stringify(b?.conn ?? [])})`);
       else {
-        if (b.verdict !== 'ok') problems.push(`the reconnect's verdict is ${b.verdict}`);
+        if (b.verdict !== 'ok') problems.push(`Connect's verdict is ${b.verdict}`);
         if ((b.readFw ?? b.fw) !== BENCH_FW) problems.push(`the board reports ${b.readFw ?? b.fw}, not the release ${BENCH_FW}`);
       }
       const end = await portFacts(page);
       const progOpened = end.opens.programming - start.opens.programming;
       if (progOpened !== 1) problems.push(`the programming port was opened ${progOpened} times`);
-      if (end.opens.control !== 2) problems.push(`the control port was opened ${end.opens.control} times in all (connect and reconnect: 2)`);
+      if (end.opens.control !== 2) problems.push(`the control port was opened ${end.opens.control} times in all (the connect before the flash and the one after: 2)`);
       if (end.held !== '0403:6001') problems.push(`the session holds ${end.held}, not the control port`);
+      await page.goto(`${APP_URL}#/firmware`);
       if (await banner(page).count()) problems.push(`the banner stayed: '${await bannerText(page)}'`);
       const proto = ((await page.getByTestId('fw-protocol').textContent()) ?? '').trim();
       if (proto !== `${P} · this app speaks ${P}`) problems.push(`fw-protocol reads '${proto}'`);
@@ -1367,7 +1389,7 @@ async function failClosed(H) {
       await page.getByText('Motion: disabled').waitFor({ timeout: DEVICE_WAIT_MS });
       return (
         `'${r.end.text.slice(0, 60)}…'; J1 opened once, the control port twice in all, the session on 0403:6001; ` +
-        `reconnected by itself ${((b.connectedAt - r.writtenAt) / 1000).toFixed(1)} s after the write, verdict ok, fw ${b.readFw ?? b.fw}, '${proto}', no banner; ` +
+        `Connect gave verdict ok, fw ${b.readFw ?? b.fw}, '${proto}', no banner; ` +
         `Enable then Disable work, no reload; fetched ${JSON.stringify(served.fetched)}`
       );
     });
@@ -1425,7 +1447,7 @@ async function failClosed(H) {
   }
   verdictOf(v, c02);
   verdictOf(v, c04);
-  verdictOf(v, c10, { prefix: 'DQ-6 (design question): ' });
+  verdictOf(v, c10);
   verdictOf(v, c14);
   verdictOf(v, c13, { blocked: BLOCKED_13 });
   if (benchError) throw benchError;

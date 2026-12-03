@@ -54,7 +54,12 @@ DEV_NVRAM_CHANNEL_DATA_CREATE(MachineProfile) = {
     10,         // homingVelocity
     5,          // homingOffset
     25,         // jawOffset - default distance between jaws at endstop (mm)
-    0,          // restrictedVelocity - no cap
+    /* Restricted Velocity: the speed every move is capped at while the machine
+     * is restricted, 0 being no motion at all. A machine homes onto the upper
+     * end stop -- a restriction -- and backs off it, and is jogged off an end
+     * stop or a load, so 0 would leave a machine without a profile unable to
+     * finish homing. The homing speed below is slow enough for both. */
+    10,         // restrictedVelocity (mm/s)
     8000,       // servoKp - 8 /s, dev_servo's tuned default
     0,          // servoKi - integral off
     0,          // servoEnableActiveLow - energized enables (DMM DYN4 default)
@@ -63,6 +68,7 @@ DEV_NVRAM_CHANNEL_DATA_CREATE(MachineProfile) = {
      * Kp of 8 /s, ordinary moves come inside the 1 um window 150-650 ms after
      * their trajectory arrives, so the limit sits above that. */
     1000,       // servoSettlingTime - 1 s
+    0,          // servoReadyInput - not wired: the drive-ready input is ignored
 };
 
 // should rename to have prefix like lib or app or io etc

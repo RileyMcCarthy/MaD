@@ -57,6 +57,7 @@ import {
   startRunNow,
   rowOf,
   rowStatus,
+  rowDownloaded,
   gotoControl,
   safeStop,
   verdictBook,
@@ -266,8 +267,8 @@ async function downloadRun(page, scenario, name, timeoutMs) {
   return csv;
 }
 
-/** Press a downloaded row's Export CSV (on #/runs); the file's '# Status:' line. */
-async function exportStatusLine(page, name) {
+/** Press a downloaded row's Export CSV (on #/runs); the file's '# Status:' and '# Downloaded:' lines. */
+async function exportStatusLines(page, name) {
   if (new URL(page.url()).hash !== '#/runs') await page.goto(`${APP_URL}#/runs`);
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 15_000 }),
@@ -276,7 +277,8 @@ async function exportStatusLine(page, name) {
   const chunks = [];
   for await (const chunk of await download.createReadStream()) chunks.push(chunk);
   const text = Buffer.concat(chunks).toString('utf8');
-  return text.split('\n').find((l) => l.startsWith('# Status:'))?.trim() ?? '(no # Status: line)';
+  const line = (prefix) => text.split('\n').find((l) => l.startsWith(prefix))?.trim() ?? `(no ${prefix} line)`;
+  return { status: line('# Status:'), downloaded: line('# Downloaded:') };
 }
 
 /**
@@ -610,20 +612,29 @@ export default function scenarios(H) {
             }
             const doneBadge = await rowStatus(page, name);
             await downloadRun(page, 'HIL-TEST-ABORT', name, H.RUN_WAIT_MS);
-            const doneStatus = await exportStatusLine(page, name);
-            if ((await rowStatus(page, run.name)) !== 'downloaded') await downloadRun(page, 'HIL-TEST-ABORT', run.name, H.RUN_WAIT_MS);
-            const abortedStatus = await exportStatusLine(page, run.name);
+            const done = await exportStatusLines(page, name);
+            if (!(await rowDownloaded(page, run.name))) await downloadRun(page, 'HIL-TEST-ABORT', run.name, H.RUN_WAIT_MS);
+            const aborted = await exportStatusLines(page, run.name);
+            // Downloading keeps how each run ended (DQ-13): the badges read after both downloads.
+            const doneAfter = await rowStatus(page, name);
+            const abortedAfter = await rowStatus(page, run.name);
             const facts =
-              `STOPped run ${run.name}: badge '${run.badge}', export '${abortedStatus}'; ` +
-              `completed run ${name} (${ran.ran ? 'ran' : 'NOT seen running'}, firmware ${JSON.stringify(ran.notes)}): badge '${doneBadge}', export '${doneStatus}'` +
+              `STOPped run ${run.name}: badge '${run.badge}', after its download '${abortedAfter}', export '${aborted.status}' / '${aborted.downloaded}'; ` +
+              `completed run ${name} (${ran.ran ? 'ran' : 'NOT seen running'}, firmware ${JSON.stringify(ran.notes)}): badge '${doneBadge}', ` +
+              `after its download '${doneAfter}', export '${done.status}' / '${done.downloaded}'` +
               `${stalls.length ? ` (after ${stalls.length} run(s) the bench motor stalled: ${stalls.join('; ')})` : ''}`;
             const problems = [];
             if (run.badge === doneBadge) {
-              problems.push('BUG-20: expected the History badge to tell the STOPped run from the completed one; observed both ' +
-                `'${doneBadge}' (runTracking.ts stepRunTrack → markRunCompleted)`);
+              problems.push(`the History badge does not tell the STOPped run from the completed one: both '${doneBadge}'`);
             }
-            if (abortedStatus === doneStatus) {
-              problems.push(`DQ-13 (design question): the export's '# Status:' does not either: both '${doneStatus}' (a download sets status 'downloaded', Runs.tsx, and exportCsv.ts prints it)`);
+            if (abortedAfter !== run.badge || doneAfter !== doneBadge) {
+              problems.push('downloading changed how a run ended on its History badge');
+            }
+            if (aborted.status !== `# Status: ${run.badge}` || done.status !== `# Status: ${doneBadge}`) {
+              problems.push("the export's '# Status:' is not the run's ending on its badge");
+            }
+            if (![aborted, done].every((e) => /^# Downloaded: \d{4}-\d\d-\d\dT/.test(e.downloaded))) {
+              problems.push("an export has no '# Downloaded: <time>' line");
             }
             if (problems.length) throw new Error(`${problems.join('; ')}: ${facts}`);
             return facts;

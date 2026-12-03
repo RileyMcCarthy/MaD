@@ -32,6 +32,7 @@
  * connect (ensureBench), and the bench profile on the machine. Motion is off
  * on every path. Every confirm is dismissed unless the step means to flash.
  */
+import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import {
   connectToSil,
@@ -90,8 +91,6 @@ const LOOP_IDS = [FW06, FW01, FW02, C03, C07, C12, C09];
 const J1 = 'USB 0403:6015';
 const CONTROL = '0403:6001';
 
-/** What a prompt would say to warn that a picked file is not firmware (the file's own name taken out). */
-const NOT_FIRMWARE = /(is not|isn't|does not look|doesn't look|not an? (P2|Propeller|firmware)|not (a )?valid|png|image file|unrecogni[sz]ed)/i;
 /** What a Settings panel would say about firmware it cannot read. */
 /** TestRunner.tsx WAITING_FOR_POSITION. */
 const WAITING_FOR_POSITION = 'Waiting for the machine position, which gives the gauge length.';
@@ -104,6 +103,8 @@ const UNANSWERED =
 const HELD_MAY_BE_J1 =
   'MaD Control is connected through a port that has not shown itself to be the control port, so it may be the programming port: ' +
   'disconnect on the Connect page, then flash it.';
+/** Firmware.tsx: several granted ports, none shown to be the control port. */
+const CHOOSE_J1 = /choose which one is the programming port \(J1\)/;
 const MOTION_TX = ['WRITE_MANUAL_MOVE', 'WRITE_TEST_RUN', 'WRITE_TEST_MOVE', 'WRITE_TEST_WAVEFORM'];
 
 /** One verdict per behaviour, and every behaviour a verdict (`rest`). */
@@ -189,36 +190,38 @@ async function waitVerdict(page, since, ms = 45_000) {
   return hit ? { verdict: hit.data?.verdict ?? null, at: hit.t, data: hit.data ?? {}, msg: hit.msg } : { verdict: null, at: null, data: {} };
 }
 
-/** A 20 KB PNG offered as firmware (HIL-FW-06). Never written. */
-async function pngAsFirmware(v, page, desk) {
+/**
+ * A 20 KB PNG offered as firmware (HIL-FW-06): refused by its signature, with
+ * what it is, and Write to flash stays off. The bench image picked as an
+ * extensionless `program` file is still taken. Nothing is written.
+ */
+async function pngAsFirmware(v, page) {
   await v.check(FW06, async () => {
     await page.goto(`${APP_URL}#/firmware`);
     const png = pngOfAbout(20_000);
     const name = 'specimen-photo.png';
-    await page.getByTestId('firmware-file').setInputFiles({ name, mimeType: 'image/png', buffer: png });
-    await page.getByTestId('firmware-source').getByText(name).waitFor({ timeout: 5000 });
-    const source = await text(page.getByTestId('firmware-source'));
-    const fileError = await text(page.getByTestId('file-error'));
     const write = page.getByTestId('flash-firmware');
-    const about = await text(page.locator('span.muted').filter({ hasText: /^about \d+s$/ }));
-    if (fileError) return `rejected before anything is written: "${fileError}"`;
-    if (!(await write.isEnabled())) return `'Write to flash' stays disabled for it ("${source}")`;
-    const before = await portFacts(page);
-    const n = desk.seen.length;
-    await press(write);
-    const prompt = await desk.next(n, 5000);
-    const said = prompt ? oneLine(prompt.message) : '(no prompt)';
-    await sleep(500);
-    const status = await text(page.getByTestId('flash-status'));
-    const after = await portFacts(page);
-    const { connection } = await storeState(page);
-    if (prompt && NOT_FIRMWARE.test(said.split(name).join(''))) return `warned before writing: "${said}" (dismissed)`;
-    throw new Error(
-      `DQ-7 (design question: the picker checks size only): a ${png.length.toLocaleString('en-US')}-byte PNG ("${name}", PNG signature, ` +
-        `image/png) is taken as firmware: no file error, 'Write to flash' enabled with "${about}", 'Will flash' "${source}"; its prompt is ` +
-        `the ordinary one: "${said}" — dismissed, nothing written (J1 opened ${after.opens.programming - before.opens.programming} times, ` +
-        `flash status ${status ? `"${status}"` : 'idle'}, still ${connection}). Only the size is checked (portPref.ts:116-122)`,
-    );
+    await page.getByTestId('firmware-file').setInputFiles({ name, mimeType: 'image/png', buffer: png });
+    // The picker reads the file's first bytes before it takes it.
+    await page.getByTestId('file-error').waitFor({ timeout: 5000 }).catch(() => {});
+    const fileError = await text(page.getByTestId('file-error'));
+    const source = await text(page.getByTestId('firmware-source'));
+    const pngOff = await write.isDisabled();
+    await page.getByTestId('firmware-file').setInputFiles({ name: 'program', mimeType: 'application/octet-stream', buffer: readFileSync(BENCH_IMAGE) });
+    await page.getByTestId('firmware-source').getByText('program').waitFor({ timeout: 5000 });
+    const programError = await text(page.getByTestId('file-error'));
+    const programSource = await text(page.getByTestId('firmware-source'));
+    // Leaving the screen drops the file choice.
+    await page.goto(`${APP_URL}#/about`);
+    const seen =
+      `a ${png.length.toLocaleString('en-US')}-byte PNG ("${name}"): ${fileError ? `"${fileError}"` : 'no file error'}, 'Write to flash' ` +
+      `${pngOff ? 'disabled' : 'ENABLED'} ('Will flash' "${source}"); the bench image as "program": ${programError ? `"${programError}"` : 'no file error'} ("${programSource}")`;
+    const problems = [];
+    if (!/^That file is a PNG image, not a firmware image\./.test(fileError ?? '')) problems.push('the PNG was not refused as a PNG image');
+    if (!pngOff) problems.push("'Write to flash' was offered for the PNG");
+    if (programError) problems.push('the extensionless program file was refused');
+    assert(problems.length === 0, `${problems.join('; ')} — ${seen}`);
+    return `${seen}; nothing written`;
   });
 }
 
@@ -575,10 +578,14 @@ async function runTestOnOld(H, v, c03, page) {
     });
     return;
   }
-  await H.startRun(page);
+  // Run is refused up front with the banner's reason (DQ-6): no run record, nothing on the wire.
+  await H.openHistory(page).catch(() => {});
+  const rowsBefore = await page.locator('tbody tr').count();
+  await page.goto(`${APP_URL}#/control`);
+  await press(runBtn);
   const said = await waitUntil(async () => {
     const spans = (await runner.locator('.row span.muted, p, .run-error').allTextContents()).map(oneLine);
-    return spans.find((s) => /^Test failed|couldn.t be written|started\.|Choose a data folder|may be stuck/.test(s)) ?? null;
+    return spans.find((s) => /^Test failed|did not say which protocol|too old|newer than|couldn.t be written|started\.|Choose a data folder|may be stuck/.test(s)) ?? null;
   }, 30_000, 250);
   await sleep(1500);
   const es = await logSince(page, mark);
@@ -586,31 +593,24 @@ async function runTestOnOld(H, v, c03, page) {
   const profile = wire(/^WRITE_SAMPLE_PROFILE\b/);
   const run = wire(/^WRITE_TEST_RUN\b/);
   const moves = wire(/^WRITE_TEST_(MOVE|WAVEFORM)\b/);
+  const anyTx = es.filter((e) => e.cat === 'proto' && e.tag === 'tx' && !/^READ_(SAMPLE|STATE|MACHINE_STATE|FIRMWARE_VERSION|DEVICE_INFO)\b/.test(e.msg ?? '')).map((e) => e.msg);
+  const warned = toastsSince(es, mark).filter((m) => m === UNANSWERED).length;
   await H.openHistory(page).catch(() => {});
-  const status = await text(page.locator('tbody tr').first().locator('.badge'));
-  const seen = `runner "${said}", History '${status}'`;
-  const wantSaid = `Test failed: ${UNANSWERED}`;
+  const rowsAfter = await page.locator('tbody tr').count();
+  const seen = `runner "${said}", ${warned} warning(s) with the reason, History rows ${rowsBefore} → ${rowsAfter}, other frames sent ${JSON.stringify(anyTx)}`;
   await c03.step('(a) Run test gives the unanswered reason', async () => {
-    assert(said === wantSaid, `${seen}; wanted "${wantSaid.slice(0, 80)}…"`);
+    assert(said === UNANSWERED, `${seen}; wanted "${UNANSWERED.slice(0, 80)}…"`);
     return seen;
   });
   await v.check(C07, async () => {
     const problems = [];
-    if (!said) problems.push('the runner said nothing');
-    else if (!said.startsWith('Test failed: ')) problems.push(`the runner said "${said}", not "Test failed: <reason>"`);
-    else if (!/protocol|firmware/i.test(said)) problems.push(`the reason is not the firmware's: "${said}"`);
-    if (status !== 'error') problems.push(`the History row is '${status}', not 'error'`);
+    if (said !== UNANSWERED) problems.push(`the runner said "${said}", not the banner's reason`);
+    if (warned !== 1) problems.push(`${warned} warnings carried the reason`);
+    if (rowsAfter !== rowsBefore) problems.push('a run record was created');
     if (profile.length) problems.push(`WRITE_SAMPLE_PROFILE went to the firmware anyway (${profile.join(', ')})`);
     if (run.length) problems.push(`TEST_RUN went out (${run.join(', ')})`);
     if (moves.length) problems.push(`the program went out (${moves.join(', ')})`);
-    if (problems.length) {
-      throw new Error(
-        `DQ-6 (design question: the compat block covers only motion and configuration): with v0.14 in flash, silent on the control ` +
-          `port (verdict unanswered), Run test: ${problems.join('; ')} — ${seen}. startTestOnDevice.ts:47-57 sends writeSampleProfile, ` +
-          'which session.ts does not refuse, before runTest is refused; on the silent control port it times out, so the runner says ' +
-          'the profile could not be written rather than why',
-      );
-    }
+    if (problems.length) throw new Error(`with v0.14 in flash, silent on the control port (verdict unanswered), Run test: ${problems.join('; ')} — ${seen}`);
     return `${seen}; no WRITE_SAMPLE_PROFILE, TEST_MOVE or TEST_RUN on the wire`;
   });
 }
@@ -737,11 +737,18 @@ async function updateLoop(H, v, s, want, offline) {
     await press(page.getByRole('button', { name: 'Disconnect', exact: true }));
     await page.locator('.dot.disconnected').waitFor({ timeout: DEVICE_WAIT_MS });
 
+    // With no session neither granted port has shown itself to be the control
+    // port (v0.14 never answered on it), so the page may ask which one is J1;
+    // the operator picks J1 (resolveTarget), and the target must then be it.
+    // With no session there is no verdict either, so Install recommended is
+    // offered without leading.
     const r = await flash(page, desk, { recommended: true, reconnect: false });
     keepArtifact('HIL-FLASH.compat09', r);
-    if (r.targetFirst !== J1) problems.push(`after Disconnect the Programming port read "${r.targetFirst}", not ${J1}`);
+    if (r.targetFirst !== J1 && !CHOOSE_J1.test(r.targetFirst)) {
+      problems.push(`after Disconnect the Programming port read "${r.targetFirst}", neither ${J1} nor the question which port is J1`);
+    }
+    if (r.target !== J1) problems.push(`after choosing, the Programming port read "${r.target}", not ${J1}`);
     if (r.button !== `Install recommended firmware (${BENCH_FW})`) problems.push(`the button reads "${r.button}"`);
-    if (!r.buttonPrimary) problems.push('Install recommended does not lead (not primary)');
     if (!r.end || r.end.error || !NOT_ASKED.test(r.end.text)) problems.push(`'${r.button}' ended "${r.end?.text ?? '(did not end)'}" (${phases(r.seen).join(' → ')})`);
     if (s.served && JSON.stringify(s.served.fetched) !== JSON.stringify([`MaD-Firmware-${BENCH_FW}.bin`])) problems.push(`fetched ${JSON.stringify(s.served.fetched)}`);
     const progOpened = r.after.opens.programming - r.before.opens.programming;
@@ -761,7 +768,7 @@ async function updateLoop(H, v, s, want, offline) {
     if (await page.getByTestId('firmware-compat').count()) problems.push(`the banner stayed: "${await text(page.getByTestId('firmware-compat'))}"`);
     if (problems.length) throw new Error(`${problems.join('; ')} — ${notes.join('; ')}`);
     notes.push(
-      `connected, the Programming port read "${heldTarget}"; after Disconnect '${r.button}' (primary, J1 "${r.target}"): ${phases(r.seen).join(' → ')}; ` +
+      `connected, the Programming port read "${heldTarget}"; after Disconnect it read "${r.targetFirst}", then J1 "${r.target}"; '${r.button}': ${phases(r.seen).join(' → ')}; ` +
         `Connect on ${CONTROL}: "${protocolRow}", banner gone, fw ${b.readFw ?? b.fw}`,
     );
 
@@ -829,7 +836,7 @@ async function flashLoop(H) {
     const fw = await statusBarFw(p1);
     assert(fw === BENCH_FW, `the bench answers fw ${fw}, not ${BENCH_FW}`);
 
-    await pngAsFirmware(v, p1, s1.desk);
+    await pngAsFirmware(v, p1);
     await flashWhileTesting(H, v, p1, s1.desk);
     await localFlashToNew(v, p1, s1.desk, facts.next);
     const offline = await flashOldWhileDisconnected(p1, s1.desk);

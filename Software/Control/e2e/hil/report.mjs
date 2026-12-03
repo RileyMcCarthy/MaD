@@ -76,10 +76,11 @@ if (bugs.length) {
 
 if (questions.length) {
   out.push('## Design questions', '', 'Behaviour the code means to have, worth a deliberate decision.', '');
-  out.push('| Question | What happens | Risk | Behaviours |', '|---|---|---|---|');
+  out.push('| Question | What happens | Risk | Resolution | Behaviours |', '|---|---|---|---|---|');
   for (const q of questions) {
+    const resolution = q.resolution ? `${q.resolution.as === 'intended' ? 'as intended' : 'changed'} (${q.resolution.decided}): ${q.resolution.what}` : 'open';
     out.push(
-      `| **${cell(q.id)}** ${cell(q.title)} | ${cell(q.what_happens)} | ${cell(q.risk)} | ${cell((q.behaviour_ids ?? []).join(', '))} |`,
+      `| **${cell(q.id)}** ${cell(q.title)} | ${cell(q.what_happens)} | ${cell(q.risk)} | ${cell(resolution)} | ${cell((q.behaviour_ids ?? []).join(', '))} |`,
     );
   }
   out.push('');

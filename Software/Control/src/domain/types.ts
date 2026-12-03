@@ -41,6 +41,7 @@ export enum FaultedReason {
   SERVO_STALL,
   FORCE_OVERLOAD,
   SERVO_SETTLING_TIMEOUT,
+  SERVO_NOT_READY,
   /* Domain-only, past the end of the wire enum: the app sets this when the
    * user disables the machine, and the firmware never sends it. It therefore
    * has to stay LAST -- a new wire variant takes the next ordinal, and if
@@ -57,6 +58,13 @@ export enum RestrictedReason {
   UPPER_ENDSTOP,
   LOWER_ENDSTOP,
   DOOR,
+}
+
+/** How the drive's ready output (SERVO_RDY) is wired; mirrors the wire's DriveReadyInput. */
+export enum DriveReadyInput {
+  NOT_WIRED,
+  READY_WHEN_HIGH,
+  READY_WHEN_LOW,
 }
 
 export interface MachineState {
@@ -82,7 +90,8 @@ export interface MachineConfiguration {
   'Homing Offset (mm)': number;
   'Jaw Offset (mm)': number;
   /* Speed ceiling while the machine is RESTRICTED -- on an endstop, with the
-   * door open, or over a tension limit. Zero means no ceiling. */
+   * door open, or past a force or length limit. Zero holds the machine still
+   * while it is restricted. */
   'Restricted Velocity (mm/s)': number;
   /** Servo loop proportional gain (1/s). */
   'Servo Kp (1/s)': number;
@@ -98,6 +107,9 @@ export interface MachineConfiguration {
   /** How long the axis may take to come inside the window once a move's
    *  trajectory has reached its target; longer faults the machine. */
   'Settling Time (ms)': number;
+  /** How the drive's ready output is wired: not wired (ignored), or which
+   *  level means ready. Wired and not ready faults the machine. */
+  'Drive Ready Input': DriveReadyInput;
 }
 
 export interface FirmwareVersion {
@@ -204,9 +216,16 @@ export interface TestRunEntry {
   initialMachinePositionMm?: number;
   startedAt: string;
   completedAt?: string;
-  status: 'running' | 'completed' | 'downloaded' | 'error';
-  /** Relative path of the CSV inside the data folder (e.g. `testRuns/000123.csv`). */
+  /** How the run ended (or that it has not yet): kept whatever happens to its data. */
+  status: 'running' | 'completed' | 'error';
+  /**
+   * Relative path of the CSV inside the data folder (e.g. `testRuns/000123.csv`):
+   * set once the recorded data is downloaded, which is what makes a run
+   * downloaded.
+   */
   dataFilePath?: string;
+  /** When the data was downloaded, for a run downloaded since that time was kept. */
+  downloadedAt?: string;
   /** Why the run is in error, shown in the history. */
   errorMessage?: string;
 }

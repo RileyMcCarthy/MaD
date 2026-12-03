@@ -412,26 +412,67 @@ describe('DataStore mutex + index integrity', () => {
     {
       id: 'storage.update-one-run-keeps-siblings',
       covers: 'src/storage/DataStore.ts#updateTestRun',
-      given: 'two saved runs, one of which is then marked downloaded',
+      given: 'two completed runs, then the data of one of them downloaded',
       expect: {
         'marked-run-downloaded': 'that run reads downloaded, both on its own and in the history',
-        'sibling-stays-completed': 'the other run stays completed',
+        'ending-kept': 'it still reads completed, how it ended',
+        'sibling-not-downloaded': 'the other run reads completed and not downloaded',
         'both-remain-listed': 'both runs remain listed',
       },
     },
     async () => {
       await store.createTestRun(sampleRun('000010'));
       await store.createTestRun(sampleRun('000011'));
-      await store.updateTestRun('000010', { status: 'downloaded' });
+      await store.updateTestRun('000010', { dataFilePath: 'testRuns/000010.csv', downloadedAt: '2020-01-01T00:05:00.000Z' });
 
       const a = await store.getTestRun('000010');
       const b = await store.getTestRun('000011');
-      expect(a?.status).toBe('downloaded');
+      expect(a?.dataFilePath).toBe('testRuns/000010.csv');
+      expect(a?.status).toBe('completed');
       expect(b?.status).toBe('completed');
+      expect(b?.dataFilePath).toBeUndefined();
 
       const index = await store.getTestRunIndex();
-      expect(index.find((r) => r.testName === '000010')?.status).toBe('downloaded');
+      expect(index.find((r) => r.testName === '000010')).toMatchObject({ status: 'completed', downloaded: true });
+      expect(index.find((r) => r.testName === '000011')).toMatchObject({ status: 'completed', downloaded: false });
       expect(index).toHaveLength(2);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'storage.run-stored-as-downloaded-reads-completed',
+      covers: 'src/storage/DataStore.ts#getTestRun',
+      given:
+        'a run record and its history row stored by an earlier version of the app with the single status "downloaded" in place of how the run ended',
+      expect: {
+        'record-reads-completed-downloaded': 'the run reads completed, with its data file still named',
+        'row-reads-completed-downloaded': 'its history row reads completed and downloaded',
+        'rewritten-on-update': 'the next change to the run saves it in the current layout',
+      },
+    },
+    async () => {
+      const dir = await (store as unknown as { subdir: (n: string) => Promise<FileSystemDirectoryHandle> }).subdir(
+        'testRuns',
+      );
+      const write = async (name: string, value: unknown) => {
+        const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+        await w.write(JSON.stringify(value));
+        await w.close();
+      };
+      const legacy = { ...sampleRun('000030'), status: 'downloaded', dataFilePath: 'testRuns/000030.csv' };
+      await write('000030.json', legacy);
+      await write('index.json', [{ id: legacy.id, testName: legacy.testName, startedAt: legacy.startedAt, status: 'downloaded' }]);
+
+      const run = await store.getTestRun('000030');
+      expect(run).toMatchObject({ status: 'completed', dataFilePath: 'testRuns/000030.csv' });
+      expect((await store.getTestRunIndex())[0]).toMatchObject({ status: 'completed', downloaded: true });
+
+      await store.updateTestRun('000030', { errorMessage: 'noted' });
+      const saved = JSON.parse(await (await (await dir.getFileHandle('000030.json')).getFile()).text()) as { status: string };
+      const savedIndex = JSON.parse(await (await (await dir.getFileHandle('index.json')).getFile()).text()) as unknown[];
+      expect(saved.status).toBe('completed');
+      expect(savedIndex).toEqual([expect.objectContaining({ status: 'completed', downloaded: true })]);
     },
   );
   // Issue #171: this used to return silently, which is why a nightly whose run
@@ -457,7 +498,7 @@ describe('DataStore mutex + index integrity', () => {
       expect(index.map((r) => r.testName)).toEqual(['000020']);
       expect(index[0]?.status).toBe('completed');
 
-      await expect(store.updateTestRun('000020', { status: 'downloaded' })).resolves.toBe(true);
+      await expect(store.updateTestRun('000020', { status: 'error' })).resolves.toBe(true);
     },
   );
 });

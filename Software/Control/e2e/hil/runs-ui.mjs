@@ -358,8 +358,8 @@ export async function awaitBadge(page, name, want, timeoutMs = 10_000) {
 }
 
 /**
- * Download run `name` from its History row and follow it to its end: the badge
- * turning 'downloaded', the run turning 'error' (no data), or the toast
+ * Download run `name` from its History row and follow it to its end: the row
+ * gaining its 'downloaded' badge, the run turning 'error' (no data), or the toast
  * 'Download of <name> failed'. Returns { ok, outcome ('downloaded' | 'empty' |
  * 'failed' | 'timeout'), msg, ms, csv (the saved text, or null), runError }.
  */
@@ -372,9 +372,11 @@ export async function downloadRow(page, name, { timeoutMs = 120_000, artifact = 
   const t0 = await pageNow(page);
   await press(row.getByRole('button', { name: 'Download data', exact: true }), { timeout: DEVICE_WAIT_MS });
   const out = await until(page, `run ${name}'s download ending`, async () => {
-    const b = await badgeOf(page, name);
-    if (b === 'downloaded') return { outcome: 'downloaded' };
-    if (b === 'error') return { outcome: 'empty' };
+    if ((await row.locator('.badge.downloaded').count()) > 0) return { outcome: 'downloaded' };
+    // A download that finds no data marks the run 'error' with the reason, which a run
+    // that ended in error before the download already reads: the reason tells them apart.
+    const reason = ((await row.getByTestId('run-error').textContent({ timeout: 100 }).catch(() => '')) ?? '').trim();
+    if ((await badgeOf(page, name)) === 'error' && /recorded no data/.test(reason)) return { outcome: 'empty' };
     const bad = (await notificationsSince(page, base)).find((n) => n.msg.startsWith(`Download of ${name} failed`));
     return bad ? { outcome: 'failed', msg: bad.msg } : null;
   }, { timeoutMs, pollMs: 150 }).catch(() => ({ outcome: 'timeout' }));

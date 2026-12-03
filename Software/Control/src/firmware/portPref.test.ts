@@ -7,6 +7,7 @@ import {
   rememberFlashPort,
   resolveFlashPort,
   validateFirmwareFile,
+  FIRMWARE_HEAD_BYTES,
   MAX_IMAGE_BYTES,
 } from './portPref';
 
@@ -15,6 +16,8 @@ const fakePort = (usbVendorId?: number, usbProductId?: number) =>
   ({ getInfo: () => ({ usbVendorId, usbProductId }) }) as unknown as SerialPort;
 
 const FTDI = [0x0403, 0x6015] as const;
+/** The first bytes of a P2 image: an instruction (here a jump), with no signature. */
+const CODE = Uint8Array.of(0x5c, 0x00, 0x90, 0xfd, 0x00, 0x00, 0x00, 0x00);
 const CP210X = [0x10c4, 0xea60] as const;
 
 describe('describePort', () => {
@@ -291,7 +294,7 @@ describe('validateFirmwareFile', () => {
       expect: { 'file-accepted': 'the file is accepted for loading' },
     },
     () => {
-      expect(validateFirmwareFile(300_000)).toBeNull();
+      expect(validateFirmwareFile(300_000, CODE)).toBeNull();
     },
   );
 
@@ -303,7 +306,7 @@ describe('validateFirmwareFile', () => {
       expect: { 'refused-as-empty': 'the file is refused as empty before the chip is reset' },
     },
     () => {
-      expect(validateFirmwareFile(0)).toMatch(/empty/i);
+      expect(validateFirmwareFile(0, new Uint8Array(0))).toMatch(/empty/i);
     },
   );
 
@@ -321,8 +324,54 @@ describe('validateFirmwareFile', () => {
       },
     },
     () => {
-      expect(validateFirmwareFile(MAX_IMAGE_BYTES + 1)).toMatch(/hub RAM/i);
-      expect(validateFirmwareFile(MAX_IMAGE_BYTES)).toBeNull();
+      expect(validateFirmwareFile(MAX_IMAGE_BYTES + 1, CODE)).toMatch(/hub RAM/i);
+      expect(validateFirmwareFile(MAX_IMAGE_BYTES, CODE)).toBeNull();
+    },
+  );
+
+  behaviour(
+    {
+      id: 'flash.file-recognisably-not-firmware-refused',
+      covers: 'src/firmware/portPref.ts#validateFirmwareFile',
+      given:
+        'a picked file of plausible size that opens with the signature of a PNG, JPEG or GIF image, a ZIP or gzip archive, a PDF or an ELF executable',
+      expect: {
+        'refused-naming-kind': 'each is refused, saying what kind of file it is and which file to choose instead',
+      },
+      why: {
+        'refused-naming-kind':
+          'a firmware image has no signature of its own, so only a file that announces itself as something else can be told apart',
+      },
+    },
+    () => {
+      const heads: [string, number[]][] = [
+        ['PNG image', [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]],
+        ['JPEG image', [0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46]],
+        ['GIF image', [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0]],
+        ['ZIP archive', [0x50, 0x4b, 0x03, 0x04, 0x14, 0, 0, 0]],
+        ['gzip archive', [0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0]],
+        ['PDF document', [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]],
+        ['ELF executable', [0x7f, 0x45, 0x4c, 0x46, 1, 1, 1, 0]],
+      ];
+      for (const [kind, head] of heads) {
+        expect(head).toHaveLength(FIRMWARE_HEAD_BYTES);
+        const refusal = validateFirmwareFile(20_000, Uint8Array.from(head));
+        expect(refusal).toContain(kind);
+        expect(refusal).toContain('not a firmware image');
+      }
+    },
+  );
+
+  behaviour(
+    {
+      id: 'flash.file-without-signature-accepted',
+      covers: 'src/firmware/portPref.ts#validateFirmwareFile',
+      given: 'a 64-byte build file opening with code, and a one-byte file holding only the first byte of a PNG signature',
+      expect: { 'accepted': 'both are accepted for loading' },
+    },
+    () => {
+      expect(validateFirmwareFile(64, CODE)).toBeNull();
+      expect(validateFirmwareFile(1, Uint8Array.of(0x89))).toBeNull();
     },
   );
 

@@ -215,6 +215,54 @@ async function readout(page, label) {
   return { text: text.replace(/\s+/g, ' ').trim(), value: parseFloat(text) };
 }
 
+/**
+ * A readout's text beside the reading it displays: the store's latest sample
+ * field `field`, read before and after the text with the same value, so the
+ * two belong to the same refresh (the readouts refresh four times a second).
+ */
+async function readoutWithItsSample(page, label, field) {
+  const r = await page.evaluate(
+    async ({ label, field }) => {
+      const { useStore } = await import('/src/store/useStore.ts');
+      const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+      const valueEl = () => [...document.querySelectorAll('.readout')].find((el) => el.textContent?.includes(label))?.querySelector('.value');
+      const t0 = performance.now();
+      while (performance.now() - t0 < 3000) {
+        const before = useStore.getState().latestSample?.[field];
+        await frame();
+        await frame();
+        const text = valueEl()?.textContent ?? '';
+        const after = useStore.getState().latestSample?.[field];
+        if (before !== undefined && before === after) return { text, sample: after };
+      }
+      return { text: valueEl()?.textContent ?? '', sample: null };
+    },
+    { label, field },
+  );
+  const text = r.text.replace(/\s+/g, ' ').trim();
+  return { text, value: parseFloat(text), sample: r.sample };
+}
+
+/** The live force over `ms`: every sample that arrived, by its own timestamp. */
+async function liveForceStats(page, ms) {
+  const fs = await page.evaluate(async (ms) => {
+    const out = [];
+    let lastT = null;
+    const t0 = performance.now();
+    while (performance.now() - t0 < ms) {
+      const s = globalThis.__madLive?.latest();
+      if (s && s.t !== lastT) {
+        lastT = s.t;
+        out.push(s.machineForce);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    }
+    return out;
+  }, ms);
+  if (fs.length === 0) throw new Error(`no live force sample in ${ms} ms`);
+  return { n: fs.length, mean: fs.reduce((x, y) => x + y, 0) / fs.length, min: Math.min(...fs), max: Math.max(...fs) };
+}
+
 async function setLiveField(page, label, value) {
   await page.locator('label.field', { hasText: label }).locator('input').fill(String(value));
 }
@@ -801,12 +849,15 @@ export default function scenarios(H) {
           await page.goto(CONTROL_URL);
           await page.getByText(/^Fault: /).waitFor({ timeout: DEVICE_WAIT_MS });
           await waitPageTime(page, 1500);
-          force.readout = await readout(page, 'Machine Force');
+          force.readout = await readoutWithItsSample(page, 'Machine Force', 'Machine Force (N)');
           force.sampleReadout = await readout(page, 'Sample Force');
-          force.live = (await liveSample(page))?.machineForce;
+          // At rest, nothing moving: the same static force the dwell below records.
+          force.rest = await liveForceStats(page, 1000);
+          force.live = force.rest.mean;
           force.badges = await badges(page);
           console.log(
-            `    [LIVE-07] force: expected ${f3(force.expected)} N, live ${f3(force.live)} N, readout '${force.readout.text}', ` +
+            `    [LIVE-07] force: expected ${f3(force.expected)} N, live ${f3(force.rest.min)}..${f3(force.rest.max)} N ` +
+              `(mean ${f3(force.live)}, ${force.rest.n} samples), readout '${force.readout.text}' for its reading ${f3(force.readout.sample)} N, ` +
               `sample force '${force.sampleReadout.text}', badges ${JSON.stringify(force.badges)}`,
           );
           // The recording: a 0.5 s dwell (nothing moves), downloaded; its force column in mN.
@@ -846,18 +897,33 @@ export default function scenarios(H) {
           if (force.error) {
             bad.push(`force leg: ${errText(force.error)}`);
           } else {
+            const rest = force.rest;
             notes.push(
-              `force: expected ${f3(force.expected)} N, live ${f3(force.live)} N, readout '${force.readout.text}', sample '${force.sampleReadout.text}'` +
+              `force: expected ${f3(force.expected)} N, live at rest ${f3(rest.min)}..${f3(rest.max)} N (mean ${f3(rest.mean)}, ${rest.n} samples), ` +
+                `readout '${force.readout.text}' for its reading ${f3(force.readout.sample)} N, sample '${force.sampleReadout.text}'` +
                 (force.csv ? `; CSV of run ${force.csv.run}: ${force.csv.n} samples, ${f3(force.csv.min)}..${f3(force.csv.max)} N (mean ${f3(force.csv.mean)})` : ''),
             );
-            const shownF = force.readout.value;
             // The shift itself (a zero-balance trick on a drifting bench zero) is judged loosely; what the
             // behaviour claims is that the value shown and recorded is the reading, never wrapped.
             if (!(Math.abs(force.live - force.expected) <= 5)) bad.push(`the live force ${f3(force.live)} N is not the ${f3(force.expected)} N the zero shift gives`);
-            if (!(Math.abs(shownF - force.live) <= 0.01)) bad.push(`Machine Force shows '${force.readout.text}' for a live ${f3(force.live)} N (want within 0.01 N)`);
+            // The readout is the reading it displays, to the millinewton it is printed to. Any other live
+            // reading is a different moment of a signal whose noise (~0.1 N peak to peak on the bench) is
+            // ten times the readout's last digit.
+            if (force.readout.sample === null) bad.push(`Machine Force '${force.readout.text}' could not be paired with the reading it shows`);
+            else if (!(Math.abs(force.readout.value - force.readout.sample) <= 0.0005 + 1e-9)) {
+              bad.push(`Machine Force shows '${force.readout.text}' for its reading ${force.readout.sample} N`);
+            }
             if (!force.csv) bad.push('no recording of the force');
-            else if (!(Math.abs(force.csv.mean - force.live) <= 0.02 && force.csv.max - force.csv.min <= 0.1)) {
-              bad.push(`the CSV force ${f3(force.csv.min)}..${f3(force.csv.max)} N (mean ${f3(force.csv.mean)}) is not the live ${f3(force.live)} N`);
+            else {
+              // The recording and the live stream are the same static force sampled at 1 kHz and 100 Hz
+              // seconds apart: their means agree to within the signal's own peak-to-peak spread (which
+              // also covers the bench zero's drift over those seconds). A wrapped or mis-decoded sample
+              // sits hundreds of newtons off, so a recording spread past 1 N (ten times the noise) is one.
+              const tol = Math.max(force.csv.max - force.csv.min, rest.max - rest.min);
+              if (!(Math.abs(force.csv.mean - rest.mean) <= tol)) {
+                bad.push(`the CSV force mean ${f3(force.csv.mean)} N is ${f3(force.csv.mean - rest.mean)} N from the live mean ${f3(rest.mean)} N, past the ${f3(tol)} N spread of either`);
+              }
+              if (!(force.csv.max - force.csv.min <= 1)) bad.push(`the CSV force spans ${f3(force.csv.min)}..${f3(force.csv.max)} N, more than 1 N for a force at rest`);
             }
           }
           assert(bad.length === 0, `${bad.join('; ')} [${notes.join(' | ')}]`);

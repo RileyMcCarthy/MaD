@@ -544,6 +544,18 @@ export const rowOf = (page, name) =>
   page.locator('tbody tr').filter({ has: page.locator('td:first-child', { hasText: new RegExp(`^\\s*${name}\\s*$`) }) });
 
 /** Run `name`'s History status (goes to #/runs). */
+/** Whether run `name`'s row on Test runs says its data is downloaded (beside its status). */
+export async function rowDownloaded(page, name, { timeoutMs = 5000 } = {}) {
+  if (new URL(page.url()).hash !== '#/runs') await page.goto(`${APP_URL}#/runs`);
+  const row = rowOf(page, name);
+  try {
+    await row.locator('.badge').first().waitFor({ timeout: timeoutMs });
+  } catch {
+    return false;
+  }
+  return (await row.locator('.badge.downloaded').count()) > 0;
+}
+
 export async function rowStatus(page, name, { timeoutMs = 5000 } = {}) {
   if (new URL(page.url()).hash !== '#/runs') await page.goto(`${APP_URL}#/runs`);
   const badge = rowOf(page, name).locator('.badge').first();

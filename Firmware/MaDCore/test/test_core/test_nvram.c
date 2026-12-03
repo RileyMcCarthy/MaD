@@ -206,6 +206,34 @@ void test_dev_nvram_loadsAProfileSavedBeforeTheInPositionSettings(void)
     TEST_ASSERT_EQUAL_INT(1000, loaded.servoSettlingTime);
 }
 
+void test_dev_nvram_loadsAProfileSavedBeforeTheDriveReadyInput(void)
+{
+    VIBES_TEST("nvram.profile-before-drive-ready-input",
+               "src/DEV/dev_nvram.c#dev_nvram_run",
+               "an SD card holding a machine profile saved with the settling time but before the drive-ready input was added");
+    VIBES_EXPECT("saved-fields-kept", "on boot the settling time and every earlier field keep their saved values");
+    VIBES_EXPECT_WHY("input-not-wired",
+                     "the drive-ready input reads as not wired",
+                     "a machine set up before the setting existed must never fault on an input nobody has said is connected");
+    MachineProfile saved = dev_nvram_machineProfileTest1;
+    saved.servoSettlingTime = 900;
+    saved.servoReadyInput = 2;
+    FILE *file = fopen("./test/sd/profile.bin", "w");
+    TEST_ASSERT_NOT_NULL(file);
+    const size_t oldSize = offsetof(MachineProfile, servoReadyInput);
+    TEST_ASSERT_EQUAL_size_t(oldSize, fwrite(&saved, 1, oldSize, file));
+    fclose(file);
+
+    dev_nvram_run();
+    dev_nvram_run();
+
+    MachineProfile loaded;
+    TEST_ASSERT_TRUE(dev_nvram_getChannelData(DEV_NVRAM_CHANNEL_MACHINE_PROFILE, &loaded, sizeof(MachineProfile)));
+    TEST_ASSERT_EQUAL_MEMORY(&saved, &loaded, oldSize);
+    TEST_ASSERT_EQUAL_INT(900, loaded.servoSettlingTime);
+    TEST_ASSERT_EQUAL_INT(0, loaded.servoReadyInput);
+}
+
 void test_dev_nvram_ignoresAnIncompatibleOlderProfile(void)
 {
     VIBES_TEST("nvram.incompatible-profile-ignored",

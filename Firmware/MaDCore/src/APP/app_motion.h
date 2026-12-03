@@ -56,9 +56,9 @@ typedef enum
 typedef enum
 {
     APP_MOTION_FAILURE_NONE = 0,
-    APP_MOTION_FAILURE_NO_SPEED,  /* a straight move, or homing, with a speed of zero */
+    APP_MOTION_FAILURE_NO_SPEED,  /* a straight move with a speed of zero, or homing with a Homing or Restricted Velocity of zero */
     APP_MOTION_FAILURE_OUTSIDE_TRAVEL, /* a move or waveform that would leave 0 to Position Max */
-    APP_MOTION_FAILURE_WAVEFORM,  /* a G123 the machine cannot run, or of a shape it does not know */
+    APP_MOTION_FAILURE_WAVEFORM,  /* a G123 too fast for the machine, the sample or Restricted Velocity */
     /* A move, or a waveform, heading into an active travel limit
      * (ENDSTOP_UPPER guards decreasing position, ENDSTOP_LOWER increasing
      * position): refused before it started, or stopped once the limit became
@@ -68,6 +68,7 @@ typedef enum
      * did not release, or was not found within Position Max. The position was
      * left as it was. */
     APP_MOTION_FAILURE_HOMING_FAILED,
+    APP_MOTION_FAILURE_WAVEFORM_SHAPE, /* a G123 of a traverse shape this firmware does not know */
     APP_MOTION_FAILURE_COUNT,
 } app_motion_failure_E;
 
@@ -117,6 +118,14 @@ typedef struct __attribute__((packed))
     app_motion_waveform_t wave;
 } app_motion_move_t;
 
+/* Where a program has left the carriage, record by record, for the program
+ * check (app_motion_checkMove). */
+typedef struct
+{
+    int32_t position; /* counts: where the moves so far end */
+    bool absolute;    /* the positioning mode (G90/G91) they leave. LAST: see dev_servo_waveform_S */
+} app_motion_programPoint_S;
+
 /**********************************************************************
  * Public Function Definitions
  **********************************************************************/
@@ -145,6 +154,24 @@ bool app_motion_isIdle(void);
 // moves queued behind it with it. Used by app_testManagement so a test whose
 // program could not run ends with a warning instead of "Test Complete!".
 app_motion_failure_E app_motion_takeFailure(void);
+
+// A test program starts here: positioning returns to absolute (G90), so a
+// jog's G91 never carries into it, and `point` is set to where the carriage
+// is now in that mode. Call with motion idle (nothing queued or moving), on
+// the CONTROL cog.
+void app_motion_beginProgram(app_motion_programPoint_S *point);
+
+// Judge one program record, from `point`, by the rules it is held to when it
+// runs, without moving anything: a straight move needs a speed above zero,
+// homing a Homing Velocity and a Restricted Velocity above zero (it backs off
+// the end stop it homes to, a restriction), a move or waveform must keep to the travel (0 to Position Max),
+// and a waveform must be of a known shape and within the machine's Velocity
+// Max and Acceleration Max and its own speed limit (move.f). `point` moves on
+// to where the record leaves the carriage. Returns the rule it breaks, or
+// APP_MOTION_FAILURE_NONE. What only the moment can tell -- an active travel
+// limit, a restriction, a homing switch that does not release -- is judged as
+// the record runs. On the CONTROL cog.
+app_motion_failure_E app_motion_checkMove(app_motion_programPoint_S *point, const app_motion_move_t *move);
 
 // Getters
 int32_t app_motion_getSetpoint(void);

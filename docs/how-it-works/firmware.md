@@ -349,19 +349,24 @@ into "motion is off."
 
 - **Faults** force `DISABLED`. They are recomputed from live inputs every tick
   (cog liveness, watchdog, the ESD inputs, the servo loop and force gauge being
-  alive, the force against 120% of the load cell's capacity). Every fault
+  alive, the force against 120% of the load cell's capacity, and the drive's
+  ready output when the profile says it is wired). Every fault
   latches: one seen while motion is enabled stands until a motion-disable
   request clears it; with motion off a fault follows its cause, and
-  `SERVO_STALL` and `SERVO_SETTLING_TIMEOUT` are not raised. Simultaneous faults are reported cause
+  `SERVO_STALL`, `SERVO_SETTLING_TIMEOUT` and `SERVO_NOT_READY` are not raised. Simultaneous faults are reported cause
   first, from a table in `app_control.c`, so an ESD input is named ahead of the
   ESD power it cuts.
 - **Restrictions** select `RESTRICTED`, where `app_motion` sets `dev_servo`'s
   speed limit to the profile's restricted velocity, which holds whatever the
   servo is running (the move under way, the one staged behind it, homing, a
   waveform); a position move sent or staged under the limit keeps it to its
-  end. The restrictions are machine tension, the end stops, the door
-  and, while a test runs, the sample's force and length limits mirrored from
-  `app_monitor` (whose flags also make `app_testManagement` stop the test).
+  end. A restricted velocity of 0 is a hold: `dev_servo` brakes the
+  trajectory to rest with its target kept, and `app_motion` starts no queued
+  move until the restriction clears. The restrictions are the machine force
+  past Tensile Force Max in either direction, the end stops, the door and the
+  sample's force and length limits, mirrored from `app_monitor` from the
+  moment a sample profile is written (in a test its flags also make
+  `app_testManagement` stop the test).
 - **Travel limits** are enforced by `app_motion` itself: a move heading into an
   active end stop is refused or stopped, and its queue dropped, which ends a
   running test. `ENDSTOP_UPPER` guards decreasing position, `ENDSTOP_LOWER`
@@ -373,7 +378,15 @@ into "motion is off."
 When a test starts, the host has already compiled the motion profile into a
 stream of **binary move records** (`app_motion_move_t` — each tagged with its
 G-code opcode `G0`/`G1`/`G4`/`G28`/`G123`… in a one-byte field) and uploaded them
-to the SD card's `/gcode` channel. `app_testManagement` then replays those records
+to the SD card's `/gcode` channel. Before anything moves, `app_testManagement`
+waits for earlier moves (jogs) to finish, has `app_motion` return positioning to
+absolute (`G90`), and reads the program through once, a chunk at a time, passing
+every record up to the `G122` to `app_motion_checkMove`: the same speed, travel,
+waveform-shape and envelope rules (`dev_servo_waveformFeasible`) the record
+meets when it runs, followed from where the records before it leave the
+carriage. The first record that breaks one ends the start, with a warning and
+the `program_check` read naming it. Otherwise the file is opened again and
+`app_testManagement` replays the records
 straight into the motion queue, so the test runs **without the host attached** —
 the basis of the [safety model](the-machine.md#safety-model). As it replays them
 it holds every move to the sample's Max velocity (from `app_monitor`): a faster

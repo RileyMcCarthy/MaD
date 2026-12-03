@@ -30,7 +30,10 @@ the messages change in a way the other side could misread.
 Each time the app connects it asks the firmware for its protocol version, and
 until the answer matches its own it **refuses to move the machine**: enable
 motion, jog, home, calibration and running a test are all blocked, and a banner
-on every screen says why. **STOP** and **Disable motion** always work.
+on every screen says why. Anything else whose meaning depends on the protocol
+is refused the same way, with the banner's reason: reading or writing the
+machine configuration, **Zero force**, **Zero length** and **Download data**.
+**STOP** and **Disable motion** always work.
 
 | Verdict | Banner | Motion |
 |---|---|---|
@@ -79,7 +82,10 @@ Wait for it to finish, or stop it first.
 
 ### A local file
 
-**Use a local file…** picks any image (a development build, for example).
+**Use a local file…** picks any image (a development build, for example,
+including PlatformIO's extensionless `program` file). A file larger than the
+P2's 512 KB of hub RAM, or one whose first bytes say it is something else (a
+picture, an archive, a PDF, an ELF), is refused with the reason.
 **Write to flash** then writes that file. **Install recommended firmware**
 always writes the recommended release, whatever file is picked.
 

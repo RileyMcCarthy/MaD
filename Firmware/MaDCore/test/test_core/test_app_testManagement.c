@@ -50,7 +50,6 @@ static bool d_sdClosed;          /* models the gcode SD channel open/close state
 static bool d_sdOpen;            /* the channel's file is open */
 static bool d_sdOpenSucceeds;    /* an open takes effect at once; false leaves it waiting */
 static bool d_sdLastOpenFailed;
-static bool d_sdReadDone;
 static bool d_forceExceeded;
 static bool d_recording;         /* app_monitor still writing a recording */
 static bool d_dispExceeded;
@@ -71,21 +70,37 @@ static uint32_t d_notifyCount;
 static app_notification_type_E d_lastNotifyType;
 static char d_lastNotifyText[64];
 
-/* popMultiple script: the next refill yields d_popCount moves from d_popBuf. */
+/* The program file on the card: d_popCount records in d_popBuf. Every open
+ * for reading starts at its first record, and the read is done once each
+ * record has been taken. */
 static app_motion_move_t d_popBuf[8];
 static uint32_t d_popCount;
+static uint32_t d_readPos;
+
+/* app_motion's program check: the record (counted from the program start)
+ * that breaks d_checkFault, and what was asked of it. */
+static uint32_t d_checkCount;          /* records judged since the program start */
+static uint32_t d_checkFailAt;         /* the record that fails, if d_checkFault is set */
+static app_motion_failure_E d_checkFault;
+static app_motion_move_t d_lastChecked;
+static uint32_t d_beginProgramCount;
 
 static void doubles_reset(void)
 {
     memset(d_popBuf, 0, sizeof(d_popBuf));
     d_popCount = 0U;
+    d_readPos = 0U;
+    d_checkCount = 0U;
+    d_checkFailAt = 0U;
+    d_checkFault = APP_MOTION_FAILURE_NONE;
+    memset(&d_lastChecked, 0, sizeof(d_lastChecked));
+    d_beginProgramCount = 0U;
 
     d_motionEnabled = true;
     d_sdClosed = true;           /* channel idle/closed at rest */
     d_sdOpen = false;
     d_sdOpenSucceeds = true;
     d_sdLastOpenFailed = false;
-    d_sdReadDone = false;
     d_forceExceeded = false;
     d_recording = false;
     d_dispExceeded = false;
@@ -132,6 +147,22 @@ bool app_motion_addMove(const app_motion_move_t *move)
 void app_motion_abortAndClear(void) { d_abortCount++; }
 bool app_motion_isIdle(void) { return d_motionIdle; }
 bool app_motion_isProfileUsable(void) { return d_profileUsable; }
+void app_motion_beginProgram(app_motion_programPoint_S *point)
+{
+    d_beginProgramCount++;
+    d_checkCount = 0U;
+    point->position = 0;
+    point->absolute = true;
+}
+app_motion_failure_E app_motion_checkMove(app_motion_programPoint_S *point, const app_motion_move_t *move)
+{
+    (void)point;
+    d_lastChecked = *move;
+    const uint32_t record = d_checkCount;
+    d_checkCount++;
+    return ((d_checkFault != APP_MOTION_FAILURE_NONE) && (record == d_checkFailAt)) ? d_checkFault
+                                                                                    : APP_MOTION_FAILURE_NONE;
+}
 /* Read-and-clear, as the real latch is. */
 app_motion_failure_E app_motion_takeFailure(void)
 {
@@ -155,7 +186,7 @@ void app_notification_send(app_notification_type_E type, const char *format, ...
 bool IO_SDCard_isClosed(IO_SDCard_channel_E channel) { (void)channel; return d_sdClosed; }
 bool IO_SDCard_isOpen(IO_SDCard_channel_E channel) { (void)channel; return d_sdOpen; }
 bool IO_SDCard_lastOpenFailed(IO_SDCard_channel_E channel) { (void)channel; return d_sdLastOpenFailed; }
-bool IO_SDCard_isReadDone(IO_SDCard_channel_E channel) { (void)channel; return d_sdReadDone; }
+bool IO_SDCard_isReadDone(IO_SDCard_channel_E channel) { (void)channel; return d_readPos >= d_popCount; }
 bool IO_SDCard_close(IO_SDCard_channel_E channel)
 {
     (void)channel;
@@ -173,14 +204,16 @@ bool IO_SDCard_open(IO_SDCard_channel_E channel, const char *fileName, IO_SDCard
     d_sdClosed = false;
     d_sdOpen = d_sdOpenSucceeds;
     d_sdLastOpenFailed = false;
+    d_readPos = 0U;
     return true;
 }
 uint32_t IO_SDCard_popMultiple(IO_SDCard_channel_E channel, void *buffer, uint32_t maxCount)
 {
     (void)channel;
-    uint32_t n = (d_popCount < maxCount) ? d_popCount : maxCount;
-    memcpy(buffer, d_popBuf, (size_t)n * sizeof(app_motion_move_t));
-    d_popCount = 0U; /* drained */
+    const uint32_t left = (d_readPos < d_popCount) ? (d_popCount - d_readPos) : 0U;
+    const uint32_t n = (left < maxCount) ? left : maxCount;
+    memcpy(buffer, &d_popBuf[d_readPos], (size_t)n * sizeof(app_motion_move_t));
+    d_readPos += n;
     return n;
 }
 
@@ -198,15 +231,25 @@ static void tm_init(void)
     app_testManagement_init(HAL_lock_create());
 }
 
-/* IDLE → STARTING → RUNNING, given motion enabled and the channel closed.
- * Cycle 1: processRequests starts the test (closes WRITE), STARTING opens READ.
- * Cycle 2: STARTING sees the channel open → RUNNING. */
+/* Run cycles until the test runs, or `limit` cycles have passed. */
+static void tm_runUntilRunning(int limit)
+{
+    for (int i = 0; (i < limit) && (app_testManagement_isRunning() == false); i++)
+    {
+        app_testManagement_run();
+    }
+}
+
+/* IDLE → STARTING → RUNNING, given motion enabled and idle, and the channel
+ * closed: the program is opened and checked, opened again, and run. Motion is
+ * left busy, so a test decides when it goes idle. */
 static void tm_driveToRunning(void)
 {
     TEST_ASSERT_TRUE(app_testManagement_triggerTestStart("gc0001"));
-    app_testManagement_run();
-    app_testManagement_run();
+    d_motionIdle = true;
+    tm_runUntilRunning(8);
     TEST_ASSERT_TRUE(app_testManagement_isRunning());
+    d_motionIdle = false;
 }
 
 /* ====================================================================== *
@@ -233,8 +276,8 @@ void test_app_testManagement_doubleStartRejected(void)
     TEST_ASSERT_FALSE(app_testManagement_triggerTestStart("secnd1"));
 
     /* Once running, a start is still rejected (state non-IDLE). */
-    app_testManagement_run();
-    app_testManagement_run();
+    d_motionIdle = true;
+    tm_runUntilRunning(8);
     TEST_ASSERT_TRUE(app_testManagement_isRunning());
     TEST_ASSERT_FALSE(app_testManagement_triggerTestStart("third1"));
 }
@@ -457,8 +500,6 @@ void test_app_testManagement_happyPathLifecycle(void)
     TEST_ASSERT_TRUE(app_testManagement_isBusy());
 
     /* Reader reports EOF with nothing left to pop → all moves fed. */
-    d_sdReadDone = true;
-    d_popCount = 0U;
     app_testManagement_run();
     TEST_ASSERT_TRUE(app_testManagement_isRunning()); /* still draining motion */
 
@@ -577,8 +618,6 @@ void test_app_testManagement_earlierRefusalDoesNotTaintNextTest(void)
     d_motionFailure = APP_MOTION_FAILURE_WAVEFORM; /* latched before this test */
     tm_driveToRunning();
 
-    d_sdReadDone = true;
-    d_popCount = 0U;
     app_testManagement_run(); /* reader done -> all moves fed */
     d_motionIdle = true;
     app_testManagement_run();
@@ -978,11 +1017,12 @@ void test_app_testManagement_startWaitsForThePreviousRecording(void)
     VIBES_EXPECT("runs-once-closed", "it runs as soon as the recording is closed");
     tm_init();
     d_recording = true;
+    d_motionIdle = true;
     d_popBuf[0].g = (uint8_t)G1_LINEAR_MOVE;
     d_popCount = 1U;
 
     TEST_ASSERT_TRUE(app_testManagement_triggerTestStart("gc0001"));
-    for (int i = 0; i < 5; i++)
+    for (int i = 0; i < 8; i++)
     {
         app_testManagement_run();
         TEST_ASSERT_FALSE(app_testManagement_isRunning());
@@ -992,6 +1032,123 @@ void test_app_testManagement_startWaitsForThePreviousRecording(void)
     d_recording = false;
     app_testManagement_run();
     TEST_ASSERT_TRUE(app_testManagement_isRunning());
+}
+
+/* ====================================================================== *
+ * Program check before the test moves                                    *
+ * ====================================================================== */
+
+void test_app_testManagement_invalidProgramRefusedBeforeMoving(void)
+{
+    VIBES_TEST("test-run.invalid-program-refused-before-moving",
+               "src/APP/app_testManagement.c#app_testManagement_private_checkProgram",
+               "a start whose stored program's third record breaks a rule of the machine (it would leave the travel), after two that keep to them");
+    VIBES_EXPECT_WHY("nothing-moves",
+                     "the test never runs and no move of it reaches motion",
+                     "a test that was never going to finish must not load the specimen with the moves before the one that breaks the rule");
+    VIBES_EXPECT_WHY("operator-told",
+                     "the operator is warned that the test was refused, naming record 2 and that it would leave the travel",
+                     "records are counted from 0, as the upload numbers them");
+    VIBES_EXPECT("readable", "the program check reads back as that record and that rule");
+    VIBES_EXPECT("returns-to-idle", "the machine returns to idle");
+    tm_init();
+    d_motionIdle = true;
+    d_popBuf[0] = (app_motion_move_t){ .g = (uint8_t)G1_LINEAR_MOVE, .x = 1000, .f = 100, .p = 0 };
+    d_popBuf[1] = (app_motion_move_t){ .g = (uint8_t)G4_DWELL, .x = 0, .f = 0, .p = 10 };
+    d_popBuf[2] = (app_motion_move_t){ .g = (uint8_t)G1_LINEAR_MOVE, .x = 900000, .f = 100, .p = 0 };
+    d_popBuf[3] = (app_motion_move_t){ .g = (uint8_t)G122_STOP, .x = 0, .f = 0, .p = 0 };
+    d_popCount = 4U;
+    d_checkFault = APP_MOTION_FAILURE_OUTSIDE_TRAVEL;
+    d_checkFailAt = 2U;
+
+    TEST_ASSERT_TRUE(app_testManagement_triggerTestStart("gc0001"));
+    for (int i = 0; i < 8; i++)
+    {
+        app_testManagement_run();
+        TEST_ASSERT_FALSE(app_testManagement_isRunning());
+    }
+    TEST_ASSERT_EQUAL_UINT32(0U, d_addMoveCount);
+    TEST_ASSERT_EQUAL_UINT32(1U, d_sdOpenCount);
+    TEST_ASSERT_EQUAL_UINT32(1U, d_notifyCount);
+    TEST_ASSERT_EQUAL_INT(APP_NOTIFICATION_TYPE_WARNING, d_lastNotifyType);
+    TEST_ASSERT_NOT_NULL(strstr(d_lastNotifyText, "record 2 "));
+    TEST_ASSERT_NOT_NULL(strstr(d_lastNotifyText, "travel"));
+
+    app_testManagement_programCheck_S check;
+    app_testManagement_getProgramCheck(&check);
+    TEST_ASSERT_EQUAL_INT(APP_MOTION_FAILURE_OUTSIDE_TRAVEL, check.fault);
+    TEST_ASSERT_EQUAL_UINT32(2U, check.record);
+    TEST_ASSERT_FALSE(app_testManagement_isBusy());
+}
+
+void test_app_testManagement_validProgramIsCheckedThenRun(void)
+{
+    VIBES_TEST("test-run.valid-program-checked-then-run",
+               "src/APP/app_testManagement.c#app_testManagement_private_checkProgram",
+               "a start whose stored program keeps to every rule, with records after its G122, on a sample with a Max velocity of 1 mm/s");
+    VIBES_EXPECT_WHY("checked-to-g122",
+                     "every record up to the G122 is checked, and none after it",
+                     "the program ends at its G122, so nothing after it would run");
+    VIBES_EXPECT_WHY("checked-as-run",
+                     "a waveform is checked with the sample's Max velocity as its speed limit",
+                     "the check judges each record as it will run, and a test's waveform runs under the sample's limit");
+    VIBES_EXPECT("readable-as-passed", "the program check reads back as passed");
+    VIBES_EXPECT_WHY("then-runs",
+                     "the test then runs its program from the first record",
+                     "the program is opened a second time to run it, so the check reads none of the records the test is fed");
+    tm_init();
+    d_motionIdle = true;
+    d_velocityLimit = 1000; /* um/s */
+    d_popBuf[0] = (app_motion_move_t){ .g = (uint8_t)G1_LINEAR_MOVE, .x = 1000, .f = 100, .p = 0 };
+    d_popBuf[1] = (app_motion_move_t){ .g = (uint8_t)G123_WAVEFORM, .x = 0, .f = 0, .p = 0 };
+    d_popBuf[2] = (app_motion_move_t){ .g = (uint8_t)G122_STOP, .x = 0, .f = 0, .p = 0 };
+    d_popBuf[3] = (app_motion_move_t){ .g = (uint8_t)G1_LINEAR_MOVE, .x = 5000, .f = 0, .p = 0 };
+    d_popCount = 4U;
+
+    TEST_ASSERT_TRUE(app_testManagement_triggerTestStart("gc0001"));
+    tm_runUntilRunning(8);
+    TEST_ASSERT_TRUE(app_testManagement_isRunning());
+    TEST_ASSERT_EQUAL_UINT32(2U, d_checkCount);
+    TEST_ASSERT_EQUAL_INT(G123_WAVEFORM, d_lastChecked.g);
+    TEST_ASSERT_EQUAL_INT32(1000, d_lastChecked.f);
+    app_testManagement_programCheck_S check;
+    app_testManagement_getProgramCheck(&check);
+    TEST_ASSERT_EQUAL_INT(APP_MOTION_FAILURE_NONE, check.fault);
+    TEST_ASSERT_EQUAL_UINT32(0U, d_addMoveCount);
+
+    app_testManagement_run(); /* refill */
+    app_testManagement_run(); /* feed up to the G122 */
+    TEST_ASSERT_EQUAL_UINT32(2U, d_addMoveCount);
+    TEST_ASSERT_EQUAL_INT(G1_LINEAR_MOVE, d_addedMoves[0].g);
+    TEST_ASSERT_EQUAL_INT32(1000, d_addedMoves[0].x);
+}
+
+void test_app_testManagement_startWaitsForEarlierMoves(void)
+{
+    VIBES_TEST("test-run.start-waits-for-earlier-moves",
+               "src/APP/app_testManagement.c#app_testManagement_private_runStart",
+               "a start accepted while a jog is still moving, then the jog finishing");
+    VIBES_EXPECT_WHY("waits",
+                     "the program is not opened, checked or run while the jog moves",
+                     "the program is checked from where the gantry will be when it runs, and a test's recording holds only its own moves");
+    VIBES_EXPECT_WHY("starts-absolute",
+                     "once the jog has finished, the program is started afresh in absolute positioning, then checked and run",
+                     "a jog's relative positioning must not carry into the test's program");
+    tm_init();
+    d_motionIdle = false;
+    TEST_ASSERT_TRUE(app_testManagement_triggerTestStart("gc0001"));
+    for (int i = 0; i < 5; i++)
+    {
+        app_testManagement_run();
+    }
+    TEST_ASSERT_EQUAL_UINT32(0U, d_sdOpenCount);
+    TEST_ASSERT_EQUAL_UINT32(0U, d_beginProgramCount);
+    TEST_ASSERT_FALSE(app_testManagement_isRunning());
+
+    d_motionIdle = true;
+    tm_runUntilRunning(8);
+    TEST_ASSERT_TRUE(app_testManagement_isRunning());
+    TEST_ASSERT_EQUAL_UINT32(1U, d_beginProgramCount);
 }
 
 /* ====================================================================== *

@@ -75,3 +75,90 @@ describe('connecting to the programming port', () => {
     },
   );
 });
+
+describe('disconnecting while a test runs', () => {
+  let root: Root | undefined;
+  const disconnect = vi.fn(async () => undefined);
+  const emergencyStop = vi.fn(async () => undefined);
+  const setMotionEnabled = vi.fn(async () => ({ outcome: 'accepted' as const }));
+
+  beforeEach(async () => {
+    (globalThis as { SerialPort?: unknown }).SerialPort ??= class {};
+    disconnect.mockClear();
+    emergencyStop.mockClear();
+    setMotionEnabled.mockClear();
+    useStore.setState({
+      connection: 'connected',
+      disconnect,
+      emergencyStop,
+      setMotionEnabled,
+      run: null,
+      machineState: { testRunning: true, motionEnabled: true } as never,
+    });
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(createElement(Connect));
+      await Promise.resolve();
+    });
+  });
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    document.body.innerHTML = '';
+    useStore.setState({ connection: 'disconnected', machineState: null });
+  });
+
+  behaviour(
+    {
+      id: 'ui.disconnect-during-test-confirmed',
+      covers: 'src/ui/screens/Connect.tsx#Connect',
+      given: 'Disconnect pressed while the machine reports a test running',
+      expect: {
+        'asks-first':
+          'the app asks first, saying the test keeps running on the machine and is followed again after reconnecting, and keeps the link open',
+        'disconnects-on-confirm': 'confirming disconnects, and sends nothing that stops the test',
+      },
+      why: {
+        'asks-first': 'an operator may expect Disconnect to stop the machine, which runs the test from its SD card',
+      },
+    },
+    async () => {
+      await act(async () => {
+        byTestId('disconnect')?.click();
+        await Promise.resolve();
+      });
+      expect(disconnect).not.toHaveBeenCalled();
+      const warning = byTestId('disconnect-test-warning')?.textContent ?? '';
+      expect(warning).toMatch(/keeps running on the machine/);
+      expect(warning).toMatch(/follows the run again/);
+
+      await act(async () => {
+        byTestId('confirm-disconnect')?.click();
+        await Promise.resolve();
+      });
+      expect(disconnect).toHaveBeenCalledTimes(1);
+      expect(emergencyStop).not.toHaveBeenCalled();
+      expect(setMotionEnabled).not.toHaveBeenCalled();
+    },
+  );
+
+  behaviour(
+    {
+      id: 'ui.disconnect-idle-immediate',
+      covers: 'src/ui/screens/Connect.tsx#Connect',
+      given: 'Disconnect pressed while the machine reports no test running',
+      expect: { 'disconnects-at-once': 'the link closes without a question' },
+    },
+    async () => {
+      act(() => useStore.setState({ machineState: { testRunning: false, motionEnabled: false } as never }));
+      await act(async () => {
+        byTestId('disconnect')?.click();
+        await Promise.resolve();
+      });
+      expect(byTestId('disconnect-test-warning')).toBeNull();
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    },
+  );
+});

@@ -52,7 +52,10 @@ look identical.
 
 ## Disconnecting and reconnecting
 
-- **Disconnect** closes the port. The machine is not affected.
+- **Disconnect** closes the port. The machine is not affected: a test keeps
+  running from its SD card. During a test, **Disconnect** asks first, since
+  **STOP** is not available again until you reconnect; after reconnecting the
+  app follows the run again.
 - If the link drops (cable pulled, machine power-cycled), the screen shows
   **Connection to the device was lost** with a **Reconnect** button, which
   retries the same port and baud rate. The app also reconnects by itself when
@@ -60,6 +63,10 @@ look identical.
 
     ![The Connect screen after the link was lost](../assets/screenshots/connect-link-lost.png)
 
+- When the app opens, it reconnects by itself to the control port it last
+  used, once its [data folder](settings-and-data.md) is open. While the app
+  asks for the folder it does not connect, since that screen hides **STOP** and
+  the machine's state.
 - If two granted ports have the remembered adapter's USB id, the app does not
   guess between them: pick the control port yourself.
 - To restart the machine, power-cycle it, or use **Reboot now** after writing

@@ -13,7 +13,10 @@ folder.
 - Edit a field, then **Write to device**. The machine stores it and keeps it
   through power cycles. The button shows **Saved ✓** when the write worked.
   If the machine rejects the write, the message under the button says so and
-  gives its reason. If the machine doesn't answer at all, the message says the
+  gives its reason. The machine refuses a write while a test is starting,
+  running or ending, and refuses the whole write, saving nothing, when any
+  value is outside the range in the table below; a warning names the field
+  and its range. If the machine doesn't answer at all, the message says the
   configuration *may not have been saved*: the write may have landed with only
   its answer lost, so **Read from device** to see what the machine holds.
 - **Read from device** re-reads it, discarding unsaved edits.
@@ -56,23 +59,24 @@ In the order they appear.
 | Field | What it sets |
 |---|---|
 | **Name** | A label for this machine |
-| **Encoder (step/mm)** | Encoder counts per millimetre of travel |
-| **Servo (step/mm)** | Drive pulses per millimetre of travel |
-| **Load Cell Capacity (N)** | The load cell's rated force, from its datasheet. The machine stops with a [`FORCE_OVERLOAD`](../troubleshooting/faults.md#force_overload) fault when the force passes 120% of this value, in tension or compression. **0 switches that check off.** The default, 100 N, only trips at 120 N: a smaller cell, such as a 2 kg (about 19.6 N) one, is protected only once its real capacity is entered here. |
-| **Load Cell Sensitivity (mV/V)** | The load cell's output at capacity, per volt of excitation. Start from the datasheet's rated output; the [load cell calibration](load-cell-calibration.md#sensitivity-from-known-weights) measures it. |
-| **Load Cell Zero Balance (mV/V)** | What the load cell reads with nothing on it. The [load cell calibration](load-cell-calibration.md#zero-and-noise) measures it. |
-| **Position Max (mm)** | How far the carriage is allowed to travel, from 0 mm. A jog, move or waveform that would end outside 0 to Position Max is refused with a warning; one that brings the carriage back toward the travel is allowed. Before the machine is homed, 0 mm is where it powered up, so the travel runs from there: **Home** first. **Home** is not limited: it seeks the end stop for up to Position Max. |
-| **Velocity Max (mm/s)** | The fastest the machine will move |
-| **Acceleration Max (mm/s²)** | The acceleration every move uses |
-| **Tensile Force Max (N)** | The force above which the machine reports a `MACHINE_TENSION` [restriction](../troubleshooting/restrictions.md) |
-| **Homing Velocity (mm/s)** | Speed used when homing. At 0, **Home** is refused with a warning. |
-| **Homing Offset (mm)** | Offset applied after homing |
-| **Jaw Offset (mm)** | Distance from the home reference to the jaw |
-| **Restricted Velocity (mm/s)** | The speed cap while a [restriction](../troubleshooting/restrictions.md) is active (an end stop, the door, a force or length limit). **0 means no cap.** |
-| **Servo Kp (1/s)** | How hard the servo corrects a position error. The [motion calibration](motor-calibration.md) suggests a value. |
-| **Servo Ki (1/s²)** | Removes a steady position error under load. 0 switches it off. |
+| **Encoder (step/mm)** | Encoder counts per millimetre of travel. 1 to 100000. |
+| **Servo (step/mm)** | Drive pulses per millimetre of travel. 1 to 100000. |
+| **Load Cell Capacity (N)** | 0 to 1000000. The load cell's rated force, from its datasheet. The machine stops with a [`FORCE_OVERLOAD`](../troubleshooting/faults.md#force_overload) fault when the force passes 120% of this value, in tension or compression. **0 switches that check off.** The default, 100 N, only trips at 120 N: a smaller cell, such as a 2 kg (about 19.6 N) one, is protected only once its real capacity is entered here. |
+| **Load Cell Sensitivity (mV/V)** | -100 to 100, and not 0. The load cell's output at capacity, per volt of excitation. Start from the datasheet's rated output; the [load cell calibration](load-cell-calibration.md#sensitivity-from-known-weights) measures it. |
+| **Load Cell Zero Balance (mV/V)** | -100 to 100. What the load cell reads with nothing on it. The [load cell calibration](load-cell-calibration.md#zero-and-noise) measures it. |
+| **Position Max (mm)** | 1 to 1000. How far the carriage is allowed to travel, from 0 mm. A jog, move or waveform that would end outside 0 to Position Max is refused with a warning; one that brings the carriage back toward the travel is allowed. Before the machine is homed, 0 mm is where it powered up, so the travel runs from there: **Home** first. **Home** is not limited: it seeks the end stop for up to Position Max. |
+| **Velocity Max (mm/s)** | 1 to 1000. The fastest the machine will move |
+| **Acceleration Max (mm/s²)** | 1 to 10000. The acceleration every move uses |
+| **Tensile Force Max (N)** | 0.001 to 1000000. The force past which the machine reports a `MACHINE_TENSION` [restriction](../troubleshooting/restrictions.md), in tension or compression: it applies to the size of the force either way. |
+| **Homing Velocity (mm/s)** | 1 to 1000. Speed used when homing. |
+| **Homing Offset (mm)** | 0 to 1000. Offset applied after homing |
+| **Jaw Offset (mm)** | 0 to 1000. Distance from the home reference to the jaw |
+| **Restricted Velocity (mm/s)** | 0 to 1000. The speed cap on every move while a [restriction](../troubleshooting/restrictions.md) is active (an end stop, the door, a force or length limit). Default **10**. **0 means no motion while restricted**: a move under way brakes to rest and holds, and nothing else moves until the restriction clears, so the carriage can't be jogged off an end stop either, and **Home** is refused with a warning, because homing ends by backing off the upper end stop. |
+| **Servo Kp (1/s)** | 0.001 to 1000. How hard the servo corrects a position error. The [motion calibration](motor-calibration.md) suggests a value. |
+| **Servo Ki (1/s²)** | 0 to 1000. Removes a steady position error under load. 0 switches it off. |
 | **In-Position Window (um)** | How close the axis must be to its target to count as arrived. The servo holds still once it is inside. 1 to 1000 µm; default **1**. |
 | **Settling Time (ms)** | How long the axis may take to settle inside the window after a move. Longer raises a [`SERVO_SETTLING_TIMEOUT`](../troubleshooting/faults.md#servo_settling_timeout) fault. 10 to 5000 ms; default **1000**. |
+| **Drive ready input** | How the drive's ready output is wired to the controller (P5): **Not wired** (the default: the input is ignored), **Ready when high** or **Ready when low**. Which level means ready depends on the drive and the board's isolator. When it is wired, a drive that reads not ready while motion is on raises a [`SERVO_NOT_READY`](../troubleshooting/faults.md#servo_not_ready) fault, once it has had 2 s to come up. |
 | **Drive enable** | Which level of the drive's enable input turns the drive on. Servo drives such as the DMM DYN4 are on while the input is energized (**High enables**); most stepper drivers are off while it is energized (**Low enables**). If this is wrong, the drive never turns on and the carriage doesn't move. |
 
 These are *machine* limits. The per-test limits are in the

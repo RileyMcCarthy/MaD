@@ -128,12 +128,16 @@ and mm and derives stress/strain.
 ### Export CSV
 
 **Export CSV** saves the same rows in the same units, after a header: comment
-lines starting with `#` that name the test, its status, start and completion
+lines starting with `#` that name the test, its status (how it ended:
+`completed` or `error`), when its data was downloaded, start and completion
 times, the motion and sample profiles and the gauge length, then a blank line.
+A run downloaded by an app version from before the download time was kept
+reads `# Downloaded: yes`.
 
 ```text
 # Test: 000042
-# Status: downloaded
+# Status: completed
+# Downloaded: 2026-01-15T12:03:00.000Z
 # Started: 2026-01-15T12:00:00.000Z
 # Completed: 2026-01-15T12:01:00.000Z
 # Motion profile: Cyclic Tension
