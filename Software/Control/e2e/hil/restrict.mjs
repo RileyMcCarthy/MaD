@@ -368,7 +368,7 @@ async function watchTest(page, { timeoutMs = 60_000 } = {}) {
   }
   if (last.Test === 'running') throw new Error(`the test was still running after ${timeoutMs} ms`);
   const toasts = await page.locator('.toast').allInnerTexts().catch(() => []);
-  return { running, toasts, aborted: toasts.find((t) => /Test aborted|Test stopped/i.test(t)) ?? null };
+  return { running, toasts, aborted: toasts.find((t) => /Test aborted|Test refused|Test stopped/i.test(t)) ?? null };
 }
 
 /**
