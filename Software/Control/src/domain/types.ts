@@ -240,6 +240,13 @@ export interface TestRunEntry {
   gcode: string[];
   gaugeLengthMm?: number;
   initialMachinePositionMm?: number;
+  /**
+   * The configuration the machine ran the test with, as it reported it when
+   * the run started. Absent when that was not known: a configuration had been
+   * written since the machine started, which it does not run until it
+   * restarts.
+   */
+  machineConfiguration?: MachineConfiguration;
   startedAt: string;
   completedAt?: string;
   /** How the run ended (or that it has not yet): kept whatever happens to its data. */

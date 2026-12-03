@@ -1,7 +1,7 @@
 import { describe, expect } from 'vitest';
 import { behaviour } from '@vibes/behaviour';
 import { buildExportCsv } from './exportCsv';
-import type { TestRunEntry } from './types';
+import { DriveReadyInput, type TestRunEntry } from './types';
 
 const csv = 'time_us,force_mN,position_nm,setpoint_nm\n0,0,0,0\n';
 
@@ -103,6 +103,56 @@ describe('buildExportCsv', () => {
       const out = buildExportCsv(run({ status: 'error', errorMessage: 'Test aborted: motion disabled' }), csv);
       expect(out).toContain('# Status: error');
       expect(out).toContain('# Downloaded: 2026-01-15T12:05:00.000Z');
+    },
+  );
+
+  behaviour(
+    {
+      id: 'export.csv-header-machine-configuration',
+      covers: 'src/domain/exportCsv.ts#buildExportCsv',
+      given: 'a run recorded with the configuration the machine ran it with',
+      expect: {
+        'every-setting':
+          'the header carries one machine configuration line holding every setting as name=value, the drive ready input by name',
+      },
+    },
+    () => {
+      const exported = buildExportCsv(
+        run({
+          machineConfiguration: {
+            Name: 'Bench',
+            'Encoder (step/mm)': 2400,
+            'Servo (step/mm)': 6400,
+            'Load Cell Capacity (N)': 500,
+            'Load Cell Sensitivity (mV/V)': 2,
+            'Load Cell Zero Balance (mV/V)': 0.01,
+            'Position Max (mm)': 200,
+            'Velocity Max (mm/s)': 50,
+            'Acceleration Max (mm/s^2)': 500,
+            'Tensile Force Max (N)': 450,
+            'Homing Velocity (mm/s)': 10,
+            'Homing Offset (mm)': 5,
+            'Jaw Offset (mm)': 25,
+            'Restricted Velocity (mm/s)': 10,
+            'Servo Kp (1/s)': 30,
+            'Servo Ki (1/s^2)': 0,
+            'Drive Enable Active Low': true,
+            'In-Position Window (um)': 20,
+            'Settling Time (ms)': 500,
+            'Drive Ready Input': DriveReadyInput.READY_WHEN_LOW,
+          },
+        }),
+        csv,
+      );
+      const line = exported.split('\n').find((l) => l.startsWith('# Machine configuration: '));
+      expect(line).toBe(
+        '# Machine configuration: Name=Bench; Encoder (step/mm)=2400; Servo (step/mm)=6400; ' +
+          'Load Cell Capacity (N)=500; Load Cell Sensitivity (mV/V)=2; Load Cell Zero Balance (mV/V)=0.01; ' +
+          'Position Max (mm)=200; Velocity Max (mm/s)=50; Acceleration Max (mm/s^2)=500; Tensile Force Max (N)=450; ' +
+          'Homing Velocity (mm/s)=10; Homing Offset (mm)=5; Jaw Offset (mm)=25; Restricted Velocity (mm/s)=10; ' +
+          'Servo Kp (1/s)=30; Servo Ki (1/s^2)=0; Drive Enable Active Low=true; In-Position Window (um)=20; ' +
+          'Settling Time (ms)=500; Drive Ready Input=READY_WHEN_LOW',
+      );
     },
   );
 });

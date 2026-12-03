@@ -223,6 +223,7 @@ export default function TestRunner({ onChanged }: TestRunnerProps) {
         gcode,
         gaugeLengthMm,
         initialMachinePositionMm,
+        ...(store.bootConfig !== null ? { machineConfiguration: store.bootConfig } : {}),
         startedAt: new Date().toISOString(),
         status: 'running',
       };

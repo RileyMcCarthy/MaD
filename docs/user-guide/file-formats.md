@@ -130,7 +130,10 @@ and mm and derives stress/strain.
 **Export CSV** saves the same rows in the same units, after a header: comment
 lines starting with `#` that name the test, its status (how it ended:
 `completed` or `error`), when its data was downloaded, start and completion
-times, the motion and sample profiles and the gauge length, then a blank line.
+times, the motion and sample profiles, the gauge length and the machine
+configuration the test ran with (every setting as `name=value`, when the app
+knew it: a configuration written since the machine started is not run until it
+restarts, so such a run records none), then a blank line.
 A run downloaded by an app version from before the download time was kept
 reads `# Downloaded: yes`.
 
@@ -143,6 +146,7 @@ reads `# Downloaded: yes`.
 # Motion profile: Cyclic Tension
 # Sample profile: PDMS-10A (maxForce=10N, maxDisp=120mm, w×t=10×2mm)
 # Gauge length (mm): 25.4
+# Machine configuration: Name=MaD; Encoder (step/mm)=2400; Servo (step/mm)=6400; ...; Drive Ready Input=NOT_WIRED
 
 time_us,force_mN,position_nm,setpoint_nm
 ...
