@@ -34,6 +34,7 @@
  * motion off. Nothing here changes the machine profile.
  */
 import { Buffer } from 'node:buffer';
+import { WAVE_REFUSED, WAVE_REFUSED_TEXT } from './new-motion-lib.mjs';
 import { inPosition } from '../hil-profile.mjs';
 import { newSilPage, connectToSil, chooseDataFolder, awaitResponding, press, waitPageTime, APP_URL, DEVICE_WAIT_MS } from '../fixtures.mjs';
 import { fitDelayMaxError, trapezoidTravelUm, trapezoidTimes } from '../motion-accuracy.mjs';
@@ -104,7 +105,7 @@ const ENDING = /^(Test Complete!|Test aborted|Test stopped|Failed to open)/;
 
 /** The first notification after `t0` that ends a test: { type, msg, t }. */
 async function awaitEnding(page, t0, { timeoutMs = 60_000 } = {}) {
-  return until(page, 'the firmware ending the test (Test Complete! / Test aborted / Test stopped)', async () =>
+  return until(page, 'the firmware ending the test (Test Complete! / Test aborted / Test refused / Test stopped)', async () =>
     (await toastsSince(page, t0)).find((x) => ENDING.test(x.msg)) ?? null, { timeoutMs, pollMs: 100 });
 }
 
@@ -1209,9 +1210,9 @@ async function scenarioWaves(H) {
       await waitPageTime(page, 3000);
       const said = (await toastsSince(page, r.t0)).map((x) => `${x.type} '${x.msg}'`);
       const complete = said.some((x) => x.includes("'Test Complete!'"));
-      p15.expect(end.msg === 'Test aborted: waveform refused' && end.type === 'WARN' && !complete,
-        "firmware: WARNING 'Test aborted: waveform refused', no 'Test Complete!'",
-        `firmware said ${JSON.stringify(said)} (want WARN 'Test aborted: waveform refused' and no 'Test Complete!')`);
+      p15.expect(WAVE_REFUSED.test(end.msg) && end.type === 'WARN' && !complete,
+        `firmware: WARNING '${end.msg}', no 'Test Complete!'`,
+        `firmware said ${JSON.stringify(said)} (want WARN '${WAVE_REFUSED_TEXT}' and no 'Test Complete!')`);
       const lv = await liveSince(page, lv0);
       let reversal = 0;
       let peakC = -Infinity;
@@ -1228,7 +1229,7 @@ async function scenarioWaves(H) {
       const status = await awaitStatus(page, r.name, 'completed', 5000);
       p15.expect(status !== 'completed', `refused run's row '${status}'`,
         `BUG-20: the firmware-refused run ${r.name} is filed '${status}' (expected not 'completed': the store marks any ` +
-          "running→idle edge completed, runTracking.ts:46-48, and nothing reads 'Test aborted: waveform refused')");
+          "running→idle edge completed, runTracking.ts:46-48, and nothing reads the refusal)");
       fwOk = true;
     });
 

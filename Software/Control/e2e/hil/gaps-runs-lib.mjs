@@ -360,11 +360,11 @@ export async function startRun(page) {
   return { t0, name: name ?? (message?.match(/(\d{6})/)?.[1] ?? null), started: outcome === 'started', message };
 }
 
-const ENDING = /^(Test Complete!|Test aborted|Test stopped)/;
+const ENDING = /^(Test Complete!|Test aborted|Test refused|Test stopped)/;
 
 /** The first notification after `t0` that ends a test: { type, msg, t }. */
 export async function awaitEnding(page, t0, { timeoutMs = 60_000 } = {}) {
-  return until(page, 'the firmware ending the test (Test Complete! / Test aborted / Test stopped)', async () =>
+  return until(page, 'the firmware ending the test (Test Complete! / Test aborted / Test refused / Test stopped)', async () =>
     (await toastsSince(page, t0)).find((x) => ENDING.test(x.msg)) ?? null, { timeoutMs, pollMs: 100 });
 }
 
