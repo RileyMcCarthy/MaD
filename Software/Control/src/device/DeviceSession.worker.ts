@@ -28,6 +28,7 @@ import {
   decodeFirmwareVersion,
   decodeDeviceInfo,
   decodeSdCardEraseStatus,
+  decodeProgramCheck,
   decodeNotification,
   encodeMachineConfiguration,
   encodeTestRun,
@@ -40,6 +41,7 @@ import {
   MSG_READ_SAMPLE_PROFILE,
   MSG_READ_DEVICE_INFO,
   MSG_READ_SD_CARD_ERASE_STATUS,
+  MSG_READ_PROGRAM_CHECK,
   MSG_WRITE_MACHINE_CONFIGURATION_WRITE,
   MSG_WRITE_MOTION_ENABLE,
   MSG_WRITE_TEST_RUN,
@@ -68,6 +70,8 @@ import {
   stateToShared,
   sampleProfileToShared,
   sdCardEraseStatusToShared,
+  programCheckToShared,
+  type ProgramCheck,
   type SdCardEraseStatus,
   notificationToShared,
   resolveGaugeLengthMm,
@@ -853,6 +857,16 @@ export class DeviceSession {
     }, 'readSdCardEraseStatus');
   }
 
+  /** The machine's check of the last test program it was asked to run. Rejects when the machine does not answer. */
+  async readProgramCheck(): Promise<ProgramCheck> {
+    return this.runOp(async () => {
+      const p = this.waitFor((e) => e.kind === 'programCheck', 3000, 'programCheck', MSG_READ_PROGRAM_CHECK, 'read');
+      this.requestRead(MSG_READ_PROGRAM_CHECK);
+      const e = await p;
+      return (e as Extract<DeviceEvent, { kind: 'programCheck' }>).data;
+    }, 'readProgramCheck');
+  }
+
   // ── Test run: upload binary moves, then start ──
 
   /**
@@ -1415,6 +1429,8 @@ export class DeviceSession {
         return [{ kind: 'sampleProfile', data: sampleProfileToShared(decodeSampleProfile(payload)) }];
       case MSG_READ_SD_CARD_ERASE_STATUS:
         return [{ kind: 'sdCardEraseStatus', data: sdCardEraseStatusToShared(decodeSdCardEraseStatus(payload)) }];
+      case MSG_READ_PROGRAM_CHECK:
+        return [{ kind: 'programCheck', data: programCheckToShared(decodeProgramCheck(payload)) }];
       default:
         return [{ kind: 'data', command, payload }];
     }

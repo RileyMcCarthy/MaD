@@ -362,8 +362,22 @@ const REPEAT_CLOSE = /^O(\d+)\s+ENDREPEAT$/i;
  * repetition of a block is the same lines.
  */
 export function* expandGcode(lines: Iterable<string>, maxRepeat = Infinity): Generator<string> {
-  let block: { id: string; count: number; lines: string[] } | null = null;
+  for (const { text } of expandGcodeLines(lines, maxRepeat)) yield text;
+}
+
+/** A line of a program as it runs: its text, and its index in the program as written. */
+export interface ProgramLine {
+  /** Index of the line in the program as written (0 for its first line). */
+  line: number;
+  text: string;
+}
+
+/** {@link expandGcode}, each line carrying where it is written in the program. */
+export function* expandGcodeLines(lines: Iterable<string>, maxRepeat = Infinity): Generator<ProgramLine> {
+  let block: { id: string; count: number; lines: ProgramLine[] } | null = null;
+  let index = 0;
   for (const raw of lines) {
+    const line = index++;
     const code = raw.split(';')[0].trim();
     const open = REPEAT_OPEN.exec(code);
     const close = REPEAT_CLOSE.exec(code);
@@ -376,12 +390,48 @@ export function* expandGcode(lines: Iterable<string>, maxRepeat = Infinity): Gen
       for (let i = 0; i < times; i++) yield* block.lines;
       block = null;
     } else if (block !== null) {
-      block.lines.push(raw);
+      block.lines.push({ line, text: raw });
     } else {
-      yield raw;
+      yield { line, text: raw };
     }
   }
   if (block !== null) throw new MoveValidationError(`O${block.id} REPEAT is never closed by O${block.id} ENDREPEAT.`);
+}
+
+/** A line of a program that becomes one record on the machine, parsed. */
+type RecordLine = ProgramLine &
+  ({ kind: 'waveform'; waveform: NonNullable<ReturnType<typeof parseGcodeWaveform>> } | { kind: 'move'; move: ProtoMove });
+
+/**
+ * The lines of a program that each become one record on the machine, in the
+ * order the machine holds them: every move (G0, G1, G4, G28, G90, G91, G122)
+ * and every G123 waveform, repeated blocks written out. Blank lines, comments
+ * and lines that are not a command add none.
+ */
+function* recordLines(lines: Iterable<string>, maxRepeat = Infinity): Generator<RecordLine> {
+  for (const programLine of expandGcodeLines(lines, maxRepeat)) {
+    const trimmed = programLine.text.trim();
+    if (trimmed === '' || trimmed.startsWith(';')) continue;
+    if (/^G123\b/i.test(trimmed)) {
+      const waveform = parseGcodeWaveform(trimmed);
+      if (waveform) yield { ...programLine, kind: 'waveform', waveform };
+      continue;
+    }
+    const move = parseGcodeToMove(trimmed);
+    if (move) yield { ...programLine, kind: 'move', move };
+  }
+}
+
+/**
+ * The line of `lines` that the machine holds as its record `record` (0 for
+ * the first), or null when the program has fewer records.
+ */
+export function programRecordLine(lines: Iterable<string>, record: number): ProgramLine | null {
+  let index = 0;
+  for (const { line, text } of recordLines(lines)) {
+    if (index++ === record) return { line, text };
+  }
+  return null;
 }
 
 /**
@@ -398,23 +448,16 @@ export function* gcodeLinesToProgram(
 ): Generator<ProgramOp> {
   let absoluteMode = true;
 
-  for (const line of expandGcode(lines, maxRepeat)) {
-    const trimmed = line.trim();
-    if (trimmed === '' || trimmed.startsWith(';')) continue;
-
+  for (const record of recordLines(lines, maxRepeat)) {
     // Waveform canned cycle (G123): its params don't fit a Move, so it becomes a
     // separate WaveformMove record. Amplitude is a relative excursion → no gauge
     // offset (the preceding G1 to the mean carries the frame conversion).
-    if (/^G123\b/i.test(trimmed)) {
-      const wf = parseGcodeWaveform(trimmed);
-      if (!wf) continue;
-      yield { kind: 'waveform', buf: validateAndEncodeWaveform(wf) };
+    if (record.kind === 'waveform') {
+      yield { kind: 'waveform', buf: validateAndEncodeWaveform(record.waveform) };
       continue;
     }
 
-    const move = parseGcodeToMove(trimmed);
-    if (!move) continue;
-
+    const { move } = record;
     const gNum = moveGcodeNumber(move.g);
     if (gNum === 90) {
       absoluteMode = true;

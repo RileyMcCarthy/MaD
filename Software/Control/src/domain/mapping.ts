@@ -13,6 +13,8 @@ import {
   Notification as ProtoNotification,
   SdCardEraseState as ProtoSdCardEraseState,
   SdCardEraseStatus as ProtoSdCardEraseStatus,
+  ProgramFault as ProtoProgramFault,
+  ProgramCheck as ProtoProgramCheck,
 } from '@/protocol/generated/protoemb';
 import {
   SampleData,
@@ -25,6 +27,7 @@ import {
   Notification,
   NotificationType,
   SdCardEraseStatus,
+  ProgramCheck,
 } from './types';
 
 export function sampleToShared(sample: ProtoSample): SampleData {
@@ -124,6 +127,18 @@ const SD_CARD_ERASE_STATES: Record<ProtoSdCardEraseState, SdCardEraseStatus['sta
 
 export function sdCardEraseStatusToShared(status: ProtoSdCardEraseStatus): SdCardEraseStatus {
   return { state: SD_CARD_ERASE_STATES[status.state], filesRemoved: status.filesRemoved };
+}
+
+const PROGRAM_FAULTS: Record<ProtoProgramFault, ProgramCheck['fault']> = {
+  [ProtoProgramFault.NONE]: 'none',
+  [ProtoProgramFault.NO_SPEED]: 'no-speed',
+  [ProtoProgramFault.OUTSIDE_TRAVEL]: 'outside-travel',
+  [ProtoProgramFault.WAVEFORM]: 'waveform',
+  [ProtoProgramFault.WAVEFORM_SHAPE]: 'waveform-shape',
+};
+
+export function programCheckToShared(check: ProtoProgramCheck): ProgramCheck {
+  return { fault: PROGRAM_FAULTS[check.fault] ?? 'none', record: check.record };
 }
 
 export function sampleProfileFromShared(

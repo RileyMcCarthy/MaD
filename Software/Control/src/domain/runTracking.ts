@@ -6,8 +6,9 @@
  * "Test stopped: sample limit exceeded" once the sample has reached a limit of
  * its sample profile (the test's own end condition, so the run is completed
  * too), a "Test aborted: ..." warning when something ended it early (motion
- * turned off, a waveform it could not deliver), or an error naming the program
- * when it could not open it. Its state, polled
+ * turned off, a waveform it could not deliver), a "Test refused: ..." warning
+ * when its check of the program found a record it would not run (nothing
+ * moved), or an error naming the program when it could not open it. Its state, polled
  * about once a second, also says whether a test is running.
  *
  * The run is followed from the press of Run test. Until the machine accepts
@@ -28,6 +29,8 @@
  * reloaded mid-test) is running the newest run still marked running
  * (`runningRunToFollow`), which is then followed again.
  */
+
+import { isProgramRefusal } from './programRefusal';
 
 /** How a run ended: ran to its end, or ended early for the machine's `reason`. */
 export type RunEnding = { status: 'completed' } | { status: 'error'; reason: string };
@@ -99,7 +102,7 @@ export function noticeRunTrack(track: RunTrack | null, message: string): RunTrac
 export function runEndingFromNotice(message: string, testName: string): RunEnding | null {
   const text = message.trim();
   if (text === TEST_COMPLETE || text === SAMPLE_LIMIT_REACHED) return { status: 'completed' };
-  if (ABORTED.test(text)) return { status: 'error', reason: text };
+  if (ABORTED.test(text) || isProgramRefusal(text)) return { status: 'error', reason: text };
   const open = OPEN_FAILED.exec(text);
   if (open !== null && open[1] === testName.slice(0, PROGRAM_ID_LENGTH)) return { status: 'error', reason: text };
   return null;

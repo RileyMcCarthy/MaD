@@ -36,6 +36,8 @@ import {
   RestrictedReason,
   TestRunEntry,
   generateTestGcode,
+  isProgramRefusal,
+  programRefusalReason,
   MIN_FIRMWARE,
   CHECKING,
   describeFirmwareCompat,
@@ -589,7 +591,23 @@ function noticeRunTracking(message: string): void {
   const testName = runTrack?.testName;
   const step = noticeRunTrack(runTrack, message);
   runTrack = step.track;
-  if (step.ended && testName !== undefined) endFollowedRun(testName, step.ended);
+  if (step.ended === undefined || testName === undefined) return;
+  if (step.ended.status === 'error' && isProgramRefusal(step.ended.reason)) {
+    void endRefusedRun(testName, runGcode, step.ended.reason);
+  } else {
+    endFollowedRun(testName, step.ended);
+  }
+}
+
+/**
+ * The machine refused the followed run's program before it moved: end the run
+ * naming the line of `gcode` its check found, read from the machine, or with
+ * the machine's `notice` when the check cannot be read.
+ */
+async function endRefusedRun(testName: string, gcode: readonly string[], notice: string): Promise<void> {
+  const check = await deviceClient.readProgramCheck().catch(() => null);
+  const reason = (check && programRefusalReason(check, gcode)) ?? notice;
+  endFollowedRun(testName, { status: 'error', reason });
 }
 
 /**

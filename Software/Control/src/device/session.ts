@@ -20,7 +20,7 @@ import {
   RunTestParams,
   RunTestResult,
 } from './events';
-import { MachineConfiguration, SampleData, SampleProfile, SdCardEraseStatus } from '@/domain';
+import { MachineConfiguration, ProgramCheck, SampleData, SampleProfile, SdCardEraseStatus } from '@/domain';
 import { logger, ingestWorkerBatch } from '@/diagnostics/log';
 
 // 2 Mbaud: the P2 protocol UART runs at this rate (perfect divisor match — P2
@@ -439,6 +439,11 @@ export class DeviceClient {
   /** Where the erase of the machine's SD card stands. Rejects when the machine does not answer. */
   readSdCardEraseStatus(): Promise<SdCardEraseStatus> {
     return this.call((r) => r.readSdCardEraseStatus());
+  }
+
+  /** The machine's check of the last test program it was asked to run. */
+  readProgramCheck(): Promise<ProgramCheck> {
+    return this.call((r) => r.readProgramCheck());
   }
 
   runTest(params: RunTestParams): Promise<RunTestResult> {
