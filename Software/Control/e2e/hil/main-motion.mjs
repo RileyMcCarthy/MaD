@@ -97,8 +97,11 @@ import {
   f1,
   msg,
   sleep,
+  END_RE,
   WAVE_REFUSED,
   WAVE_REFUSED_TEXT,
+  WAVE_SHAPE_REFUSED,
+  WAVE_SHAPE_REFUSED_TEXT,
 } from './new-motion-lib.mjs';
 
 const SAMPLE = 'MM-Sample';
@@ -1443,7 +1446,7 @@ async function rawRefusal(page, id, wf) {
     lo = Math.min(lo, ls.machinePosition);
     hi = Math.max(hi, ls.machinePosition);
     if ((await machineState(page))?.testRunning) sawRunning = true;
-    end = (await toastsSince(page, t0)).find((x) => /^Test (Complete|aborted|stopped)|Failed to open/.test(x.msg)) ?? null;
+    end = (await toastsSince(page, t0)).find((x) => END_RE.test(x.msg)) ?? null;
     if (end && Date.now() - clock0 > 1500) break;
     await sleep(50);
   }
@@ -1509,7 +1512,7 @@ async function refuse(H) {
       const bad = [];
       for (const r of raws) {
         if (r.error) bad.push(`${r.label}: ${r.error} (${r.replies.join(',')})`);
-        else if (!WAVE_REFUSED.test(r.end ?? '')) bad.push(`${r.label}: the firmware said '${r.end}' (replies ${r.replies.join(',')})`);
+        else if (!WAVE_SHAPE_REFUSED.test(r.end ?? '')) bad.push(`${r.label}: the firmware said '${r.end}' (want '${WAVE_SHAPE_REFUSED_TEXT}'; replies ${r.replies.join(',')})`);
         if (r.hi - r.lo > STILL_MM) bad.push(`${r.label}: the encoder moved ${f3(r.lo)}..${f3(r.hi)} mm (want no oscillation)`);
       }
       return verdictOf(bad, raws.map((r) => `${r.label}: replies ${r.replies.join(',')}, '${r.end}', moved ${cnt(r.hi)}/${cnt(r.lo)}`).join('; '));
