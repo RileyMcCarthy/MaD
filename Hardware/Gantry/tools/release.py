@@ -90,25 +90,38 @@ def flat_presets(profiles: Path) -> dict[str, dict]:
     return {"machine": machine, "process": process, "filament": flat("filament", FILAMENT)}
 
 
-def export_parts(out: Path) -> dict[str, dict]:
-    """Every printed part's STL and STEP on the bed; returns per part its area, quantity, colour and footprint."""
+def colour(name: str) -> str:
+    """A printed part's filament: light grey for the parts the renders draw as the accent, else charcoal."""
+    import parts
+    return "light grey" if parts.KIND.get(name) == "accent" else "charcoal"
+
+
+def printed(L) -> dict[str, dict]:
+    """Every printed part on the bed: {name: {"part", "area", "qty", "colour", "size"}}."""
     import assembly as A
     import parts
-    from build123d import export_step, export_stl
-    L = A.layout()
     info: dict[str, dict] = {}
-    out.mkdir(parents=True, exist_ok=True)
     for m in parts.ALL_MODULES:
         area = AREAS[m.__name__.rsplit(".", 1)[-1]]
         for name, part in m.print_parts(L).items():
             p = A.on_bed(name, part)
-            export_stl(p, str(out / f"{name}.stl"), tolerance=0.01, angular_tolerance=0.1)
-            export_step(p, str(out / f"{name}.step"))
             bb = p.bounding_box()
-            info[name] = {"area": area, "qty": parts.QTY.get(name, 1),
-                          "colour": "light grey" if parts.KIND.get(name) == "accent" else "charcoal",
+            info[name] = {"part": p, "area": area, "qty": parts.QTY.get(name, 1), "colour": colour(name),
                           "size": (bb.size.X, bb.size.Y, bb.size.Z)}
-            print(f"  {name:18s} {area:15s} x{info[name]['qty']}  {bb.size.X:.0f} x {bb.size.Y:.0f} x {bb.size.Z:.0f}")
+    return info
+
+
+def export_parts(out: Path) -> dict[str, dict]:
+    """Every printed part's STL and STEP on the bed; returns printed()'s record of each."""
+    import assembly as A
+    from build123d import export_step, export_stl
+    info = printed(A.layout())
+    out.mkdir(parents=True, exist_ok=True)
+    for name, d in info.items():
+        export_stl(d["part"], str(out / f"{name}.stl"), tolerance=0.01, angular_tolerance=0.1)
+        export_step(d["part"], str(out / f"{name}.step"))
+        x, y, z = d["size"]
+        print(f"  {name:18s} {d['area']:15s} x{d['qty']}  {x:.0f} x {y:.0f} x {z:.0f}")
     return info
 
 
@@ -141,6 +154,27 @@ def plates(title: str, items: list[tuple[str, Path, int, tuple]]) -> list[dict]:
                         "objects": [{"path": str(p), "count": n, "filaments": [list(COLOURS).index(colour) + 1]}
                                     for p, n in count.values()]})
     return out
+
+
+def kit_plates(info: dict[str, dict], parts_dir: Path) -> list[dict]:
+    """kit.3mf's plates: every part of printed() with its quantity, one area of the machine after another."""
+    by_area: dict[str, list] = {}
+    for name, d in info.items():
+        by_area.setdefault(d["area"], []).append((name, parts_dir / f"{name}.stl", d["qty"],
+                                                  (d["colour"], d["size"][0], d["size"][1])))
+    return [p for area, items in by_area.items() for p in plates(area, items)]
+
+
+def batch_plates(title: str, folder: Path, items: list[tuple[str, int]], info: dict[str, dict]) -> list[dict]:
+    """A released batch's plates, from the batch folder's own STLs: each part's footprint as it was released."""
+    import trimesh
+    loaded = []
+    for name, qty in items:
+        if name not in info:
+            sys.exit(f"{name} is in {folder} but no longer a printed part")
+        lo, hi = trimesh.load(folder / f"{name}.stl").bounds
+        loaded.append((name, folder / f"{name}.stl", qty, (info[name]["colour"], hi[0] - lo[0], hi[1] - lo[1])))
+    return plates(title.split(":", 1)[0], loaded)
 
 
 def project(exe: Path, presets: dict, plate_list: list[dict], out: Path, title: str) -> dict:
@@ -211,26 +245,8 @@ def main() -> None:
     lines = [f"# {TITLE}", "", f"Bambu Lab P1S, 0.4 nozzle, textured PEI plate. Bambu PETG HF, {PROCESS} with 4 walls, "
              "40 % infill, no supports. One colour per plate: charcoal (#3A3A3C) unless the plate says light grey.", ""]
 
-    def colour_of(name: str, folder: Path | None) -> str:
-        if name in info:
-            return info[name]["colour"]
-        sys.exit(f"{name} is in {folder} but no longer a printed part")
-
-    def footprint(stl: Path) -> tuple[float, float]:
-        import trimesh
-        lo, hi = trimesh.load(stl).bounds
-        return hi[0] - lo[0], hi[1] - lo[1]
-
-    jobs = []
-    by_area: dict[str, list] = {}
-    for name, d in info.items():
-        by_area.setdefault(d["area"], []).append((name, dist / "parts" / f"{name}.stl", d["qty"],
-                                                  (d["colour"], d["size"][0], d["size"][1])))
-    kit = [p for area, items in by_area.items() for p in plates(area, items)]
-    jobs.append(("kit", f"{TITLE}: every part", kit))
-    for stem, title, folder, items in batches():
-        loaded = [(n, folder / f"{n}.stl", q, (colour_of(n, folder), *footprint(folder / f"{n}.stl"))) for n, q in items]
-        jobs.append((stem, title, plates(title.split(":", 1)[0], loaded)))
+    jobs = [("kit", f"{TITLE}: every part", kit_plates(info, dist / "parts"))]
+    jobs += [(stem, title, batch_plates(title, folder, items, info)) for stem, title, folder, items in batches()]
     for stem, title, plate_list in jobs:
         path = dist / "bambu" / f"{stem}.3mf"
         print(f"{path.name}: {len(plate_list)} plates")

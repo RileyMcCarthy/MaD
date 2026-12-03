@@ -533,7 +533,7 @@ def test_screws_clear_their_holes_and_nuts_sit_in_their_slots(drive):
     printed["motor_bracket"] = printed["motor_bracket"] - skins
     for f in _fasteners(drive):
         assert [k for k, v in printed.items() if (HW.screw(f) & v).volume > 0.05] == [], f
-        if (n := HW.hexnut(f)) is not None:
+        if (n := HW.nut(f)) is not None:
             assert [k for k, v in printed.items() if (n & v).volume > 0.05] == [], f
 
 
@@ -1054,7 +1054,7 @@ def test_a_tension_screw_driven_from_above_holds_the_motor_plate_against_the_bel
     bore_edge = P.PULLEY_Y - math.sqrt(((P.NEMA_BOSS_D + 0.5) / 2) ** 2 - (f.head[2] + g - P.MOTOR_Z) ** 2)
     assert bore_edge - y1 >= 0.0
     # the nut: in a slot in the pocket's floor, pushed in from the bracket's front face, pulled up against the floor's skin
-    nut = HW.hexnut(f)
+    nut = HW.nut(f)
     seat = D.tension_nut_z()
     assert D.MB_INNER - seat == pytest.approx(D.TENSION_NUT_SKIN) and D.TENSION_NUT_SKIN >= 2.0
     assert (nut & mb).volume < 0.05 and (nut & mp).volume < 1e-6
@@ -1513,7 +1513,7 @@ def test_each_cover_nut_is_boxed_in_by_its_bracket_and_the_plate_bolted_over_it(
     pod)."""
     (f,) = drive[name].fasteners
     br, pl = drive[bracket], drive[plate]
-    nut = HW.hexnut(f)
+    nut = HW.nut(f)
     for part in (br, pl, drive[name]):
         assert (nut & part).volume < 0.05
     assert (HW.screw(f) & br).volume < 0.05 and (HW.screw(f) & drive[name]).volume < 0.05

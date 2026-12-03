@@ -339,7 +339,7 @@ WALL_PANEL, WALL_SHELL = 3.0, 2.4   # wall of a panel that carries a control; of
 REVEAL, FIT = 1.0, 0.25               # the shown gap at every visible seam; the house sliding fit
 CBORE_EXTRA_D, CBORE_EXTRA_H = 0.6, 0.5   # a counterbore over its screw head: diameter, depth
 LABEL_CAP_H, WORDMARK_H = 3.5, 12.0   # least cap height of a label's letters; the MaD wordmark's
-BED_NEW = (220.0, 220.0, 200.0)   # the printer's build volume: X, Y, Z
+BED = (220.0, 220.0, 200.0)   # the printer's build volume: X, Y, Z
 COL_PRIMARY, COL_ACCENT = '#2E3234', '#CBD0CC'   # ~RAL 7021 / 7035: the prints' two colours
 # skeleton, z -40..0
 XBEAM_LEN = 340.0                 # x -170..170, y +-20: each end 5 inside the plinth's side (PLINTH_HALF), for its closure
@@ -654,15 +654,14 @@ ROCKER_POCKET = (25.0, 19.0)         # u x v, thinning the bevel to ROCKER_WALL 
 ROCKER_BEZEL, ROCKER_BODY = (21.0, 15.0, 2.0), (18.5, 12.9, 19.5)   # E-Switch RA1113112R drawing (Wurth 471001264143
                                      # the second maker): bezel u x v x height, body u x v x depth behind the face
 ROCKER_LEADS = 30.0                  # its 4.8 mm tabs with their receptacles crimped on reach this far behind the face
-# MaD Edge v0.3 in RL (models/mad_edge_v03). EDGE_POSE places its STEP: Pos(x, y, z) * Rot(0, 0, angle); EDGE_DX then
-# moves it along X so its connectors and the tools for its mounting screws clear the RL frame-screw heads at |x| 30.
+# MaD Edge v0.3 in RL (models/mad_edge_v03). EDGE_POSE places its STEP: Pos(x, y, z) * Rot(0, 0, angle), its
+# connectors and the tools for its mounting screws clear of the RL frame-screw heads at |x| 30.
 EDGE_MODEL = "mad_edge_v03/mad_edge.step"
-EDGE_POSE = (-236.96, 27.905, -34.0, 90.0)
-EDGE_DX = -10.0
+EDGE_POSE = (-246.96, 27.905, -34.0, 90.0)
 EDGE_PCB_T = 4.6                     # as its STEP is exported (the board file's stack-up adds up to 4.69) ...
 EDGE_PCB_T_RANGE = (1.6, 4.6)        # ... and what a board house may build: its usual 1.6, to the file's. The board is
                                      # carried by its underside; what stands on it is drawn at the higher end
-EDGE_HOLES = ((-31.86, 32.73), (-111.23, 45.05), (-31.85, 163.79), (-112.50, 163.79))   # at EDGE_POSE, from the STEP
+EDGE_HOLES = ((-41.86, 32.73), (-121.23, 45.05), (-41.85, 163.79), (-122.50, 163.79))   # at EDGE_POSE, from the STEP
 EDGE_BOSS_D = 9.2                    # an M3 side-nut slot needs 2 x (3.35 + 1.2) of boss round it
 EDGE_SCREW_L = 10.0                  # M3 x 10: through the 4.6 board an x 8 barely reaches the nut
 J3_KICAD = (64.135, 153.035)         # P2 socket, KiCad coordinates
@@ -738,29 +737,29 @@ HOST_MOUTH = {"ctrl": USB_C_OPEN, "prog": (11.6, 9.2)}   # each cable's mouth in
 PLUG_24V_L = 40.0                    # with its strain relief, from the jack's mouth
 PLUG_24V_D = 12.0                    # its overmold's diameter
 PLUG_24V_MOST = (52.0, 16.0)         # the longest and the fattest
-# Drive-side supplies: two isolated SIP8 DC-DCs fed from SW (after the rocker, before K1, never TB6600 V+). Mean Well
-# SPBW03F-05 / -12; Traco TMR 3-24xx and RECOM RS3-24xxS are the same body and pin-out. The 5 V one is REGULATED: SC_5V
-# feeds U24, an AM26LS31C, whose supply may not pass 5.25 V. One body for all three makers: length, thickness,
-# height, each +-0.5 by their drawings.
-DCDC_5V = (21.8, 9.2, 11.1)          # SPBW03F-05, 3 W -> J21.1 SC_5V
-DCDC_12V = (21.8, 9.2, 11.1)         # SPBW03F-12, 3 W -> J25 VIN (encoder)
+# Drive-side supply: one isolated SIP8 DC-DC fed from SW (after the rocker, before K1, never TB6600 V+), Mean Well
+# SPBW03F-05; Traco TMR 3-2411 and RECOM RS3-2405S are the same body and pin-out. It is REGULATED: SC_5V feeds U24, an
+# AM26LS31C, whose supply may not pass 5.25 V. It also feeds the encoder (J25.1 VIN; rated 5-24 V). One body for all
+# three makers: length, thickness, height, each +-0.5 by their drawings.
+DCDC_5V = (21.8, 9.2, 11.1)          # SPBW03F-05, 3 W -> J21.1 SC_5V and J25.1 VIN
 DCDC_PIN_L = 4.1                     # pin length out of the long edge
 DCDC_PIN_ROW = 3.5                   # the pin row from the marked face (the face away from the carrier)
 DCDC_PINS = {1: "-Vin", 2: "+Vin", 3: "remote", 6: "+Vout", 7: "-Vout"}   # SIP8 on 2.54, pin 1 at the body's -Y end;
                                      # pins 5 and 8 are not connected
 DCDC_FENCE_CLR = 0.55                # the carrier's stubs round a module: its +0.5 tolerance still fits
-# The RL carrier (one print) with the two DC-DCs hangs on the bay's outer side wall, in the free strip beside the Edge
-# but off its floor. A plate in the wall's plane, RL_CARRIER_PAD off it on three wall pads (the ties close behind it),
-# four M3 x 8 in from the bay into side-entry nuts. The modules lie on its +X face, pins up.
+# The RL carrier (one print) with the DC-DC hangs on the bay's outer side wall, in the free strip beside the Edge but
+# off its floor. A plate in the wall's plane, RL_CARRIER_PAD off it on three wall pads (the ties close behind it), four
+# M3 x 8 in from the bay into side-entry nuts. Its +X face has two SIP8 pockets: the DC-DC lies in one, pins up; the
+# other stays empty.
 RL_CARRIER_YZ = (98.0, 169.5, -10.0, 25.0)            # y0, y1, z0, z1
 RL_CARRIER_T, RL_CARRIER_PAD = 3.0, 6.0               # plate thickness; wall pad: skin 1.6, nut slot 2.8, 1.6 behind
 RL_CARRIER_SCREWS_YZ = ((104.0, 0.0), (104.0, 12.0), (138.5, 0.0), (159.0, 1.2))   # clear of the modules and their
                                                       # ties; the front pad's two, one over the other, stop the plate
                                                       # rocking on its line of pads
-RL_DCDC_12V_YZ, RL_DCDC_5V_YZ = (124.3, 11.0), (152.7, 11.0)   # lying flat on the carrier, pins up: a 1.5 mm web
-                                     # between their tie slots
-RL_CARRIER_TAB = (14.0, 6.0)         # the tab on the carrier's top edge behind the 12 V DC-DC: wide, high. Its tie window
-                                     # stands over the pins' tips, so a wire turns down onto a pin on its forming bend
+RL_EMPTY_POCKET_YZ, RL_DCDC_5V_YZ = (124.3, 11.0), (152.7, 11.0)   # the pockets' middles: a 1.5 mm web between
+                                     # their tie slots
+RL_CARRIER_TAB = (14.0, 6.0)         # the tab on the carrier's top edge behind the empty pocket: wide, high. Its tie
+                                     # window stands over where a module's pins' tips would be
 # RR power bay
 TB6600_BOX = (26.0, 122.0, 48.0, 118.5, -32.0, 5.5)   # fins down; ALL terminals on the -Y face (one face in the model)
 TB6600_RIB_Y = (59.25, 117.0)        # ribs under the outer fin and the heatsink side plate, never between fins

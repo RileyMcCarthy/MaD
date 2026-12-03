@@ -107,7 +107,7 @@ def test_every_nut_sits_in_its_trap(L):
     stat = A.static_parts(L)
     printed = _printed(mov | stat)
     fs = A.moving_fasteners(L.soft_hi) + A.static_fasteners(stat)
-    nuts = [HW.hexnut(f) for f in fs if f.nut_at is not None]
+    nuts = [HW.nut(f) for f in fs if f.nut_at is not None]
     assert len(nuts) >= 10
     for n in nuts:
         assert [k for k, v in printed.items() if (n & v).volume > 0.05] == []

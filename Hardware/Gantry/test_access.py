@@ -4,9 +4,10 @@ machine.
 tools/accesscheck.py holds that order as data (BUILD_ORDER: each part under the README step that
 puts it on) and checks every fastener and every tie station against it: a nut reaches its trap
 past its own part and the parts already on; a driver reaches every head; a T-nut drops into a
-mouth that is still open; a tie threads through its saddle. Here the whole machine is run
-through it once, the order is held to the README and to every screw's own `before`, and the one
-named rule (KEY_NOT_HEAD) is held to the screws it passes.
+mouth that is still open; a hammer nut can stand in for a roll-in one where nothing lies beside
+it at every height its bracket can be set to; a tie threads through its saddle. Here the whole
+machine is run through it once, the order is held to the README and to every screw's own
+`before`, and the one named rule (KEY_NOT_HEAD) is held to the screws it passes.
 """
 
 import io
@@ -151,6 +152,33 @@ def test_every_tnut_drops_into_an_open_mouth(access):
     """Requirement 20 (reach, in the order it is built)."""
     assert _failed(access["tnuts"]) == []
     assert len(access["tnuts"]) >= 75
+
+
+def test_a_hammer_nut_goes_in_at_every_roll_in_site_but_under_a_switch_bracket(access):
+    """Each of the 17 sites drawn with a roll-in nut, with a hammer nut (params.TNUT) put in
+    instead when the build reaches it: dropped into the face lengthwise and turned under the lip.
+    At the trays' twelve frame screws and the frame bond it drops into an open mouth and turns
+    clear of its cavity, every part on then and every T-nut. Under the four switch brackets it
+    goes in and turns too, but turned it lies across a switch lead in the slot beside it: at the
+    lower three as they are drawn, and at the upper ESD bracket once it is set lower than drawn,
+    at the middle and the bottom of its range. There the roll-in nut stays.
+
+    Requirements 20 (reach, in the order it is built) and 69 (adjustable switches keep their wiring)."""
+    rows = access["hammer"]
+    assert len(rows) == 17
+    takes = sorted(r["part"] for r in rows if not r["fail"])
+    assert takes == sorted(["tray_rl"] + [f"tray_{q}" for q in ("fl", "fr", "rl", "rr") for _ in range(3)])
+    for r in rows:
+        assert r["drop_covered_by_mm3"] == {} and r["turn_hits_mm3"] == {}, r["part"]
+        assert r["turn_past_extrusion_mm"] == [] and r["tnuts_hit_mm3"] == {}, r["part"]
+    leads = {r["part"]: sorted(r["cables_hit_mm3"]) for r in rows if r["fail"]}
+    assert leads == {"endstop_esd_lo": ["cable_w5a", "cable_w5b", "cable_w5d"], "endstop_soft_lo": ["cable_w5a", "cable_w5b"],
+                     "endstop_soft_hi": ["cable_w5d"], "endstop_esd_hi": []}
+    ranged = {r["part"]: sorted(r["range_leads_hit_mm3"]) for r in rows if r["range_leads_hit_mm3"]}
+    assert ranged == {f"endstop_{k}": ["high", "low", "mid"] for k in ("esd_lo", "soft_lo", "soft_hi")} | {
+        "endstop_esd_hi": ["low", "mid"]}
+    hi = next(r for r in rows if r["part"] == "endstop_esd_hi")["range_leads_hit_mm3"]
+    assert sorted(hi["low"]) == [f"lead of endstop_{k}" for k in ("esd_hi", "esd_lo", "soft_hi", "soft_lo")]
 
 
 def test_every_tie_can_be_threaded(access):

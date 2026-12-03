@@ -25,7 +25,7 @@ from conftest import END_FREE, END_REACH, LIP_MEASURED, SLOT_SEEN_OPEN
 QUADS = [(-1, -1), (1, -1), (-1, 1), (1, 1)]
 NAMES = {(-1, -1): "tray_fl", (1, -1): "tray_fr", (-1, 1): "tray_rl", (1, 1): "tray_rr"}
 FLOOR_TOP = P.FLOOR_Z0 + P.FLOOR_T
-RL_CONTENTS = ("usb_block", "usb_plate", "ctrl_adapter", "prop_plug", "dcdc_5v", "dcdc_12v", "rl_carrier")
+RL_CONTENTS = ("usb_block", "usb_plate", "ctrl_adapter", "prop_plug", "dcdc_5v", "rl_carrier")
 RR_CONTENTS = ("f2_fuse", "r_inrush", "wagos", "wago_holder", "jack_block")
 TRAY_OF = {"RL": "tray_rl", "RR": "tray_rr", "FL": "tray_fl", "FR": "tray_fr"}
 
@@ -117,7 +117,7 @@ def test_the_console_prints_are_one_solid_each_and_print_without_support(name):
     bed = A.on_bed(name, p)
     assert TF._overhangs(bed) == []
     bb = bed.bounding_box()
-    assert max(bb.size.X, bb.size.Y) <= P.BED_NEW[0] and bb.size.Z <= P.BED_NEW[2]
+    assert max(bb.size.X, bb.size.Y) <= P.BED[0] and bb.size.Z <= P.BED[2]
     assert parts.KIND[name] == "printed" and parts.QTY[name] == 1
 
 
@@ -163,14 +163,13 @@ def test_the_bay_contents_clear_the_lids_and_the_rest_of_the_plinth(vit, prints,
 
 def test_the_real_models_are_used_at_the_spec_poses():
     """Requirement 35 (bought parts)."""
-    assert all(VC.models_used().values())
     tb = VC.tb6600().bounding_box()
     x0, x1, y0, y1, z0, z1 = P.TB6600_BOX
     assert (tb.min.X, tb.max.X, tb.min.Y, tb.max.Y, tb.min.Z, tb.max.Z) == pytest.approx((x0, x1, y0, y1, z0, z1),
                                                                                           abs=0.01)
     e = VC.edge_board().bounding_box()
     assert (e.min.X, e.max.X, e.min.Y, e.max.Y, e.min.Z) == pytest.approx(
-        (-118.85 + P.EDGE_DX, -25.505 + P.EDGE_DX, 26.0, 170.145, P.EDGE_POSE[2]), abs=0.01)
+        (-128.85, -35.505, 26.0, 170.145, P.EDGE_POSE[2]), abs=0.01)
 
 
 def test_the_edge_bosses_sit_under_the_boards_holes():
@@ -492,20 +491,19 @@ def test_two_host_ports_face_west_from_the_usb_blocks_plate_with_different_usb_i
     assert C.ports()["ctrl"].socket[2] > C.ports()["prog"].socket[2]
 
 
-def test_the_dc_dcs_sit_on_the_carrier_located_and_tied(vit, prints):
-    """Each DC-DC lies on the carrier's +X face between four corner stubs, with a tie slot past
-    each end along its length (its pins up, clear of the tie). Its marked face looks away
-    from the carrier, so its pin row stands DCDC_PIN_ROW in from that face.
+def test_the_dc_dc_sits_on_the_carrier_located_and_tied(vit, prints):
+    """The carrier's +X face has two SIP8 pockets, each four corner stubs with a tie slot past
+    each end along its length. The DC-DC lies in one (its pins up, clear of the tie), its
+    marked face away from the carrier, so its pin row stands DCDC_PIN_ROW in from that face.
+    The other pocket stays empty.
 
     Requirements 64 (strain relief at every end) and 65 (held along the way)."""
     car = prints["rl_carrier"]
     xb, xf = VC.CARRIER_BACK_X, VC.CARRIER_X
     slots = C.carrier_tie_slots()
-    assert set(slots) == {"dcdc_5v", "dcdc_12v"} and all(len(v) == 2 for v in slots.values())
+    assert set(slots) == {"dcdc_5v", "empty"} and all(len(v) == 2 for v in slots.values())
     y0c, y1c, z0c, z1c = P.RL_CARRIER_YZ
     for name in slots:
-        bb = vit[name].bounding_box()
-        assert bb.min.X == pytest.approx(xf)                                    # on the carrier's face
         y0, y1, z0, z1 = C._module_rects()[name]
         (a0, a1, b0, b1), (c0, c1, d0, d1) = slots[name]
         assert a1 <= y0 and c0 >= y1 and z0 < b0 and b1 < z1                      # past each end, on its body's height
@@ -520,14 +518,20 @@ def test_the_dc_dcs_sit_on_the_carrier_located_and_tied(vit, prints):
         assert len(stubs.solids()) == 4 and stubs.volume > 4 * 0.5             # a stub at each corner
         under = box(xb, xf, y0 + 0.5, y1 - 0.5, z0 + 0.5, z1 - 0.5)              # the plate is whole under it
         assert (car & under).volume == pytest.approx(under.volume, rel=1e-3)
-        assert bb.max.Z == pytest.approx(z1 + P.DCDC_PIN_L)                      # pins up, over the body's top edge
-        pins = vit[name] & box(xf - 1, xf + 20, y0, y1, z1 + 0.5, z1 + 10)
-        pb = pins.bounding_box()
-        assert (pb.min.X + pb.max.X) / 2 == pytest.approx(C.dcdc_pin_x(name))
-        assert C.dcdc_pin_x(name) == pytest.approx(xf + P.DCDC_5V[1] - P.DCDC_PIN_ROW)
-        assert len(pins.solids()) == len(P.DCDC_PINS) == 5
-    web = C.carrier_tie_slots()["dcdc_5v"][0][0] - C.carrier_tie_slots()["dcdc_12v"][1][1]
-    assert web == pytest.approx(1.5)                                            # between the two modules' slots
+    y0, y1, z0, z1 = C._module_rects()["dcdc_5v"]
+    bb = vit["dcdc_5v"].bounding_box()
+    assert (bb.min.X, bb.min.Y, bb.max.Y, bb.min.Z) == pytest.approx((xf, y0, y1, z0))   # in its pocket, on the face
+    assert bb.max.Z == pytest.approx(z1 + P.DCDC_PIN_L)                          # pins up, over the body's top edge
+    pins = vit["dcdc_5v"] & box(xf - 1, xf + 20, y0, y1, z1 + 0.5, z1 + 10)
+    pb = pins.bounding_box()
+    assert (pb.min.X + pb.max.X) / 2 == pytest.approx(C.dcdc_pin_x())
+    assert C.dcdc_pin_x() == pytest.approx(xf + P.DCDC_5V[1] - P.DCDC_PIN_ROW)
+    assert len(pins.solids()) == len(P.DCDC_PINS) == 5
+    y0, y1, z0, z1 = C._module_rects()["empty"]
+    pocket = box(xf + 0.01, xf + P.DCDC_5V[1], y0, y1, z0, z1)
+    assert [k for k, v in vit.items() if (pocket & v).volume > 1e-3] == []      # nothing in the other pocket
+    web = C.carrier_tie_slots()["dcdc_5v"][0][0] - C.carrier_tie_slots()["empty"][1][1]
+    assert web == pytest.approx(1.5)                                            # between the two pockets' slots
 
 
 def test_the_carrier_takes_a_dc_dc_half_a_millimetre_over_its_drawing(vit, prints):
@@ -537,9 +541,9 @@ def test_the_carrier_takes_a_dc_dc_half_a_millimetre_over_its_drawing(vit, print
     air.
 
     Requirement 35 (bought parts)."""
-    assert P.DCDC_5V == P.DCDC_12V == (21.8, 9.2, 11.1) and P.DCDC_FENCE_CLR > 0.5
+    assert P.DCDC_5V == (21.8, 9.2, 11.1) and P.DCDC_FENCE_CLR > 0.5
     car = prints["rl_carrier"]
-    for name in ("dcdc_5v", "dcdc_12v"):
+    for name in ("dcdc_5v", "empty"):
         y0, y1, z0, z1 = C._module_rects()[name]
         big = box(VC.CARRIER_X + 0.01, VC.CARRIER_X + P.DCDC_5V[1] + 0.5, y0 - 0.5, y1 + 0.5, z0 - 0.5, z1 + 0.5)
         assert (car & big).volume < 1e-3, name
@@ -577,7 +581,7 @@ def test_the_carrier_hangs_on_three_wall_pads_in_the_free_strip_clear_of_the_flo
         assert (t & gap).volume < 1e-3                                          # open behind the plate between the pads
     assert max(b[0] - a[1] for a, b in zip(pads, pads[1:])) <= 60.0             # no long unsupported stretch
     board_x = VC.edge_board().bounding_box().min.X
-    assert max(vit[k].bounding_box().max.X for k in ("dcdc_5v", "dcdc_12v")) < board_x - 15.0   # wiring room to the Edge
+    assert vit["dcdc_5v"].bounding_box().max.X < board_x - 15.0                # wiring room to the Edge
 
 
 STRIP_FREE_H = 12.0             # the RL floor strip beside the Edge stays empty to this height
@@ -767,16 +771,17 @@ def test_the_carrier_screws_reach_their_side_nuts_and_stop_inside_their_pads(tra
         assert (t & slot_mouth).volume < 1e-3                                   # the nut slides in from the pad's -Y side
 
 
-def test_the_drive_side_supplies_are_isolated_modules_sized_for_their_loads():
-    """24 -> 5 V 3 W for SC_5V (~45 mA plus the drive's STEP/DIR inputs) and 24 -> 12 V 3 W for
-    the encoder (up to ~100 mA, with margin over a 2 W part), both fed from SW before K1:
-    Mean Well SPBW03F-05 / -12, with Traco's and RECOM's of the same body and pin-out.
+def test_the_drive_side_supply_is_one_isolated_module_fed_before_k1():
+    """One 24 -> 5 V 3 W module, fed from SW before K1, supplies the drive side: SC_5V and the
+    encoder (J25.1, rated 5-24 V). Mean Well SPBW03F-05, with Traco's of the same body and
+    pin-out; RECOM's only after the bench check. No other DC-DC is in the machine.
 
     Requirement 10 (firmware sense)."""
-    assert "SPBW03F-05" in VC.dcdc_5v.__doc__ and "SPBW03F-12" in VC.dcdc_12v.__doc__
-    for f in (VC.dcdc_5v, VC.dcdc_12v):
-        assert "SW" in f.__doc__ and "K1" in f.__doc__ and "3 W" in f.__doc__ and "Traco" in f.__doc__
-    assert "RS3-2405S only after the bench" in " ".join(VC.dcdc_5v.__doc__.split())
+    doc = " ".join(VC.dcdc_5v.__doc__.split())
+    assert "SPBW03F-05" in doc and "Traco" in doc and "RS3-2405S only after the bench" in doc
+    assert "SW" in doc and "K1" in doc and "3 W" in doc and "J25.1" in doc and "5-24 V" in doc
+    assert [k for k in dir(VC) if k.startswith("dcdc_") and k != "dcdc_pin_y"] == ["dcdc_5v"]
+    assert [k for k in C.vitamin_parts() if k.startswith("dcdc")] == ["dcdc_5v"]
 
 
 SC_5V_MAX = 5.25                # U24 (AM26LS31C) on SC_5V: recommended supply 4.75..5.25 V
@@ -785,18 +790,19 @@ DCDC_5V_MAX_MA = 600.0          # SPBW03F-05: 3 W at 5 V
 U24_ICC_MA = (32.0, 80.0)       # AM26LS31 supply current, typical and maximum (TI SLLS114, outputs disabled)
 SC_5V_OTHERS_MAX_MA = 42.0      # the Edge readme's sum of maxima on SC_5V (45 mA), less the 3 mA it counts for U24
 DRIVE_INPUTS_MA = 3 * 15.0      # the TB6600's three optocoupler inputs, at the most that is usual (8..15 mA each)
+ENCODER_MAX_MA = 100.0          # the encoder on J25 (its record gives no figure: the most usual for a 38 mm NPN encoder)
 
 
 def test_the_5_v_supply_is_regulated_so_sc_5v_stays_within_u24s_rating(vit):
     """SC_5V feeds U24, whose supply may not pass 5.25 V. The regulated module's worst case,
     by maker, stays under that; the README's bench check (4.75..5.25 V at J21.1) stays the
-    gate for every maker. SC_5V's load is well inside the module's rating. Its body is the
+    gate for every maker. Its load, SC_5V's and the encoder's, is inside half its rating. Its body is the
     makers' one drawing, 21.8 x 9.2 x 11.1, with 4.1 mm pins.
 
     Requirement 10 (firmware sense)."""
     assert "REGULATED" in VC.dcdc_5v.__doc__ and "5.25" in VC.dcdc_5v.__doc__
     assert all(v < SC_5V_MAX for v in DCDC_5V_WORST.values())
-    assert SC_5V_OTHERS_MAX_MA + U24_ICC_MA[1] + DRIVE_INPUTS_MA <= DCDC_5V_MAX_MA / 2
+    assert SC_5V_OTHERS_MAX_MA + U24_ICC_MA[1] + DRIVE_INPUTS_MA + ENCODER_MAX_MA <= DCDC_5V_MAX_MA / 2
     assert P.DCDC_5V == (21.8, 9.2, 11.1) and P.DCDC_PIN_L == 4.1
     bb = vit["dcdc_5v"].bounding_box()
     l, t, h = P.DCDC_5V
@@ -852,7 +858,7 @@ def test_every_screw_passes_its_holes_and_every_nut_sits_in_its_trap(trays, vit,
             pierced += 1
         assert [k for k, v in solid.items() if (sc & v).volume > 0.05 + skin] == [], f
         if f.nut_at is not None:
-            n = HW.hexnut(f)
+            n = HW.nut(f)
             assert [k for k, v in (trays | prints).items() if (n & v).volume > 0.05] == [], f
     assert pierced == 8                                                  # the Edge's four, the DIN rail's and the Wago holder's
 
@@ -875,7 +881,7 @@ def test_the_console_uses_few_screw_sizes():
     """Sizes already in use: M3 x 8 / M3 x 10, and the M5 frame bond. M3 x 6 is the one size only this package uses: the four screws that end
     inside the rear-right floor (test_no_floor_screw_shows_its_tip_under_the_tray says why).
     The 24 V jack needs no screw of its own. They are four of the machine's screw kinds
-    (test_fit counts them), and each has its buy record with two sellers of distinct companies.
+    (test_fit counts them), and each has its buy record with one seller, McMaster-Carr or Digi-Key.
 
     Requirements 21 (tools) and 71 (bought from McMaster-Carr or Digi-Key)."""
     sizes = {(f.size, f.length) for q in QUADS for f in C.tray_features(*q)[2] if f.size != "M5"}
@@ -884,7 +890,7 @@ def test_the_console_uses_few_screw_sizes():
     records = {r.id: r for r in sourcing.RECORDS}
     for size, length in sizes | {(f.size, f.length) for f in C.tray_features(-1, 1)[2] if f.size == "M5"}:
         r = records[f"{size.lower()}x{length:g}"]
-        assert r.defined_by == f"ISO 4762 {size} x {length:g}" and len({src.company for src in r.sources}) == 2, r.id
+        assert r.defined_by == f"ISO 4762 {size} x {length:g}" and [src.seller for src in r.sources] in (["McMaster-Carr"], ["Digi-Key"]), r.id
 
 
 
@@ -1110,11 +1116,10 @@ def _harness_ends(vit, trays) -> dict[str, tuple[float, float, float]]:
     out["inlet cups"] = VC.jack_cups()
     for k, (x, y) in enumerate(VC.wago_cells()):
         out[f"wago {k}"] = (x, y, VC.WAGO_Z0 + P.WAGO_221[2])
-    for name in ("dcdc_5v", "dcdc_12v"):
-        bb = vit[name].bounding_box()
-        out[f"{name} pins"] = ((bb.min.X + bb.max.X) / 2, (bb.min.Y + bb.max.Y) / 2, bb.max.Z)
-        for end, y in (("front", bb.min.Y), ("rear", bb.max.Y)):
-            out[f"{name} pins {end}"] = ((bb.min.X + bb.max.X) / 2, y, bb.max.Z)
+    bb = vit["dcdc_5v"].bounding_box()
+    out["dcdc_5v pins"] = ((bb.min.X + bb.max.X) / 2, (bb.min.Y + bb.max.Y) / 2, bb.max.Z)
+    for end, y in (("front", bb.min.Y), ("rear", bb.max.Y)):
+        out[f"dcdc_5v pins {end}"] = ((bb.min.X + bb.max.X) / 2, y, bb.max.Z)
     out["estop blocks"] = VC.bevel_point(P.ESTOP_X, 0.0, 0.0, -P.ESTOP_BEHIND)
     out["reset block"] = VC.bevel_point(P.RESET_X, 0.0, 0.0, -P.RESET_BEHIND)
     out["rocker tabs"] = VC.bevel_point(P.ROCKER_X, 0.0, 0.0, -P.ROCKER_LEADS)
@@ -1132,7 +1137,7 @@ def test_every_connector_terminal_and_joint_has_a_strain_relief_within_40_mm(tra
     """Requirement 64, for everything this package holds: each Edge connector the harness
     plugs, the Prop Plug's socket and the CP2102N Friend's pads, the TB6600's three terminal
     blocks (top and bottom), both ends of K1, F1 and F2 over their whole possible height, the
-    jack's lugs, every Wago, the DC-DCs' pins, the back of each of the four controls, the
+    jack's lugs, every Wago, the DC-DC's pins, the back of each of the four controls, the
     resistor's leads and the bond lug has a tie saddle or a tie window within 40 mm, in a
     straight line. No exception. The stations are this package's and the plinth's (its notch
     bridges and the signal cables' window RL-Q)."""
@@ -1177,7 +1182,7 @@ def test_the_rear_left_walls_saddles_stand_level_with_the_bridges_clear_of_the_e
     (lower, it would have 3 mm after the corner to come down in). N1 stands west of the
     Edge's corner mounting screw, clear of its driver; N2 and N3 each stand a forming bend
     east of their plug. The widest bundle's turn round the corner (the pair of 0.34 mm2 to
-    the DC-DCs) is finished a clear length before N1's middle.
+    the DC-DC) is finished a clear length before N1's middle.
 
     Requirement 65 (held along the way)."""
     e6 = parts.plinth.harness_anchors()["TB-RL-E6"]
@@ -1201,25 +1206,18 @@ def test_the_rear_left_walls_saddles_stand_level_with_the_bridges_clear_of_the_e
     assert abs(P.TIE_EDGE_Z - e6.at[2]) / (wall_line - n1.at[0] - P.TIE_CLEAR - PAIR34_BEND) > 2.0     # why not lower
 
 
-def test_the_dc_dcs_wires_turn_off_the_rear_wall_onto_the_carriers_top_edge(vit):
-    """The DC-DCs' wires come along the rear wall and turn south along the carrier's top
-    edge. RL-N4 stands on the rear wall level with the carrier's tab, a forming bend east
-    of the 5 V module's pins, which lie under that turn. The turn is finished before the
-    tab's window CAR-1, a forming bend behind the 12 V module's last pin.
+def test_the_dc_dcs_wires_are_tied_on_the_rear_wall_a_forming_bend_from_its_pins(vit):
+    """The DC-DC's wires come along the rear wall to RL-N4, which stands level with the
+    carrier's tab, a forming bend east of the module's pin row; from there they are formed
+    down onto its pins.
 
-    Requirements 65 (held along the way) and 66 (bends)."""
-    n4, car = STATIONS["RL-N4"], ANCHORS["CAR-1"]
-    r = C._module_rects()
+    Requirements 64 (strain relief at every end) and 66 (bends)."""
+    n4 = STATIONS["RL-N4"]
     pins = vit["dcdc_5v"].bounding_box()
-    assert n4.at[2] == pytest.approx(car.at[2]) and n4.off == (0, -1, 0)
-    assert pins.max.X - P.DCDC_PIN_ROW == pytest.approx(C.dcdc_pin_x("dcdc_5v"))   # the pin row, off the marked face
-    assert n4.at[0] - C.dcdc_pin_x("dcdc_5v") == pytest.approx(P.TIE_CLEAR + F34 + P.TIE_EASE)
-    last_pin = max(VC.dcdc_pin_y(P.RL_DCDC_12V_YZ[0]).values())
-    assert car.at[1] - last_pin == pytest.approx(P.TIE_WINDOW_CLEAR + F34 + P.TIE_EASE)
-    rear_line = _hold(n4, 2 * D34)[1]
-    assert rear_line - PAIR34_BEND >= car.at[1] + P.TIE_WINDOW_CLEAR + 1.0        # straight again before the window
-    assert r["dcdc_5v"][0] < rear_line - PAIR34_BEND < r["dcdc_5v"][1]            # the 5 V module lies under the turn
-    assert "CAR-4" not in ANCHORS
+    assert n4.at[2] == pytest.approx(C.carrier_tab()[3] - P.TIE_WEB / 2) and n4.off == (0, -1, 0)
+    assert pins.max.X - P.DCDC_PIN_ROW == pytest.approx(C.dcdc_pin_x())          # the pin row, off the marked face
+    assert n4.at[0] - C.dcdc_pin_x() == pytest.approx(P.TIE_CLEAR + F34 + P.TIE_EASE)
+    assert not {"CAR-1", "CAR-4"} & set(ANCHORS)
 
 
 def test_the_motor_leads_turn_down_off_their_bridge_onto_an_upright_saddle():
@@ -1457,7 +1455,7 @@ D14, D34, D75 = (P.HOOKUP_D[k] for k in (0.14, 0.34, 0.75))
 FACES = [
     ("RL-E3", NORTH, "edge J16", D14, F14, UP), ("RL-E3", NORTH, "edge J15", D14, F14, UP),
     ("RL-N1", WEST, "edge J7", D14, F14, UP), ("RL-N2", WEST, "edge J6", D14, F14, UP), ("RL-N3", WEST, "edge J5", D14, F14, UP),
-    ("RL-N4", WEST, "dcdc_5v pins", D34, F34, UP), ("CAR-1", SOUTH, "dcdc_12v pins", D34, F34, UP),
+    ("RL-N4", WEST, "dcdc_5v pins", D34, F34, UP),
     ("RL-S1", WEST, "edge J19", D14, F14, UP), ("RL-S1", WEST, "edge J2", D34, F34, UP),
     ("RL-S2", WEST, "frame bond lug", D75, F75, UP),
     ("RL-P2", SOUTH, "edge J4", D14, F14, UP),
@@ -1524,7 +1522,7 @@ def test_the_named_stations_relieve_the_ends_over_their_whole_unverified_range(v
     """Where a terminal's height or place along its part is unverified, the cable at its
     station is within 40 mm of the whole range: both ends of each of the TB6600's blocks,
     K1's terminals from z -30 to +25 and the fuse holders' over their lower two thirds, the
-    first and last pin of each DC-DC. So are the two ends that are reached over an arch,
+    first and last pin of the DC-DC. So are the two ends that are reached over an arch,
     and K1's front terminal from the floor saddle its wire to the resistor is tied at.
 
     Requirements 35 (bought parts) and 64 (strain relief at every end)."""
@@ -1543,8 +1541,7 @@ def test_the_named_stations_relieve_the_ends_over_their_whole_unverified_range(v
         ("RR-E1", "f1", "south", D75), ("RR-E1", "f2", "south", D34), ("RR-E1", "k1", "south", D75),
         ("RR-N2", "f1", "north", D75), ("RR-P1", "f2", "north", D75), ("RR-N3", "k1", "north", D34)) for tag in ("low", "high")]
     pairs += [("RR-R", "resistor west", D75), ("RR-R", "resistor east", D75), ("RR-F6", "k1 south", D75),
-              ("RL-N4", "dcdc_5v pins rear", D34), ("RL-N4", "dcdc_5v pins front", D34), ("CAR-1", "dcdc_12v pins front", D34),
-              ("CAR-1", "dcdc_12v pins rear", D34), ("RL-S1", "edge J1", D14), ("RL-N1", "edge J8", D14), ("RL-S1", "edge J9", D14)]
+              ("RL-N4", "dcdc_5v pins rear", D34), ("RL-N4", "dcdc_5v pins front", D34), ("RL-S1", "edge J1", D14), ("RL-N1", "edge J8", D14), ("RL-S1", "edge J9", D14)]
     far = [(st, end, round(math.dist(_hold(ANCHORS[st], d), ends[end]), 1)) for st, end, d in pairs
            if math.dist(_hold(ANCHORS[st], d), ends[end]) > END_REACH]
     assert far == []
@@ -1922,50 +1919,32 @@ def test_the_louvres_leave_the_rear_wall_whole_for_the_relays_and_the_fuses_sadd
         assert (trays["tray_rr"] & slot).volume < 1e-3
 
 
-def test_the_carriers_tie_windows_hold_its_leads_along_an_edge(trays, vit, prints):
-    """A cable lying on a plate is tied through the same 6 x 4 window, cut TIE_WEB in from the
-    edge it lies along: the web is the bar. CAR-1 stands in a tab over the top edge, behind
-    the 12 V module's last pin and a forming bend above the pins' tips, so a wire along the
-    edge turns down onto its pin. Behind it the plate stands free of the wall, so a tie
-    closes.
+def test_the_carriers_tab_carries_a_tie_window_over_the_empty_pocket(trays, prints):
+    """A tab over the carrier's top edge, RL_CARRIER_TAB, carries a 6 x 4 tie window TIE_WEB in
+    from its top edge, a window's clear length and a forming bend past the last pin a module
+    in the empty pocket would have. The web over the window is whole and the plate stands free
+    of the wall behind it, so a tie closes round the web.
 
     Requirements 64 (strain relief at every end) and 65 (held along the way)."""
     car = prints["rl_carrier"]
     slot, _, gap, _ = P.TIE_BRIDGE
     xb, xf = VC.CARRIER_BACK_X, VC.CARRIER_X
-    win = C.carrier_windows()
-    assert set(win) == {"CAR-1"}
-    for name, (y0, y1, z0, z1) in win.items():
-        a = ANCHORS[name]
-        at, along = a.at, a.along
-        assert a.kind == "tie saddle" and sorted((round(y1 - y0, 6), round(z1 - z0, 6))) == [gap, slot]
-        assert a.host == "rl_carrier" and a.off == (1, 0, 0) and a.reach == pytest.approx(P.RL_CARRIER_T / 2)
-        assert (car & box(xb - 0.1, xf + 0.1, y0 + 0.05, y1 - 0.05, z0 + 0.05, z1 - 0.05)).volume < 1e-3
-        k = C._axis(along)                                                        # 1: cable along Y; 2: along Z
-        half = {1: (slot / 2, P.TIE_WEB / 2), 2: (P.TIE_WEB / 2, slot / 2)}[k]
-        web = box(xb, xf, at[1] - half[0] + 0.05, at[1] + half[0] - 0.05, at[2] - half[1] + 0.05, at[2] + half[1] - 0.05)
-        assert (car & web).volume == pytest.approx(web.volume, rel=1e-3)          # the web is whole ...
-        for side in (-1, 1):                                                      # ... between the window and free air
-            dy, dz = ((0.0, side * (P.TIE_WEB + 1.0) / 2) if k == 1 else (side * (P.TIE_WEB + 1.0) / 2, 0.0))
-            beside = box(xb - 0.1, xf + 0.1, at[1] + dy - (half[0] if k == 1 else 0.4), at[1] + dy + (half[0] if k == 1 else 0.4),
-                         at[2] + dz - (0.4 if k == 1 else half[1]), at[2] + dz + (0.4 if k == 1 else half[1]))
-            assert (car & beside).volume < 1e-3, (name, side)
-        lo_y, hi_y = min(y0, at[1] - half[0]) - 1.0, max(y1, at[1] + half[0]) + 1.0
-        lo_z, hi_z = min(z0, at[2] - half[1]) - 1.0, max(z1, at[2] + half[1]) + 1.0
-        behind = box(VC.CARRIER_WALL_X + 0.1, xb - 0.1, lo_y, hi_y, lo_z, hi_z)
-        assert (trays["tray_rl"] & behind).volume < 1e-3                          # the tie passes behind the plate
-        room = box(xf + 0.05, xf + P.TIE_ROOM, at[1] - half[0], at[1] + half[0], at[2] - half[1], at[2] + half[1])
-        assert [n for n, v in (trays | vit | prints).items() if (room & v).volume > 1e-3] == [], name
+    y0, y1, z0, z1 = C.carrier_window()
     ty0, ty1, tz0, tz1 = C.carrier_tab()
-    tips = max(v.bounding_box().max.Z for k, v in vit.items() if k.startswith("dcdc"))
-    last_pin = max(VC.dcdc_pin_y(P.RL_DCDC_12V_YZ[0]).values())
-    assert win["CAR-1"][0] > last_pin + F34 and (ty0 + ty1) / 2 == pytest.approx(ANCHORS["CAR-1"].at[1])
+    assert (y1 - y0, z1 - z0) == pytest.approx((slot, gap))
+    assert (car & box(xb - 0.1, xf + 0.1, y0 + 0.05, y1 - 0.05, z0 + 0.05, z1 - 0.05)).volume < 1e-3
+    web = box(xb, xf, y0 + 0.05, y1 - 0.05, z1 + 0.05, tz1 - 0.05)
+    assert (car & web).volume == pytest.approx(web.volume, rel=1e-3) and tz1 - z1 == pytest.approx(P.TIE_WEB)
+    last_pin = max(VC.dcdc_pin_y(P.RL_EMPTY_POCKET_YZ[0]).values())
+    assert (ty0 + ty1) / 2 - last_pin == pytest.approx(P.TIE_WINDOW_CLEAR + F34 + P.TIE_EASE)
+    assert (y0 + y1) / 2 == pytest.approx((ty0 + ty1) / 2)
     assert tz0 == pytest.approx(P.RL_CARRIER_YZ[3]) and tz1 - tz0 == pytest.approx(P.RL_CARRIER_TAB[1])
     assert ty1 - ty0 == pytest.approx(P.RL_CARRIER_TAB[0]) and ty1 <= P.RL_CARRIER_YZ[1] - P.R_M
-    assert ANCHORS["CAR-1"].at[2] - tips >= F34 + D34 / 2                         # a forming bend above the pins' tips
-    assert ty0 <= win["CAR-1"][0] - P.TIE_WEB and ty1 >= win["CAR-1"][1] + P.TIE_WEB
-    tab = box(xb, xf, ty0 + 1.1, ty1 - 1.1, tz0, tz1 - 1.1) - box(xb - 1, xf + 1, *win["CAR-1"])
+    assert ty0 <= y0 - P.TIE_WEB and ty1 >= y1 + P.TIE_WEB
+    tab = box(xb, xf, ty0 + 1.1, ty1 - 1.1, tz0, tz1 - 1.1) - box(xb - 1, xf + 1, y0, y1, z0, z1)
     assert (car & tab).volume == pytest.approx(tab.volume, rel=1e-3)
+    behind = box(VC.CARRIER_WALL_X + 0.1, xb - 0.1, y0 - 1.0, y1 + 1.0, z0 - 1.0, tz1 + 1.0)
+    assert (trays["tray_rl"] & behind).volume < 1e-3                              # the tie passes behind the plate
 
 
 def test_harness_anchors_gives_every_station_its_place_its_bar_and_the_side_the_cable_lies_on():
@@ -1975,21 +1954,21 @@ def test_harness_anchors_gives_every_station_its_place_its_bar_and_the_side_the_
     of diameter d lies with its centre at at + off * (reach + d / 2); where reach is 0 (the
     resistor's arch) the held thing's surface touches `at`. None is on a lid or a cover
     (requirement 65): the saddles are part of the trays and of the jack_block, the windows
-    part of the carrier and of the Wago holder. Every station is one a cable needs.
+    part of the Wago holder. Every station is one a cable needs.
 
     Requirements 63 (the harness is part of the model) and 65 (held along the way)."""
     h = C.harness_anchors()
-    windows = {"CAR-1", "WAG-1", "WAG-2", "WAG-3"}
+    windows = {"WAG-1", "WAG-2", "WAG-3"}
     assert set(h) == set(STATIONS) | windows | {"RR-M1", "RR-R"}
     assert not {"HK-24", "HK-CTRL", "HK-PROG", "RR-N1"} & set(h)
-    assert not {"RL-F1", "RL-F2", "RL-F3", "RL-P1", "RR-F4", "RR-F5", "RR-F7", "CAR-2", "CAR-3", "CAR-4"} & set(h)
+    assert not {"RL-F1", "RL-F2", "RL-F3", "RL-P1", "RR-F4", "RR-F5", "RR-F7", "CAR-1", "CAR-2", "CAR-3", "CAR-4"} & set(h)
     kinds = {}
     for name, a in h.items():
         assert len(a.at) == 3, name
         assert sorted(abs(c) for c in a.along) == [0, 0, 1] and sorted(abs(c) for c in a.off) == [0, 0, 1], name
         assert sum(x * y for x, y in zip(a.along, a.off)) == 0, name                # the cable lies beside the bar
         kinds.setdefault(a.kind, set()).add(name)
-        assert a.host in set(TRAY_OF.values()) | {"rl_carrier", "wago_holder", JB}, name
+        assert a.host in set(TRAY_OF.values()) | {"wago_holder", JB}, name
         assert a.reach >= 0.0 and (a.reach > 0.0) == (a.kind == "tie saddle"), name      # a bar's or a web's half thickness
     assert set(kinds) == {"tie arch", "tie saddle"}
     assert kinds["tie arch"] == {"RR-R"} and kinds["tie saddle"] == set(STATIONS) | windows | {"RR-M1"}
@@ -1998,7 +1977,6 @@ def test_harness_anchors_gives_every_station_its_place_its_bar_and_the_side_the_
     assert _hold(h["RR-R"], P.R_INRUSH[1]) == pytest.approx(P.R_INRUSH_XYZ)        # the resistor, lying over its arch
     assert h["RR-R"].at[2] > FLOOR_TOP + P.TIE_ARCH[2]
     assert isinstance(h["RR-F1"], type(parts.plinth.harness_anchors()["RL-Q"]))    # one record for every tray station
-    assert {a.host for n, a in h.items() if n.startswith("CAR-")} == {"rl_carrier"}
     assert not [n for n in C.PRINT_UP if n.startswith("lid")] and {"rl_carrier", "wago_holder", JB} <= set(C.PRINT_UP)
 
 

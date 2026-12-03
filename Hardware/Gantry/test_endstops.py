@@ -436,7 +436,7 @@ def test_the_switch_is_clamped_between_the_lip_and_the_wall_by_two_m2_x_16(L, na
     for f in m2:
         assert f.bench and f.dir == (0, 1, 0) and f.length == E.M2_LEN == 16.0 and f.length in HW.STOCK_LEN
         assert f.head[0] == pytest.approx(V.SW_HX) and f.head[1] == pytest.approx(E.LIP_Y0)
-        sc, nut = HW.screw(f), HW.hexnut(f)
+        sc, nut = HW.screw(f), HW.nut(f)
         assert (sc & b).volume < 0.05 and (nut & b).volume < 0.05 and (sc & body).volume < 0.05
         assert f.head[1] + f.length == pytest.approx(E.WALL_Y1)                          # tip flush with the wall's back
         nb = nut.bounding_box()
@@ -709,7 +709,7 @@ def test_a_soft_brackets_end_toward_mid_travel_is_closed_over_its_saddle_and_lea
 def _nut_sweep(b, f, out: float = 15.0, step: float = 0.25) -> float:
     """The most (mm3) a screw's own nut overlaps its part, seated and drawn straight out of its
     trap along the screw."""
-    nut = HW.hexnut(f)
+    nut = HW.nut(f)
     return max((Pos(*(c * step * i for c in f.dir)) * nut & b).volume for i in range(int(out / step) + 1))
 
 
@@ -757,7 +757,7 @@ def test_each_nut_trap_has_a_45_degree_peaked_roof_as_printed(k):
     y = E.WALL_Y1 - 0.3
     for f in (f for f in b.fasteners if f.size == "M2"):
         x, z = f.head[0], f.head[2]
-        assert (HW.hexnut(f) & b).volume < 1e-6
+        assert (HW.nut(f) & b).volume < 1e-6
         for sgn in (-1, 1):
             assert not b.is_inside(Vector(x + sgn * af / 4, y, z + up * (eave + af / 4 - 0.1)))     # under the 45 degree roof
             assert b.is_inside(Vector(x + sgn * af / 4, y, z + up * (eave + af / 4 + 0.1)))
@@ -1259,4 +1259,4 @@ def test_the_switch_clamp_screws_are_the_ones_whose_nuts_are_bought_black(L):
     other = HW.Fastener("M2", VC.jack_axis(), (0, 1, 0), 16.0, nut_at=10.0)
     assert not E.is_switch_screw(other)                                                  # an M2 x 16 in the plinth is not
     for f in black:                                                                      # the nut's face is flush in the wall's back
-        assert HW.hexnut(f).bounding_box().max.Y <= E.WALL_Y1 + 1e-6
+        assert HW.nut(f).bounding_box().max.Y <= E.WALL_Y1 + 1e-6

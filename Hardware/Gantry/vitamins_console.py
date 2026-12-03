@@ -17,7 +17,7 @@ from build123d import Cylinder, Location, Part, Plane, Pos, Rot, Vector
 
 from geom import box, cyl_x
 import params as P
-from vitamins import MODELS, _placed
+from vitamins import _placed
 
 SQ = math.sqrt(0.5)
 N_OUT = Vector(0.0, -SQ, SQ)        # out of the bevel face
@@ -138,14 +138,9 @@ def rocker() -> Part:
 
 
 # --- RL: the MaD Edge board (v0.3 carrier) -----------------------------------------------
-def edge_xy(x: float, y: float) -> tuple[float, float]:
-    """A point given in the spec's Edge pose, moved to where the board actually sits."""
-    return x + P.EDGE_DX, y
-
-
 def edge_kicad(kx: float, ky: float) -> tuple[float, float]:
     """KiCad board coordinates -> machine (x, y)."""
-    return edge_xy(ky + P.EDGE_POSE[0], kx + P.EDGE_POSE[1])
+    return ky + P.EDGE_POSE[0], kx + P.EDGE_POSE[1]
 
 
 EDGE_Z0 = P.EDGE_POSE[2]                         # board underside
@@ -167,9 +162,7 @@ def edge_plug(ref: str) -> tuple[float, float, float]:
 
 
 def edge_board_envelope() -> Part:
-    x0, y0 = edge_xy(-118.85, 26.0)
-    x1, y1 = edge_xy(-25.5, 170.14)
-    return box(x0, x1, y0, y1, EDGE_Z0, EDGE_TOP)
+    return box(-128.85, -35.5, 26.0, 170.14, EDGE_Z0, EDGE_TOP)
 
 
 @lru_cache(maxsize=1)
@@ -180,11 +173,11 @@ def edge_board() -> Part:
     STEPs (with J9's and J15's transforms) and KiCad 9's PTS645 SMT model for them. It includes
     the J3 card-edge socket, not the P2."""
     x, y, z, a = P.EDGE_POSE
-    return _placed(P.EDGE_MODEL, Rot(0, 0, a), (x + P.EDGE_DX, y, z))
+    return _placed(P.EDGE_MODEL, Rot(0, 0, a), (x, y, z))
 
 
 def edge_holes() -> list[tuple[float, float]]:
-    return [edge_xy(x, y) for x, y in P.EDGE_HOLES]
+    return list(P.EDGE_HOLES)
 
 
 def p2_module() -> Part:
@@ -322,7 +315,7 @@ def ctrl_pads() -> tuple[float, float, float]:
     return (b.x[1], P.USB_SOCKET_Y, b.face + b.thick[0])
 
 
-# --- RL: the carrier's bought parts (the drive-side DC-DCs) ------------------------------------
+# --- RL: the carrier's bought part (the drive-side DC-DC) ----------------------------------------
 CARRIER_WALL_X = -(P.PLINTH_HALF - WALL)                    # -172: the outer side wall's inner face
 CARRIER_BACK_X = CARRIER_WALL_X + P.RL_CARRIER_PAD          # -166: the carrier's back, on the wall pads
 CARRIER_X = CARRIER_BACK_X + P.RL_CARRIER_T                 # -163: its module face (the modules stand out to +X)
@@ -353,17 +346,10 @@ def dcdc_5v() -> Part:
     """Mean Well SPBW03F-05 (Traco TMR 3-2411 the same; RECOM RS3-2405S only after the bench
     check, it wants 10 % load): 24 -> 5 V 3 W, isolated and REGULATED, fed from SW (after the
     rocker and F2, before K1) so an E-stop never blinds the drive side. Output to J21.1
-    (SC_5V), 0 V to J21's EN_GND. SC_5V supplies U24, an AM26LS31C, whose supply may not pass
-    5.25 V."""
+    (SC_5V) and J25.1 (VIN, the encoder's supply through the board's 0.2 A PTC; the encoder
+    is rated 5-24 V), 0 V to J21's and J25's EN_GND. SC_5V supplies U24, an AM26LS31C, whose
+    supply may not pass 5.25 V. 3 W: U24 up to 80 mA and the encoder up to ~100 mA."""
     return _sip(P.RL_DCDC_5V_YZ, P.DCDC_5V)
-
-
-def dcdc_12v() -> Part:
-    """Mean Well SPBW03F-12 (Traco TMR 3-2412, RECOM RS3-2412S the same): 24 -> 12 V 3 W
-    (250 mA), isolated, fed from SW (after the rocker and F2, before K1). Output to J25.1
-    (VIN, the encoder's supply through the board's 0.2 A PTC), 0 V to J25.3 (EN_GND). 3 W:
-    the Taiss draws up to ~100 mA."""
-    return _sip(P.RL_DCDC_12V_YZ, P.DCDC_12V)
 
 
 # --- RR: TB6600, DIN rail, K1, F1, F2, inrush resistor, Wagos, the 24 V jack ----------------
@@ -457,7 +443,7 @@ def f1_fuse() -> Part:
 
 def f2_fuse() -> Part:
     """F2, T2A 5x20 in a second DIN fuse terminal, on SW right after the rocker: it feeds J2,
-    the K1 coil chain, the two DC-DCs and the sense loops (wire behind it may be 0.25 mm2).
+    the K1 coil chain, the DC-DC and the sense loops (wire behind it may be 0.25 mm2).
     A T1A would fatigue-blow on the Edge's input-capacitor inrush."""
     return _fuse_terminal(P.F2_X0)
 
@@ -554,9 +540,3 @@ def dc_inlet() -> Part:
     jack += box(fl - ld, lugs_x + 0.1, y - lw / 2, y + lw / 2, z - lh / 2, z + lh / 2)
     jack += cyl_x(panel_out, panel_out + wt, y, z, wd) + cyl_x(panel_out + wt, panel_out + wt + nt, y, z, nd)
     return jack
-
-
-def models_used() -> dict[str, bool]:
-    """Which parts here come from a real downloaded model."""
-    return {"mad_edge": (MODELS / P.EDGE_MODEL).is_file(), "tb6600": (MODELS / "tb6600/tb6600.step").is_file()}
-

@@ -626,9 +626,8 @@ def ends(L, enc: Encoder = DRAWN, row: str = DRAWN_ROW) -> dict[str, Vec]:
     for k, (x, y) in enumerate(VC.wago_cells()):                       # junction X1: each Wago's three entries, from -X
         for port in range(3):
             out[f"wago {k}.{port}"] = (x + (port - 1) * X1_PORT, y, VC.WAGO_Z0 + P.WAGO_221[2])
-    for name, part in (("dcdc 5v", VC.dcdc_5v()), ("dcdc 12v", VC.dcdc_12v())):     # the middle of the pin row
-        bb = part.bounding_box()
-        out[f"{name} pins"] = (CON.dcdc_pin_x(name.replace(" ", "_")), (bb.min.Y + bb.max.Y) / 2, bb.max.Z)
+    bb = VC.dcdc_5v().bounding_box()                                   # the middle of the DC-DC's pin row
+    out["dcdc 5v pins"] = (CON.dcdc_pin_x(), (bb.min.Y + bb.max.Y) / 2, bb.max.Z)
     for port in ("ctrl", "prog"):
         out[f"usb {port} socket"] = VC.host_socket(port)                # the plug's overmold stands on the plate's face
     out["estop blocks"] = VC.bevel_point(P.ESTOP_X, 0.0, 0.0, -P.ESTOP_BEHIND)
@@ -1405,8 +1404,8 @@ def _e_wall(L, k: str, frm: str, to: str, like: str | None = None) -> list[Vec]:
 def _rear_wall(L, k: str, frm: str, to: str, like: str | None = None) -> list[Vec]:
     """Corners between two stations of the rear-left bay's north-east corner and rear wall, either
     way: TB-RL-E6 on the spoke-side wall, round the corner, RL-N1, RL-N2, RL-N3 along the rear wall,
-    up to RL-N4 beside the carrier, round onto the carrier's top edge and CAR-1."""
-    order = ["TB-RL-E6", "RL-N1", "RL-N2", "RL-N3", "RL-N4", "CAR-1"]
+    up to RL-N4 beside the carrier."""
+    order = ["TB-RL-E6", "RL-N1", "RL-N2", "RL-N3", "RL-N4"]
     i, j = order.index(frm), order.index(to)
     r = STOCK[k].bend
     h = {n: _hold(L, n, like or k) for n in order}
@@ -1421,8 +1420,6 @@ def _rear_wall(L, k: str, frm: str, to: str, like: str | None = None) -> list[Ve
             boss = -(P.REAR_LID_SCREW_X[1] + PL.LID_BOSS_D / 2)
             late = boss - max(0.0, h[b][2] - (LID_UNDER - d / 2 - AIR)) * (up[0][0] - up[1][0]) / (h[b][2] - h[a][2])
             pts += [_add(q, (min(0.0, late - up[1][0]), 0.0, 0.0)) for q in up]
-        elif b == "CAR-1":
-            pts.append((h[b][0], h[a][1], h[a][2]))
         pts.append(h[b])
     return pts if j > i else pts[::-1]
 
@@ -1723,9 +1720,7 @@ def _w11e(L) -> list[list[Section]]:
         y_a = SPOKE_LANE + r + r * math.tan(math.atan2(lane[2] - over, y_n - y_a) / 2) + 0.1
     north = [parts, (x, SPOKE_LANE, lane[2]), (x, y_a, lane[2]), *_climb((x, y_n, over), Y, e3[0][2] - over, r, STEEPEST)]
     trunk = _sec(k, shelf, ([*bundle[:-1], parts], radius), [*north, *e3, *_rear_wall(L, k, "TB-RL-E6", "RL-N4")[1:]])
-    on = _sec(k, _rear_wall(L, k, "RL-N4", "CAR-1"))
-    return [[*gnd, trunk, on, _from(L, on, en["dcdc 12v pins"], Z)], sw,
-            [_from(L, trunk, en["dcdc 5v pins"], Z)]]
+    return [[*gnd, trunk, _from(L, trunk, en["dcdc 5v pins"], Z)], sw]
 
 
 def _w11f(L, row: str = DRAWN_ROW) -> list[list[Section]]:
@@ -1742,11 +1737,9 @@ def _w11f(L, row: str = DRAWN_ROW) -> list[list[Section]]:
 def _w11g(L) -> list[list[Section]]:
     en = ends(L)
     k, k2 = "4x0.14", "2x0.14"
-    twelve = _sec(k2, _rear_wall(L, k2, "CAR-1", "RL-N4", k))
     trunk = _sec(k, [*_rear_wall(L, k, "RL-N4", "TB-RL-E6"), *_e_wall(L, k, "TB-RL-E6", "TB-RL-E5")[1:],
                      *_e_wall(L, k, "TB-RL-E5", "TB-RL-E2")[1:]])
-    return [[_into(L, twelve, en["dcdc 12v pins"], Z), twelve, trunk, _from(L, trunk, en["J25"], Z, k2)],
-            [_rev(_form(L, k2, trunk.start, NX, en["dcdc 5v pins"], Z))],
+    return [[_into(L, trunk, en["dcdc 5v pins"], Z), trunk, _from(L, trunk, en["J25"], Z, k2)],
             [_from(L, trunk, en["J21"], Z, k2)]]
 
 
@@ -2050,13 +2043,13 @@ RUNS: tuple[Run, ...] = (
         "over the signal cables, down across the rear-left bay's "
         "corner to the saddle between J9 and J19",
         crimps=(Crimp("Edge J2", (".1", ".2")),)),
-    Run("W11e", "24 V logic feed to the DC-DCs", f"{_X1}: SW, 0 V", "both DC-DC modules' input pins",
+    Run("W11e", "24 V logic feed to the DC-DC", f"{_X1}: SW, 0 V", "the DC-DC's input pins (2 +Vin, 1 -Vin)",
         "Wago levers; soldered under heat-shrink", "2x0.34",
-        ("WAG-3", "WAG-2", "WAG-1", "RR-J1", "RR-J2", "RL-E3", "TB-RL-E5", "TB-RL-E6", "RL-N1", "RL-N2", "RL-N3", "RL-N4", "CAR-1"),
+        ("WAG-3", "WAG-2", "WAG-1", "RR-J1", "RR-J2", "RL-E3", "TB-RL-E5", "TB-RL-E6", "RL-N1", "RL-N2", "RL-N3", "RL-N4"),
         _w11e, "logic",
         "with W11d to the y 40 notches, north along the rear-left bay's spoke-side wall over the signal cables on the fin, round "
-        "the corner and west along the rear wall, up under the lid's screw boss to the saddle beside the carrier (the "
-        "5 V module's pair leaves here), round onto the carrier's top edge for the 12 V module"),
+        "the corner and west along the rear wall, up under the lid's screw boss to the saddle beside the carrier, and "
+        "down onto the DC-DC's pins"),
     Run("W11f", "Motor-power sense", "TB6600 VCC (through 2.2 kohm in heat-shrink) and GND", "Edge J17 (.2, .1)",
         "ferrules; Micro-Fit 1x3 receptacle 43645-0300 (pin 3 empty)", "2x0.14",
         ("RR-F2", "RR-F1", "TB-RR-W2", "TB-RR-W5", "TB-RL-E5"), _w11f, "logic",
@@ -2065,13 +2058,14 @@ RUNS: tuple[Run, ...] = (
         "in the bay's corner into the power block there, as the driver's 0 V is",
         rows={"signal east": ("TB-RR-W2", "TB-RR-W5", "TB-RL-E5")},
         crimps=(Crimp("Edge J17", (".1", ".2")),), fits=(Fit("ferrule", 2),)),
-    Run("W11g", "Drive-side 5 V and encoder 12 V", "both DC-DC modules' output pins",
+    Run("W11g", "Drive-side 5 V and the encoder's 5 V", "the DC-DC's output pins (6 +Vout, 7 -Vout), two cores on each",
         "Edge J21.1 (through W10's SC_5V core) and .8; J25.1 and .3",
-        "soldered under heat-shrink at the modules; the 5 V core in a soldered splice under heat-shrink onto W10's SC_5V "
-        "core short of J21; crimped into the J21 and J25 housings", "4x0.14",
-        ("CAR-1", "RL-N4", "RL-N3", "RL-N2", "RL-N1", "TB-RL-E6", "TB-RL-E5", "RL-E3", "TB-RL-E2"), _w11g, "logic",
-        "the 12 V pair from the carrier's top edge, the 5 V pair from the saddle beside it; together east along the "
-        "rear wall, round the corner, south along the spoke-side wall over the two signal cables to the bridge beside J21",
+        "soldered under heat-shrink at the module; the J21 5 V core in a soldered splice under heat-shrink onto W10's "
+        "SC_5V core short of J21; crimped into the J21 and J25 housings", "4x0.14",
+        ("RL-N4", "RL-N3", "RL-N2", "RL-N1", "TB-RL-E6", "TB-RL-E5", "RL-E3", "TB-RL-E2"), _w11g, "logic",
+        "four cores off the DC-DC's pins onto the saddle beside the carrier; east along the rear wall, round the corner, "
+        "south along the spoke-side wall over the two signal cables to the bridge beside J21, where one pair goes into J21 "
+        "and the other into J25",
         crimps=(Crimp("Edge J21", (".8",)), Crimp("Edge J25", (".1", ".3")))),
     Run("W11h", "Loop links on the Edge", "Edge J5.3, J6.3, J7.3 (GND_IO); J8.1 and .3", "Edge J13.1, J16.1, J15.1; J14.2 and .1 (door link)",
         "Micro-Fit 2x2 receptacles 43025-0400 at J5, J6, J7 (shared with W6b, W5c, W5b) and J8; 1x3 receptacles "

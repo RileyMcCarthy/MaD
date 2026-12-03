@@ -164,7 +164,7 @@ WALL_PANEL, WALL_SHELL = 3.0, 2.4
 REVEAL, FIT, GRID = 1.0, 0.25, 20.0
 CBORE_EXTRA_D, CBORE_EXTRA_H = 0.6, 0.5
 LABEL_CAP_H, WORDMARK_H, DEBOSS = 3.5, 12.0, 0.4
-BED_NEW = (220.0, 220.0, 200.0)
+BED = (220.0, 220.0, 200.0)
 COL_PRIMARY, COL_ACCENT, COL_YELLOW = '#2E3234', '#CBD0CC', '#F9A900'   # ~RAL 7021 / 7035 / 1003
 # skeleton, z -40..0
 XBEAM_LEN = 340.0                 # x -170..170, y +-20 (new 4040 cut)
@@ -200,7 +200,7 @@ ROCKER_X, ROCKER_CUT, ROCKER_WALL = -140.0, (19.4, 13.1), 1.6
 # drip tray
 DRIP_HALF_W, DRIP_Y1, DRIP_WALL = 19.75, -61.0, 2.4
 # electronics
-EDGE_POSE = (-236.96, 27.905, -34.0, 90.0)   # Pos(x,y,z)*Rot(0,0,90) applied to models/mad_edge/mad_edge.step (STEP z0 = board underside)
+EDGE_POSE = (-246.96, 27.905, -34.0, 90.0)   # Pos(x,y,z)*Rot(0,0,90) applied to models/mad_edge_v03/mad_edge.step (STEP z0 = board underside)
 P2_ROOM = (3.0, 15.0)                         # no printed part nearer the drawn P2 card than this, either face / over its top
 TB6600_BOX = (26.0, 122.0, 48.0, 118.5, -32.0, 5.5)   # RR, fins down on ribs at y 59.25 / 117; all terminals on the -Y face
 DIN_RAIL = (126.0, 172.0, 125.0)             # x0, x1, y centre; TS35 x 7.5 on the RR floor
@@ -287,7 +287,7 @@ FR:
 - E-stop to load line is 140 mm. The mushroom top sits at about (140, -180, 50), proud of the front face for an easy palm strike.
 
 RL (MaD Edge):
-- Board placement: Pos(-236.96, 27.905, -34) * Rot(0, 0, 90) applied to models/mad_edge/mad_edge.step. Equivalently, from KiCad coordinates measured from the board's min corner: X = -118.85 + ky, Y = 26 + kx, components up.
+- Board placement: Pos(-246.96, 27.905, -34) * Rot(0, 0, 90) applied to models/mad_edge_v03/mad_edge.step. Equivalently, from KiCad coordinates measured from the board's min corner: X = -128.85 + ky, Y = 26 + kx, components up.
   - Board spans X -118.85..-25.5, Y 26..170.14, underside z -34.
   - The field-connector row (KiCad bottom edge: J11-J18, J20, J21) lies along the spoke-side wall, where the frame cables arrive.
   - J19 (unplugged), J9 (force) and J23 face the front wall; J2 and J1 sit at the front-outer corner; GPO/GPI, J10 and J4 face the rear.
@@ -397,7 +397,7 @@ h) Grip knobs: accent colour only; no geometry change.
 Download into models/<name>/; vitamins fall back to envelopes.
 
 Real models:
-- MaD Edge: models/mad_edge/mad_edge.step (in the repo; it includes the card-edge socket but not the P2 module). Pose as in RL.
+- MaD Edge: models/mad_edge_v03/mad_edge.step (in the repo; it includes the card-edge socket but not the P2 module). Pose as in RL.
 - TB6600: models/tb6600/tb6600.step, at TB6600_BOX.
 - NEMA17 and the other existing parts: unchanged.
 - Schneider XB5AS8444 E-stop (Ø40, 2 NC): https://download.se.com/files?p_Doc_Ref=XB5AS8444_3D-CAD (zip). FR bevel at x 140.
@@ -500,7 +500,7 @@ Keys: 1.5, 2.5, 3, 4 (unchanged).
 15. TESTS TO ADD OR CHANGE IN test_fit.py
 - Fit and geometry:
   - new parts are clash-free with the skeleton, column, brackets, motor_bracket, endstop_lower and the carriage at both hard stops;
-  - every new part passes the existing printability checks and fits BED_NEW;
+  - every new part passes the existing printability checks and fits BED;
   - every new screw is reachable with the before-lists above;
   - every rprism radius in new parts is in {0, 1, 4, 12}.
 - Controls:

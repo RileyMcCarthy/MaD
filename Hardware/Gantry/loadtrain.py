@@ -936,7 +936,7 @@ def carriage_weight() -> dict:
         else:
             grams[k] = solid[k] = v.volume * RHO["steel"]
     fs = [f for p in mov.values() for f in getattr(p, "fasteners", [])]
-    steel = sum(HW.screw(f).volume for f in fs) + sum(HW.hexnut(f).volume for f in fs if f.nut_at is not None) \
+    steel = sum(HW.screw(f).volume for f in fs) + sum(HW.nut(f).volume for f in fs if f.nut_at is not None) \
         + G.retract_nut_local(G.GRIP_OPEN).volume
     grams["screws and nuts"] = solid["screws and nuts"] = steel * RHO["steel"]
     g = 9.80665e-3

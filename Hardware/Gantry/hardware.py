@@ -164,7 +164,7 @@ def tnut(f: Fastener) -> Part | None:
                c.Z - dims[2] / 2, c.Z + dims[2] / 2) - hole
 
 
-def hexnut(f: Fastener) -> Part | None:
+def nut(f: Fastener) -> Part | None:
     """The nut at f.nut_at: a hex nut, or the square nut f.square_nut describes."""
     if f.nut_at is None:
         return None
@@ -189,6 +189,6 @@ def parts_for(fs: list[Fastener]) -> dict[str, Part]:
         out["screws"].append(screw(f))
         if (t := tnut(f)) is not None:
             out["tnuts"].append(t)
-        if (n := hexnut(f)) is not None:
+        if (n := nut(f)) is not None:
             out["nuts"].append(n)
     return {k: Compound(children=v) for k, v in out.items() if v}

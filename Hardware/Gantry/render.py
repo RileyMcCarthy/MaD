@@ -54,7 +54,7 @@ LABELS = {
     "estop": "E-stop", "reset_button": "RESET", "rocker": "Power",
     "drip_tray": "Drip tray", "edge_board": "MaD Edge v0.3", "driver": "TB6600", "k1_relay": "Relay K1",
     "f1_fuse": "Fuses F1, F2", "dc_inlet": "24 V jack", "jack_block": "Jack block", "usb_block": "Host ports (CTRL over PROG)",
-    "rl_carrier": "DC-DCs on their carrier", "wagos": "Wagos", "r_inrush": "Inrush resistor",
+    "rl_carrier": "DC-DC on its carrier", "wagos": "Wagos", "r_inrush": "Inrush resistor",
     "ballast_top": "Ballast", "end_closure_px": "End closure", "belt_clamp": "Belt clamp",
 }
 
@@ -314,7 +314,7 @@ def _bays(meshes: dict, path: Path) -> None:
                      ("f1_fuse", (60, 40, 50)), ("wagos", (20, 50, 70)), ("dc_inlet", (-20, 60, 30)),
                      ("ballast_top", (-30, -60, 60))])
     _camera(p, list(bay.values()), (-0.55, 0.9, 1.25), zoom=0.78)
-    _shot(p, path, "Inside the plinth, lids off, wired: MaD Edge, the host-port block and the DC-DCs (rear left); TB6600, relay, fuses, 24 V jack (rear right)")
+    _shot(p, path, "Inside the plinth, lids off, wired: MaD Edge, the host-port block and the DC-DC (rear left); TB6600, relay, fuses, 24 V jack (rear right)")
 
 
 # --- what shows ----------------------------------------------------------------------------
@@ -606,7 +606,7 @@ EXPLODE = {
     "end_closure_ny": (0, -250, _DROP),
     # bay contents travel with their trays
     "edge_board": _RL, "p2_module": _RL, "usb_block": _RL, "usb_plate": _RL, "prop_plug": _RL, "rl_carrier": _RL,
-    "ctrl_adapter": _RL, "dcdc_5v": _RL, "dcdc_12v": _RL,
+    "ctrl_adapter": _RL, "dcdc_5v": _RL,
     "driver": _RR, "k1_relay": _RR, "f1_fuse": _RR, "f2_fuse": _RR, "din_rail": _RR, "din_washers": _RR, "dc_inlet": _RR,
     "jack_block": _RR, "r_inrush": _RR,
     "wagos": _RR, "wago_holder": _RR,

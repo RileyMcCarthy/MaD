@@ -40,7 +40,7 @@ SWITCH_RUNS = dict(zip(("W5a", "W5b", "W5c", "W5d"), E.ORDER))
 # up to the next 10.
 CUT = {"W1": 330, "W2": 1010, "W3": 130, "W4": 1150, "W5a": 1420, "W5b": 1300, "W5c": 1310, "W5d": 1420,
        "W6a": 530, "W6b": 620, "W7": 690, "W8": 640, "W10": 470, "W11a": 580, "W11b": 250, "W11c": 850,
-       "W11d": 410, "W11e": 580, "W11f": 390, "W11g": 350, "W11h": 200, "W12b": 240, "W12d": 280,
+       "W11d": 410, "W11e": 550, "W11f": 390, "W11g": 320, "W11h": 200, "W12b": 240, "W12d": 280,
        "W13": 430, "W14a": 140, "W14b": 110, "W14c": 110}
 
 
@@ -240,7 +240,7 @@ def test_each_run_starts_and_ends_on_a_terminal_the_parts_place(L, chains, relie
         else:
             assert len(reliefs[r.id]) + len(joints) == ends, (r.id, reliefs[r.id], joints)
     assert {e.terminal for es in reliefs.values() for e in es} <= set(H.ends(L))
-    assert sum(len(es) for es in reliefs.values()) >= 90
+    assert sum(len(es) for es in reliefs.values()) >= 88
 
 
 def test_each_run_is_modelled_at_its_wires_real_diameter(L, chains):
@@ -552,7 +552,7 @@ def test_no_bend_is_tighter_than_the_three_rules_of_requirement_66(L, chains):
     assert min(s.least_bend() for s in chains["W4"][0] if s.stock == "signal") >= P.SIGNAL_CABLE_BEND - 0.05
     assert min(s.least_bend() for s in chains["W2"][0] if s.stock == "encoder") >= P.ENC_LEAD_BEND - 0.05
     free = [sec for _, _, _, sec in _sections(chains) if sec.free]
-    assert len(free) >= 85 and sum(1 for sec in free if sec.cores) >= 30       # the rule has ends to bite on
+    assert len(free) >= 83 and sum(1 for sec in free if sec.cores) >= 28       # the rule has ends to bite on
 
 
 def test_two_pieces_of_one_cable_always_meet_tangent(L, chains):
@@ -1041,7 +1041,24 @@ def test_the_host_leads_keep_every_rule_at_both_ends_of_what_the_boards_makers_l
             c.cache_clear()
 
 
-def test_the_feeds_to_the_dc_dcs_pass_under_the_lids_screw_boss(L, statics, chains):
+def test_one_dc_dc_feeds_the_drive_side_and_the_encoder(L, chains):
+    """The drive side's 5 V DC-DC is the only one: W11e feeds its input pins and W11g takes
+    four cores off its output pins, two on each, to J21 (SC_5V through W10's splice, and
+    EN_GND) and to J25 (VIN and EN_GND, the encoder's supply).
+
+    Requirement 70 (every lead ends in a plug, a lever or a terminal)."""
+    en = H.ends(L)
+    assert [k for k in en if k.startswith("dcdc")] == ["dcdc 5v pins"]
+    pins = en["dcdc 5v pins"]
+    assert math.dist(chains["W11e"][0][-1].end, pins) < 1e-6
+    feed = chains["W11g"]
+    assert math.dist(feed[0][0].start, pins) < 1e-6 and feed[0][0].stock == H.RUN["W11g"].wire == "4x0.14"
+    assert [c.ref for c in H.RUN["W11g"].crimps] == ["Edge J21", "Edge J25"]
+    assert H.RUN["W11g"].crimps[1].ways == (".1", ".3")
+    assert "+Vout" in H.RUN["W11g"].src and "two cores on each" in H.RUN["W11g"].src
+
+
+def test_the_feeds_to_the_dc_dc_pass_under_the_lids_screw_boss(L, statics, chains):
     """Requirement 63, on the rear-left bay's rear wall: the lid's screw boss comes down over
     the saddles' line between RL-N3 and RL-N4. The two runs that climb to RL-N4 beside the
     carrier are still under it there."""

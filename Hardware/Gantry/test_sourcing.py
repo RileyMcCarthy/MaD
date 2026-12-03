@@ -1,15 +1,15 @@
-"""Requirement 71: every bought part is bought from McMaster-Carr or Digi-Key, with one alternative.
+"""Requirement 71: every bought part is bought from one seller, McMaster-Carr or Digi-Key.
 
 Every bought part the model draws or counts has a record in sourcing.py; every record is defined
-by a standard, a maker's part number or a catalogue number with its drawing; its primary source is
-McMaster-Carr or Digi-Key and it has one alternative (the other of the two where that one sells
-it, else an Amazon search for the part as defined), unless it is one of the named exceptions,
-which says why and has two current sellers; every check names a parameter that exists and
-accepts its modelled value, and the printed parts take the whole band; and the README's buy list
-and fastener table and docs/where_to_buy.md are what the records and the model's counts generate.
-A budget option is bought from McMaster-Carr, Digi-Key or one of at most three other shops, never
-a marketplace, with a backup from another company; its checks accept the modelled values as the
-record's do, and a safety-path part has one only if it keeps a stated listing.
+by a standard, a maker's part number or a catalogue number with its drawing; it is bought from one
+seller, McMaster-Carr or Digi-Key, unless it is one of the named exceptions, which says why and
+names a second seller of another company; every check names a parameter that exists and accepts
+its modelled value, and the printed parts take the whole band; and the README's buy list,
+workshop list and fastener table and docs/where_to_buy.md are what the records and the model's
+counts generate. A budget option is bought from one seller, McMaster-Carr, Digi-Key or one of at
+most three other shops, never a marketplace, or buys nothing; its checks accept the modelled values
+as the record's do, and a safety-path part has one only if it keeps a stated listing. The workshop
+is priced apart, in neither build.
 """
 
 import math
@@ -32,70 +32,59 @@ def counts(L):
 
 
 # --- the rule -------------------------------------------------------------------------------
-def test_every_record_is_bought_from_mcmaster_or_digikey_with_one_alternative_or_is_a_named_exception():
+def test_every_record_has_one_seller_mcmaster_or_digikey_or_is_a_named_exception():
     """Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     bad = {r.id: S.problems(r) for r in S.RECORDS if S.problems(r)}
     assert bad == {}
     assert len(S.BY_ID) == len(S.RECORDS)                                         # ids are unique
     assert {r.id for r in S.RECORDS if r.exception} == set(S.EXCEPTIONS)
     for r in S.RECORDS:
-        assert len(r.sources) == 2 and r.primary.company != r.alternative.company, r.id
         if r.id in S.EXCEPTIONS:
-            continue
-        assert r.primary.company in S.PRIMARY, r.id
-        if r.alternative.company == S.other(r.primary.company):
-            assert not r.not_sold_by, r.id                                       # it is sold there: nothing to explain
+            assert len(r.sources) == 2 and r.primary.company != r.second_seller.company, r.id
         else:
-            assert r.alternative.company == "Amazon" and r.alternative.search, r.id
-            assert r.not_sold_by.startswith(S.other(r.primary.company) + ":"), r.id
+            assert r.sources == (r.primary,) and r.primary.company in S.PRIMARY, r.id
 
 
 def test_the_rule_names_each_way_a_record_can_break_it():
     """Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
-    dk, mc = S.digikey("1"), S.mcmaster("2")
-    ok = S.Record("x", "Wiring", "x", "maker_pn", "x", maker="m", maker_pn="p", primary=dk, alternative=mc)
+    ok = S.Record("x", "Wiring", "x", "maker_pn", "x", maker="m", maker_pn="p", primary=S.digikey("1"))
     assert S.problems(ok) == []
     shop = S.Source("BelMetric", "named_shop", "BelMetric", "B")
     cases = {
-        "primary source not McMaster-Carr or Digi-Key": dict(primary=shop),
-        "alternative is neither the other of McMaster-Carr / Digi-Key nor an Amazon search saying why":
-            dict(alternative=S.amazon_search("x")),
-        "the alternative sells neither the part nor an equivalent the record accepts":
-            dict(alternative=S.mcmaster("2", part="McMaster-Carr 2")),
-        "no primary source and one alternative": dict(alternative=None),
+        "seller not McMaster-Carr or Digi-Key": dict(primary=shop),
+        "a second seller for a part McMaster-Carr or Digi-Key sells": dict(second_seller=S.mcmaster("2")),
+        "no seller": dict(primary=None),
         "an exception without its reason, or a reason on a record that is not a named exception": dict(exception="why"),
-        "McMaster-Carr: a price or stock seen without the date it was read":
-            dict(alternative=S.mcmaster("2", price="$1", read="not re-read")),
-        "McMaster-Carr: pack and unit disagree": dict(alternative=S.mcmaster("2", pack=4, unit="pack of 5")),
+        "Digi-Key: a price or stock seen without the date it was read": dict(primary=S.digikey("1", price="$1", read="x")),
+        "McMaster-Carr: pack and unit disagree": dict(primary=S.mcmaster("2", pack=4, unit="pack of 5")),
     }
     for why, change in cases.items():
         assert S.problems(S.Record(**(ok.__dict__ | change))) == [why], why
-    # an Amazon search is the alternative only where the other of the two does not sell the part, and says so
-    searched = S.Record(**(ok.__dict__ | dict(alternative=S.amazon_search("x"), not_sold_by="McMaster-Carr: not sold")))
-    assert S.problems(searched) == []
-    # an equivalent the record accepts is a fair alternative
-    accepted = S.Record(**(ok.__dict__ | dict(alternative=S.mcmaster("2", part="McMaster-Carr 2"),
-                                              equivalents=(S.Equivalent("McMaster-Carr 2", "y"),))))
-    assert S.problems(accepted) == []
+    # a named exception keeps a second seller, of another company
+    motor = S.Record(**(ok.__dict__ | dict(id="motor", primary=shop, exception="why")))
+    assert S.problems(motor) == ["an exception without a second seller from another company"]
+    assert S.problems(S.Record(**(motor.__dict__ | dict(second_seller=S.amazon_search("x"))))) == []
 
 
-def test_only_mcmaster_digikey_and_amazon_searches_sell_anything_but_the_named_exceptions():
+def test_only_mcmaster_and_digikey_sell_anything_but_the_named_exceptions_and_the_budget_options():
     """The buy plan keeps to McMaster-Carr and Digi-Key, and no source is KB-3D, the 80/20 shop,
-    Belmetric or Zoro.
-    80/20's parts are bought through Digi-Key; its pages are read only for their drawings.
+    Belmetric or Zoro. 80/20's parts are bought through Digi-Key; its pages are read only for
+    their drawings. An Amazon search is only ever a named exception's second seller.
 
     Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     companies = {s.company for r in S.RECORDS if r.id not in S.EXCEPTIONS for s in r.sources}
-    assert companies == {"McMaster-Carr", "Digi-Key", "Amazon"}
+    assert companies == {"McMaster-Carr", "Digi-Key"}
     for r in S.RECORDS:
-        for s in r.sources:
+        for s in r.sources + ((r.budget.primary,) if r.budget and r.budget.primary else ()):
             assert not any(k in (s.seller + s.url).lower() for k in ("8020.net", "kb-3d", "belmetric", "zoro")), (r.id, s)
-            if s.company == "Amazon" and r.id not in S.EXCEPTIONS:
-                assert s.search and s.url == f"https://www.amazon.com/s?k={S.quote_plus(s.search)}" and not s.seller_pn, r.id
+            if s.company == "Amazon":
+                assert r.id in S.EXCEPTIONS and s is r.second_seller, r.id
 
 
 # --- budget options -------------------------------------------------------------------------
-BUDGETED = {"rail_mgn12", "petg_charcoal", "reset_button", "corner_bracket"}
+BUDGETED = {"rail_mgn12", "petg_charcoal", "petg_light", "reset_button", "estop", "corner_bracket", "tnut_m5_hammer",
+            "tnut_m5_roll_in", "coupler", "wire_26awg", "wire_22awg", "wire_18awg", "heat_shrink_kit", "m3x6",
+            "m5x16_csk"}
 
 
 def test_budget_options_are_bought_from_mcmaster_digikey_or_at_most_three_other_shops():
@@ -106,48 +95,73 @@ def test_budget_options_are_bought_from_mcmaster_digikey_or_at_most_three_other_
     Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     assert {r.id for r in S.RECORDS if r.budget} == BUDGETED
     assert len(S.BUDGET_SHOPS) == len(set(S.BUDGET_SHOPS)) <= S.BUDGET_SHOPS_MAX == 3
-    primaries = {r.budget.primary.company for r in S.RECORDS if r.budget}
+    primaries = {r.budget.primary.company for r in S.RECORDS if r.budget and r.budget.primary}
     assert primaries <= set(S.PRIMARY) | set(S.BUDGET_SHOPS)
     assert set(S.BUDGET_SHOPS) <= primaries                                       # no shop named for nothing
-    assert S.BUDGET_SHOPS == ("Zyltech", "AutomationDirect")
+    assert S.BUDGET_SHOPS == ("Zyltech", "AutomationDirect", "RobotShop")
     assert S.record("corner_bracket").budget.primary.company == "Digi-Key"
+    assert S.record("coupler").budget.primary.company == S.record("encoder").primary.company == "RobotShop"
 
 
 def test_no_budget_option_is_bought_from_a_marketplace():
     """Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     for r in S.RECORDS:
-        if r.budget:
-            for s in (r.budget.primary, r.budget.backup):
-                assert s.seller_kind != "marketplace", (r.id, s.seller)
-                assert not any(m in (s.seller + s.company + s.url).lower() for m in ("amazon", "aliexpress", "ebay")), r.id
+        if r.budget and r.budget.primary:
+            s = r.budget.primary
+            assert s.seller_kind != "marketplace", (r.id, s.seller)
+            assert not any(m in (s.seller + s.company + s.url).lower() for m in ("amazon", "aliexpress", "ebay")), r.id
 
 
-def test_every_budget_option_has_a_backup_from_another_company_and_says_what_it_gives_up():
-    """Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
+def test_every_budget_option_has_one_seller_or_buys_nothing_and_says_what_it_gives_up():
+    """One that buys nothing says what stands in: a screw cut from another record's pack, or the
+    light grey parts printed in charcoal.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     for r in S.RECORDS:
         if r.budget:
-            assert r.budget.backup.company != r.budget.primary.company, r.id
             assert r.budget.gives_up and r.budget.definition, r.id
+    nothing = {r.id: r.budget.cut_from for r in S.RECORDS if r.budget and r.budget.primary is None}
+    assert nothing == {"m3x6": "m3x8", "m5x16_csk": "m5x25_csk", "petg_light": ""}
+
+
+def test_a_cut_screw_comes_from_a_fully_threaded_pack_with_room_for_both(counts):
+    """M3 x 6 is cut from the M3 x 8 pack, M5 x 16 countersunk from the M5 x 25 countersunk pack: the
+    longer screw is fully threaded, so the cut one keeps thread to its head, and one pack holds both
+    counts. The M3 x 16 in the grip's load path is not cut from the M3 x 25 (18 of thread).
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
+    for rid in ("m3x6", "m5x16_csk"):
+        b = S.record(rid).budget
+        donor = S.record(b.cut_from)
+        assert "fully threaded" in donor.primary.notes and "fully threaded" in b.definition, rid
+        assert counts[rid] + counts[b.cut_from] <= donor.primary.pack, rid
+        assert VE.budget_cost(S.record(rid), counts) == 0.0
+        length = int(re.search(r"x (\d+)", S.record(rid).defined_by).group(1))
+        (cut,) = b.checks
+        assert cut.accepted[1] == length and cut.when == "on arrival", rid
+    assert S.record("m3x16").budget is None and "18 mm of thread" in S.record("m3x25").primary.notes
 
 
 def test_the_rule_names_each_way_a_budget_option_can_break_it():
     """Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
-    dk, mc = S.digikey("1"), S.mcmaster("2")
-    shop = S.shop("Air Inc", "x", "https://example.com/x")
-    ok = S.Budget("x", "maker_pn", dk, shop, "y")
-    rec = S.Record("x", "Wiring", "x", "maker_pn", "x", maker="m", maker_pn="p", primary=dk, alternative=mc, budget=ok)
+    dk = S.digikey("1")
+    ok = S.Budget("x", "maker_pn", dk, "y")
+    rec = S.Record("x", "Wiring", "x", "maker_pn", "x", maker="m", maker_pn="p", primary=dk, budget=ok)
     assert S.problems(rec) == []
     cases = {
-        "budget primary not McMaster-Carr, Digi-Key or a budget shop": dict(primary=S.shop("BelMetric", "b", "")),
-        "budget backup from the primary's company": dict(backup=S.digikey("3")),
-        "Amazon: a marketplace sells a budget option": dict(backup=S.amazon_search("x")),
-        "AliExpress: a marketplace sells a budget option": dict(backup=S.shop("AliExpress", "1", "https://www.aliexpress.us/item/1")),
+        "budget seller not McMaster-Carr, Digi-Key or a budget shop": dict(primary=S.shop("BelMetric", "b", "")),
         "a budget option that does not say what it gives up": dict(gives_up=""),
+        "a part cut from another record's pack that is bought, or from no record": dict(cut_from="m3x8"),
         "check without a pass band": dict(checks=(S.Check("x", "", (None, None), "on arrival", "calipers", "return it"),)),
     }
     for why, change in cases.items():
         bad = S.Record(**(rec.__dict__ | dict(budget=S.Budget(**(ok.__dict__ | change)))))
         assert S.problems(bad) == [why], why
+    amazon = S.Record(**(rec.__dict__ | dict(budget=S.Budget(**(ok.__dict__ | dict(primary=S.amazon_search("x")))))))
+    assert S.problems(amazon) == ["budget seller not McMaster-Carr, Digi-Key or a budget shop",
+                                  "Amazon: a marketplace sells a budget option"]
+    cut = S.Record(**(rec.__dict__ | dict(budget=S.Budget(**(ok.__dict__ | dict(primary=None, cut_from="m3x8"))))))
+    assert S.problems(cut) == []
     estop = S.Record(**(rec.__dict__ | dict(id="estop")))
     assert S.problems(estop) == ["a safety part's budget option without the listing it keeps"]
     listed = S.Record(**(estop.__dict__ | dict(budget=S.Budget(**(ok.__dict__ | dict(listing="UL 508"))))))
@@ -174,28 +188,101 @@ def test_every_budget_check_accepts_its_modelled_value_and_the_records_checks_st
 
 
 def test_a_safety_part_carries_a_budget_option_only_with_the_listing_it_keeps():
-    """RESET's budget option keeps a UL listing and is proved after assembly not to defeat K1's
-    latch. No other safety part has a budget option.
+    """The E-stop's and RESET's budget options keep a UL listing and are proved after assembly not
+    to defeat K1's latch. The Fuji E-stop's NC is positive opening, it takes the bevel's cut and
+    key as Fuji draws them, and its NO block must sit in the first tier. No other safety part has a
+    budget option.
 
     Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     for rid in S.SAFETY:
         b = S.record(rid).budget
         if b is not None:
             assert re.search(r"\b(UL|CSA|IEC)\b", b.listing), rid
-    assert [rid for rid in S.SAFETY if S.record(rid).budget] == ["reset_button"]
+    assert [rid for rid in S.SAFETY if S.record(rid).budget] == ["estop", "reset_button"]
     assert "UL Listed" in S.record("reset_button").budget.listing
     assert any("K1's latch" in c.what and c.when == "after assembly" for c in S.record("reset_button").budget.checks)
+    e = S.record("estop").budget
+    assert "UL Listed E44592" in e.listing and "positive opening" in e.listing
+    assert any("until RESET" in c.what and c.when == "after assembly" for c in e.checks)
+    assert any("first tier" in c.what for c in e.checks)
+    assert (f"{P.ESTOP_KEY_W:g} key notch {P.ESTOP_KEY_FLAT:g} across" in e.definition
+            and f"{P.ESTOP_CUT_D:g} cut" in e.definition and f"panel {P.XB5_PANEL[0]:g}-{P.XB5_PANEL[1]:g}" in e.definition)
+    assert f"{P.ESTOP_HEAD[0]:g} mm red mushroom" in e.definition
 
 
-def test_the_exceptions_say_why_and_name_their_two_current_sellers():
-    """Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
-    for rid in S.EXCEPTIONS:
-        r = S.record(rid)
-        assert r.exception and r.primary.company not in S.PRIMARY, rid
-    assert "McMaster" in S.record("motor").exception and "Pololu 2267" in S.record("motor").exception
-    assert "product-1601" in S.record("encoder").exception                  # DFRobot SEN0230's own page
-    for rid in ("petg_charcoal", "petg_light"):
-        assert "0 stock" in S.record(rid).exception
+def test_the_hammer_nut_stands_in_at_the_roll_in_sites_the_access_check_proves(counts):
+    """At the roll-in sites the budget build drops in McMaster-Carr's hammer nut where
+    tools/accesscheck.py (check (e)) proves one goes in and turns: the trays' twelve frame screws
+    and the frame bond, in the fewest packs that cover them. The four switch brackets beside the
+    leads keep the 80/20 roll-in nut, so the budget build still orders those, with one spare. The
+    hammer nut is the hammer nut record's own budget part, and fits the roll-in record's checks.
+
+    Requirements 20 (reach, in the order it is built) and 71 (bought from McMaster-Carr or Digi-Key)."""
+    r = S.record("tnut_m5_roll_in")
+    b = r.budget
+    assert b.primary == S.record("tnut_m5_hammer").budget.primary and b.primary.seller_pn == "6000N212"
+    assert S.HAMMER_AT_ROLL_IN + len(S.ROLL_IN_KEPT) == counts["tnut_m5_roll_in"] == 17
+    assert S.ROLL_IN_KEPT == tuple(f"endstop_{k}" for k in ("esd_lo", "soft_lo", "soft_hi", "esd_hi"))
+    assert all(site in b.definition for site in ("lower ESD", "lower soft", "upper soft", "upper ESD"))
+    assert b.keep == len(S.ROLL_IN_KEPT) + 1
+    assert int(b.qty_buy) == -(-S.HAMMER_AT_ROLL_IN // b.primary.pack) * b.primary.pack
+    assert int(r.qty_buy) == counts["tnut_m5_roll_in"] + 2
+    hammer = (16.0, 7.7, 4.5)          # 6000N212 by its drawing: along, across, under the head
+    assert [S.accepts(c, v) for c, v in zip(r.checks, hammer)] == [True, True, True]
+
+
+def test_the_m3_rail_nut_has_no_budget_option_because_mcmasters_is_for_20_mm_rail():
+    """The budget plan's McMaster-Carr 5278N42 reads 'for 20 mm Rail' (single), its 40 mm being the
+    double 20 series: it is the 20-series spring-ball nut the record's not-this list names.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
+    r = S.record("tnut_m3")
+    assert r.budget is None and any("5278N42" in n and "20 mm rail" in n for n in r.not_this)
+
+
+def test_the_budget_heat_shrink_covers_every_size_the_harness_takes():
+    """The five Qualtek refills run from 3/64 in (the reference kit's smallest, 1.2 mm, for the
+    sleeve over a 28 AWG core) to 1/4 in (over a butt splice, about 5 mm), each priced.
+
+    Requirements 63 (the harness is part of the model) and 71 (bought from McMaster-Carr or Digi-Key)."""
+    b = S.record("heat_shrink_kit").budget
+    sizes = ("3/64", "1/16", "3/32", "3/16", "1/4")
+    assert all(f"{x} x" in b.definition for x in sizes)
+    assert len(b.primary.seller_pn.split(" + ")) == len(b.primary.price_seen.split(" + ")) == len(sizes)
+    assert 3 / 64 * 25.4 <= 1.3 and 1 / 4 * 25.4 > 5.0
+    assert "28 AWG" in S.record("dupont_contact").note
+
+
+def test_the_one_colour_budget_build_prints_from_the_charcoal_order():
+    """The light grey parts printed in charcoal: the three charcoal spools still cover every print.
+
+    Requirements 33 (two colours) and 71 (bought from McMaster-Carr or Digi-Key)."""
+    grams = sum(VE.print_grams(n, p) * A.QTY.get(n, 1) for n, p in A.printed_parts().items())
+    spools = int(S.record("petg_charcoal").budget.qty_buy[0])
+    assert grams <= spools * 1000.0 * 0.9, grams
+    assert S.record("petg_light").budget.primary is None
+
+
+def test_the_wire_budgets_still_cover_the_cut_lengths(counts):
+    """Four 25 ft spools of 26 AWG and two each of 22 and 18 AWG cover what the harness cuts with the
+    spare the buy list adds.
+
+    Requirements 63 (the harness is part of the model) and 71 (bought from McMaster-Carr or Digi-Key)."""
+    spool = 25 * 0.3048
+    for rid, n in (("wire_26awg", 4), ("wire_18awg", 2), ("wire_22awg", 2)):
+        b = S.record(rid).budget
+        spools = int(b.qty_buy[0]) * len(b.primary.seller_pn.split(" + "))
+        assert spools == n and counts[rid] * VE.WIRE_SPARE <= n * spool, rid
+
+
+def test_the_22_awg_budget_orders_one_red_and_one_black_spool(counts):
+    """The budget 22 AWG is a pair: one unit is one spool of each part number, at both prices.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
+    r = S.record("wire_22awg")
+    b = r.budget
+    assert len(b.primary.seller_pn.split(" + ")) == 2 and int(b.qty_buy[0]) == 1
+    assert VE.line_cost(r, b.primary, b.qty_buy, counts) == pytest.approx(2 * 2.95)
 
 
 def test_no_record_buys_a_navkey_or_the_parts_only_a_navkey_takes():
@@ -233,7 +320,7 @@ def test_an_order_is_the_models_count_in_the_sellers_units(counts):
     """A seller that sells by the pack is ordered by the pack, enough for the model's count.
 
     Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
-    four = S.record("tnut_m5_hammer").alternative
+    four = S.record("tnut_m5_hammer").budget.primary
     assert (four.pack, four.unit) == (4, "pack of 4")
     assert [S.order(four, n) for n in (0, 1, 4, 5, 34)] == ["", "1 x pack of 4", "1 x pack of 4", "2 x pack of 4",
                                                             "9 x pack of 4"]
@@ -292,7 +379,7 @@ def test_every_check_has_a_pass_band_and_says_what_to_do_outside_it_and_none_wai
     open_band = S.Check("x", "", (None, None), "on arrival", "calipers", "return it")
     silent = S.Check("x", "", (1.0, 2.0), "on arrival", "calipers", "")
     for bad, why in ((open_band, "check without a pass band"), (silent, "check that does not say what to do outside its band")):
-        r = S.Record("x", "Frame", "x", "standard", "x", primary=S.mcmaster("a"), alternative=S.digikey("b"), checks=(bad,))
+        r = S.Record("x", "Frame", "x", "standard", "x", primary=S.mcmaster("a"), checks=(bad,))
         assert S.problems(r) == [why]
 
 
@@ -463,10 +550,10 @@ def test_the_end_closures_go_on_every_section_the_extrusion_check_accepts(wall):
 
 
 # --- the model's parts all have records -------------------------------------------------------
-def test_the_model_orders_fourteen_kinds_of_screw_each_from_mcmaster_with_a_search_beside_it(L):
-    """Fourteen kinds of screw, every one a standard part from McMaster-Carr (Digi-Key sells no
-    steel ones), with an Amazon search for the same standard; the guide pins beside them are
-    black, as requirement 50 asks of anything that shows.
+def test_the_model_orders_fourteen_kinds_of_screw_each_from_mcmaster(L):
+    """Fourteen kinds of screw, every one a standard part from McMaster-Carr alone (Digi-Key sells
+    no steel ones); the guide pins beside them are black, as requirement 50 asks of anything that
+    shows.
 
     Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     counted = {rid for rid, w in VE.hardware_counts(L).items() if sum(w.values())}
@@ -475,7 +562,7 @@ def test_the_model_orders_fourteen_kinds_of_screw_each_from_mcmaster_with_a_sear
     for rid in screws:
         r = S.record(rid)
         assert r.defined_by_kind == "standard" and r.primary.company == "McMaster-Carr", rid
-        assert r.alternative.search and r.not_sold_by.startswith("Digi-Key:"), rid
+        assert r.second_seller is None, rid
     pin = S.record("dowel_3x32")
     assert "black" in pin.name and any(c.accepted == frozenset({"black"}) for c in pin.checks)
 
@@ -567,7 +654,51 @@ def test_the_readme_and_where_to_buy_are_what_the_records_generate(L, counts):
     assert between("fasteners") == VE.bom_markdown(L, counts)
     assert between("checks") == VE.checks_markdown()
     assert between("totals") == VE.totals_markdown(counts)
+    assert between("workshop") == VE.workshop_markdown(counts)
     assert VE.WHERE_TO_BUY.read_text() == VE.where_to_buy(counts)
+
+
+def test_the_workshop_is_listed_apart_and_priced_in_neither_build(counts):
+    """The tools and supplies a builder may already own (the crimpers, drills, threadlocker, paint,
+    mains cord and USB data cables) are the workshop: their own README list and subtotal, out of
+    the main buy list and out of both totals.
+
+    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
+    ids = {r.id for r in VE.workshop()}
+    assert ids == {"threadlocker", "paint_black", "drill_3_1", "drill_3_0", "crimper_contacts", "crimper_terminals",
+                   "crimper_ferrule", "mains_cord", "usb_c_cable", "usb_microb_cable"}
+    assert not any(S.record(i).name in VE.buy_markdown(counts) for i in ids)
+    assert all(S.record(i).name in VE.workshop_markdown(counts) for i in ids)
+    lines = {i: VE.line_cost(S.record(i), S.record(i).primary, S.record(i).qty_buy, counts) for i in ids}
+    assert None not in lines.values() and VE.workshop_cost(counts) == pytest.approx(sum(lines.values()))
+    reference, budget, _ = VE.build_costs(counts)
+    every = sum(VE.line_cost(r, r.primary, r.qty_buy, counts) or 0.0 for r in S.RECORDS)
+    assert every - reference == pytest.approx(VE.workshop_cost(counts))
+    assert VE._money(VE.workshop_cost(counts)) in VE.totals_markdown(counts)
+
+
+def _awg(text: str) -> tuple[int, int]:
+    lo, hi = sorted(int(x) for x in re.search(r"(\d+)-(\d+) AWG", text).groups())
+    return lo, hi
+
+
+def test_the_workshops_crimpers_close_every_crimped_end_the_harness_takes():
+    """A crimper for each kind of crimped end (harness.terminations): the contacts (Micro-Fit, SL and
+    2.54 mm, down to the force cable's 28 AWG cores), the insulated terminals and splices, and the
+    ferrules from 0.14 mm2 (26 AWG) to 0.75 mm2 (18 AWG); each crimper's range takes every gauge
+    its ends are crimped on.
+
+    Requirements 63 (the harness is part of the model) and 70 (wiring service)."""
+    import harness as H
+    gauge = {0.14: 26, 0.34: 22, 0.75: 18}
+    kinds = {"crimper_contacts": ({"microfit_female", "sl_contact", "dupont_contact"}, {26, 22, 28}),
+             "crimper_terminals": ({"quick_connect", "butt_splice", "ring_terminal"}, set(range(18, 23))),
+             "crimper_ferrule": ({H.FERRULE[mm2] for mm2 in gauge}, set(gauge.values()))}
+    ends = set(H.terminations()) - set(H.HOUSING.values())
+    assert ends <= set().union(*(k for k, _ in kinds.values())), ends
+    for tool, (ends, awgs) in kinds.items():
+        lo, hi = _awg(S.record(tool).name)
+        assert all(lo <= a <= hi for a in awgs), tool
 
 
 def test_the_budget_builds_lines_are_priced_at_the_price_break_and_parts_sold_together(counts):
@@ -578,6 +709,12 @@ def test_the_budget_builds_lines_are_priced_at_the_price_break_and_parts_sold_to
     Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     assert VE.line_cost(S.record("shielded_6x28"), S.record("shielded_6x28").primary, "5 ft, by the foot", counts) == 33.77
     assert VE.line_cost(S.record("microfit_female"), S.record("microfit_female").primary, "100", counts) == 14.56
+    contacts = S.record("microfit_female")
+    assert VE.line_cost(contacts, contacts.primary, contacts.qty_buy, counts) == 7.65
+    estop = S.record("estop")
+    assert VE.budget_cost(estop, counts) == 33.75                                 # the button and its NO block
+    roll_in = S.record("tnut_m5_roll_in")
+    assert VE.budget_cost(roll_in, counts) == pytest.approx(4 * 3.43 + roll_in.budget.keep * 2.79)
     rail = S.record("rail_mgn12")
     assert VE.line_cost(rail, rail.primary, rail.qty_buy, counts) == 324.0
     wires = {"wire_26awg": 6 * 3.22, "wire_22awg": 2 * 3.91, "wire_18awg": 3 * 6.24}
@@ -589,7 +726,7 @@ def test_the_budget_builds_lines_are_priced_at_the_price_break_and_parts_sold_to
     assert VE.line_cost(petg, petg.budget.primary, petg.budget.qty_buy, counts) == pytest.approx(3 * 16.41)
     reference, budget, unpriced = VE.build_costs(counts)
     assert unpriced == [S.record("edge_board").name, S.record("ds2_addon").name]   # the project boards only
-    saved = sum(VE.line_cost(r, r.primary, r.qty_buy, counts) - VE.line_cost(r, r.budget.primary, r.budget.qty_buy, counts)
+    saved = sum(VE.line_cost(r, r.primary, r.qty_buy, counts) - VE.budget_cost(r, counts)
                 for r in S.RECORDS if r.budget and r.name not in unpriced)
     assert reference - budget == pytest.approx(saved) and saved > 0
 
@@ -667,20 +804,6 @@ def test_the_m3_washer_band_fits_the_grips_slit_and_the_din_rail_stack_at_both_e
         floor_top, nut_top = f.head[2] - P.DIN_SCREW_STACK, f.head[2] - f.nut_at
         assert floor_top + web + big_lo + lo - f.length >= P.FLOOR_Z0 - 1e-9
         assert floor_top + web + 1.2 + hi - f.length <= nut_top - P.NUT_H["M3"] + 1e-9
-
-
-def test_the_budget_rails_backup_is_a_600_rail_that_needs_only_its_end_holes_checked():
-    """RobotDigg sells a 600 mm rail, not the 1000 the budget's own seller cuts from. 24 holes on a
-    25 pitch leave 25 mm of ends: equal, they are the model's 600 rail; unequal and each 10 or more,
-    they cut to the 595 rail's 10.
-
-    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
-    b = S.record("rail_mgn12").budget
-    assert "1000" in b.primary.unit and b.backup.unit.startswith("600 mm rail")
-    assert "the 1000 mm cut does not apply" in b.backup.notes and "595" in b.backup.notes
-    ends = 600.0 - (P.RAIL_HOLES - 1) * P.RAIL_PITCH
-    assert P.RAIL_HOLES == 24 and ends / 2 == P.RAIL_END == 12.5 and 600.0 in P.RAIL_LENGTHS
-    assert (P.RAIL_HOLES - 1) * P.RAIL_PITCH + 2 * P.RAIL_END_MIN == min(P.RAIL_LENGTHS) == 595.0
 
 
 def test_the_harness_terminations_are_on_the_buy_list_at_the_harness_count(counts):

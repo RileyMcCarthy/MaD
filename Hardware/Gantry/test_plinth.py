@@ -95,7 +95,7 @@ def test_each_plinth_print_is_one_valid_solid_that_prints_without_support_on_the
     bed = A.on_bed(name, p)
     assert T._overhangs(bed) == []
     bb = bed.bounding_box()
-    assert bb.size.X <= P.BED_NEW[0] and bb.size.Y <= P.BED_NEW[1] and bb.size.Z <= P.BED_NEW[2]
+    assert bb.size.X <= P.BED[0] and bb.size.Y <= P.BED[1] and bb.size.Z <= P.BED[2]
 
 
 def test_only_the_drip_tray_is_accent_grey_and_every_other_plinth_print_is_charcoal():
@@ -313,7 +313,7 @@ def test_every_nut_sits_in_its_trap(prints):
     fs = [f for f in _fasteners(prints) if f.nut_at is not None]
     assert len(fs) >= 4 + 6
     for f in fs:
-        n = HW.hexnut(f)
+        n = HW.nut(f)
         assert [k for k, v in prints.items() if (n & v).volume > 0.05] == [], f
 
 
@@ -2329,7 +2329,7 @@ def test_each_foot_is_a_printed_puck_with_a_bought_pad_on_a_countersunk_m5_into_
         assert nut_bottom - PL.ZB >= P.FLOOR_T + 1.0 - 1e-9                       # the nut bears on 5 mm of floor
         assert tip - (nut_bottom + P.NUT_H["M5"]) >= 1.0                         # the thread runs through the nut
         assert tip - top == pytest.approx(4.1)                                    # and stands 4.1 over the boss
-        assert (HW.hexnut(f) & prints[f"tray_{q}"]).volume < 0.05
+        assert (HW.nut(f) & prints[f"tray_{q}"]).volume < 0.05
         sc = HW.screw(f)
         assert [k for k, (p, _) in world.items() if (sc & p).volume > 0.05] == [], q   # nothing in the bay over it
     # the ballast stays off the bench on the thinnest pad the buy row takes

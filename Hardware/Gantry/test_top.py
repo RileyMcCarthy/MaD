@@ -224,7 +224,7 @@ def test_each_head_part_is_one_valid_solid_that_prints_without_support_on_the_be
     bed = A.on_bed(name, p)
     assert T._overhangs(bed) == []
     bb = bed.bounding_box()
-    assert bb.size.X <= P.BED_NEW[0] and bb.size.Y <= P.BED_NEW[1] and bb.size.Z <= P.BED_NEW[2]
+    assert bb.size.X <= P.BED[0] and bb.size.Y <= P.BED[1] and bb.size.Z <= P.BED[2]
 
 
 def test_the_top_plate_prints_on_its_outer_face_with_its_stops_and_its_tie_saddle_standing_up(L, prints):
@@ -858,7 +858,7 @@ def test_the_board_nuts_sit_in_their_slots_and_slide_in_from_behind(L, mine):
     m3 = [f for f in car.fasteners if f.size == "M3"]
     assert len(m3) == 2 and all(f.bench and f.side_nut and f.length == P.DS2_SCREW_L for f in m3)
     for f in m3:
-        n = HW.hexnut(f)
+        n = HW.nut(f)
         assert n is not None and (n & car).volume < 1e-3
         bb = n.bounding_box()
         swept = box(bb.min.X, bb.max.X, bb.min.Y, f.head[1] + P.DS2_BOSS / 2 + 3.0, bb.min.Z, bb.max.Z)   # out the rear
@@ -1811,7 +1811,7 @@ def test_the_lead_clamp_is_a_lever_in_a_bay_under_the_saddle(L, statics, mine):
     assert (f.size, f.length, f.dir) == ("M3", P.LEAD_CLAMP_SCREW_L, (0, 0, 1)) and f.length in HW.STOCK_LEN
     assert w["yc"] + d / 2 < f.head[1] - P.HEAD_D["M3"] / 2 and f.head[1] + P.HEAD_D["M3"] / 2 < w["y_far"] - top.CLAMP_HEEL_L
     assert f.head[2] - P.HEAD_H["M3"] >= sad.bounding_box().min.Z                 # the head does not hang below
-    nut = HW.hexnut(f)
+    nut = HW.nut(f)
     assert (nut & sad).volume < 0.05 and (HW.screw(f) & sad).volume < 0.05 and (HW.screw(f) & strap).volume < 0.05
     nb = nut.bounding_box()
     assert f.length >= f.nut_at + P.NUT_H["M3"] + 0.5 and f.head[2] + f.length < c - 1.0

@@ -1,0 +1,21 @@
+# The machine: one release of each section, built together. A builder builds a machine version, not a
+# mix of section versions.
+#
+# `version` is the machine release this file describes. Tagging a commit machine-<version> releases it
+# (pages.yml, release-machine): the job checks every pinned release, builds the build guide from exactly
+# those, and attaches the guide to the machine release; the site serves it at /MaD/build/<version>/.
+# Sections keep releasing on their own tags; a new section release reaches builders when a machine
+# release pins it. See docs/build-your-own/index.md and CLAUDE.md (CI/CD & Releases).
+version: v0.1
+
+sections:
+  boards: hardware-v0.2        # boards-v* (releases from before the rename are hardware-v*)
+  frame: frame-v0.1
+  firmware: firmware-v0.15
+  madcontrol: madcontrol-v0.4.3
+
+# Ready-made order links, once they are published. Empty: the guide says to upload the release's files.
+pcb_projects:                  # a PCB house's shared project per board (PCBWay or JLCPCB)
+  edge_board: ""
+  ds2_addon: ""
+makerworld: ""                 # the MakerWorld project of the printed parts

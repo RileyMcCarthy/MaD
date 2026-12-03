@@ -1,0 +1,9 @@
+{
+  "name": "mad-build-guide-assets",
+  "private": true,
+  "description": "The build guide's browser libraries, copied into the site by guide/build.py.",
+  "license": "MIT",
+  "dependencies": {
+    "three": "0.170.0"
+  }
+}

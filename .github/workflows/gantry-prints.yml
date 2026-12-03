@@ -1,8 +1,16 @@
 name: Gantry prints
 
-# Every printed part of the frame as STL and STEP, and Bambu Studio projects (one for the whole kit, one per
-# released batch), built from Hardware/Gantry by tools/release.py and uploaded as one artifact. A frame-v* tag
-# publishes the same files as the frame's GitHub Release.
+# The frame's files, built from Hardware/Gantry (and the DS2 Addon's KiCad board, which its model draws):
+#   tests    the fast tests of the guide, the release tool and the buy list (test_guide.py, test_release.py,
+#            test_sourcing.py); the whole suite takes about 40 minutes and is run before a merge, not here
+#   prints   every printed part as STL and STEP, and Bambu Studio projects (one for the whole kit, one per released
+#            batch), by tools/release.py
+#   guide    the build guide's inputs (guide/facts.py: facts.json, guide.glb), the order files (guide/orders.py) and
+#            a preview of the guide from this commit (guide/build.py, no manifest: marked as not a release). On a PR,
+#            open the build-guide-preview artifact's index.html to read it; on main, the Pages site serves the newest
+#            at /build/preview/.
+# A frame-v* tag publishes all of it as the frame's GitHub Release, which a machine release (machine/machine.yml)
+# pins and builds its guide from.
 
 on:
   push:
@@ -10,10 +18,12 @@ on:
     tags: ['frame-v*']
     paths:
       - 'Hardware/Gantry/**'
+      - 'Hardware/DS2Addon/KICAD/**'
       - '.github/workflows/gantry-prints.yml'
   pull_request:
     paths:
       - 'Hardware/Gantry/**'
+      - 'Hardware/DS2Addon/KICAD/**'
       - '.github/workflows/gantry-prints.yml'
   workflow_dispatch:
 
@@ -27,6 +37,29 @@ env:
   BAMBU_STUDIO_APPIMAGE: BambuStudio_ubu24-v02.09.02.62-20261124164959.AppImage
 
 jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: Hardware/Gantry
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: |
+            Hardware/Gantry/requirements.txt
+            Hardware/Gantry/guide/requirements.txt
+
+      - name: Install the CAD model's and the guide's dependencies
+        run: pip install -r requirements.txt -r guide/requirements.txt
+
+      - name: Test the guide, the release tool and the buy list
+        run: python -m pytest test_guide.py test_release.py test_sourcing.py -q
+
   prints:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -45,7 +78,7 @@ jobs:
       - name: Install the CAD model's dependencies
         run: pip install -r requirements.txt
 
-      - name: Install Bambu Studio (AppImage, extracted: no FUSE on the runner)
+      - name: Install Bambu Studio (its AppImage extracted, as the runner has no FUSE)
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb libgl1 libegl1 libglu1-mesa libgtk-3-0t64 libwebkit2gtk-4.1-0 \
@@ -70,21 +103,112 @@ jobs:
           path: ${{ runner.temp }}/dist
           if-no-files-found: error
 
-      - name: Zip the print files for the release
-        if: startsWith(github.ref, 'refs/tags/frame-v')
-        working-directory: ${{ runner.temp }}/dist
+  guide:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: Hardware/Gantry
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: |
+            Hardware/Gantry/requirements.txt
+            Hardware/Gantry/guide/requirements.txt
+
+      - name: Install the CAD model's and the guide's dependencies
+        run: pip install -r requirements.txt -r guide/requirements.txt
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: Hardware/Gantry/guide/package-lock.json
+
+      - name: Install the guide's browser libraries (three.js)
+        working-directory: Hardware/Gantry/guide
+        run: npm ci
+
+      - name: Export the machine's 3D model (viewer/machine.glb)
+        run: python viewer_export.py
+
+      - name: Collect the guide's inputs from the model
+        run: python -m guide.facts "$RUNNER_TEMP/guide/facts"
+
+      - name: Write the order files and the harness cut list
+        run: python -m guide.orders --facts "$RUNNER_TEMP/guide/facts" --out "$RUNNER_TEMP/guide/orders"
+
+      - name: Build the preview guide
+        run: |
+          python -m guide.build --facts "$RUNNER_TEMP/guide/facts" --out "$RUNNER_TEMP/guide/build"
+          cp "$RUNNER_TEMP/guide/build/project/_site/index_BOM.csv" "$RUNNER_TEMP/guide/orders/frame-bom.csv"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: build-guide-preview
+          path: ${{ runner.temp }}/guide/build/project/_site
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: build-guide-inputs
+          path: |
+            ${{ runner.temp }}/guide/facts
+            ${{ runner.temp }}/guide/orders
+          if-no-files-found: error
+
+  # The Pages site serves the newest preview from main at /build/preview/; Pages deploys only from main, so ask it
+  # to redeploy now that a newer preview exists.
+  redeploy-pages:
+    if: github.ref == 'refs/heads/main'
+    needs: guide
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Redeploy the site with this preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "${{ github.repository }}" --ref main
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/frame-v')
+    needs: [tests, prints, guide]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: gantry-prints
+          path: dist
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: build-guide-inputs
+          path: guide
+
+      - name: Zip the print files
+        working-directory: dist
         run: |
           zip -qr ../frame-parts-stl.zip parts -i '*.stl'
           zip -qr ../frame-parts-step.zip parts -i '*.step'
 
+      # Each printed part's own file too, so the build guide links straight to it.
       - name: Publish the frame release
-        if: startsWith(github.ref, 'refs/tags/frame-v')
         uses: softprops/action-gh-release@v3
         with:
           name: MaD Frame ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
-          body_path: ${{ runner.temp }}/dist/bambu/README.md
+          body_path: dist/bambu/README.md
           files: |
-            ${{ runner.temp }}/frame-parts-stl.zip
-            ${{ runner.temp }}/frame-parts-step.zip
-            ${{ runner.temp }}/dist/bambu/*.3mf
+            frame-parts-stl.zip
+            frame-parts-step.zip
+            dist/bambu/*.3mf
+            dist/parts/*.stl
+            dist/parts/*.step
+            guide/facts/facts.json
+            guide/facts/guide.glb
+            guide/orders/*

@@ -13,7 +13,7 @@ the bed, so the 45-degree bevel prints its cut-outs, bosses and nut grooves unsu
     RL (-,+): MaD Edge on four bosses; two host ports, PROG (the Prop Plug's Micro-B, a
               ribbon to J1) under CTRL (the CP2102N Friend's USB-C, a lead to J4), both boards
               in the usb_block that hangs over the Edge from the rear wall, their sockets in its
-              plate facing -X; the carrier with the two drive-side DC-DCs on three pads on the
+              plate facing -X; the carrier with the drive-side DC-DC on three pads on the
               outer side wall; the frame bond
     RR (+,+): TB6600 on ribs, held by ties through four floor arches; DIN rail with K1, F1
               and F2 (nuts pushed in from the floor's underside past keeper ridges); the inrush resistor on
@@ -294,22 +294,23 @@ CARRIER_PAD_W = 10.0                          # a wall pad's width along the wal
 CARRIER_SKIN = 1.6                            # pad skin between the carrier's back and the nut slot
 CARRIER_SCREW_L = 8.0                         # M3 x 8: plate 3 + skin 1.6 + nut 2.4, its tip inside the pad
 STUB_LEG = 2.0                                # each leg of a corner stub, along the module's edge
-CARRIER_MODULES = {"dcdc_12v": (P.RL_DCDC_12V_YZ, P.DCDC_12V), "dcdc_5v": (P.RL_DCDC_5V_YZ, P.DCDC_5V)}
+CARRIER_POCKETS = {"empty": P.RL_EMPTY_POCKET_YZ, "dcdc_5v": P.RL_DCDC_5V_YZ}   # each takes a DCDC_5V body
 
 
 def _module_rects() -> dict[str, tuple[float, float, float, float]]:
-    """Footprints (y0, y1, z0, z1) of the carrier's two modules on its face."""
-    return {name: (c[0] - l / 2, c[0] + l / 2, c[1] - h / 2, c[1] + h / 2) for name, (c, (l, _, h)) in CARRIER_MODULES.items()}
+    """Footprints (y0, y1, z0, z1) of the carrier's two SIP8 pockets on its face."""
+    l, _, h = P.DCDC_5V
+    return {name: (c[0] - l / 2, c[0] + l / 2, c[1] - h / 2, c[1] + h / 2) for name, c in CARRIER_POCKETS.items()}
 
 
-def dcdc_pin_x(name: str) -> float:
-    """x of a DC-DC's pin row: DCDC_PIN_ROW in from its marked face, which faces away from the
+def dcdc_pin_x() -> float:
+    """x of the DC-DC's pin row: DCDC_PIN_ROW in from its marked face, which faces away from the
     carrier."""
-    return VC.CARRIER_X + CARRIER_MODULES[name][1][1] - P.DCDC_PIN_ROW
+    return VC.CARRIER_X + P.DCDC_5V[1] - P.DCDC_PIN_ROW
 
 
 def carrier_tie_slots() -> dict[str, list[tuple[float, float, float, float]]]:
-    """(y0, y1, z0, z1) of each module's two tie slots. A DC-DC's tie runs along its length
+    """(y0, y1, z0, z1) of each pocket's two tie slots. A DC-DC's tie runs along its length
     (its pins fill the top edge), through a slot just past each end."""
     a, b = TIE_SLOT
     c = P.DCDC_FENCE_CLR
@@ -336,35 +337,31 @@ def _corner_stubs(rect, leg: float, clr: float) -> list[Part]:
 
 
 def carrier_tab() -> tuple[float, float, float, float]:
-    """(y0, y1, z0, z1) of the tab above the plate's top edge that carries CAR-1's window:
-    RL_CARRIER_TAB, its middle a window's clear length and a forming bend behind the 12 V
-    module's last pin. A wire that comes along the rear wall and turns south along the top
-    edge is straight again by there; it turns down onto the 12 V module's pins. (The 5 V
-    module stands under that turn: its wires are tied on the rear wall, at RL-N4.)"""
+    """(y0, y1, z0, z1) of the tab above the plate's top edge that carries its tie window:
+    RL_CARRIER_TAB, its middle a window's clear length and a forming bend behind the last pin
+    of a module in the empty pocket. (The DC-DC's wires are tied on the rear wall, at RL-N4.)"""
     w, h = P.RL_CARRIER_TAB
     z1 = P.RL_CARRIER_YZ[3]
-    last_pin = max(VC.dcdc_pin_y(P.RL_DCDC_12V_YZ[0]).values())
+    last_pin = max(VC.dcdc_pin_y(P.RL_EMPTY_POCKET_YZ[0]).values())
     yc = last_pin + P.TIE_WINDOW_CLEAR + P.LEAD_FORM[0.34] + P.TIE_EASE
     return yc - w / 2, yc + w / 2, z1, z1 + h
 
 
-def carrier_windows() -> dict[str, tuple[float, float, float, float]]:
-    """(y0, y1, z0, z1) of the carrier's harness tie window, params.TIE_WEB in from the edge
-    its cable lies along (the plate stands off the wall, so the tie closes behind it): CAR-1
-    in the tab over the top edge, above the DC-DCs' pins: a wire runs along the edge and
-    turns down onto its pin."""
+def carrier_window() -> tuple[float, float, float, float]:
+    """(y0, y1, z0, z1) of the carrier's tie window, params.TIE_WEB in from the tab's top edge
+    (the plate stands off the wall, so a tie closes behind it), over the empty pocket."""
     slot, _, gap, _ = P.TIE_BRIDGE
     ty0, ty1, _, top = carrier_tab()
-    return {"CAR-1": ((ty0 + ty1 - slot) / 2, (ty0 + ty1 + slot) / 2, top - P.TIE_WEB - gap, top - P.TIE_WEB)}
+    return (ty0 + ty1 - slot) / 2, (ty0 + ty1 + slot) / 2, top - P.TIE_WEB - gap, top - P.TIE_WEB
 
 
 def rl_carrier() -> Part:
     """The RL carrier: a 3 mm plate (R4 corners) in the plane of the bay's outer side wall,
-    screwed to three wall pads. On its +X face it carries the two DC-DCs with their pins up,
-    each located by corner stubs and held by one zip tie through two slots (the plate stands
-    RL_CARRIER_PAD off the wall, so a tie closes behind it). A tie window in a tab over the
-    top edge holds the harness (carrier_windows). The modules are tied on at the bench; the
-    carrier then goes onto the wall. It hangs clear of the floor strip. Prints flat, stubs up."""
+    screwed to three wall pads. On its +X face are two SIP8 pockets, each a module's corner
+    stubs and two slots for the zip tie that holds it (the plate stands RL_CARRIER_PAD off the
+    wall, so a tie closes behind it). The DC-DC lies in one, pins up; the other stays empty. A
+    tab over the top edge carries a tie window (carrier_window). The DC-DC is tied on at the
+    bench; the carrier then goes onto the wall. It hangs clear of the floor strip. Prints flat, stubs up."""
     y0, y1, z0, z1 = P.RL_CARRIER_YZ
     xb, xf = VC.CARRIER_BACK_X, VC.CARRIER_X
     plate = rprism(Plane.YZ.offset(xb), [(y0, z0), (y1, z0), (y1, z1), (y0, z1)], P.R_M, P.RL_CARRIER_T)
@@ -375,7 +372,7 @@ def rl_carrier() -> Part:
     for rect in _module_rects().values():
         for stub in _corner_stubs(rect, STUB_LEG, P.DCDC_FENCE_CLR):
             plate = plate + stub
-    cuts = [slot for slots in carrier_tie_slots().values() for slot in slots] + list(carrier_windows().values())
+    cuts = [slot for slots in carrier_tie_slots().values() for slot in slots] + [carrier_window()]
     for cy0, cy1, cz0, cz1 in cuts:
         plate = plate - box(xb - 0.1, xf + 0.1, cy0, cy1, cz0, cz1)
     for y, z in P.RL_CARRIER_SCREWS_YZ:
@@ -1002,7 +999,7 @@ def saddle_stations() -> dict[str, Anchor]:
     out["RL-N1"] = _on_wall("RL", NY, REAR_IN, screw - P.KEY["M3"] / 2 - DRIVER_ROOM - P.TIE_EASE - half, BRIDGE_Z)
     out["RL-N2"] = _on_wall("RL", NY, REAR_IN, j("J6")[0] + short[0.14], BRIDGE_Z)
     out["RL-N3"] = _on_wall("RL", NY, REAR_IN, j("J5")[0] + short[0.14], BRIDGE_Z)
-    out["RL-N4"] = _on_wall("RL", NY, REAR_IN, dcdc_pin_x("dcdc_5v") + short[0.34], carrier_tab()[3] - P.TIE_WEB / 2)
+    out["RL-N4"] = _on_wall("RL", NY, REAR_IN, dcdc_pin_x() + short[0.34], carrier_tab()[3] - P.TIE_WEB / 2)
     out["RL-S1"] = _on_wall("RL", Y, XBEAM_IN, (j("J9")[0] + j("J19")[0]) / 2, P.TIE_EDGE_Z_FRONT)
     out["RL-S2"] = _on_wall("RL", Y, XBEAM_IN, P.FRAME_BOND_X + short[0.75], P.TIE_EDGE_Z_FRONT)
     out["RL-P2"] = Anchor((west - P.TIE_POST_OFF, j("J4")[1] + short[0.14], P.TIE_POST_Z), Y, Z, t / 2, TRAY["RL"])
@@ -1083,20 +1080,12 @@ def _saddles(tray: str) -> list[Part]:
 
 def harness_anchors(L=None) -> dict[str, Anchor]:
     """Every harness station this package provides, by name: the tray saddles, the tie
-    windows of the carrier and of the Wago holder's shelf (the web between window and edge
-    is the bar), the brick lead's mouth saddle on the jack_block and the resistor's tie arch.
+    windows of the Wago holder's shelf (the web between window and edge is the bar), the brick lead's mouth saddle on the jack_block and the resistor's tie arch.
     Each Anchor gives the position of the bar (of the web; under the resistor, the point its
     surface touches), the bar's direction, the side the cable lies on and how far the bar's
     face is, the part it is on and the kind. The layout is not needed: nothing here moves
     with the travel."""
-    x = VC.CARRIER_BACK_X + P.RL_CARRIER_T / 2
-    win = carrier_windows()
     out = dict(saddle_stations())
-
-    def on_carrier(name: str, at: tuple[float, float, float], along: tuple[int, int, int]) -> None:
-        out[name] = Anchor(at, along, X, P.RL_CARRIER_T / 2, "rl_carrier")
-
-    on_carrier("CAR-1", (x, (win["CAR-1"][0] + win["CAR-1"][1]) / 2, carrier_tab()[3] - P.TIE_WEB / 2), Y)
     (sy0, sy1, _, _), (zb, zt), _ = wago_shelf()
     for k, tx in enumerate(wago_tie_x(), start=1):
         out[f"WAG-{k}"] = Anchor((tx, (sy0 + sy1) / 2, (zb + zt) / 2), X, Z, (zt - zb) / 2, "wago_holder")
@@ -1142,8 +1131,7 @@ def _rl_features() -> tuple[Part, Part, list[F]]:
     return _union(add), _union(cut), fs
 
 
-RL_PARTS = ("edge_board", "usb_block", "usb_plate", "p2_module", "prop_plug", "rl_carrier", "ctrl_adapter", "dcdc_5v",
-            "dcdc_12v")
+RL_PARTS = ("edge_board", "usb_block", "usb_plate", "p2_module", "prop_plug", "rl_carrier", "ctrl_adapter", "dcdc_5v")
 
 
 def _rr_features() -> tuple[Part, Part, list[F]]:
@@ -1227,7 +1215,7 @@ KIND = {"rl_carrier": "printed", "wago_holder": "printed", "usb_block": "printed
         "estop": "red", "estop_block": "dark", "estop_legend": "yellow", "reset_button": "blue", "reset_block": "dark",
         "rocker": "dark", "edge_board": "pcb", "p2_module": "pcb",
         "prop_plug": "pcb", "ctrl_adapter": "pcb", "dcdc_5v": "dark",
-        "dcdc_12v": "dark", "din_rail": "zinc", "k1_relay": "dark", "f1_fuse": "dark", "f2_fuse": "dark",
+        "din_rail": "zinc", "k1_relay": "dark", "f1_fuse": "dark", "f2_fuse": "dark",
         "din_washers": "zinc", "r_inrush": "dark", "wagos": "dark", "dc_inlet": "dark"}
 
 
@@ -1237,7 +1225,7 @@ def vitamin_parts() -> dict[str, Part]:
             "reset_button": VC.reset_button(), "reset_block": VC.reset_block(), "rocker": VC.rocker(),
             "edge_board": VC.edge_board(), "p2_module": VC.p2_module(), "prop_plug": VC.prop_plug(),
             "ctrl_adapter": VC.ctrl_adapter(),
-            "dcdc_5v": VC.dcdc_5v(), "dcdc_12v": VC.dcdc_12v(), "din_rail": VC.din_rail(),
+            "dcdc_5v": VC.dcdc_5v(), "din_rail": VC.din_rail(),
             "din_washers": VC.din_washers(), "k1_relay": VC.k1_relay(), "f1_fuse": VC.f1_fuse(), "f2_fuse": VC.f2_fuse(), "r_inrush": VC.r_inrush(),
             "wagos": VC.wagos(), "dc_inlet": VC.dc_inlet()}
 

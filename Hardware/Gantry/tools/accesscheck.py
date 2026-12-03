@@ -27,6 +27,18 @@ For every fastener of every part (assembly.static_parts + the carriage, and thei
     slot x across it) from the face out TNUT_OUT mm must be clear of every part that is on the
     machine when the nut goes in: when its screw's part goes on, or earlier where the README
     loads a whole extrusion's slots at one step (SLOTS_LOADED).
+(e) HAMMER NUT AT A ROLL-IN SITE. At each site drawn with a roll-in nut (params.ROLL_IN_TNUT), the
+    hammer nut (params.TNUT) put in instead: dropped into the slot face lengthwise (its plan, TNUT[1]
+    along the slot x TNUT[0] across it, from the face out TNUT_OUT mm, clear of every part on the
+    machine when it goes in, as (c)) and turned a quarter turn under the lip. Its two turning corners
+    are rounded to its width, so it sweeps a disc TNUT[1] across, TNUT[2] deep under the lip: that
+    disc must stay inside its extrusion's cavity and length and clear of every part and T-nut on
+    the machine then. Turned, it lies TNUT[1] across the slot: that must be clear of every other
+    T-nut and of every harness cable of the finished machine (a lead laid beside it). A switch
+    bracket slides in its slot, so at a bracket's site the turned nut must also clear every switch
+    lead with that bracket at the lowest, the middle and the highest roller height it can be set
+    to (parts.endstops.bracket_range, the brackets it pushes moved with it, the leads laid for
+    that setting).
 (d) TIE. Every tie station (harness.stations: tie saddles, windows, arches) is probed in its own
     frame (a = along the cable, o = toward the cable, b = a x o): the anchor's thickness along o
     and width along b, the free gap behind it along -o, the free length along a in that gap, and
@@ -40,7 +52,7 @@ that puts it on, in order. test_access holds it to the README and to every screw
 Usage (from Hardware/Gantry):
     .venv/bin/python tools/accesscheck.py --out access.json     # the whole machine
     .venv/bin/python tools/accesscheck.py --selftest            # calibration: endstop_soft_lo's z 14.5 M2 trap
-    .venv/bin/python tools/accesscheck.py --only nuts,drivers,tnuts,ties
+    .venv/bin/python tools/accesscheck.py --only nuts,drivers,tnuts,hammer,ties
 """
 
 from __future__ import annotations
@@ -51,6 +63,7 @@ import math
 import os
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from build123d import Cylinder, Plane, Polygon, Pos, Rot, Vector, extrude
@@ -63,6 +76,7 @@ import geom             # noqa: E402
 import hardware as HW   # noqa: E402
 import harness as Hn    # noqa: E402
 import params as P      # noqa: E402
+from parts import endstops as E  # noqa: E402
 
 CORRIDOR_GROW = 0.2     # nut across corners + this
 CORRIDOR_OUT = 15.0     # mm past the trap's mouth
@@ -95,7 +109,7 @@ BUILD_ORDER: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("7.6", ("cable_cover",)),
     ("8", ("endstop_esd_lo", "switch_esd_lo", "endstop_soft_lo", "switch_soft_lo", "endstop_soft_hi", "switch_soft_hi",
            "endstop_esd_hi", "switch_esd_hi")),
-    ("9", ("edge_board", "p2_module", "rl_carrier", "dcdc_5v", "dcdc_12v", "usb_block", "usb_plate", "ctrl_adapter",
+    ("9", ("edge_board", "p2_module", "rl_carrier", "dcdc_5v", "usb_block", "usb_plate", "ctrl_adapter",
            "prop_plug", "driver", "din_rail", "din_washers", "k1_relay", "f1_fuse", "f2_fuse", "r_inrush", "wago_holder",
            "wagos", "jack_block", "dc_inlet", "estop", "estop_block",
            "estop_legend", "rocker", "reset_button", "reset_block")),
@@ -149,7 +163,7 @@ def _way(u, sign) -> str:
 
 def _prism(poly, s0, s1, origin, d, rot30):
     """A prism of section `poly` (local xy) from s0 to s1 along unit axis d (one of the six),
-    placed at origin, the section turned like hardware.hexnut turns its nut."""
+    placed at origin, the section turned like hardware.nut turns its nut."""
     sec = Polygon(*poly, align=None)
     sol = Pos(0, 0, s0) * extrude(sec, amount=s1 - s0)
     if rot30:
@@ -338,6 +352,39 @@ def tnut_corridor(f):
     return geom.box(lo[0], hi[0], lo[1], hi[1], lo[2], hi[2])
 
 
+def hammer_drop(f):
+    """The way a hammer nut drops into f's slot face: lengthwise, TNUT[1] along the slot by
+    TNUT[0] across it, from the face TNUT_OUT out."""
+    return tnut_corridor(replace(f, tnut=(P.TNUT[1], P.TNUT[0], P.TNUT[2])))
+
+
+def hammer_turn(f):
+    """The disc a hammer nut sweeps as it turns under the lip at f: TNUT[1] across, from its
+    near face (0.3 under the hooks) TNUT[2] deep."""
+    d = Vector(*f.dir)
+    near = Vector(*f.entry) + d * (P.SLOT_LIP + 0.3)
+    return Pos(*(near + d * (P.TNUT[2] / 2))) * (HW._ROT[f.dir] * Cylinder(P.TNUT[1] / 2, P.TNUT[2]))
+
+
+def hammer_turned(f):
+    """The hammer nut where it ends up at f: turned, TNUT[1] across the slot."""
+    return HW.tnut(replace(f, tnut=P.TNUT))
+
+
+def hammer_over_range(L, which):
+    """{setting: {lead: mm3}}: the switch leads a turned hammer nut under bracket `which` lies
+    across, with the bracket at the low, middle and high end of its range."""
+    lo, hi = E.bracket_range(L, which)
+    out = {}
+    for label, z in (("low", lo), ("mid", (lo + hi) / 2), ("high", hi)):
+        at = E.pushed(L, which, z)
+        (f,) = [g for g in E.endstop_bracket(which, at[which]).fasteners if g.size == "M5"]
+        turned = hammer_turned(f)
+        out[label] = {f"lead of {E.name(k)}": round(v, 3) for k in E.ORDER for c in E.lead_solids(L, k, at)
+                      if (v := (turned & c).volume) > FLAG_MM3}
+    return out
+
+
 # ---------------------------------------------------------------------------------------------
 class Scene:
     def __init__(self, parts: dict):
@@ -476,6 +523,48 @@ def check_tnuts(stat, mov, stat_fs, mov_fs, own, log):
     return rows
 
 
+def check_hammer(L, stat, mov, stat_fs, mov_fs, own, log):
+    """(e): every roll-in site, with a hammer nut put in instead."""
+    rows = []
+    allp = stat | mov
+    sc = Scene(allp)
+    order = arrival()
+    fs = [f for f in stat_fs + mov_fs if f.entry is not None]
+    cables = Scene(dict(Hn.cable_parts(L)))
+    for f in fs:
+        if f.tnut != P.ROLL_IN_TNUT:
+            continue
+        o = own.get(id(f), "?")
+        ext = _extrusion_of(f, allp)
+        when = o
+        if ext in SLOTS_LOADED and on_before(SLOTS_LOADED[ext], o, order):
+            when = SLOTS_LOADED[ext]
+        on = {k for k in allp if on_before(k, when, order) and k not in (o, when)}
+        drop = {k: v for k, v in sc.overlaps(hammer_drop(f), skip={o}).items() if k in on}
+        disc = hammer_turn(f)
+        in_ext = A._bounds(disc)
+        e = A._bounds(allp[ext])
+        out_of_ext = [round(max(e[i] - in_ext[i], in_ext[i + 3] - e[i + 3]), 3) for i in range(3)
+                      if in_ext[i] < e[i] - 1e-6 or in_ext[i + 3] > e[i + 3] + 1e-6]
+        turn = {k: v for k, v in sc.overlaps(disc, skip={o}).items() if k in on or k == ext}
+        turned = hammer_turned(f)
+        others = [g for g in fs if g is not f]
+        nuts_on = {f"tnut of {own.get(id(g), 'rail')} at {[round(v, 1) for v in g.entry]}": round(v, 3)
+                   for g in others if (v := (HW.tnut(g) & (disc if on_before(own.get(id(g), "rail"), when, order)
+                                                            else turned)).volume) > FLAG_MM3}
+        leads = cables.overlaps(turned)
+        switch = {E.name(k): k for k in E.ORDER}.get(o)
+        ranged = {s: hit for s, hit in hammer_over_range(L, switch).items() if hit} if switch else {}
+        rows.append({"part": o, "entry": [round(v, 2) for v in f.entry], "dir": list(f.dir), "slot": f.slot,
+                     "extrusion": ext, "goes_in_before": when, "drop_covered_by_mm3": drop, "turn_hits_mm3": turn,
+                     "turn_past_extrusion_mm": out_of_ext, "tnuts_hit_mm3": nuts_on, "cables_hit_mm3": leads,
+                     "range_leads_hit_mm3": ranged,
+                     "fail": bool(out_of_ext) or bool(ranged) or any(v > FLAG_MM3 or v < 0
+                                                                     for v in (drop | turn | nuts_on | leads).values())})
+    print(f"hammer: {len(rows)} roll-in sites, {sum(r['fail'] for r in rows)} take no hammer nut", file=log, flush=True)
+    return rows
+
+
 def check_ties(L, allp, log):
     rows = []
     st = Hn.stations(L)
@@ -574,7 +663,7 @@ def check_ties(L, allp, log):
     return rows
 
 
-def run(only=("nuts", "drivers", "tnuts", "ties"), log=sys.stderr):
+def run(only=("nuts", "drivers", "tnuts", "hammer", "ties"), log=sys.stderr):
     t0 = time.time()
     L = A.layout()
     stat = A.static_parts(L)
@@ -604,6 +693,8 @@ def run(only=("nuts", "drivers", "tnuts", "ties"), log=sys.stderr):
         t = time.time(); out["drivers"] = check_drivers(L, stat, stat_fs, mov_fs, own, log); timing["drivers"] = round(time.time() - t, 1)
     if "tnuts" in only:
         t = time.time(); out["tnuts"] = check_tnuts(stat, mov, stat_fs, mov_fs, own, log); timing["tnuts"] = round(time.time() - t, 1)
+    if "hammer" in only:
+        t = time.time(); out["hammer"] = check_hammer(L, stat, mov, stat_fs, mov_fs, own, log); timing["hammer"] = round(time.time() - t, 1)
     if "ties" in only:
         t = time.time(); out["ties"] = check_ties(L, stat | mov, log); timing["ties"] = round(time.time() - t, 1)
     out["time_s"] = timing
@@ -645,7 +736,7 @@ def selftest(log=sys.stderr):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="")
-    ap.add_argument("--only", default="nuts,drivers,tnuts,ties")
+    ap.add_argument("--only", default="nuts,drivers,tnuts,hammer,ties")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     os.chdir(HERE)

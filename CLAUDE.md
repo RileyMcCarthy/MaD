@@ -150,8 +150,21 @@ Software/Control/scripts/release.sh patch --no-tag   # bump package.json, then P
 Software/Control/scripts/release.sh --publish        # tag origin/main as madcontrol-vX.Y.Z
 git tag firmware-v1.0.0 && git push --tags   # Firmware release
 git tag boards-v1.0.0 && git push --tags     # Boards release (Edge, DS2 Addon: KiBot files)
-git tag frame-v1.0.0 && git push --tags      # Frame release (STL, STEP, Bambu projects)
+git tag frame-v1.0.0 && git push --tags      # Frame release (STL, STEP, Bambu projects, guide inputs, order files)
 ```
+
+**Machine releases** (`machine-vX.Y`) are what a builder builds: `machine/machine.yml`
+pins one release of each section, and the build guide on Pages (`/MaD/build/vX.Y/`,
+every version kept; `/MaD/build/` opens the latest) is built from exactly those.
+Release the sections first; then set `version` and the pins in `machine/machine.yml`,
+check them, merge, and tag the merged commit:
+```bash
+python machine/release.py check                 # every pin is a published release; firmware and app speak one protocol
+git tag machine-v1.0 origin/main && git push origin machine-v1.0   # after machine.yml (version: v1.0) is on main
+```
+The tag runs `release-machine` in `pages.yml` (check, build the guide, attach it, redeploy).
+The frame release must carry `facts.json` and `guide.glb` (any `frame-v*` cut by
+`gantry-prints.yml` does).
 
 **Release order.** MaD Control drives only firmware on its own `protocol_version`
 (the frozen `device_info` handshake). After a bump, release firmware before the

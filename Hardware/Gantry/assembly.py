@@ -226,7 +226,7 @@ def drawn_hardware(fs: list[HW.Fastener]) -> dict[str, Part]:
     shown = [f for f in fs if nut_shows(f)]
     out = HW.parts_for([replace(f, nut_at=None) if nut_shows(f) else f for f in fs])
     if shown:
-        out["black_nuts"] = Compound(children=[HW.hexnut(f) for f in shown])
+        out["black_nuts"] = Compound(children=[HW.nut(f) for f in shown])
     return out
 
 

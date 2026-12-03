@@ -108,7 +108,7 @@ def test_the_ties_tie_the_back_wall_to_the_fixed_jaw_in_steel(frames):
         assert nut0 == pytest.approx(G.TIE_NUT_X0)
         assert nut0 + P.NUT_H["M3"] + 1.0 <= tip + 1e-9 and tip <= G.FX1 - 1.0   # two pitches past the nut, not proud
         assert G.FX1 - (nut0 + P.NUT_H["M3"]) == pytest.approx(G.TIE_NUT_SINK) and G.TIE_NUT_SINK >= 1.5   # nor is the nut
-        n = HW.hexnut(f)
+        n = HW.nut(f)
         for name, fr in frames.items():
             assert (n & fr).volume < 0.05, name
             for dy, dz in ((r, 0.0), (-r, 0.0), (0.0, -r), (0.0, r)):
@@ -125,7 +125,7 @@ def _washer(x0: float, y: float, z: float):
 
 def _knob_nut():
     """The knob bolt's square nut on its seat, in the grip's frame."""
-    return HW.hexnut(next(f for f in G._grip_fasteners(1.0) if f.size == P.GRIP_SCREW))
+    return HW.nut(next(f for f in G._grip_fasteners(1.0) if f.size == P.GRIP_SCREW))
 
 
 def _about_the_bolt(deg: float):
@@ -154,7 +154,7 @@ def test_the_washers_and_the_knob_nut_are_drawn_where_they_go(frames):
     for which, fr in frames.items():
         assert (five & fr).volume < 1e-6, which
     for f in G._grip_fasteners(1.0):
-        assert (w & HW.screw(f)).volume < 1e-6 and (w & HW.hexnut(f)).volume < 1e-6, f.size
+        assert (w & HW.screw(f)).volume < 1e-6 and (w & HW.nut(f)).volume < 1e-6, f.size
     assert G.KIND["upper_washers"] == G.KIND["lower_washers"] == "bolt"
     drawn = A.drawn_hardware(G._grip_fasteners(1.0))               # one grip's nuts: all three show, none is drawn zinc
     assert A.is_knob_bolt(bolt) and "nuts" not in drawn and len(drawn["black_nuts"].solids()) == 3
@@ -457,7 +457,7 @@ def test_each_tie_nut_trap_has_a_45_degree_roof_up_to_a_short_bridge_and_still_h
         assert sorted(down) == [(-1.0, flat), (-0.707, pytest.approx(af / 2 - flat / 2, abs=0.01)),
                                 (-0.707, pytest.approx(af / 2 - flat / 2, abs=0.01))], (which, s, down)
     for f in [f for f in G._grip_fasteners(1.0) if f.size == "M3"]:
-        nut = HW.hexnut(f)
+        nut = HW.nut(f)
         assert (nut & fr).volume < 1e-6
         assert nut.bounding_box().min.X == pytest.approx(G.TIE_NUT_X0)
         for k in (1.0, 2.0, 4.0, 6.0):                                       # straight in from the outer face
@@ -1182,7 +1182,7 @@ def test_the_carriage_screws_clear_their_holes_and_their_nuts_sit_in_traps(print
         sc = HW.screw(f)
         assert (sc & cp).volume < 0.05, f
         assert (sc & bc).volume == pytest.approx(skin if f in _clamp_screws(cp) else 0.0, abs=0.05), f
-        if (n := HW.hexnut(f)) is not None:
+        if (n := HW.nut(f)) is not None:
             assert (n & cp).volume < 0.05 and (n & bc).volume < 0.05, f
 
 
@@ -1208,7 +1208,7 @@ def test_the_belt_clamp_screws_go_in_from_the_operators_side_and_no_nut_shows_th
         for yy in (P.PLATE_Y0 + 0.2, (P.PLATE_Y0 + y) / 2):                                   # the counterbore, open to the front
             assert not cp.is_inside((x, yy, z)) and not cp.is_inside((x + C.CB_D / 2 - 0.2, yy, z)), f
         assert HW.screw(f).bounding_box().min.Y >= P.PLATE_Y0 + 1.0                          # the head is well under the face
-        nut = HW.hexnut(f).bounding_box()
+        nut = HW.nut(f).bounding_box()
         assert nut.min.Y == pytest.approx(C.CLAMP_NUT_Y0) and nut.max.Y <= C.CLAMP_Y1 - C.CLAMP_NUT_SINK + 1e-9
         assert nut.min.Y >= C.CLAMP_Y0 + 2.0                                                 # clamp left under the nut
         assert bc.is_inside((x + 2.2, nut.min.Y - 0.2, z)) and not bc.is_inside((x + 2.2, nut.min.Y + 0.2, z)), f
@@ -1324,7 +1324,7 @@ def test_the_clamp_nuts_press_into_led_in_traps_whose_seats_are_bridged_by_a_ski
             assert not bc.is_inside((x + sx * (af / 2 + c - 0.1), C.CLAMP_Y1 - 0.05, z)), f   # ...and 0.6 wider all round at the mouth
             assert bc.is_inside((x + sx * (af / 2 + c + 0.05), C.CLAMP_Y1 - 0.05, z)), f
             assert bc.is_inside((x + sx * (af / 2 + 0.1), C.CLAMP_Y1 - c - 0.1, z)), f
-        nut = HW.hexnut(f)
+        nut = HW.nut(f)
         assert (nut & bc).volume < 1e-6
         for sx in (-1, 1):                                                               # 0.05 a side: the press
             assert (Pos(sx * 0.1, 0, 0) * nut & bc).volume > 0.02, f
