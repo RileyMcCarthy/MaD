@@ -47,7 +47,7 @@ const FIELD_MEANING: Partial<Record<MachineConfigNumberField, string>> = {
 function fieldHint(field: MachineConfigNumberField, min: number, max: number): string {
   const range = `${min} to ${max} ${machineConfigUnit(field)}`;
   const meaning = FIELD_MEANING[field];
-  return meaning === undefined ? range : `${meaning} (${range}.)`;
+  return meaning === undefined ? range : `${meaning} ${range}.`;
 }
 
 /** A field's test id: its name without the unit, e.g. `settling-time`. */
