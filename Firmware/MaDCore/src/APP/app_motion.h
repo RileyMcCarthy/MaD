@@ -68,7 +68,7 @@ typedef enum
      * did not release, or was not found within Position Max. The position was
      * left as it was. */
     APP_MOTION_FAILURE_HOMING_FAILED,
-    APP_MOTION_FAILURE_WAVEFORM_SHAPE, /* a G123 of a traverse shape this firmware does not know */
+    APP_MOTION_FAILURE_WAVEFORM_SHAPE, /* a G123 of a shape this firmware does not know: an unknown traverse, or a chirp that is not a plain sine */
     APP_MOTION_FAILURE_COUNT,
 } app_motion_failure_E;
 
@@ -165,7 +165,7 @@ void app_motion_beginProgram(app_motion_programPoint_S *point);
 // runs, without moving anything: a straight move needs a speed above zero,
 // homing a Homing Velocity and a Restricted Velocity above zero (it backs off
 // the end stop it homes to, a restriction), a move or waveform must keep to the travel (0 to Position Max),
-// and a waveform must be of a known shape and within the machine's Velocity
+// and a waveform must be of a known shape (a chirp only a plain sine) and within the machine's Velocity
 // Max and Acceleration Max and its own speed limit (move.f). `point` moves on
 // to where the record leaves the carriage. Returns the rule it breaks, or
 // APP_MOTION_FAILURE_NONE. What only the moment can tell -- an active travel
