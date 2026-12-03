@@ -3,8 +3,9 @@
 The **Settings** screen holds the data folder, the
 [machine configuration](machine-configuration.md), the
 [motor](motor-calibration.md) and [load cell](load-cell-calibration.md)
-calibration, and the optional GitHub connection for
-[bug reports](firmware-and-diagnostics.md#reporting-a-bug).
+calibration, the optional GitHub connection for
+[bug reports](firmware-and-diagnostics.md#reporting-a-bug), and
+[erasing the machine's SD card](#erasing-the-machines-sd-card).
 
 ![The Data folder panel](../assets/screenshots/settings-data-folder.png)
 
@@ -59,6 +60,42 @@ With a machine connected, Settings continues with the machine configuration and
 the two calibration panels:
 
 ![The whole Settings screen with a machine connected](../assets/screenshots/settings.png){ width=520 }
+
+## Erasing the machine's SD card
+
+Every test run is recorded on the machine's SD card: its recording and its
+program. The card keeps them all, and the more it holds, the longer the
+machine takes to find a file on it; with over a thousand runs on the card,
+recordings can start dropping samples (*Sample logging is falling behind*).
+**Erase SD card**, in the **SD card** panel at the bottom of Settings, deletes
+every test run on the card. The machine configuration, which is on the same
+card, is kept.
+
+The button can be pressed only while the app is connected, with motion off and
+no test running; otherwise it says what to do first. Pressing it opens a
+dialog that asks before anything is deleted:
+
+- It says plainly that every test run on the card is deleted, that runs whose
+  data has not been downloaded are lost for good, and that the machine
+  configuration is kept.
+- It names the runs in this data folder that have not been downloaded (for
+  example *3 runs in this data folder have not been downloaded: 001201, 001202,
+  001203*). Download any you want first: **Cancel**, then **Download data** on
+  the [Test runs](test-history-and-analysis.md) page.
+- Runs recorded from another computer, or into another data folder, can't be
+  checked: download them there first.
+
+**Erase the SD card** starts it. The machine erases the card on its own, a
+file at a time, and the dialog shows how many files it has removed; a card
+holding a thousand runs takes a few minutes. When it is done the machine says
+*SD card erased: N files removed*. Each run of this data folder that had not
+been downloaded then reads **not on the machine** in the history, without
+**Download data**; its record stays, and so does every downloaded run's data.
+
+If the card refuses to remove a file, the erase stops there and the machine
+says which file: *SD card erase stopped at … ; the card still works*. Nothing
+it had not reached is touched, and tests run as before. Erase again to finish,
+or see [Tests & data](../troubleshooting/tests-and-data.md#erasing-the-sd-card-stops).
 
 ## Keeping your data safe
 

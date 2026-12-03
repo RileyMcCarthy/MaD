@@ -122,6 +122,17 @@ export interface DeviceInfo {
 }
 
 /**
+ * Where the erase of the machine's SD card stands: none since the machine
+ * started, under way, done, or stopped at a file or folder the card would not
+ * remove (the card still works).
+ */
+export interface SdCardEraseStatus {
+  state: 'idle' | 'erasing' | 'done' | 'failed';
+  /** Files the erase has removed so far: recordings and programs. */
+  filesRemoved: number;
+}
+
+/**
  * The waveform a `math` move runs:
  *  - `sine`: a cosine from rest where the gantry is (amplitude, frequency): it
  *    swings out twice the amplitude, in the direction of the amplitude's sign,
@@ -226,6 +237,11 @@ export interface TestRunEntry {
   dataFilePath?: string;
   /** When the data was downloaded, for a run downloaded since that time was kept. */
   downloadedAt?: string;
+  /**
+   * When the machine's SD card was erased with this run's data not downloaded:
+   * from then on its data is nowhere, so it can no longer be downloaded.
+   */
+  erasedFromMachineAt?: string;
   /** Why the run is in error, shown in the history. */
   errorMessage?: string;
 }

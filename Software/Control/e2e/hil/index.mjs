@@ -22,6 +22,7 @@ const MODULES = [
   'force',
   'config',
   'sd',
+  'sd-erase',
   'link',
   'programs',
   'recording',

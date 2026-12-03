@@ -20,7 +20,7 @@ import {
   RunTestParams,
   RunTestResult,
 } from './events';
-import { MachineConfiguration, SampleData, SampleProfile } from '@/domain';
+import { MachineConfiguration, SampleData, SampleProfile, SdCardEraseStatus } from '@/domain';
 import { logger, ingestWorkerBatch } from '@/diagnostics/log';
 
 // 2 Mbaud: the P2 protocol UART runs at this rate (perfect divisor match — P2
@@ -351,8 +351,8 @@ export class DeviceClient {
   /**
    * Refuse every command whose meaning rests on the firmware speaking this
    * app's protocol, with `reason` as the explanation, until cleared with null:
-   * those that move the gantry, the sample profile, zeroing and downloading a
-   * recording. Set while the connected firmware has not shown it speaks this
+   * those that move the gantry, the sample profile, zeroing, downloading a
+   * recording and erasing the SD card. Set while the connected firmware has not shown it speaks this
    * app's protocol: none of their encodings can be trusted then. Disabling
    * motion and STOP always go through.
    */
@@ -423,6 +423,22 @@ export class DeviceClient {
   /** Ask the machine to reboot; resolves with its answer. */
   reboot(): Promise<CommandResult> {
     return this.call<CommandResult>((r) => r.reboot());
+  }
+
+  /**
+   * Ask the machine to erase every test run on its SD card. Withheld while the
+   * firmware is not vouched for: whether its card holds what this app thinks
+   * it does, and which command number erases it, rest on its protocol.
+   */
+  eraseSdCard(): Promise<CommandResult> {
+    const refused = this.refuseMotion('erase-sd-card');
+    if (refused) return Promise.resolve(refused);
+    return this.call<CommandResult>((r) => r.eraseSdCard());
+  }
+
+  /** Where the erase of the machine's SD card stands. Rejects when the machine does not answer. */
+  readSdCardEraseStatus(): Promise<SdCardEraseStatus> {
+    return this.call((r) => r.readSdCardEraseStatus());
   }
 
   runTest(params: RunTestParams): Promise<RunTestResult> {

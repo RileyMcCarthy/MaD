@@ -13,11 +13,13 @@
 
 #include "IO_SDCard.h"
 #include "lib_staticQueue.h"
+#include <dirent.h> /* opendir, readdir, closedir: the erase walks the run folders */
 #ifdef __FLEXC__
 #include <propeller2.h>
-#include <unistd.h> /* mkdir — FlexC declares it here, not in <sys/stat.h> */
+#include <unistd.h> /* mkdir, rmdir — FlexC declares mkdir here, not in <sys/stat.h> */
 #else
 #include <sys/stat.h> /* mkdir */
+#include <unistd.h>   /* rmdir */
 #endif
 /**********************************************************************
  * Constants
@@ -66,6 +68,20 @@ typedef struct
     bool queueEmpty;
 } IO_SDCard_snapshot_S;
 
+/* The erase as the LOGGER cog works through it. Only the LOGGER cog touches
+ * it, so no lock. One RUN channel's folder at a time: `folder` is the folder
+ * being emptied, the channel's own or one inside it (its first `rootLength`
+ * characters are the channel's folder). An empty `folder` is between channels. */
+typedef struct
+{
+    IO_SDCard_channel_E channel;
+    DIR *dir;                               /* `folder`, open for reading; NULL until it is opened */
+    char folder[IO_SDCARD_MAX_PATH_SIZE];
+    size_t rootLength;
+    char entryPath[IO_SDCARD_MAX_PATH_SIZE]; /* the entry of `folder` being removed */
+    bool active;                            /* every file closed, and the walk started */
+} IO_SDCard_eraser_S;
+
 /* Random-access read request, serviced ON the LOGGER cog (see IO_SDCard_run). The P2
  * binds SD smartpin ownership to the cog that set them up, so a caller on another cog
  * (e.g. file_download on the COMM cog) cannot fopen/fread the SD directly — it fills
@@ -110,6 +126,8 @@ typedef struct
 typedef struct
 {
     IO_SDCard_channelData_S channelData[IO_SDCARD_CHANNEL_COUNT];
+    IO_SDCard_eraseStatus_S erase; /* any cog, under the lock */
+    IO_SDCard_eraser_S eraser;     /* LOGGER cog only */
     int32_t lock;
 } IO_SDCard_data_S;
 
@@ -458,6 +476,217 @@ static void IO_SDCard_private_processActive(IO_SDCard_channel_E channel, const I
     }
 }
 
+/* An erase is under way. Call with the module lock held. */
+static bool IO_SDCard_private_erasing(void)
+{
+    return IO_SDCard_data.erase.state == IO_SDCARD_ERASE_ERASING;
+}
+
+/* Every channel's file is closed and no open is waiting: nothing on the card
+ * is open, so files can be removed from under no one. */
+static bool IO_SDCard_private_allClosed(void)
+{
+    bool closed = true;
+    for (IO_SDCard_channel_E channel = (IO_SDCard_channel_E)0U; channel < IO_SDCARD_CHANNEL_COUNT; channel++)
+    {
+        closed = closed && IO_SDCard_isClosed(channel);
+    }
+    return closed;
+}
+
+/* End the erase. A FAILED erase names `path`, the file or folder it stopped at. */
+static void IO_SDCard_private_eraseEnd(IO_SDCard_eraseState_E state, const char *path)
+{
+    IO_SDCard_eraser_S *const eraser = &IO_SDCard_data.eraser;
+    if (eraser->dir != NULL)
+    {
+        (void)closedir(eraser->dir);
+        eraser->dir = NULL;
+    }
+    eraser->active = false;
+    IO_SDCARD_LOCK_REQ_BLOCK();
+    IO_SDCard_data.erase.state = state;
+    (void)snprintf(IO_SDCard_data.erase.failedPath, sizeof(IO_SDCard_data.erase.failedPath), "%s", path);
+    IO_SDCARD_LOCK_REL();
+    if (state == IO_SDCARD_ERASE_FAILED)
+    {
+        DEBUG_ERROR("IO_SDCARD: erase stopped at %s (errno %d)\n", path, errno);
+    }
+    else
+    {
+        DEBUG_INFO("%s", "IO_SDCARD: erase done\n");
+    }
+}
+
+/* The channel's folder: its name format up to the last '/'. False when the
+ * format names no folder or it does not fit. */
+static bool IO_SDCard_private_channelFolder(IO_SDCard_channel_E channel, char *folder, size_t size)
+{
+    const char *const format = IO_SDCard_config.channelConfig[channel].nameFormat;
+    const char *const lastSlash = strrchr(format, '/');
+    bool found = false;
+    if (lastSlash != NULL)
+    {
+        const size_t length = (size_t)(lastSlash - format);
+        if ((length > 0U) && (length < size))
+        {
+            (void)memcpy(folder, format, length);
+            folder[length] = '\0';
+            found = true;
+        }
+    }
+    return found;
+}
+
+/* The folder being emptied has been read to the end, so it is empty. One
+ * inside the channel's folder is removed, and the walk goes back up to its
+ * parent. The channel's own folder is removed and made again: FatFs marks a
+ * removed file's entry free but keeps the folder as long as it was, and every
+ * lookup of a name the folder does not hold (each new run's file) reads it to
+ * its end, so only a new folder is as quick as an empty one. */
+static void IO_SDCard_private_eraseFolderDone(void)
+{
+    IO_SDCard_eraser_S *const eraser = &IO_SDCard_data.eraser;
+    const size_t length = strlen(eraser->folder);
+    if (rmdir(eraser->folder) != 0)
+    {
+        IO_SDCard_private_eraseEnd(IO_SDCARD_ERASE_FAILED, eraser->folder);
+    }
+    else if (length > eraser->rootLength)
+    {
+        char *const lastSlash = strrchr(eraser->folder, '/');
+        *lastSlash = '\0';
+    }
+    else if (mkdir(eraser->folder, 0777) != 0)
+    {
+        IO_SDCard_private_eraseEnd(IO_SDCARD_ERASE_FAILED, eraser->folder);
+    }
+    else
+    {
+        eraser->folder[0] = '\0';
+        eraser->channel++;
+    }
+}
+
+/* One entry of the folder being emptied: a file is removed and counted, a
+ * folder is walked into (it is emptied, then removed, before its parent is
+ * read further). */
+static void IO_SDCard_private_eraseEntry(const struct dirent *entry)
+{
+    IO_SDCard_eraser_S *const eraser = &IO_SDCard_data.eraser;
+    const bool self = (strcmp(entry->d_name, ".") == 0) || (strcmp(entry->d_name, "..") == 0);
+    if (self == false)
+    {
+        const int length = snprintf(eraser->entryPath, sizeof(eraser->entryPath), "%s/%s", eraser->folder, entry->d_name);
+        if ((length < 0) || ((size_t)length >= sizeof(eraser->entryPath)))
+        {
+            IO_SDCard_private_eraseEnd(IO_SDCARD_ERASE_FAILED, eraser->folder);
+        }
+        else if (entry->d_type == DT_DIR)
+        {
+            /* Read from its start again once it is empty and removed. */
+            (void)closedir(eraser->dir);
+            eraser->dir = NULL;
+            (void)memcpy(eraser->folder, eraser->entryPath, (size_t)length + 1U);
+        }
+        else if (remove(eraser->entryPath) != 0)
+        {
+            IO_SDCard_private_eraseEnd(IO_SDCARD_ERASE_FAILED, eraser->entryPath);
+        }
+        else
+        {
+            IO_SDCARD_LOCK_REQ_BLOCK();
+            IO_SDCard_data.erase.filesRemoved++;
+            IO_SDCARD_LOCK_REL();
+        }
+    }
+}
+
+/* Open the folder being emptied. A channel folder the card does not have yet
+ * holds no runs: it is made, as the channel's first file would make it. */
+static void IO_SDCard_private_eraseOpenFolder(void)
+{
+    IO_SDCard_eraser_S *const eraser = &IO_SDCard_data.eraser;
+    eraser->dir = opendir(eraser->folder);
+    if (eraser->dir == NULL)
+    {
+        if ((strlen(eraser->folder) == eraser->rootLength) && (mkdir(eraser->folder, 0777) == 0))
+        {
+            eraser->folder[0] = '\0';
+            eraser->channel++;
+        }
+        else
+        {
+            IO_SDCard_private_eraseEnd(IO_SDCARD_ERASE_FAILED, eraser->folder);
+        }
+    }
+}
+
+/* One card operation of the erase, so the LOGGER cog keeps its pace and the
+ * other cogs' requests are answered between steps. */
+static void IO_SDCard_private_eraseStep(void)
+{
+    IO_SDCard_eraser_S *const eraser = &IO_SDCard_data.eraser;
+    if (eraser->dir != NULL)
+    {
+        const struct dirent *const entry = readdir(eraser->dir);
+        if (entry == NULL)
+        {
+            (void)closedir(eraser->dir);
+            eraser->dir = NULL;
+            IO_SDCard_private_eraseFolderDone();
+        }
+        else
+        {
+            IO_SDCard_private_eraseEntry(entry);
+        }
+    }
+    else if (eraser->folder[0] != '\0')
+    {
+        IO_SDCard_private_eraseOpenFolder();
+    }
+    else if (eraser->channel >= IO_SDCARD_CHANNEL_COUNT)
+    {
+        IO_SDCard_private_eraseEnd(IO_SDCARD_ERASE_DONE, "");
+    }
+    else if (IO_SDCard_config.channelConfig[eraser->channel].content != IO_SDCARD_CONTENT_RUN)
+    {
+        eraser->channel++;
+    }
+    else if (IO_SDCard_private_channelFolder(eraser->channel, eraser->folder, sizeof(eraser->folder)))
+    {
+        eraser->rootLength = strlen(eraser->folder);
+    }
+    else
+    {
+        IO_SDCard_private_eraseEnd(IO_SDCARD_ERASE_FAILED, IO_SDCard_config.channelConfig[eraser->channel].nameFormat);
+    }
+}
+
+/* LOGGER cog: an erase starts once every file is closed, then takes one step
+ * per cycle. */
+static void IO_SDCard_private_processErase(void)
+{
+    IO_SDCARD_LOCK_REQ_BLOCK();
+    const bool erasing = IO_SDCard_private_erasing();
+    IO_SDCARD_LOCK_REL();
+
+    IO_SDCard_eraser_S *const eraser = &IO_SDCard_data.eraser;
+    if (erasing && (eraser->active == false) && IO_SDCard_private_allClosed())
+    {
+        eraser->active = true;
+        eraser->channel = (IO_SDCard_channel_E)0U;
+        eraser->dir = NULL;
+        eraser->folder[0] = '\0';
+        eraser->rootLength = 0U;
+        DEBUG_INFO("%s", "IO_SDCARD: erasing the runs\n");
+    }
+    if (eraser->active)
+    {
+        IO_SDCard_private_eraseStep();
+    }
+}
+
 /**********************************************************************
  * Public Function Definitions
  **********************************************************************/
@@ -480,6 +709,10 @@ void IO_SDCard_init(int lock)
                              IO_SDCard_config.channelConfig[channel].queueBufferSize,
                              IO_SDCard_config.channelConfig[channel].queueBufferItemSize);
     }
+    (void)memset(&IO_SDCard_data.erase, 0, sizeof(IO_SDCard_data.erase));
+    IO_SDCard_data.erase.state = IO_SDCARD_ERASE_IDLE;
+    (void)memset(&IO_SDCard_data.eraser, 0, sizeof(IO_SDCard_data.eraser));
+    IO_SDCard_data.eraser.dir = NULL;
 }
 
 void IO_SDCard_run(void)
@@ -519,6 +752,7 @@ void IO_SDCard_run(void)
             IO_SDCard_private_entryAction(channel);
         }
     }
+    IO_SDCard_private_processErase();
 }
 
 bool IO_SDCard_open(IO_SDCard_channel_E channel, const char *fileName, IO_SDCard_mode_E mode)
@@ -528,19 +762,24 @@ bool IO_SDCard_open(IO_SDCard_channel_E channel, const char *fileName, IO_SDCard
     {
         IO_SDCard_channelData_S *const data = &IO_SDCard_data.channelData[channel];
         IO_SDCARD_LOCK_REQ_BLOCK();
-        data->requestedSession++;
-        data->requested.mode = mode;
-        (void)snprintf(data->requested.fileName, sizeof(data->requested.fileName),
-                       IO_SDCard_config.channelConfig[channel].nameFormat, fileName);
-        data->closeRequested = false;
-        data->lastOpenFailed = false;
-        data->acceptingRecords = IO_SDCard_private_isWriteMode(mode);
-        /* Whatever the session this one replaces had not yet written is
-         * dropped with it: from here on, the queue is this session's. */
-        lib_staticQueue_empty(&data->queue);
-        DEBUG_INFO("IO_SDCARD: Opening channel %d with file %s (mode %d)\n", channel,
-                   data->requested.fileName, mode);
-        success = true;
+        /* Refused while the card is being erased: the file could be one the
+         * erase removes. */
+        if (IO_SDCard_private_erasing() == false)
+        {
+            data->requestedSession++;
+            data->requested.mode = mode;
+            (void)snprintf(data->requested.fileName, sizeof(data->requested.fileName),
+                           IO_SDCard_config.channelConfig[channel].nameFormat, fileName);
+            data->closeRequested = false;
+            data->lastOpenFailed = false;
+            data->acceptingRecords = IO_SDCard_private_isWriteMode(mode);
+            /* Whatever the session this one replaces had not yet written is
+             * dropped with it: from here on, the queue is this session's. */
+            lib_staticQueue_empty(&data->queue);
+            DEBUG_INFO("IO_SDCARD: Opening channel %d with file %s (mode %d)\n", channel,
+                       data->requested.fileName, mode);
+            success = true;
+        }
         IO_SDCARD_LOCK_REL();
     }
     return success;
@@ -721,12 +960,14 @@ uint32_t IO_SDCard_readDirectEx(IO_SDCard_channel_E channel, const char *fileNam
 
     IO_SDCard_state_E channelState;
     IO_SDCard_mode_E channelMode;
+    bool erasing;
     IO_SDCARD_LOCK_REQ_BLOCK();
     channelState = IO_SDCard_data.channelData[channel].state;
     channelMode = IO_SDCard_data.channelData[channel].served.mode;
+    erasing = IO_SDCard_private_erasing();
     IO_SDCARD_LOCK_REL();
 
-    if ((channelState != IO_SDCARD_STATE_INIT) && IO_SDCard_private_isWriteMode(channelMode))
+    if (erasing || ((channelState != IO_SDCARD_STATE_INIT) && IO_SDCard_private_isWriteMode(channelMode)))
     {
         if (outStatus != NULL)
         {
@@ -796,6 +1037,46 @@ bool IO_SDCard_isReadDone(IO_SDCard_channel_E channel)
         IO_SDCARD_LOCK_REL();
     }
     return done;
+}
+
+bool IO_SDCard_erase(void)
+{
+    bool started = false;
+    IO_SDCARD_LOCK_REQ_BLOCK();
+    if (IO_SDCard_private_erasing() == false)
+    {
+        IO_SDCard_data.erase.state = IO_SDCARD_ERASE_ERASING;
+        IO_SDCard_data.erase.filesRemoved = 0U;
+        IO_SDCard_data.erase.failedPath[0] = '\0';
+        /* Every session ends, as IO_SDCard_close ends it: a write session
+         * writes what it holds, then its file closes. */
+        for (IO_SDCard_channel_E channel = (IO_SDCard_channel_E)0U; channel < IO_SDCARD_CHANNEL_COUNT; channel++)
+        {
+            IO_SDCard_data.channelData[channel].closeRequested = true;
+            IO_SDCard_data.channelData[channel].acceptingRecords = false;
+        }
+        started = true;
+    }
+    IO_SDCARD_LOCK_REL();
+    return started;
+}
+
+bool IO_SDCard_isErasing(void)
+{
+    IO_SDCARD_LOCK_REQ_BLOCK();
+    const bool erasing = IO_SDCard_private_erasing();
+    IO_SDCARD_LOCK_REL();
+    return erasing;
+}
+
+void IO_SDCard_getEraseStatus(IO_SDCard_eraseStatus_S *status)
+{
+    if (status != NULL)
+    {
+        IO_SDCARD_LOCK_REQ_BLOCK();
+        (void)memcpy(status, &IO_SDCard_data.erase, sizeof(*status));
+        IO_SDCARD_LOCK_REL();
+    }
 }
 
 /**********************************************************************

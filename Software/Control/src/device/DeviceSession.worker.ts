@@ -27,6 +27,7 @@ import {
   decodeSampleProfile,
   decodeFirmwareVersion,
   decodeDeviceInfo,
+  decodeSdCardEraseStatus,
   decodeNotification,
   encodeMachineConfiguration,
   encodeTestRun,
@@ -38,6 +39,7 @@ import {
   MSG_READ_FIRMWARE_VERSION,
   MSG_READ_SAMPLE_PROFILE,
   MSG_READ_DEVICE_INFO,
+  MSG_READ_SD_CARD_ERASE_STATUS,
   MSG_WRITE_MACHINE_CONFIGURATION_WRITE,
   MSG_WRITE_MOTION_ENABLE,
   MSG_WRITE_TEST_RUN,
@@ -48,6 +50,7 @@ import {
   MSG_WRITE_GAUGE_LENGTH,
   MSG_WRITE_GAUGE_FORCE,
   MSG_WRITE_REBOOT,
+  MSG_WRITE_SD_CARD_ERASE,
   MSG_WRITE_FILE_DOWNLOAD,
   NACK_REASON,
   MSG_SAMPLE_PERIOD_MS,
@@ -64,6 +67,8 @@ import {
   sampleToShared,
   stateToShared,
   sampleProfileToShared,
+  sdCardEraseStatusToShared,
+  type SdCardEraseStatus,
   notificationToShared,
   resolveGaugeLengthMm,
   checkProgram,
@@ -823,6 +828,31 @@ export class DeviceSession {
     return this.runOp(() => this.writeAndAck(MSG_WRITE_REBOOT, new Uint8Array(0), 2000), 'reboot');
   }
 
+  /**
+   * Ask the machine to erase every test run on its SD card; resolves with its
+   * answer. Accepted means the erase has started: the machine works through
+   * it on its own, and readSdCardEraseStatus follows it.
+   */
+  async eraseSdCard(): Promise<CommandResult> {
+    return this.runOp(() => this.writeAndAck(MSG_WRITE_SD_CARD_ERASE, new Uint8Array(0), 2000), 'eraseSdCard');
+  }
+
+  /** Where the erase of the machine's SD card stands. Rejects when the machine does not answer. */
+  async readSdCardEraseStatus(): Promise<SdCardEraseStatus> {
+    return this.runOp(async () => {
+      const p = this.waitFor(
+        (e) => e.kind === 'sdCardEraseStatus',
+        3000,
+        'sdCardEraseStatus',
+        MSG_READ_SD_CARD_ERASE_STATUS,
+        'read',
+      );
+      this.requestRead(MSG_READ_SD_CARD_ERASE_STATUS);
+      const e = await p;
+      return (e as Extract<DeviceEvent, { kind: 'sdCardEraseStatus' }>).data;
+    }, 'readSdCardEraseStatus');
+  }
+
   // ── Test run: upload binary moves, then start ──
 
   /**
@@ -1383,6 +1413,8 @@ export class DeviceSession {
         return [{ kind: 'deviceInfo', data: decodeDeviceInfo(zeroFilled(payload, DEVICEINFO_WIRE_SIZE)) }];
       case MSG_READ_SAMPLE_PROFILE:
         return [{ kind: 'sampleProfile', data: sampleProfileToShared(decodeSampleProfile(payload)) }];
+      case MSG_READ_SD_CARD_ERASE_STATUS:
+        return [{ kind: 'sdCardEraseStatus', data: sdCardEraseStatusToShared(decodeSdCardEraseStatus(payload)) }];
       default:
         return [{ kind: 'data', command, payload }];
     }

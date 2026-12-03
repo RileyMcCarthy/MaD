@@ -61,6 +61,8 @@ export interface TestRunIndexRow {
   status: TestRunEntry['status'];
   /** The run's recorded data is in the data folder. */
   downloaded: boolean;
+  /** The machine's SD card was erased before the run's data was downloaded. */
+  erasedFromMachine: boolean;
   sampleProfileName?: string;
   motionProfileName?: string;
   errorMessage?: string;
@@ -75,7 +77,11 @@ type StoredStatus = TestRunEntry['status'] | 'downloaded';
 
 type StoredRun = Omit<TestRunEntry, 'status'> & { status: StoredStatus };
 
-type StoredRow = Omit<TestRunIndexRow, 'status' | 'downloaded'> & { status: StoredStatus; downloaded?: boolean };
+type StoredRow = Omit<TestRunIndexRow, 'status' | 'downloaded' | 'erasedFromMachine'> & {
+  status: StoredStatus;
+  downloaded?: boolean;
+  erasedFromMachine?: boolean;
+};
 
 /**
  * A stored run record in the current layout. One stored as `downloaded` has
@@ -88,9 +94,10 @@ function currentRun(stored: StoredRun): TestRunEntry {
 
 /** A stored index row in the current layout (see currentRun). */
 function currentRow(stored: StoredRow): TestRunIndexRow {
+  const erasedFromMachine = stored.erasedFromMachine ?? false;
   return stored.status === 'downloaded'
-    ? { ...stored, status: 'completed', downloaded: true }
-    : { ...stored, status: stored.status, downloaded: stored.downloaded ?? false };
+    ? { ...stored, status: 'completed', downloaded: true, erasedFromMachine }
+    : { ...stored, status: stored.status, downloaded: stored.downloaded ?? false, erasedFromMachine };
 }
 
 
@@ -375,6 +382,34 @@ export class DataStore {
     }, 'updateTestRun');
   }
 
+  /**
+   * The machine's SD card was erased at `at`: every run whose data is not in
+   * this folder now has it nowhere. Each is marked so, once (a run already
+   * marked keeps its first time), and their names are returned.
+   */
+  async markRunsErasedFromMachine(at: string): Promise<string[]> {
+    return this.run(async () => {
+      if (!this.root) return [];
+      const dir = await this.subdir(TEST_RUNS_DIR);
+      const rows = (await readJsonFile<StoredRow[]>(dir, TEST_INDEX_FILE))?.map(currentRow) ?? [];
+      const marked: string[] = [];
+      const updated: TestRunIndexRow[] = [];
+      for (const row of rows) {
+        const run = row.downloaded || row.erasedFromMachine ? null : await this.getTestRun(row.testName);
+        if (run === null) {
+          updated.push(row);
+          continue;
+        }
+        const erased = { ...run, erasedFromMachineAt: at };
+        await writeJsonFile(dir, `${profileFileStem(row.testName)}.json`, erased);
+        updated.push(indexRow(erased));
+        marked.push(row.testName);
+      }
+      await writeJsonFile(dir, TEST_INDEX_FILE, updated);
+      return marked;
+    }, 'markRunsErasedFromMachine');
+  }
+
   async deleteTestRun(testName: string): Promise<void> {
     return this.run(async () => {
       const dir = await this.subdir(TEST_RUNS_DIR);
@@ -477,6 +512,7 @@ function indexRow(entry: TestRunEntry): TestRunIndexRow {
     completedAt: entry.completedAt,
     status: entry.status,
     downloaded: entry.dataFilePath !== undefined,
+    erasedFromMachine: entry.erasedFromMachineAt !== undefined,
     sampleProfileName: entry.sampleProfile?.serial || undefined,
     motionProfileName: entry.motionProfile?.name || undefined,
     errorMessage: entry.errorMessage,

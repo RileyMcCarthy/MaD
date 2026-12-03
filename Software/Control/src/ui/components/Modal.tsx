@@ -34,9 +34,12 @@ export default function Modal({ open, title, onClose, children, width = 760 }: M
   useEffect(() => {
     if (!open) return undefined;
     const previouslyFocused = document.activeElement as HTMLElement | null;
-    // Move focus into the dialog so screen readers announce it.
+    // Move focus into the dialog so screen readers announce it: onto the
+    // control marked data-autofocus (the safe choice of a dialog that asks
+    // before something that cannot be undone), else the first.
     const dialog = dialogRef.current;
-    const first = dialog?.querySelector<HTMLElement>(FOCUSABLE);
+    const first =
+      dialog?.querySelector<HTMLElement>('[data-autofocus]') ?? dialog?.querySelector<HTMLElement>(FOCUSABLE);
     (first ?? dialog)?.focus();
 
     const onKey = (e: KeyboardEvent) => {

@@ -22,8 +22,23 @@
 #include "HAL_lock.h"
 #include "../../src/DEV/Config/dev_nvram_machineProfile.h"
 
+// ---- The card refusing to remove a file -------------------------------------------
+// The module removes files with remove(); in this suite it reaches the card through
+// this stand-in, which refuses the one path a test names, as a card can refuse one.
+static const char *refusedRemovalPath = NULL;
+static int test_sd_remove(const char *path)
+{
+    if ((refusedRemovalPath != NULL) && (strcmp(path, refusedRemovalPath) == 0))
+    {
+        return -1;
+    }
+    return remove(path);
+}
+
 // ---- Module under test (pulled in by source include) --------------------------------
+#define remove test_sd_remove
 #include "../../src/IO/IO_SDCard.c"
+#undef remove
 
 // mock_propeller2.c provides these (test root, auto-linked):
 extern void HAL_lock_mock_reset(void);
@@ -66,9 +81,9 @@ static const char profileNameFormat[] = "./test/sd/iosd_profile_%s.bin";
 // The module declares `extern IO_SDCard_config_S IO_SDCard_config;` — define it here.
 IO_SDCard_config_S IO_SDCard_config = {
     {
-        {sampleBuffer, TEST_QUEUE_LEN, TEST_ITEM_SIZE, sampleNameFormat},
-        {gcodeBuffer, TEST_QUEUE_LEN, TEST_ITEM_SIZE, gcodeNameFormat},
-        {profileBuffer, TEST_QUEUE_LEN, sizeof(MachineProfile), profileNameFormat},
+        {sampleBuffer, TEST_QUEUE_LEN, TEST_ITEM_SIZE, sampleNameFormat, IO_SDCARD_CONTENT_RUN},
+        {gcodeBuffer, TEST_QUEUE_LEN, TEST_ITEM_SIZE, gcodeNameFormat, IO_SDCARD_CONTENT_RUN},
+        {profileBuffer, TEST_QUEUE_LEN, sizeof(MachineProfile), profileNameFormat, IO_SDCARD_CONTENT_MACHINE},
     },
 };
 
@@ -104,6 +119,135 @@ static void removeNestedTree(void)
     remove(nestedFilePath);
     rmdir("./test/sd/iosd_fresh/gcode");
     rmdir("./test/sd/iosd_fresh");
+}
+
+// The erase fixture: a card laid out as the machine lays it out, the recordings in
+// test/, the programs in gcode/ and the machine profile beside them, plus a file of
+// someone else's and a folder a run id with a '/' made inside test/.
+#define ERASE_ROOT "./test/sd/iosd_erase"
+static const char eraseSampleFormat[] = ERASE_ROOT "/test/%s.bin";
+static const char eraseGcodeFormat[] = ERASE_ROOT "/gcode/%s.bin";
+static const char eraseProfileFormat[] = ERASE_ROOT "/%s.bin";
+static const char *const eraseRunFiles[] = {
+    ERASE_ROOT "/test/001201.bin",
+    ERASE_ROOT "/test/001202.bin",
+    ERASE_ROOT "/test/q37p/t.bin",
+    ERASE_ROOT "/gcode/001201.bin",
+    ERASE_ROOT "/gcode/001202.bin",
+    ERASE_ROOT "/gcode/q37p/g.bin",
+};
+#define ERASE_RUN_FILE_COUNT (sizeof(eraseRunFiles) / sizeof(eraseRunFiles[0]))
+static const char eraseProfilePath[] = ERASE_ROOT "/profile.bin";
+static const char eraseKeptPath[] = ERASE_ROOT "/notes.txt";
+
+static void removeEraseTree(void)
+{
+    for (uint32_t i = 0U; i < ERASE_RUN_FILE_COUNT; i++)
+    {
+        remove(eraseRunFiles[i]);
+    }
+    remove(ERASE_ROOT "/test/late.bin");
+    remove(eraseProfilePath);
+    remove(eraseKeptPath);
+    rmdir(ERASE_ROOT "/test/q37p");
+    rmdir(ERASE_ROOT "/gcode/q37p");
+    rmdir(ERASE_ROOT "/test");
+    rmdir(ERASE_ROOT "/gcode");
+    rmdir(ERASE_ROOT);
+}
+
+static bool fileExists(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (f != NULL)
+    {
+        fclose(f);
+    }
+    return f != NULL;
+}
+
+static bool folderExists(const char *path)
+{
+    DIR *dir = opendir(path);
+    if (dir != NULL)
+    {
+        closedir(dir);
+    }
+    return dir != NULL;
+}
+
+static bool folderEmpty(const char *path)
+{
+    DIR *dir = opendir(path);
+    TEST_ASSERT_NOT_NULL(dir);
+    uint32_t entries = 0U;
+    const struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL)
+    {
+        if ((strcmp(entry->d_name, ".") != 0) && (strcmp(entry->d_name, "..") != 0))
+        {
+            entries++;
+        }
+    }
+    closedir(dir);
+    return entries == 0U;
+}
+
+static void writeBytes(const char *path, const char *text)
+{
+    FILE *f = fopen(path, "wb");
+    TEST_ASSERT_NOT_NULL(f);
+    TEST_ASSERT_EQUAL_UINT(1u, (unsigned)fwrite(text, strlen(text), 1, f));
+    fclose(f);
+}
+
+static void readBytes(const char *path, char *text, size_t size)
+{
+    (void)memset(text, 0, size);
+    FILE *f = fopen(path, "rb");
+    TEST_ASSERT_NOT_NULL(f);
+    (void)fread(text, 1, size - 1U, f);
+    fclose(f);
+}
+
+// Lay the fixture card out and point the channels at it.
+static void makeEraseTree(void)
+{
+    removeEraseTree();
+    TEST_ASSERT_EQUAL_INT(0, mkdir(ERASE_ROOT, 0777));
+    TEST_ASSERT_EQUAL_INT(0, mkdir(ERASE_ROOT "/test", 0777));
+    TEST_ASSERT_EQUAL_INT(0, mkdir(ERASE_ROOT "/gcode", 0777));
+    TEST_ASSERT_EQUAL_INT(0, mkdir(ERASE_ROOT "/test/q37p", 0777));
+    TEST_ASSERT_EQUAL_INT(0, mkdir(ERASE_ROOT "/gcode/q37p", 0777));
+    for (uint32_t i = 0U; i < ERASE_RUN_FILE_COUNT; i++)
+    {
+        writeBytes(eraseRunFiles[i], "run");
+    }
+    writeBytes(eraseProfilePath, "the machine profile");
+    writeBytes(eraseKeptPath, "kept");
+    IO_SDCard_config.channelConfig[IO_SDCARD_CHANNEL_SAMPLE_DATA].nameFormat = eraseSampleFormat;
+    IO_SDCard_config.channelConfig[IO_SDCARD_CHANNEL_GCODE].nameFormat = eraseGcodeFormat;
+    IO_SDCard_config.channelConfig[IO_SDCARD_CHANNEL_PROFILE].nameFormat = eraseProfileFormat;
+}
+
+static uint32_t runFilesLeft(void)
+{
+    uint32_t left = 0U;
+    for (uint32_t i = 0U; i < ERASE_RUN_FILE_COUNT; i++)
+    {
+        left += fileExists(eraseRunFiles[i]) ? 1U : 0U;
+    }
+    return left;
+}
+
+// Run the LOGGER cog until the erase ends (bounded: it takes one step a cycle).
+static void runUntilErased(void)
+{
+    for (uint32_t i = 0U; (i < 200U) && IO_SDCard_isErasing(); i++)
+    {
+        IO_SDCard_run();
+    }
+    TEST_ASSERT_FALSE(IO_SDCard_isErasing());
 }
 
 // Pump the state machine N times.
@@ -163,6 +307,10 @@ void tearDown(void)
     // the end of that test, so a failed assertion (Unity longjmps out) cannot
     // leak the override into every test that runs after it.
     IO_SDCard_config.channelConfig[IO_SDCARD_CHANNEL_GCODE].nameFormat = gcodeNameFormat;
+    IO_SDCard_config.channelConfig[IO_SDCARD_CHANNEL_SAMPLE_DATA].nameFormat = sampleNameFormat;
+    IO_SDCard_config.channelConfig[IO_SDCARD_CHANNEL_PROFILE].nameFormat = profileNameFormat;
+    refusedRemovalPath = NULL;
+    removeEraseTree();
 }
 
 // =====================================================================================
@@ -927,6 +1075,160 @@ static void test_rewrite_creates_a_missing_file(void)
 }
 
 // =====================================================================================
+// Erasing the card's runs
+// =====================================================================================
+
+static void test_erase_removes_every_run_and_keeps_the_rest(void)
+{
+    VIBES_TEST("sd.erase-removes-runs",
+               "src/IO/IO_SDCard.c#IO_SDCard_erase",
+               "a card holding recordings and programs, one run in a folder of its own, the machine profile and a file of someone else's, erased");
+    VIBES_EXPECT("runs-removed", "every recording and program is removed, the folder inside the run folders with them");
+    VIBES_EXPECT_WHY("run-folders-empty",
+                     "the recordings and programs folders are there afterwards, empty",
+                     "the next run's files go straight into them");
+    VIBES_EXPECT("profile-kept", "the machine profile is kept, byte for byte");
+    VIBES_EXPECT("others-kept", "a file outside the run folders is kept");
+    VIBES_EXPECT("count-reported", "the erase reports done, with the number of files it removed");
+    makeEraseTree();
+
+    TEST_ASSERT_TRUE(IO_SDCard_erase());
+    runUntilErased();
+
+    TEST_ASSERT_EQUAL_UINT32(0U, runFilesLeft());
+    TEST_ASSERT_FALSE(folderExists(ERASE_ROOT "/test/q37p"));
+    TEST_ASSERT_FALSE(folderExists(ERASE_ROOT "/gcode/q37p"));
+    TEST_ASSERT_TRUE(folderEmpty(ERASE_ROOT "/test"));
+    TEST_ASSERT_TRUE(folderEmpty(ERASE_ROOT "/gcode"));
+    char text[64];
+    readBytes(eraseProfilePath, text, sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("the machine profile", text);
+    readBytes(eraseKeptPath, text, sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("kept", text);
+    IO_SDCard_eraseStatus_S status;
+    IO_SDCard_getEraseStatus(&status);
+    TEST_ASSERT_EQUAL_INT(IO_SDCARD_ERASE_DONE, status.state);
+    TEST_ASSERT_EQUAL_UINT32(ERASE_RUN_FILE_COUNT, status.filesRemoved);
+}
+
+static void test_erase_refuses_the_card_while_it_runs(void)
+{
+    VIBES_TEST("sd.erase-holds-the-card",
+               "src/IO/IO_SDCard.c#IO_SDCard_erase",
+               "an erase of the card's runs under way");
+    VIBES_EXPECT("opens-refused", "every request to open a file on the card is refused");
+    VIBES_EXPECT("reads-busy", "a read of a recording reports the card busy");
+    VIBES_EXPECT("second-erase-refused", "a second erase is refused");
+    VIBES_EXPECT("status-erasing", "the erase reports itself under way");
+    VIBES_EXPECT("card-free-after", "once it has ended, a file opens again");
+    makeEraseTree();
+
+    TEST_ASSERT_TRUE(IO_SDCard_erase());
+    TEST_ASSERT_TRUE(IO_SDCard_isErasing());
+    TEST_ASSERT_FALSE(IO_SDCard_open(IO_SDCARD_CHANNEL_SAMPLE_DATA, "001203", IO_SDCARD_MODE_WRITE));
+    TEST_ASSERT_FALSE(IO_SDCard_open(IO_SDCARD_CHANNEL_GCODE, "001203", IO_SDCARD_MODE_WRITE));
+    TEST_ASSERT_FALSE(IO_SDCard_open(IO_SDCARD_CHANNEL_PROFILE, "profile", IO_SDCARD_MODE_REWRITE));
+    test_item_S out[1];
+    IO_SDCard_readDirectStatus_E readStatus = IO_SDCARD_READDIRECT_STATUS_OK;
+    TEST_ASSERT_EQUAL_UINT32(0U, IO_SDCard_readDirectEx(IO_SDCARD_CHANNEL_SAMPLE_DATA, "001201", out, 0U, 1U, &readStatus));
+    TEST_ASSERT_EQUAL_INT(IO_SDCARD_READDIRECT_STATUS_BUSY, readStatus);
+    TEST_ASSERT_FALSE(IO_SDCard_erase());
+    IO_SDCard_eraseStatus_S status;
+    IO_SDCard_getEraseStatus(&status);
+    TEST_ASSERT_EQUAL_INT(IO_SDCARD_ERASE_ERASING, status.state);
+
+    runUntilErased();
+    TEST_ASSERT_TRUE(IO_SDCard_open(IO_SDCARD_CHANNEL_SAMPLE_DATA, "001203", IO_SDCARD_MODE_WRITE));
+}
+
+static void test_erase_waits_for_an_open_file_to_close(void)
+{
+    VIBES_TEST("sd.erase-closes-open-files-first",
+               "src/IO/IO_SDCard.c#IO_SDCard_erase",
+               "a recording open on the card with samples still waiting to be written, when an erase is asked for");
+    VIBES_EXPECT_WHY("file-closed-then-removed",
+                     "the recording is written out and closed, then removed with the other runs",
+                     "a file is never removed while it is open");
+    VIBES_EXPECT("count-includes-it", "the count of files removed includes it");
+    VIBES_EXPECT("no-more-samples", "the recording takes no more samples once the erase is asked for");
+    makeEraseTree();
+    static const char latePath[] = ERASE_ROOT "/test/late.bin";
+    TEST_ASSERT_TRUE(IO_SDCard_open(IO_SDCARD_CHANNEL_SAMPLE_DATA, "late", IO_SDCARD_MODE_WRITE));
+    runN(2);
+    test_item_S item = {.a = 1U, .b = 2U};
+    TEST_ASSERT_TRUE(IO_SDCard_push(IO_SDCARD_CHANNEL_SAMPLE_DATA, &item, TEST_ITEM_SIZE));
+
+    TEST_ASSERT_TRUE(IO_SDCard_erase());
+    TEST_ASSERT_FALSE(IO_SDCard_push(IO_SDCARD_CHANNEL_SAMPLE_DATA, &item, TEST_ITEM_SIZE));
+    runUntilErased();
+
+    TEST_ASSERT_FALSE(fileExists(latePath));
+    TEST_ASSERT_TRUE(IO_SDCard_isClosed(IO_SDCARD_CHANNEL_SAMPLE_DATA));
+    IO_SDCard_eraseStatus_S status;
+    IO_SDCard_getEraseStatus(&status);
+    TEST_ASSERT_EQUAL_INT(IO_SDCARD_ERASE_DONE, status.state);
+    TEST_ASSERT_EQUAL_UINT32(ERASE_RUN_FILE_COUNT + 1U, status.filesRemoved);
+}
+
+static void test_erase_stops_at_a_file_the_card_will_not_remove(void)
+{
+    VIBES_TEST("sd.erase-failure-reported",
+               "src/IO/IO_SDCard.c#IO_SDCard_erase",
+               "an erase of a card that refuses to remove one of the programs");
+    VIBES_EXPECT("reported-failed", "the erase reports that it failed and names the program it stopped at");
+    VIBES_EXPECT("file-left", "that program is left on the card");
+    VIBES_EXPECT("count-matches", "the count of files removed is the number actually gone");
+    VIBES_EXPECT("profile-kept", "the machine profile is kept");
+    VIBES_EXPECT_WHY("card-usable",
+                     "the card is usable afterwards: the run folders are there and a new recording opens",
+                     "the operator can carry on testing and erase again later");
+    makeEraseTree();
+    refusedRemovalPath = ERASE_ROOT "/gcode/001202.bin";
+
+    TEST_ASSERT_TRUE(IO_SDCard_erase());
+    runUntilErased();
+
+    IO_SDCard_eraseStatus_S status;
+    IO_SDCard_getEraseStatus(&status);
+    TEST_ASSERT_EQUAL_INT(IO_SDCARD_ERASE_FAILED, status.state);
+    TEST_ASSERT_EQUAL_STRING(refusedRemovalPath, status.failedPath);
+    TEST_ASSERT_TRUE(fileExists(refusedRemovalPath));
+    TEST_ASSERT_EQUAL_UINT32(ERASE_RUN_FILE_COUNT - runFilesLeft(), status.filesRemoved);
+    TEST_ASSERT_TRUE(fileExists(eraseProfilePath));
+    TEST_ASSERT_TRUE(folderExists(ERASE_ROOT "/test"));
+    TEST_ASSERT_TRUE(folderExists(ERASE_ROOT "/gcode"));
+    TEST_ASSERT_TRUE(IO_SDCard_open(IO_SDCARD_CHANNEL_SAMPLE_DATA, "001203", IO_SDCARD_MODE_WRITE));
+    runN(2);
+    TEST_ASSERT_TRUE(IO_SDCard_isOpen(IO_SDCARD_CHANNEL_SAMPLE_DATA));
+    TEST_ASSERT_TRUE(IO_SDCard_close(IO_SDCARD_CHANNEL_SAMPLE_DATA));
+    runN(3);
+    remove(ERASE_ROOT "/test/001203.bin");
+}
+
+static void test_erase_makes_a_missing_run_folder(void)
+{
+    VIBES_TEST("sd.erase-makes-missing-folder",
+               "src/IO/IO_SDCard.c#IO_SDCard_erase",
+               "an erase of a card that has never held a program, so has no programs folder");
+    VIBES_EXPECT("done", "the erase reports done");
+    VIBES_EXPECT("folder-made", "the programs folder is there afterwards, empty");
+    makeEraseTree();
+    remove(ERASE_ROOT "/gcode/001201.bin");
+    remove(ERASE_ROOT "/gcode/001202.bin");
+    remove(ERASE_ROOT "/gcode/q37p/g.bin");
+    rmdir(ERASE_ROOT "/gcode/q37p");
+    TEST_ASSERT_EQUAL_INT(0, rmdir(ERASE_ROOT "/gcode"));
+
+    TEST_ASSERT_TRUE(IO_SDCard_erase());
+    runUntilErased();
+
+    IO_SDCard_eraseStatus_S status;
+    IO_SDCard_getEraseStatus(&status);
+    TEST_ASSERT_EQUAL_INT(IO_SDCARD_ERASE_DONE, status.state);
+    TEST_ASSERT_TRUE(folderEmpty(ERASE_ROOT "/gcode"));
+}
+
+// =====================================================================================
 // Runner
 // =====================================================================================
 int main(void)
@@ -969,6 +1271,12 @@ int main(void)
     RUN_TEST(test_records_of_an_upload_cannot_be_taken_as_reads);
     RUN_TEST(test_rewrite_keeps_the_old_profile_until_the_new_one_is_written);
     RUN_TEST(test_rewrite_creates_a_missing_file);
+
+    RUN_TEST(test_erase_removes_every_run_and_keeps_the_rest);
+    RUN_TEST(test_erase_refuses_the_card_while_it_runs);
+    RUN_TEST(test_erase_waits_for_an_open_file_to_close);
+    RUN_TEST(test_erase_stops_at_a_file_the_card_will_not_remove);
+    RUN_TEST(test_erase_makes_a_missing_run_folder);
 
     return UNITY_END();
 }

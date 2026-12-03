@@ -80,9 +80,10 @@ void app_monitor_setTestName(const char *n) { strncpy(d_testName, n, sizeof(d_te
 /* ---- app_notification ---- */
 static int d_notifyCount;
 static char d_notifyText[128];
+static app_notification_type_E d_notifyType;
 void app_notification_send(app_notification_type_E t, const char *f, ...)
 {
-    (void)t;
+    d_notifyType = t;
     va_list args;
     va_start(args, f);
     (void)vsnprintf(d_notifyText, sizeof(d_notifyText), f, args);
@@ -159,6 +160,14 @@ uint32_t IO_SDCard_readDirectEx(IO_SDCard_channel_E ch, const char *fileName, vo
     return 0;
 }
 
+/* The erase of the card's runs. */
+static bool d_sdErasing, d_sdEraseRet;
+static int d_sdEraseCount;
+static IO_SDCard_eraseStatus_S d_eraseStatus;
+bool IO_SDCard_erase(void) { d_sdEraseCount++; return d_sdEraseRet; }
+bool IO_SDCard_isErasing(void) { return d_sdErasing; }
+void IO_SDCard_getEraseStatus(IO_SDCard_eraseStatus_S *status) { *status = d_eraseStatus; }
+
 static int s_lock;
 void setUp(void)
 {
@@ -199,6 +208,12 @@ void setUp(void)
     d_sdPushRoom = 0xFFFFFFFFU;
     d_sdPushCount = 0U;
     memset(d_sdPushed, 0, sizeof(d_sdPushed));
+    d_sdErasing = false;
+    d_sdEraseRet = true;
+    d_sdEraseCount = 0;
+    memset(&d_eraseStatus, 0, sizeof(d_eraseStatus));
+    d_eraseStatus.state = IO_SDCARD_ERASE_IDLE;
+    d_notifyType = APP_NOTIFICATION_TYPE_MESSAGE;
     memset(&app_message_slave_data, 0, sizeof(app_message_slave_data));
     app_messageSlave_init(s_lock);
 }
@@ -1197,6 +1212,172 @@ void test_reboot_refused_while_a_test_starts_or_its_program_uploads(void)
     TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_ACK, ProtoEmb_onWrite_reboot());
 }
 
+/* ---- Erasing the card's runs ---- */
+
+void test_erase_refused_with_motion_on(void)
+{
+    VIBES_TEST("bridge.erase-refused-with-motion-on",
+               "src/APP/app_messageSlave.c#ProtoEmb_onWrite_sd_card_erase",
+               "a request to erase the SD card while motion is on");
+    VIBES_EXPECT("motion-on-named", "the request is refused, naming motion being on as the reason");
+    VIBES_EXPECT("card-untouched", "no erase is started");
+    d_motionEnabled = true;
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_MOTION_ENABLED, ProtoEmb_onWrite_sd_card_erase());
+    TEST_ASSERT_EQUAL_INT(0, d_sdEraseCount);
+}
+
+void test_erase_refused_while_a_test_is_busy(void)
+{
+    VIBES_TEST("bridge.erase-refused-during-test",
+               "src/APP/app_messageSlave.c#ProtoEmb_onWrite_sd_card_erase",
+               "a request to erase the SD card while a test is starting, running or ending");
+    VIBES_EXPECT_WHY("busy-named", "the request is refused, naming the machine as busy",
+                     "the test is recording to the card");
+    VIBES_EXPECT("card-untouched", "no erase is started");
+    d_isBusy = true;
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_BUSY, ProtoEmb_onWrite_sd_card_erase());
+    TEST_ASSERT_EQUAL_INT(0, d_sdEraseCount);
+}
+
+void test_erase_refused_while_a_program_uploads(void)
+{
+    VIBES_TEST("bridge.erase-refused-during-upload",
+               "src/APP/app_messageSlave.c#ProtoEmb_onWrite_sd_card_erase",
+               "a request to erase the SD card while a program is being uploaded, then once that upload has sent nothing for a second");
+    VIBES_EXPECT("upload-refused", "while the program is uploading the request is refused, naming the machine as busy");
+    VIBES_EXPECT_WHY("stalled-upload-allowed", "once the upload has gone quiet for a second the erase is started",
+                     "an upload the app gave up on must never keep the card from being erased");
+    global_timeus = 5000000U;
+    d_sdOpenRet = true;
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_ACK, ProtoEmb_onWrite_test_move((const uint8_t *)"gc0003", 6U));
+    d_sdClosed = false;
+    global_timeus += 500000U;
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_BUSY, ProtoEmb_onWrite_sd_card_erase());
+    TEST_ASSERT_EQUAL_INT(0, d_sdEraseCount);
+
+    global_timeus += 600000U;
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_ACK, ProtoEmb_onWrite_sd_card_erase());
+    TEST_ASSERT_EQUAL_INT(1, d_sdEraseCount);
+}
+
+void test_erase_started_on_an_idle_machine(void)
+{
+    VIBES_TEST("bridge.erase-started",
+               "src/APP/app_messageSlave.c#ProtoEmb_onWrite_sd_card_erase",
+               "a request to erase the SD card with motion off, no test and no upload, then a second request while that erase is under way");
+    VIBES_EXPECT("accepted", "the first request is accepted and starts the erase");
+    VIBES_EXPECT("second-refused", "the second is refused, naming the erase under way as the reason");
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_ACK, ProtoEmb_onWrite_sd_card_erase());
+    TEST_ASSERT_EQUAL_INT(1, d_sdEraseCount);
+    d_sdEraseRet = false;
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_SD_ERASING, ProtoEmb_onWrite_sd_card_erase());
+}
+
+void test_card_requests_refused_while_erasing(void)
+{
+    VIBES_TEST("bridge.card-held-while-erasing",
+               "src/APP/app_messageSlave.c#ProtoEmb_onWrite_test_run",
+               "the SD card being erased, and a test start, a program upload, a waveform, a sample download, a machine configuration save and a reboot asked for");
+    VIBES_EXPECT("each-named-erasing", "each is refused, naming the erase under way as the reason");
+    VIBES_EXPECT("nothing-done", "no test starts, no file is opened and nothing is saved");
+    VIBES_EXPECT("no-reboot", "the machine does not restart");
+    d_sdErasing = true;
+    d_startRet = true;
+    d_sdOpenRet = true;
+    d_trigDisRet = true;
+    ProtoEmb_TestRun_t run;
+    memset(&run, 0, sizeof(run));
+    memcpy(run.gcodeId, "gc0009", 6);
+    memcpy(run.testDataId, "td0009", 6);
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_SD_ERASING, ProtoEmb_onWrite_test_run(&run));
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_SD_ERASING, ProtoEmb_onWrite_test_move((const uint8_t *)"gc0009", 6U));
+    uint8_t wave[4U + PROTOEMB_WAVEFORMMOVE_WIRE_SIZE];
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_SD_ERASING, ProtoEmb_onWrite_test_waveform(wave, program_waveform(wave, 0U, 1U)));
+    uint8_t req[24];
+    uint8_t out[64];
+    uint16_t outSize = 0U;
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_QUERY_DISPOSITION_NACK_SD_ERASING, ProtoEmb_onQuery_file_download(req, download_request(req), out, &outSize));
+    ProtoEmb_MachineConfiguration_t config;
+    valid_configuration(&config);
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_SD_ERASING, ProtoEmb_onWrite_machine_configuration_write(&config));
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_SD_ERASING, ProtoEmb_onWrite_reboot());
+
+    TEST_ASSERT_EQUAL_INT(0, d_startCount);
+    TEST_ASSERT_EQUAL_INT(0, d_sdOpenCount);
+    TEST_ASSERT_EQUAL_INT(0, d_sdPushCount);
+    TEST_ASSERT_EQUAL_INT(0, d_updateCount);
+    global_timeus += 1000000U;
+    app_messageSlave_run();
+    TEST_ASSERT_EQUAL_INT(0, HAL_system_mock_rebootCount);
+}
+
+void test_erase_outcome_notified_once(void)
+{
+    VIBES_TEST("bridge.erase-done-notified",
+               "src/APP/app_messageSlave.c#app_messageSlave_run",
+               "an erase of the SD card started from the control app, while it runs and once it has removed 7 files");
+    VIBES_EXPECT("quiet-while-erasing", "nothing is said while it runs");
+    VIBES_EXPECT("count-told", "once done, an information notification gives the number of files removed");
+    VIBES_EXPECT("told-once", "the outcome is told once");
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_ACK, ProtoEmb_onWrite_sd_card_erase());
+    d_eraseStatus.state = IO_SDCARD_ERASE_ERASING;
+    d_eraseStatus.filesRemoved = 3U;
+    app_messageSlave_run();
+    TEST_ASSERT_EQUAL_INT(0, d_notifyCount);
+
+    d_eraseStatus.state = IO_SDCARD_ERASE_DONE;
+    d_eraseStatus.filesRemoved = 7U;
+    app_messageSlave_run();
+    TEST_ASSERT_EQUAL_INT(1, d_notifyCount);
+    TEST_ASSERT_EQUAL_INT(APP_NOTIFICATION_TYPE_INFO, d_notifyType);
+    TEST_ASSERT_EQUAL_STRING("SD card erased: 7 files removed", d_notifyText);
+    app_messageSlave_run();
+    TEST_ASSERT_EQUAL_INT(1, d_notifyCount);
+}
+
+void test_erase_failure_notified(void)
+{
+    VIBES_TEST("bridge.erase-failure-notified",
+               "src/APP/app_messageSlave.c#app_messageSlave_run",
+               "an erase of the SD card that stopped at a program the card would not remove, after removing 4 files");
+    VIBES_EXPECT("error-names-file", "an error notification names the program it stopped at and the number of files removed");
+    VIBES_EXPECT("card-still-works", "it says the card still works");
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_RUNTIME_WRITE_DISPOSITION_ACK, ProtoEmb_onWrite_sd_card_erase());
+    d_eraseStatus.state = IO_SDCARD_ERASE_FAILED;
+    d_eraseStatus.filesRemoved = 4U;
+    strncpy(d_eraseStatus.failedPath, "/sd/gcode/001202.BIN", sizeof(d_eraseStatus.failedPath) - 1U);
+    app_messageSlave_run();
+    TEST_ASSERT_EQUAL_INT(1, d_notifyCount);
+    TEST_ASSERT_EQUAL_INT(APP_NOTIFICATION_TYPE_ERROR, d_notifyType);
+    TEST_ASSERT_NOT_NULL(strstr(d_notifyText, "/sd/gcode/001202.BIN"));
+    TEST_ASSERT_NOT_NULL(strstr(d_notifyText, "4 files"));
+    TEST_ASSERT_NOT_NULL(strstr(d_notifyText, "the card still works"));
+}
+
+void test_erase_status_read(void)
+{
+    VIBES_TEST("bridge.erase-status-read",
+               "src/APP/app_messageSlave.c#ProtoEmb_onRead_sd_card_erase_status",
+               "the control app reading where the erase of the SD card stands: before any erase, while one has removed 12 files, once it is done, and once one has stopped");
+    VIBES_EXPECT("each-state-reported", "the reply gives each of those states with the count of files removed");
+    ProtoEmb_SdCardEraseStatus_t out;
+    TEST_ASSERT_TRUE(ProtoEmb_onRead_sd_card_erase_status(&out));
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_SDCARDERASESTATE_IDLE, out.state);
+    TEST_ASSERT_EQUAL_UINT32(0U, out.filesRemoved);
+    d_eraseStatus.state = IO_SDCARD_ERASE_ERASING;
+    d_eraseStatus.filesRemoved = 12U;
+    TEST_ASSERT_TRUE(ProtoEmb_onRead_sd_card_erase_status(&out));
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_SDCARDERASESTATE_ERASING, out.state);
+    TEST_ASSERT_EQUAL_UINT32(12U, out.filesRemoved);
+    d_eraseStatus.state = IO_SDCARD_ERASE_DONE;
+    TEST_ASSERT_TRUE(ProtoEmb_onRead_sd_card_erase_status(&out));
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_SDCARDERASESTATE_DONE, out.state);
+    d_eraseStatus.state = IO_SDCARD_ERASE_FAILED;
+    TEST_ASSERT_TRUE(ProtoEmb_onRead_sd_card_erase_status(&out));
+    TEST_ASSERT_EQUAL_INT(PROTOEMB_SDCARDERASESTATE_FAILED, out.state);
+    TEST_ASSERT_EQUAL_UINT32(12U, out.filesRemoved);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -1246,5 +1427,13 @@ int main(void)
     RUN_TEST(test_onWrite_reboot_refused_during_test);
     RUN_TEST(test_reboot_waits_for_a_profile_save);
     RUN_TEST(test_reboot_refused_while_a_test_starts_or_its_program_uploads);
+    RUN_TEST(test_erase_refused_with_motion_on);
+    RUN_TEST(test_erase_refused_while_a_test_is_busy);
+    RUN_TEST(test_erase_refused_while_a_program_uploads);
+    RUN_TEST(test_erase_started_on_an_idle_machine);
+    RUN_TEST(test_card_requests_refused_while_erasing);
+    RUN_TEST(test_erase_outcome_notified_once);
+    RUN_TEST(test_erase_failure_notified);
+    RUN_TEST(test_erase_status_read);
     return UNITY_END();
 }

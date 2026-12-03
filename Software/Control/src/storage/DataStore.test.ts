@@ -410,6 +410,41 @@ describe('DataStore mutex + index integrity', () => {
 
   behaviour(
     {
+      id: 'storage.sd-card-erase-marks-runs-not-downloaded',
+      covers: 'src/storage/DataStore.ts#markRunsErasedFromMachine',
+      given:
+        "three runs, one downloaded, one marked as erased from the machine by an earlier erase, one neither, then the machine's SD card erased again",
+      expect: {
+        'only-not-downloaded-marked': 'only the run that was neither is marked, and its name is the one returned',
+        'downloaded-untouched': 'the downloaded run is left as it was',
+        'first-time-kept': 'the run marked earlier keeps the time of the first erase',
+        'history-shows-it': 'the history reads the newly marked run as erased from the machine, with its ending unchanged',
+      },
+    },
+    async () => {
+      await store.createTestRun(sampleRun('000041'));
+      await store.createTestRun(sampleRun('000042'));
+      await store.createTestRun(sampleRun('000043'));
+      await store.updateTestRun('000041', { dataFilePath: 'testRuns/000041.csv' });
+      await store.updateTestRun('000042', { erasedFromMachineAt: '2020-01-01T00:00:00.000Z' });
+
+      expect(await store.markRunsErasedFromMachine('2020-02-02T00:00:00.000Z')).toEqual(['000043']);
+
+      expect((await store.getTestRun('000041'))?.erasedFromMachineAt).toBeUndefined();
+      expect((await store.getTestRun('000042'))?.erasedFromMachineAt).toBe('2020-01-01T00:00:00.000Z');
+      expect((await store.getTestRun('000043'))?.erasedFromMachineAt).toBe('2020-02-02T00:00:00.000Z');
+      const index = await store.getTestRunIndex();
+      expect(index.find((r) => r.testName === '000043')).toMatchObject({
+        status: 'completed',
+        downloaded: false,
+        erasedFromMachine: true,
+      });
+      expect(index.find((r) => r.testName === '000041')).toMatchObject({ downloaded: true, erasedFromMachine: false });
+    },
+  );
+
+  behaviour(
+    {
       id: 'storage.update-one-run-keeps-siblings',
       covers: 'src/storage/DataStore.ts#updateTestRun',
       given: 'two completed runs, then the data of one of them downloaded',

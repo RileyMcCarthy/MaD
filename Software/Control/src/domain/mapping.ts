@@ -11,6 +11,8 @@ import {
   SampleProfile as ProtoSampleProfile,
   NotificationType as ProtoNotificationType,
   Notification as ProtoNotification,
+  SdCardEraseState as ProtoSdCardEraseState,
+  SdCardEraseStatus as ProtoSdCardEraseStatus,
 } from '@/protocol/generated/protoemb';
 import {
   SampleData,
@@ -22,6 +24,7 @@ import {
   SampleProfile,
   Notification,
   NotificationType,
+  SdCardEraseStatus,
 } from './types';
 
 export function sampleToShared(sample: ProtoSample): SampleData {
@@ -110,6 +113,17 @@ export function sampleProfileToShared(
     sampleThickness: profile.sampleThickness,
     serial: '', // UI-only field, not on the wire
   };
+}
+
+const SD_CARD_ERASE_STATES: Record<ProtoSdCardEraseState, SdCardEraseStatus['state']> = {
+  [ProtoSdCardEraseState.IDLE]: 'idle',
+  [ProtoSdCardEraseState.ERASING]: 'erasing',
+  [ProtoSdCardEraseState.DONE]: 'done',
+  [ProtoSdCardEraseState.FAILED]: 'failed',
+};
+
+export function sdCardEraseStatusToShared(status: ProtoSdCardEraseStatus): SdCardEraseStatus {
+  return { state: SD_CARD_ERASE_STATES[status.state], filesRemoved: status.filesRemoved };
 }
 
 export function sampleProfileFromShared(

@@ -42,6 +42,8 @@ import {
   type FirmwareCompat,
 } from '@/domain';
 import { checkConnectedFirmware } from './firmwareCheck';
+import { eraseSdCard, type SdCardEraseOutcome } from './sdCardErase';
+import { nackReasonDescription } from '@/device/nackReason';
 import { pushSample, resetLiveBuffer, seedSamples } from './liveBuffer';
 import { clearExpectedPath, expectedPositionAt, planJog, planTest } from './expectedPath';
 import { reduceDeviceEvent } from './deviceEventReduce';
@@ -156,6 +158,14 @@ interface AppState {
    * how it ended (see RebootOutcome).
    */
   rebootMachine: () => Promise<RebootOutcome>;
+  /**
+   * Erase every test run on the machine's SD card, calling `onProgress` with
+   * the files removed so far while the machine works through it, and resolve
+   * how it ended. The machine's notification tells a finished erase; a
+   * refused or unanswered one is told here. Once it is done, every run in the
+   * data folder that was not downloaded is marked as no longer on the machine.
+   */
+  eraseSdCard: (onProgress: (filesRemoved: number) => void) => Promise<SdCardEraseOutcome>;
   /** Set the active sample profile locally (e.g. the one selected for a run) so
    *  the live charts show its limits without a device round-trip. */
   setSampleProfile: (profile: SampleProfile | null) => void;
@@ -680,6 +690,11 @@ function clearFirmwareVerdict(set: SetState): void {
  * command; null when it may be sent. The device client refuses the command
  * anyway; this is the operator hearing the reason at the moment they asked.
  */
+/** `1 run`, `3 runs`. */
+function runCount(n: number): string {
+  return `${n} run${n === 1 ? '' : 's'}`;
+}
+
 function refusedForFirmware(getState: GetState, what: string): CommandResult | null {
   const reason = deviceClient.motionBlockReason();
   if (reason === null) return null;
@@ -1072,6 +1087,52 @@ export const useStore = create<AppState>((set, getState) => ({
     if (getState().connection !== 'connected') return 'reconnect-failed';
     set({ rebootNeeded: false });
     return 'restarted';
+  },
+
+  eraseSdCard: async (onProgress) => {
+    logStore.info('erase-sd-card');
+    const refused = refusedForFirmware(getState, 'erase-sd-card');
+    if (refused?.outcome === 'withheld') return { kind: 'withheld', why: refused.why };
+    const outcome = await eraseSdCard({
+      client: deviceClient,
+      onProgress,
+      isConnected: () => getState().connection === 'connected',
+    });
+    logStore.info('erase-sd-card', outcome.kind, { ...outcome });
+    const { notify } = getState();
+    switch (outcome.kind) {
+      case 'done': {
+        const lost = dataStore.connected
+          ? await dataStore.markRunsErasedFromMachine(new Date().toISOString()).catch((err: unknown) => {
+              const message = err instanceof Error ? err.message : String(err);
+              notify(NotificationType.ERROR, `The data folder could not record which runs the erase removed: ${message}`);
+              return [];
+            })
+          : [];
+        if (lost.length > 0) {
+          set({ runsChangedAt: Date.now() });
+          notify(
+            NotificationType.WARN,
+            `${runCount(lost.length)} in this data folder had not been downloaded; their data is no longer on the machine.`,
+          );
+        }
+        break;
+      }
+      case 'refused':
+        notify(NotificationType.ERROR, `The machine did not erase its SD card. ${nackReasonDescription(outcome.reason)}`);
+        break;
+      case 'unanswered':
+        notify(
+          NotificationType.ERROR,
+          'The machine stopped answering before it said how the SD card erase ended. Reconnect and erase again to finish it.',
+        );
+        break;
+      case 'failed':
+      case 'withheld':
+        // The machine's notification names what stopped it; the firmware banner says why it was withheld.
+        break;
+    }
+    return outcome;
   },
 
   setSampleProfile: (profile) => set({ sampleProfile: profile }),

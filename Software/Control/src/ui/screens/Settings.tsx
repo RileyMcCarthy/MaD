@@ -3,6 +3,7 @@ import { useStore } from '@/store/useStore';
 import { dataStore } from '@/storage/DataStore';
 import Config from './Config';
 import GitHubTokenSettings from '@/ui/components/GitHubTokenSettings';
+import EraseSdCard from '@/ui/components/EraseSdCard';
 
 export default function Settings() {
   // Folder state lives in the store (restored once at startup), so it stays
@@ -79,6 +80,8 @@ export default function Settings() {
       <Config embedded />
 
       <GitHubTokenSettings />
+
+      <EraseSdCard />
     </div>
   );
 }

@@ -19,6 +19,7 @@ For the wire framing and encoding rules, see
 | `sample_profile` | 4 | on demand | high | `SampleProfile` — the profile on the machine, whose limits are in force (all zero before one is written) |
 | `device_info` | 5 | on demand | high | `DeviceInfo` |
 | `program_check` | 6 | on demand | high | `ProgramCheck` — the last test start's check of its program |
+| `sd_card_erase_status` | 7 | on demand | high | `SdCardEraseStatus` — where the erase of the SD card's runs stands |
 
 ## Writes (host commands, device ACK/NACKs)
 
@@ -35,6 +36,7 @@ For the wire framing and encoding rules, see
 | `test_waveform` | 8 | high | raw: the program position, then one `WaveformMove` — appends a `G123` waveform record to the open program |
 | `file_download` | 9 | high | raw → `StoredSample` |
 | `reboot` | 10 | high | none — ACKed, then the firmware disables motion and reboots ~100 ms later, once a machine configuration being saved is on the SD card; NACKed BUSY while a test starts, runs or ends, and while a program upload is under way (a part of it arrived within the last second). The control port has no reset line, so this is how the app restarts the machine. |
+| `sd_card_erase` | 11 | high | none — ACKed once the erase of every test run on the SD card has started (see below) |
 
 A test program is opened, then uploaded as records appended in program order.
 `test_move` with the program's ASCII id (MaD Control sends 6 bytes; any
@@ -67,6 +69,24 @@ its moves reach the new one. The card opens the file a moment after the ACK,
 so a file it can't open shows on the records that follow (`SD_OPEN_FAILED`),
 and those records are dropped.
 
+`sd_card_erase` removes every test run on the SD card: every file and folder
+in `/sd/test` (the recordings) and `/sd/gcode` (the programs). Everything else
+on the card is kept, `/sd/profile.bin` (the machine configuration) above all.
+The LOGGER cog, which owns the card, does the work: it first ends every open
+file's session (a file being written writes what it holds, then closes), then
+removes one file or folder per cycle, so the other cores and the watchdog keep
+their pace. Each run folder, once empty, is removed and made again: FatFs
+keeps a folder as long as it ever was, and a lookup of a name it does not hold
+(each new run's file) reads it to its end, so only a new folder is as quick as
+an empty one. `sd_card_erase_status` returns `{state, filesRemoved}`: `IDLE`
+(no erase since start-up), `ERASING` (counting up), `DONE` or `FAILED` (the
+final count; both stay until the next erase or restart). When it ends the
+firmware sends a notification: `INFO` *SD card erased: N files removed*, or
+`ERROR` *SD card erase stopped at <path> after N files removed; the card still
+works* when the card would not remove a file or folder (or make a run folder
+again). The erase stops there; what it had not reached is left as it was, and
+the card is still used as before.
+
 ## NACK reasons
 
 A NACK is `[0x55][0x00][CMD][REASON]` (protocol 3 on). The runtime sends
@@ -98,6 +118,10 @@ a number no G-code has is refused this way, and nothing moves. The handlers
 | `file_download` | `BAD_SIZE` (`0x03`) | the request is shorter than its 24-byte header |
 | `file_download` | `SD_BUSY` (`0x25`) | the test's data file is still being written (the app retries) |
 | `file_download` | `SD_READ_FAILED` (`0x24`) | the data file could not be opened, or not read at the asked sample |
+| `sd_card_erase` | `MOTION_ENABLED` (`0x2A`) | motion is on |
+| `sd_card_erase` | `BUSY` (`0x22`) | a test is starting, running or ending, or a program upload is under way (a part of it arrived within the last second) |
+| `sd_card_erase` | `SD_ERASING` (`0x2B`) | an erase is already under way |
+| `test_run`, `test_move`, `test_waveform`, `file_download`, `machine_configuration_write`, `reboot` | `SD_ERASING` (`0x2B`) | the SD card is being erased (named before any other reason) |
 | every struct write | `BAD_SIZE` (`0x03`) | the payload is not the struct's wire size |
 
 Any other refusal is `REFUSED` (`0x00`). The codes and descriptions are
@@ -120,6 +144,7 @@ Any other refusal is `REFUSED` (`0x00`). The codes and descriptions are
 | `StoredSample` | packed | 16 B | A logged sample as downloaded: force, position and setpoint as in `Sample`, time in µs (32 bits). On the SD card each sample is the firmware's own 16-byte record (int32 mN, int32 nm, uint32 µs, int32 nm), encoded as a `StoredSample` when it is downloaded |
 | `MachineConfiguration` | aligned | 93 B | Calibration & limits (NVRAM); its min/max are the ranges a write must keep to |
 | `ProgramCheck` | aligned | 5 B | `fault` (`ProgramFault`) and `record` (`uint32`): the first program record that breaks a rule |
+| `SdCardEraseStatus` | aligned | 5 B | `state` (`SdCardEraseState`) and `filesRemoved` (`uint32`) |
 | `SampleProfile` | aligned | 20 B | Per-test material limits: force in mN, speed in µm/s, displacement in nm, width and thickness in µm (each a `uint32`) |
 | `TestRun` | aligned | 14 B | gcodeId + testDataId references |
 | `FirmwareVersion` | aligned | 16 B | Version string |
@@ -135,6 +160,7 @@ Any other refusal is `REFUSED` (`0x00`). The codes and descriptions are
 - **`DriveReadyInput`** — `NOT_WIRED, READY_WHEN_HIGH, READY_WHEN_LOW`
   (`MachineConfiguration.servoReadyInput`)
 - **`ProgramFault`** — `NONE, NO_SPEED, OUTSIDE_TRAVEL, WAVEFORM, WAVEFORM_SHAPE`
+- **`SdCardEraseState`** — `IDLE, ERASING, DONE, FAILED`
 - **`MotionState`** — `DISABLED, WAITING, MOVING`
 - **`GCode`** — `RAPID_MOVE(0), LINEAR_MOVE(1), CW_ARC(2), CCW_ARC(3), DWELL(4),
   HOME(28), ABSOLUTE(90), INCREMENTAL(91), STOP(122), WAVEFORM(123),

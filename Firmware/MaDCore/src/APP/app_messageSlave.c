@@ -84,6 +84,10 @@ typedef struct
      * module's cog (the runtime calls the handler from run), so no lock. */
     bool rebootPending;
     uint32_t rebootRequestedMs;
+    /* An erase of the card's runs was started and its outcome is not told yet.
+     * Set by the sd_card_erase handler, read by app_messageSlave_run: both on
+     * this module's cog, so no lock. */
+    bool eraseReportPending;
     app_monitor_sample_t sampleReadBuffer[APP_MESSAGE_SLAVE_TX_BUFFER_SIZE / sizeof(app_monitor_sample_t)];
 } app_message_slave_data_S;
 
@@ -332,9 +336,14 @@ bool ProtoEmb_onRead_program_check(ProtoEmb_ProgramCheck_t *out)
 
 /* Refused while a test starts, runs or ends: a save that fails mid-test
  * leaves the SD card's profile channel in error for the rest of the boot.
- * Refused whole, nothing saved, when any value is out of range. */
+ * Refused while the card is being erased, which holds the card. Refused whole,
+ * nothing saved, when any value is out of range. */
 ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_machine_configuration_write(const ProtoEmb_MachineConfiguration_t *in)
 {
+    if (IO_SDCard_isErasing())
+    {
+        return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_SD_ERASING;
+    }
     if (app_testManagement_isBusy())
     {
         return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_BUSY;
@@ -414,7 +423,12 @@ ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_test_run(const ProtoEmb_Test
     /* One test at a time: a start that arrives while a test is starting,
      * running or ending is refused, and that test carries on untouched. Only
      * this cog starts a test, so a machine found idle here is still idle when
-     * the start below is put to it. */
+     * the start below is put to it. A test records to the card, so none
+     * starts while the card is being erased. */
+    if (IO_SDCard_isErasing())
+    {
+        return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_SD_ERASING;
+    }
     if (app_testManagement_isBusy())
     {
         return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_BUSY;
@@ -442,7 +456,8 @@ ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_manual_move(const ProtoEmb_M
 /* A program is uploaded into the file a test reads its moves from, so every
  * part of an upload is refused while a test is starting, running or ending:
  * opening that file would replace the program the test is running. Only this
- * cog starts a test, so none can start between that check and the upload. */
+ * cog starts a test, so none can start between that check and the upload.
+ * Every part is refused too while the card is being erased. */
 
 /* Why the card did not take a program record: the program file could not be
  * opened, no program file is open, or the write queue is full. */
@@ -503,6 +518,10 @@ ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_test_move(const uint8_t *pay
     {
         return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_BAD_SIZE;
     }
+    if (IO_SDCard_isErasing())
+    {
+        return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_SD_ERASING;
+    }
     if (app_testManagement_isBusy())
     {
         return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_BUSY;
@@ -554,6 +573,10 @@ ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_test_waveform(const uint8_t 
     if (payloadSize != (APP_MESSAGESLAVE_PROGRAM_POSITION_SIZE + PROTOEMB_WAVEFORMMOVE_WIRE_SIZE))
     {
         return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_BAD_SIZE;
+    }
+    if (IO_SDCard_isErasing())
+    {
+        return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_SD_ERASING;
     }
     if (app_testManagement_isBusy())
     {
@@ -618,9 +641,14 @@ static bool app_message_slave_uploading(void)
 
 /* Refused while a test is starting, running or ending, or its program is
  * uploading: a restart then loses the test, and the operator would see only
- * the start fail. */
+ * the start fail. Refused while the card is being erased: a restart would cut
+ * the erase short without telling its outcome. */
 ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_reboot(void)
 {
+    if (IO_SDCard_isErasing())
+    {
+        return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_SD_ERASING;
+    }
     if (app_testManagement_isBusy() || app_message_slave_uploading())
     {
         return PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_BUSY;
@@ -629,6 +657,84 @@ ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_reboot(void)
     app_message_slave_data.rebootRequestedMs = HAL_time_getMs();
     app_message_slave_data.rebootPending = true;
     return PROTOEMB_RUNTIME_WRITE_DISPOSITION_ACK;
+}
+
+/* Erase every test run on the card. Refused while motion is on, and while a
+ * test starts, runs or ends or a program is uploading: each writes to the
+ * card. The card's own cog erases it in steps (IO_SDCard_erase), and
+ * app_messageSlave_run tells the outcome once it has ended. */
+ProtoEmb_RuntimeWriteDisposition_E ProtoEmb_onWrite_sd_card_erase(void)
+{
+    ProtoEmb_RuntimeWriteDisposition_E disposition = PROTOEMB_RUNTIME_WRITE_DISPOSITION_ACK;
+    if (app_control_motionEnabled())
+    {
+        disposition = PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_MOTION_ENABLED;
+    }
+    else if (app_testManagement_isBusy() || app_message_slave_uploading())
+    {
+        disposition = PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_BUSY;
+    }
+    else if (IO_SDCard_erase() == false)
+    {
+        disposition = PROTOEMB_RUNTIME_WRITE_DISPOSITION_NACK_SD_ERASING;
+    }
+    else
+    {
+        app_message_slave_data.eraseReportPending = true;
+    }
+    return disposition;
+}
+
+bool ProtoEmb_onRead_sd_card_erase_status(ProtoEmb_SdCardEraseStatus_t *out)
+{
+    IO_SDCard_eraseStatus_S erase;
+    IO_SDCard_getEraseStatus(&erase);
+    (void)memset(out, 0, sizeof(*out));
+    switch (erase.state)
+    {
+    case IO_SDCARD_ERASE_ERASING:
+        out->state = PROTOEMB_SDCARDERASESTATE_ERASING;
+        break;
+    case IO_SDCARD_ERASE_DONE:
+        out->state = PROTOEMB_SDCARDERASESTATE_DONE;
+        break;
+    case IO_SDCARD_ERASE_FAILED:
+        out->state = PROTOEMB_SDCARDERASESTATE_FAILED;
+        break;
+    case IO_SDCARD_ERASE_IDLE:
+    default:
+        out->state = PROTOEMB_SDCARDERASESTATE_IDLE;
+        break;
+    }
+    out->filesRemoved = erase.filesRemoved;
+    return true;
+}
+
+/* Tell the outcome of the erase this module started, once it has ended. */
+static void app_message_slave_reportErase(void)
+{
+    if (app_message_slave_data.eraseReportPending)
+    {
+        IO_SDCard_eraseStatus_S erase;
+        IO_SDCard_getEraseStatus(&erase);
+        if (erase.state == IO_SDCARD_ERASE_DONE)
+        {
+            app_notification_send(APP_NOTIFICATION_TYPE_INFO, "SD card erased: %lu files removed",
+                                  (unsigned long)erase.filesRemoved);
+            app_message_slave_data.eraseReportPending = false;
+        }
+        else if (erase.state == IO_SDCARD_ERASE_FAILED)
+        {
+            app_notification_send(APP_NOTIFICATION_TYPE_ERROR,
+                                  "SD card erase stopped at %s after %lu files removed; the card still works",
+                                  erase.failedPath, (unsigned long)erase.filesRemoved);
+            app_message_slave_data.eraseReportPending = false;
+        }
+        else
+        {
+            /* Still erasing. */
+        }
+    }
 }
 
 ProtoEmb_RuntimeQueryDisposition_E ProtoEmb_onQuery_file_download(const uint8_t *payload,
@@ -642,6 +748,10 @@ ProtoEmb_RuntimeQueryDisposition_E ProtoEmb_onQuery_file_download(const uint8_t 
     if (payloadSize < headerSize)
     {
         return PROTOEMB_RUNTIME_QUERY_DISPOSITION_NACK_BAD_SIZE;
+    }
+    if (IO_SDCard_isErasing())
+    {
+        return PROTOEMB_RUNTIME_QUERY_DISPOSITION_NACK_SD_ERASING;
     }
 
     char testName[17];
@@ -755,6 +865,7 @@ void app_messageSlave_init(int lock)
     app_message_slave_data.rebootRequestedMs = 0U;
     app_message_slave_data.programRecords = 0U;
     app_message_slave_data.lastUploadMs = 0U;
+    app_message_slave_data.eraseReportPending = false;
     ProtoEmb_Runtime_init(&app_message_slave_data.runtime);
 }
 
@@ -769,6 +880,7 @@ void app_messageSlave_run(void)
         }
     }
     ProtoEmb_Runtime_tick(&app_message_slave_data.runtime);
+    app_message_slave_reportErase();
     if (app_message_slave_data.rebootPending &&
         ((HAL_time_getMs() - app_message_slave_data.rebootRequestedMs) >= APP_MESSAGESLAVE_REBOOT_DELAY_MS) &&
         (dev_nvram_isSaving() == false))
