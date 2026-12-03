@@ -37,6 +37,7 @@ import { recordToasts, selectProfiles, startRunNow, awaitRunnerMessage, rowOf } 
 import { BenchFault } from './verdicts.mjs';
 import { bootInto, restoreBench } from './motion-lib.mjs';
 import { readProfile } from '../hil-profile.mjs';
+import { WAVE_REFUSED, WAVE_REFUSED_TEXT } from './new-motion-lib.mjs';
 import { breakWrites, restoreWrites } from './ui-workflows-lib.mjs';
 import {
   ARTIFACTS, END_RE, COMPLETE, lin, dwell, sine, sampleProfile, seed, machineState, liveSample, until, downloadRun,
@@ -1351,9 +1352,9 @@ async function anywayScenario(H) {
         await waitPageTime(page, 500);
         const { rows } = await stopLive(page, 'c');
         const ps = rows.map((x) => x[1]);
-        const toast = (await toastsSince(page, r.at)).find((x) => /waveform refused/.test(x.msg));
+        const toast = (await toastsSince(page, r.at)).find((x) => WAVE_REFUSED.test(x.msg));
         const bad = [];
-        must(bad, r.end === 'Test aborted: waveform refused' && toast?.type === 'WARN', `the firmware said '${r.end}' (toast ${JSON.stringify(toast)})`);
+        must(bad, WAVE_REFUSED.test(r.end ?? '') && toast?.type === 'WARN', `the firmware said '${r.end}' (want '${WAVE_REFUSED_TEXT}'; toast ${JSON.stringify(toast)})`);
         must(bad, Math.max(...ps) - Math.min(...ps) < 0.05, `the carriage moved ${f3(Math.max(...ps) - Math.min(...ps))} mm`);
         return verdict(bad, `'${r.end}' (${toast?.type}), carriage within ${f3(Math.max(...ps) - Math.min(...ps))} mm`);
       });

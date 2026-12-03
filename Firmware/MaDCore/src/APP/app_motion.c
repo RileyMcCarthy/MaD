@@ -529,11 +529,11 @@ static app_motion_failure_E app_motion_private_planLinear(const app_motion_move_
 
 /* The G123 `move`, started at rest at `from` counts, as the driver takes it,
  * and the rules it is judged by before it starts: its far peak inside the
- * travel, a traverse shape the driver knows, and a cycle the machine's
- * envelope (Velocity Max, Acceleration Max) and the wave's own speed limit can
- * deliver. The far peak lands in `*farPeak`. The speed limit of a restricted
- * machine is not part of this: it is judged as the waveform starts. Shared
- * with the program check (app_motion_checkMove). */
+ * travel, a shape the driver knows (a chirp only as a plain sine), and a
+ * cycle the machine's envelope (Velocity Max, Acceleration Max) and the wave's
+ * own speed limit can deliver. The far peak lands in `*farPeak`. The speed
+ * limit of a restricted machine is not part of this: it is judged as the
+ * waveform starts. Shared with the program check (app_motion_checkMove). */
 static app_motion_failure_E app_motion_private_planWaveform(const app_motion_move_t *move, int32_t from,
                                                            dev_servo_waveform_S *wf, int32_t *farPeak)
 {
@@ -584,8 +584,8 @@ static app_motion_failure_E app_motion_private_planWaveform(const app_motion_mov
      * mapping the unknown byte onto a sine would run a specimen through a
      * loading nobody asked for and file the result under the shape that was
      * requested. The driver owns the set of profiles that exist, so it owns the
-     * conversion too. */
-    else if (!dev_servo_waveShapeFromWire(req->shape, &wf->shape))
+     * conversion too, and which of them a chirp may be. */
+    else if (!dev_servo_waveShapeFromWire(req->shape, &wf->shape) || !dev_servo_waveformShapeKnown(wf))
     {
         failure = APP_MOTION_FAILURE_WAVEFORM_SHAPE;
     }
@@ -882,7 +882,8 @@ static bool app_motion_private_waveform_start(void)
     }
     else if (failure == APP_MOTION_FAILURE_WAVEFORM_SHAPE)
     {
-        DEBUG_ERROR("G123 REFUSED: unknown shape=%u\n", (unsigned)req->shape);
+        DEBUG_ERROR("G123 REFUSED: unknown shape=%u (chirp to %u uHz)\n", (unsigned)req->shape,
+                    (unsigned)req->endFreqMicroHz);
         app_notification_send(APP_NOTIFICATION_TYPE_WARNING, "%s",
                               "Waveform refused: this firmware does not know its shape");
         app_motion_private_fail(APP_MOTION_FAILURE_WAVEFORM_SHAPE);

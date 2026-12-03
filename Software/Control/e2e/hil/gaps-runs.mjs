@@ -34,6 +34,7 @@
  * motion off. Nothing here changes the machine profile.
  */
 import { Buffer } from 'node:buffer';
+import { END_RE, WAVE_REFUSED, WAVE_REFUSED_TEXT } from './new-motion-lib.mjs';
 import { inPosition } from '../hil-profile.mjs';
 import { newSilPage, connectToSil, chooseDataFolder, awaitResponding, press, waitPageTime, APP_URL, DEVICE_WAIT_MS } from '../fixtures.mjs';
 import { fitDelayMaxError, trapezoidTravelUm, trapezoidTimes } from '../motion-accuracy.mjs';
@@ -100,12 +101,10 @@ async function withScenario(H, id, ids, body, { connect = true } = {}) {
   if (errors.length) throw new Error(`page errors: ${errors.join('; ')}`);
 }
 
-const ENDING = /^(Test Complete!|Test aborted|Test stopped|Failed to open)/;
-
 /** The first notification after `t0` that ends a test: { type, msg, t }. */
 async function awaitEnding(page, t0, { timeoutMs = 60_000 } = {}) {
-  return until(page, 'the firmware ending the test (Test Complete! / Test aborted / Test stopped)', async () =>
-    (await toastsSince(page, t0)).find((x) => ENDING.test(x.msg)) ?? null, { timeoutMs, pollMs: 100 });
+  return until(page, 'the firmware ending the test (Test Complete! / Test aborted / Test refused / Test stopped)', async () =>
+    (await toastsSince(page, t0)).find((x) => END_RE.test(x.msg)) ?? null, { timeoutMs, pollMs: 100 });
 }
 
 /** Run the selected profiles to their end; the run's status as the store filed it. */
@@ -599,7 +598,7 @@ async function scenarioEndings(H) {
         `manual_move during the test: resolved ${accepted}, ${nacks.length} nack, ${acks} ack, target now ${f3(spNow)} (want ${f3(target)})`);
 
       await page.getByText('Test: idle', { exact: true }).waitFor({ timeout: 20_000 });
-      const end = (await toastsSince(page, r.t0)).find((x) => /^Test (Complete!|aborted|stopped)/.test(x.msg));
+      const end = (await toastsSince(page, r.t0)).find((x) => END_RE.test(x.msg));
       ending[1] = {
         ok: end?.msg === 'Test Complete!',
         text: end?.msg === 'Test Complete!' ? `ending 1 (normal): ${r.name} '${end?.msg}'`
@@ -1209,26 +1208,23 @@ async function scenarioWaves(H) {
       await waitPageTime(page, 3000);
       const said = (await toastsSince(page, r.t0)).map((x) => `${x.type} '${x.msg}'`);
       const complete = said.some((x) => x.includes("'Test Complete!'"));
-      p15.expect(end.msg === 'Test aborted: waveform refused' && end.type === 'WARN' && !complete,
-        "firmware: WARNING 'Test aborted: waveform refused', no 'Test Complete!'",
-        `firmware said ${JSON.stringify(said)} (want WARN 'Test aborted: waveform refused' and no 'Test Complete!')`);
+      p15.expect(WAVE_REFUSED.test(end.msg) && end.type === 'WARN' && !complete,
+        `firmware: WARNING '${end.msg}', no 'Test Complete!'`,
+        `firmware said ${JSON.stringify(said)} (want WARN '${WAVE_REFUSED_TEXT}' and no 'Test Complete!')`);
+      // Refused before anything moves: the 5 mm pull ahead of the wave does not run either.
       const lv = await liveSince(page, lv0);
-      let reversal = 0;
-      let peakC = -Infinity;
-      for (const x of lv) {
-        peakC = Math.max(peakC, x.p);
-        reversal = Math.max(reversal, peakC - x.p);
-      }
-      const rest = lv[lv.length - 1].p - start;
-      p15.expect(reversal < 0.05 && Math.abs(rest - 5) <= 0.02,
-        `no oscillation: rose to ${f3(rest)} mm and stayed (largest dip ${um(reversal * 1000)})`,
-        `the carriage reversed ${f3(reversal)} mm, rests ${f3(rest)} mm from start (want no reversal, 5.00±0.02)`);
+      const off = lv.map((x) => x.p - start);
+      const lo = Math.min(...off);
+      const hi = Math.max(...off);
+      p15.expect(hi - lo <= 0.02,
+        `nothing moved: the carriage stayed within ${um((hi - lo) * 1000)} of where it started`,
+        `the carriage moved ${f3(lo)}..${f3(hi)} mm from where it started (want nothing to move, ±0.02)`);
       const st = await storeState(page);
       p15.expect(st && !st.testRunning, "'Test: idle'", `state ${JSON.stringify(st)}`);
       const status = await awaitStatus(page, r.name, 'completed', 5000);
       p15.expect(status !== 'completed', `refused run's row '${status}'`,
         `BUG-20: the firmware-refused run ${r.name} is filed '${status}' (expected not 'completed': the store marks any ` +
-          "running→idle edge completed, runTracking.ts:46-48, and nothing reads 'Test aborted: waveform refused')");
+          "running→idle edge completed, runTracking.ts:46-48, and nothing reads the refusal)");
       fwOk = true;
     });
 
@@ -1274,14 +1270,14 @@ async function scenarioWaves(H) {
       const startUm = 5000;
       const A = 2000;
       const c = startUm + A;
-      // The rest before the wave is where the record starts: a test starts moving once its
-      // recording is open, so the record may hold only a few ms of it. The rest after is the
-      // G4 P500.
-      const plats = plateausOf(s, { minMs: 30 }).filter((p) => Math.abs(p.v - startUm) <= 2);
-      const before = plateausOf(s, { minMs: 5 }).find((p) => p.i0 === 0 && Math.abs(p.v - startUm) <= 2);
-      const after = plats[plats.length - 1];
-      if (!before || !after || before.i1 >= after.i0) {
-        p14.bad(`could not find the rests at 5 before and after the wave (record starts at ${f3(s.sp[0] / 1000)} mm, ${plats.length} plateaus of 30 ms at 5.000)`);
+      // The rest before the wave is the G1 X5's arrival settle, or, when the carriage is at 5
+      // already, where the record starts (a test starts moving once its recording is open, so
+      // the record may hold only a few ms of it). The rest after is the G4 P500.
+      const atStart = plateausOf(s, { minMs: 5 }).filter((p) => Math.abs(p.v - startUm) <= 2);
+      const after = atStart.filter((p) => p.ms >= 30).at(-1);
+      const before = atStart.find((p) => after && p.i1 < after.i0);
+      if (!before || !after) {
+        p14.bad(`could not find the rests at 5 before and after the wave (record starts at ${f3(s.sp[0] / 1000)} mm, ${atStart.length} plateaus of 5 ms at 5.000)`);
       } else {
         const i0 = before.i1;
         const i1 = after.i0;
@@ -1318,11 +1314,15 @@ async function scenarioWaves(H) {
         p14.expect(Math.abs(waveS - N * T) <= 0.05 && restAt - N * T <= 0.6,
           `the wave took ${s3(waveS)} (N/f = ${N * T} s), at rest again ${s3(restAt)} after it left 5`,
           `the wave took ${s3(waveS)}, rest again after ${s3(restAt)} (want ${N * T} s + a short settle)`);
+        // The wave starts from rest where the carriage settled, inside the In-Position Window
+        // of 5, and ends there.
+        const waveStartUm = s.pos[before.i1];
         const tailRows = [];
-        for (let i = after.i0; i <= after.i1; i++) tailRows.push(Math.abs(s.pos[i] - startUm) / cnt);
-        p14.expect(median(tailRows) <= B.window && Math.max(...tailRows) <= B.window + 1,
-          `ends at rest at 5: ${median(tailRows).toFixed(1)} counts (max ${Math.max(...tailRows).toFixed(0)}) from it`,
-          `at the end: median ${median(tailRows).toFixed(1)} / max ${Math.max(...tailRows).toFixed(0)} counts from 5 (window ${B.window})`);
+        for (let i = after.i0; i <= after.i1; i++) tailRows.push(Math.abs(s.pos[i] - waveStartUm) / cnt);
+        const arrivedCounts = Math.abs(waveStartUm - startUm) / cnt;
+        p14.expect(arrivedCounts <= B.window + 1 && median(tailRows) <= B.window && Math.max(...tailRows) <= B.window + 1,
+          `starts ${arrivedCounts.toFixed(0)} counts from 5 and ends at rest there: ${median(tailRows).toFixed(1)} counts (max ${Math.max(...tailRows).toFixed(0)}) from where it started`,
+          `started ${arrivedCounts.toFixed(1)} counts from 5; at the end: median ${median(tailRows).toFixed(1)} / max ${Math.max(...tailRows).toFixed(0)} counts from where it started (window ${B.window})`);
         if (firstUp && tr.down.at(-1)) {
           const fit = sineFit(s, 0.2, { key: 'pos', i0: indexAt(s, firstUp.start * 1e6), i1: indexAt(s, tr.down.at(-1).end * 1e6) });
           p14.expect(fit.r2 > 0.8 && fit.h3ratio < 0.06 && Math.abs(fit.mean - c) <= 20,
@@ -1349,7 +1349,7 @@ async function scenarioWaves(H) {
       const res = await runRaw(page, prog, id, gauge);
       if (!res.success) throw new Error(`the raw program was refused: ${res.error}`);
       const end = await until(page, 'the raw program ending', async () =>
-        (await notificationsSince(page, base)).find((n) => ENDING.test(n.msg)) ?? null, { timeoutMs: 60_000, pollMs: 200 });
+        (await notificationsSince(page, base)).find((n) => END_RE.test(n.msg)) ?? null, { timeoutMs: 60_000, pollMs: 200 });
       if (end.msg !== 'Test Complete!') throw new Error(`the raw program ended '${end.msg}'`);
       await until(page, 'testRunning false', async () => (await storeState(page))?.testRunning === false, { timeoutMs: 5000 });
       await waitPageTime(page, 300);

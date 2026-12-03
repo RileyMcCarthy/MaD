@@ -49,6 +49,9 @@ const hostSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The app's store and device client, in the page. */
 const STORE = '/src/store/useStore.ts';
 const SESSION = '/src/device/session.ts';
+/** How long after the last program-upload frame the machine still refuses a
+ * reboot as busy (app_messageSlave.c APP_MESSAGESLAVE_UPLOAD_IDLE_MS). */
+const UPLOAD_IDLE_MS = 1000;
 
 /** The firmware's debug log rate on J1 (P62/P63): the debug build's (MaD_debug). */
 export const J1_LOG_BAUD = 230400;
@@ -402,6 +405,13 @@ export async function reboot(page, { via = 'app', fingerprint = true, j1Fallback
     if (s.state?.testRunning) {
       notes.push('refused while a test ran: pressed STOP and asked again');
       await stopTest(page);
+      r = await attempt();
+    } else if (s.connection === 'connected') {
+      // The machine refuses a reboot within a second of the last program-upload
+      // frame (app_messageSlave UPLOAD_IDLE_MS), as after a start the app gave
+      // up on part-way through its upload.
+      notes.push('refused just after an upload: asked again once the upload had been idle 1 s');
+      await waitPageTime(page, UPLOAD_IDLE_MS + 200);
       r = await attempt();
     }
   }

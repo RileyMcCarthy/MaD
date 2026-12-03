@@ -100,7 +100,7 @@ const STALL_BAND_MM = 1;
 const STALL_BAND_MS = 500;
 const STALL_CEILING_MM = 2;
 const STALL_TRAVEL_MM = 1;
-const TERMINAL = /^(Test Complete!|Test aborted: |Test stopped: )/;
+const TERMINAL = /^(Test Complete!|Test aborted: |Test refused: |Test stopped: )/;
 const PROBE = 'SOAK-PROBE';
 const ARTIFACTS = join(dirname(fileURLToPath(import.meta.url)), '..', 'artifacts');
 
