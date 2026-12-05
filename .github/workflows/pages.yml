@@ -1,10 +1,13 @@
-name: Deploy docs + MaD Control (GitHub Pages)
+name: Deploy docs + MaD Control + build guide (GitHub Pages)
 
-# One Pages deployment serves the documentation site and every MaD Control
-# release side by side:
+# One Pages deployment serves the documentation site, every MaD Control
+# release and every machine release's build guide side by side:
 #   https://<owner>.github.io/<repo>/              docs (MkDocs Material, from main)
 #   https://<owner>.github.io/<repo>/app/          redirects to the latest release
 #   https://<owner>.github.io/<repo>/app/vX.Y.Z/   one release, frozen as it shipped
+#   https://<owner>.github.io/<repo>/build/        redirects to the latest machine release's guide
+#   https://<owner>.github.io/<repo>/build/vX.Y/   one machine release's guide, frozen as it shipped
+#   https://<owner>.github.io/<repo>/build/preview/ the guide from main (gantry-prints.yml), not a release
 #
 # A release is built once, when its madcontrol-vX.Y.Z tag is pushed: the
 # `release-app` job builds the app for its own folder and attaches it to the
@@ -13,6 +16,11 @@ name: Deploy docs + MaD Control (GitHub Pages)
 # merging to main never changes a published app. The github-pages environment
 # only accepts main, so the tag job asks main to redeploy rather than deploying
 # itself. Cut releases with Software/Control/scripts/release.sh.
+#
+# The build guide follows the same pattern: a machine-vX.Y tag (machine/machine.yml
+# pins one release of each section) builds the guide once, from exactly those
+# releases, and attaches it as mad-build-guide-vX.Y.zip; every deploy
+# re-assembles /build/ from those zips (machine/assemble_pages.py).
 on:
   push:
     branches: [main]
@@ -20,13 +28,16 @@ on:
       - 'docs/**'
       - 'mkdocs.yml'
       - 'Software/Control/tools/assemble-pages-app.mts'
+      - 'machine/assemble_pages.py'
       - '.github/workflows/pages.yml'
     tags:
       - 'madcontrol-v*'
+      - 'machine-v*'
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read     # the build guide preview: the newest gantry-prints artifact from main
   pages: write
   id-token: write
 
@@ -138,6 +149,82 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run pages.yml --repo "${{ github.repository }}" --ref main
 
+  # Tag-only: check machine/machine.yml's pins, build the guide from exactly
+  # those releases for /<repo>/build/vX.Y/, publish it as the machine release,
+  # then have main redeploy the site with it.
+  release-machine:
+    name: GitHub Release (machine)
+    if: startsWith(github.ref, 'refs/tags/machine-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      # With every tag: the check reads protocol_version at the pinned firmware
+      # and app tags, and the notes read machine.yml at the previous machine tag.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Get version
+        id: ver
+        run: |
+          echo "VERSION=${GITHUB_REF#refs/tags/machine-}" >> "$GITHUB_OUTPUT"
+          echo "WORK=$RUNNER_TEMP/machine" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: Hardware/Gantry/guide/requirements.txt
+
+      - name: Install the guide's site generator (GitBuilding)
+        run: pip install -r Hardware/Gantry/guide/requirements.txt
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: Hardware/Gantry/guide/package-lock.json
+
+      - name: Install the guide's browser libraries (three.js)
+        working-directory: Hardware/Gantry/guide
+        run: npm ci
+
+      - name: Check every pinned release, and that the firmware and app speak one protocol
+        run: python machine/release.py check --tag "${GITHUB_REF_NAME}"
+
+      - name: Resolve the pins (the guide's manifest) and fetch the frame release's guide inputs
+        run: python machine/release.py resolve --out "$WORK"
+
+      - name: Build the guide for its release folder
+        working-directory: Hardware/Gantry
+        run: |
+          python -m guide.build --facts "$WORK/facts" --manifest "$WORK/machine.json" --out "$WORK/guide"
+          python -m guide.orders --facts "$WORK/facts" --out "$WORK/files"
+          cp "$WORK/guide/project/_site/index_BOM.csv" "$WORK/files/frame-bom.csv"
+          cp "$GITHUB_WORKSPACE/machine/machine.yml" "$WORK/machine.json" "$WORK/files/"
+          (cd "$WORK/guide/project/_site" && zip -qr "$WORK/files/mad-build-guide-${{ steps.ver.outputs.VERSION }}.zip" .)
+
+      - name: Write the release notes (what changed since the last machine release)
+        run: python machine/release.py notes --out "$WORK/notes.md"
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          name: MaD Machine ${{ steps.ver.outputs.VERSION }}
+          tag_name: ${{ github.ref_name }}
+          body_path: ${{ env.WORK }}/notes.md
+          files: ${{ env.WORK }}/files/*
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Redeploy the site with this release
+        run: gh workflow run pages.yml --repo "${{ github.repository }}" --ref main
+
   build:
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -176,6 +263,32 @@ jobs:
           MAD_FIRMWARE_REPO: ${{ github.repository }}
           OUT: ${{ github.workspace }}/site/app
         run: npx vite-node tools/assemble-pages-app.mts
+
+      # The newest guide preview from main (gantry-prints.yml's artifact, read
+      # as soon as it is uploaded: that run asks for this deploy while it ends).
+      - name: Fetch the build guide preview
+        id: preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=build-guide-preview&per_page=100" \
+            --jq '.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main"
+                    and .workflow_run.head_repository_id == .workflow_run.repository_id) | [.created_at, .id] | @tsv' \
+            | sort | tail -n 1 | cut -f 2)
+          if [[ -n "$id" ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/preview.zip"
+            unzip -q "$RUNNER_TEMP/preview.zip" -d "$RUNNER_TEMP/preview"
+            echo "args=--preview $RUNNER_TEMP/preview" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::no build guide preview from main; /build/ serves the machine releases only"
+          fi
+
+      # Every machine release's guide, the redirect to the latest, versions.json
+      # (the guides' version picker) and the preview.
+      - name: Assemble the build guides under /build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python machine/assemble_pages.py --out site/build ${{ steps.preview.outputs.args }}
 
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -1,0 +1,3614 @@
+{
+ "nodes": [
+  {
+   "name": "rail",
+   "kind": "steel",
+   "title": "MGN12 rail, 595 or 600 mm",
+   "what": "Down the column's front centre slot, its top end 725 mm above the column's foot whichever length it is, on 24 M3 x 12 into T-nuts. Centred with the printed rail jig.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    -25,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "motor_bracket",
+   "kind": "printed",
+   "title": "Motor bracket",
+   "what": "A box on the column's +X face, open toward +X, with the drive pulley inside. Four M5 x 16: three on spotfaces in the pocket, one in a boss underneath. The belt tension screw's nut sits in a slot in its floor, pushed in from the front; the hole in its roof is for the key. Its top carries the turret's roof.",
+   "fasteners": "4 x M5x16 + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    70,
+    -30,
+    30
+   ],
+   "cable": ""
+  },
+  {
+   "name": "motor_plate",
+   "kind": "printed",
+   "title": "Motor plate",
+   "what": "Carries the NEMA17 and closes the bracket. Slides 3 mm either way in Z. The M3 x 25 tension screw goes down through its lug (a gusset stiffens it) into the nut in the bracket's floor: turned from above with the turret off, it pulls the plate down and tightens the belt.",
+   "fasteners": "4 x M3x10, 1 x M3x25 + nuts, 4 x M4x16 + nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    120,
+    -30,
+    30
+   ],
+   "cable": ""
+  },
+  {
+   "name": "idler_bracket",
+   "kind": "printed",
+   "title": "Idler bracket",
+   "what": "Idler shaft on two 625ZZ; arms out to the encoder plate. Two M5 x 16 (one down a long counterbore, one in the tower) and a key in the slot mouth. Its apron closes the pod's side toward the column.",
+   "fasteners": "2 x M5x16 + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    70,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "idler_guard",
+   "kind": "printed",
+   "title": "Idler guard",
+   "what": "Closes the idler pulley's nip from below. Slides in from the front; the belt locks it.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    70,
+    0,
+    -30
+   ],
+   "cable": ""
+  },
+  {
+   "name": "encoder_plate",
+   "kind": "printed",
+   "title": "Encoder plate",
+   "what": "The encoder is clamped to it on the bench: its three face screws pass freely through the plate's bore and pull the clamp ring behind it, so the encoder goes on at any angle and is turned until its gland points at the notch in the plate's top edge. The plate screws to the bracket's arms. Its finger is a ladder: the cord is tied to the rung it passes, just past its gland.",
+   "fasteners": "4 x M3x12 + nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    130,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "encoder_ring",
+   "kind": "printed",
+   "title": "Encoder clamp ring",
+   "what": "Lies on the plate's face toward the coupler, round the bore. Three M3 x 10 go through its radial slots and the plate's bore into the encoder's face, on either hole circle (28 or 30 mm), and clamp the plate's rim between the ring and the encoder's body.",
+   "fasteners": "3 x M3x10",
+   "moving": false,
+   "source": "",
+   "explode": [
+    118,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "motor",
+   "kind": "dark",
+   "title": "NEMA17, 40 mm",
+   "what": "LDO-42STH40-1684AC. Its lead plugs into the socket on the body's underside at its rear end. Run it at the TB6600's 0.5 A (0.7 A peak) row.",
+   "fasteners": "",
+   "moving": false,
+   "source": "Real model: NEMA17 40 mm, step.parts (MIT)",
+   "explode": [
+    170,
+    -30,
+    30
+   ],
+   "cable": ""
+  },
+  {
+   "name": "drive_pulley",
+   "kind": "brass",
+   "title": "GT2 20T pulley",
+   "what": "5 mm bore, on the motor shaft. Grub screw down.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    40,
+    -30,
+    30
+   ],
+   "cable": ""
+  },
+  {
+   "name": "idler_pulley",
+   "kind": "brass",
+   "title": "GT2 20T pulley",
+   "what": "5 mm bore, on the idler shaft. Grub screw down.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    40,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "idler_shaft",
+   "kind": "steel",
+   "title": "Idler shaft",
+   "what": "5 mm, through both bearings, the pulley and into the coupler.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    110,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "bearings",
+   "kind": "steel",
+   "title": "625ZZ bearings",
+   "what": "Two, pressed into the idler bracket.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    70,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "coupler",
+   "kind": "alu",
+   "title": "Coupler 5 to 6 mm",
+   "what": "Joins the idler shaft to the encoder.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    130,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "encoder",
+   "kind": "dark",
+   "title": "600 P/R encoder",
+   "what": "E38S6G5-600B-G24N, on the idler shaft: 60 counts/mm on a 20T pulley. Its cord's gland is turned to the notch in the plate's top edge: up and to the rear, toward the pod's corner.",
+   "fasteners": "",
+   "moving": false,
+   "source": "Real model: E38S6G5-600B-G24N (GitHub kaidenAshvini)",
+   "explode": [
+    170,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "motor_lead_arm",
+   "kind": "printed",
+   "title": "Motor lead arm",
+   "what": "Clamped under the motor plate's rear lower screw. The motor's leads are tied to it before they drop through the deck, so it moves with the motor when the belt is tensioned.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    170,
+    10,
+    30
+   ],
+   "cable": ""
+  },
+  {
+   "name": "motor_cover",
+   "kind": "printed",
+   "title": "Motor turret",
+   "what": "Covers the motor, its plate and the lower belt nip, from the plinth deck to the bracket's top, in the pod's outline: the two drive covers are a pair. Slides on from +X, over the grommet the motor's leads go down through; one M3 x 10 from the rear. Vent slots low and high on its rear face.",
+   "fasteners": "1 x M3x10 + nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    300,
+    -30,
+    30
+   ],
+   "cable": ""
+  },
+  {
+   "name": "encoder_cover",
+   "kind": "printed",
+   "title": "Encoder pod",
+   "what": "One shell over the whole idler bracket, the coupler, the encoder and its plug, in the turret's outline. The encoder's cord turns off its gland under the roof and leaves through a notch in the rear rim at the column's corner; a lip on the rear face hides it where it crosses to the cable cover. Its floor is open along the encoder's lowest line, so the largest body sold keeps a millimetre of air and the pod slides past it. Slides on from +X; one M3 x 10 from the rear.",
+   "fasteners": "1 x M3x10 + nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    300,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "column",
+   "kind": "alu",
+   "title": "Column",
+   "what": "Cut to 800 mm. 40x40 slot-8 light profile, one centred slot per face, measured from a photo (docs/extrusion.md).",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "slot_covers",
+   "kind": "dark",
+   "title": "Slot cover strips",
+   "what": "Black rigid strip pressed into the column's open slots over the cables, its 8.8 mm cap about 0.5 proud of the face, in six pieces: the back slot, the +X slot, the -X slot each side of the switch brackets, and the front slot below and above the rail. Re-cut the -X pieces when a switch bracket is moved.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "endstop_esd_lo",
+   "kind": "printed",
+   "title": "Lower ESD bracket (E)",
+   "what": "One Omron SS-01GL2 switch under a hood, on its own bracket in the column's -X slot: a key in the slot mouth and one M5 x 16 into a narrow roll-in T-nut (4 mm key through the hole in the hood's side). Loosen, slide, tighten: it moves alone. The arrowhead is where its roller trips. Its lead goes straight into the slot inside the bracket's end and lies beside the nut.",
+   "fasteners": "2 x M2x16 + nuts, 1 x M5x16 + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -75,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "endstop_soft_lo",
+   "kind": "printed",
+   "title": "Lower soft-limit bracket (S)",
+   "what": "One Omron SS-01GL2 switch under a hood, on its own bracket in the column's -X slot: a key in the slot mouth and one M5 x 16 into a narrow roll-in T-nut (4 mm key through the hole in the hood's side). Loosen, slide, tighten: it moves alone. The arrowhead is where its roller trips. Its lead goes straight into the slot inside the bracket's end and lies beside the nut.",
+   "fasteners": "2 x M2x16 + nuts, 1 x M5x16 + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -75,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "endstop_soft_hi",
+   "kind": "printed",
+   "title": "Upper soft-limit bracket (S)",
+   "what": "One Omron SS-01GL2 switch under a hood, on its own bracket in the column's -X slot: a key in the slot mouth and one M5 x 16 into a narrow roll-in T-nut (4 mm key through the hole in the hood's side). Loosen, slide, tighten: it moves alone. The arrowhead is where its roller trips. Its lead goes straight into the slot inside the bracket's end and lies beside the nut.",
+   "fasteners": "2 x M2x16 + nuts, 1 x M5x16 + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -75,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "endstop_esd_hi",
+   "kind": "printed",
+   "title": "Upper ESD bracket (E)",
+   "what": "One Omron SS-01GL2 switch under a hood, on its own bracket in the column's -X slot: a key in the slot mouth and one M5 x 16 into a narrow roll-in T-nut (4 mm key through the hole in the hood's side). Loosen, slide, tighten: it moves alone. The arrowhead is where its roller trips. Its lead goes straight into the slot inside the bracket's end and lies beside the nut.",
+   "fasteners": "2 x M2x16 + nuts, 1 x M5x16 + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -75,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "switch_soft_lo",
+   "kind": "dark",
+   "title": "Soft-limit switch (bottom)",
+   "what": "Omron SS-01GL2 roller-lever switch. Firmware input (the Edge's J16 at the top, J15 at the bottom).",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -130,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "switch_esd_lo",
+   "kind": "dark",
+   "title": "ESD switch (bottom)",
+   "what": "Omron SS-01GL2 roller-lever switch, NC in relay K1's coil chain: opens to cut motor power.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -130,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "switch_soft_hi",
+   "kind": "dark",
+   "title": "Soft-limit switch (top)",
+   "what": "Omron SS-01GL2 roller-lever switch. Firmware input (the Edge's J16 at the top, J15 at the bottom).",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -130,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "switch_esd_hi",
+   "kind": "dark",
+   "title": "ESD switch (top)",
+   "what": "Omron SS-01GL2 roller-lever switch, NC in relay K1's coil chain: opens to cut motor power.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -130,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "arm",
+   "kind": "alu",
+   "title": "Top arm",
+   "what": "40x40 x 140.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    60
+   ],
+   "cable": ""
+  },
+  {
+   "name": "arm_bracket",
+   "kind": "dark",
+   "title": "Arm bracket",
+   "what": "The plinth's 80/20 40-4302, tying the arm to the column's back face under the cable cover. Two flanged button-head M5 x 16.",
+   "fasteners": "2 x M5x16 + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    40,
+    40
+   ],
+   "cable": ""
+  },
+  {
+   "name": "load_cell",
+   "kind": "cell",
+   "title": "10 kg bar load cell",
+   "what": "A 2 kg (20 N) cell in the same body suits 1-10 N better. Fit it only once the firmware faults on over-force.",
+   "fasteners": "",
+   "moving": false,
+   "source": "Real model: 10/20 kg straight bar (GitHub meierjoel-engineer)",
+   "explode": [
+    0,
+    -30,
+    40
+   ],
+   "cable": ""
+  },
+  {
+   "name": "board",
+   "kind": "pcb",
+   "title": "DS2 Addon",
+   "what": "Force piggyback board, from its KiCad file. On its carrier, components up.",
+   "fasteners": "",
+   "moving": false,
+   "source": "Real model: outline, holes and headers from Hardware/DS2Addon's KiCad file",
+   "explode": [
+    0,
+    0,
+    135
+   ],
+   "cable": ""
+  },
+  {
+   "name": "cell_plate",
+   "kind": "printed",
+   "title": "Load-cell saddle",
+   "what": "A ring round the arm's front end, closed in front by a wall over the arm's cut end. It holds the cell's fixed end under the arm and its strap bears on the arm's top, so the cell's moment is carried in compression on aluminium. Its cheeks clad the arm's sides. The machine's one adjustable joint: set with the alignment gauge, clamped by two M5 that pull in Z only.",
+   "fasteners": "2 x M5x16 + T-nuts, 2 x M5x16 countersunk",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    -30,
+    60
+   ],
+   "cable": ""
+  },
+  {
+   "name": "head_cap",
+   "kind": "printed",
+   "title": "Head cap",
+   "what": "A cover: it closes the arm, the saddle's ring, the DS2 Addon and the top plate's finger, one reveal outside the parts that clad the arm, and nothing is fixed or tied to it. Two M5 x 16, fitted last; it lifts off with every plug in. The MaD wordmark is on its front.",
+   "fasteners": "2 x M5x16 + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    210
+   ],
+   "cable": ""
+  },
+  {
+   "name": "top_plate_nx",
+   "kind": "printed",
+   "title": "Top plate",
+   "what": "Joins the arm to the column and locates it: flat on both -X faces, a tab on the column's back face, a lip on the arm's rear end. It clads the arm's -X side. Five countersunk M5 x 16, flush. Its tab carries the force cable's tie saddle inside the cable cover.",
+   "fasteners": "5 x M5x16 countersunk + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -60,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "cable_cover",
+   "kind": "printed",
+   "title": "Cable cover",
+   "what": "Hides the arm bracket behind the column, and its long +X wall clads the arm over the pod. Where the encoder's cord comes in round the column's edge, the +X wall bulges out round it. Its tail runs down the column's back face over the force cable and the encoder's own cord until both are in the back slot. Three countersunk M5 x 16, flush, before the head cap.",
+   "fasteners": "3 x M5x16 countersunk + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    110,
+    40
+   ],
+   "cable": ""
+  },
+  {
+   "name": "ds2_carrier",
+   "kind": "printed",
+   "title": "DS2 Addon carrier",
+   "what": "Bolts to the arm's top slot under the head cap. Carries the DS2 Addon components-up and the tie points of the cell leads (on its front wall) and the force cable, so the cap lifts off with every plug in. Two M5 x 16; the board on two M3 x 8. Prints standing on its front wall.",
+   "fasteners": "2 x M3x8 + nuts, 2 x M5x16 + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    115
+   ],
+   "cable": ""
+  },
+  {
+   "name": "lead_clamp",
+   "kind": "printed",
+   "title": "Cell lead clamp",
+   "what": "A lever strap in a bay under the saddle. One M3 x 12 clamps the load cell's leads on the cell's fixed end, so a pull on them never reaches the measuring end.",
+   "fasteners": "1 x M3x12 + nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    -30,
+    30
+   ],
+   "cable": ""
+  },
+  {
+   "name": "upper_grip",
+   "kind": "printed",
+   "title": "Upper grip",
+   "what": "The same jaw frame with its own floor. Two M4 run up through the floor into the load cell's free end; shoulders hug the cell's sides and a stop meets its end face, so the grip sits on the load line without measuring. Its knob bolt turns in a thin square nut in the back wall, like the lower grip's.",
+   "fasteners": "2 x M3x45 + nuts, 2 x M4x16, 1 x M6x30 + nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    -60,
+    -25
+   ],
+   "cable": ""
+  },
+  {
+   "name": "upper_jaw",
+   "kind": "printed",
+   "title": "Loose jaw",
+   "what": "Rides the grip's two hardened guide pins (a reamed bore on one, a slot on the other), clear of the two tie screws. The knob bolt pushes it shut; the threadlocked nut on the bolt's tip pulls it open.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    -60,
+    -45
+   ],
+   "cable": ""
+  },
+  {
+   "name": "upper_knob",
+   "kind": "accent",
+   "title": "Knob",
+   "what": "Light grey, knurled; presses onto the M6 hex bolt's head.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -40,
+    -60,
+    -45
+   ],
+   "cable": ""
+  },
+  {
+   "name": "upper_washers",
+   "kind": "bolt",
+   "title": "Grip washers",
+   "what": "A black M3 washer under each tie screw's head and nut, so the screws pull on the print over a washer, not a screw head or a nut's face.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    -60,
+    -25
+   ],
+   "cable": ""
+  },
+  {
+   "name": "upper_pins",
+   "kind": "bolt",
+   "title": "Guide pins",
+   "what": "Two black-oxide hardened dowels, 3 m6 x 32 (DIN 6325 / ISO 8734), pressed through the back wall into a socket in the fixed jaw: the loose jaw slides on them. Drive one out from the fixed jaw's outer face through the 2 mm hole.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -30,
+    -60,
+    -45
+   ],
+   "cable": ""
+  },
+  {
+   "name": "driver",
+   "kind": "dark",
+   "title": "TB6600",
+   "what": "In the rear-right bay, fins down. Set to 0.5 A (0.7 A peak).",
+   "fasteners": "",
+   "moving": false,
+   "source": "Real model: TB6600 (GitHub cjohst/orobot)",
+   "explode": [
+    90,
+    220,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "xbeam",
+   "kind": "alu",
+   "title": "Cross beam",
+   "what": "40x40 x 340 under the column.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "spoke_f",
+   "kind": "alu",
+   "title": "Front spoke",
+   "what": "40x40 x 150.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "spoke_r",
+   "kind": "alu",
+   "title": "Rear spoke",
+   "what": "40x40 x 150.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "ballast",
+   "kind": "dark",
+   "title": "Ballast, under the beam",
+   "what": "1018 steel flat 5/8 x 1-1/2 in (15.9 x 38.1), 330 long, under the cross beam, two countersunk M5 x 25. Blackened: it shows under the plinth's bottom line. Not optional: the machine tips too easily without it.",
+   "fasteners": "2 x M5x25 countersunk + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    -150
+   ],
+   "cable": ""
+  },
+  {
+   "name": "ballast_top",
+   "kind": "dark",
+   "title": "Ballast, on the beam",
+   "what": "The same flat, 100 long, on the cross beam's top at the left end, under the rear-left lid. Blackened.",
+   "fasteners": "2 x M5x25 countersunk + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    60
+   ],
+   "cable": ""
+  },
+  {
+   "name": "bracket_px",
+   "kind": "dark",
+   "title": "Corner bracket",
+   "what": "80/20 40-4302, black: an extruded 40-series inside corner tying the column's foot to the cross. Two flanged button-head M5 x 16 into roll-in T-nuts.",
+   "fasteners": "2 x M5x16 + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "bracket_py",
+   "kind": "dark",
+   "title": "Corner bracket, rear (cut)",
+   "what": "The same 80/20 40-4302 on the column's back face, its upright leg cut to 26 mm from the heel (hacksaw, file) so the force and encoder cables pass over it where they leave the back slot. Its cut is above its screw's flange: it ties the column like the other three.",
+   "fasteners": "2 x M5x16 + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "bracket_nx",
+   "kind": "dark",
+   "title": "Corner bracket",
+   "what": "80/20 40-4302, black: an extruded 40-series inside corner tying the column's foot to the cross. Two flanged button-head M5 x 16 into roll-in T-nuts.",
+   "fasteners": "2 x M5x16 + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "bracket_ny",
+   "kind": "dark",
+   "title": "Corner bracket",
+   "what": "80/20 40-4302, black: an extruded 40-series inside corner tying the column's foot to the cross. Two flanged button-head M5 x 16 into roll-in T-nuts.",
+   "fasteners": "2 x M5x16 + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "foot_pad_fl",
+   "kind": "rubber",
+   "title": "Foot pad",
+   "what": "3M Bumpon SJ5744, dia 19.05 x 4.1, black: the only thing that touches the bench.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    -150,
+    -125
+   ],
+   "cable": ""
+  },
+  {
+   "name": "foot_pad_fr",
+   "kind": "rubber",
+   "title": "Foot pad",
+   "what": "3M Bumpon SJ5744, dia 19.05 x 4.1, black: the only thing that touches the bench.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    150,
+    -150,
+    -125
+   ],
+   "cable": ""
+  },
+  {
+   "name": "foot_pad_rl",
+   "kind": "rubber",
+   "title": "Foot pad",
+   "what": "3M Bumpon SJ5744, dia 19.05 x 4.1, black: the only thing that touches the bench.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    150,
+    -125
+   ],
+   "cable": ""
+  },
+  {
+   "name": "foot_pad_rr",
+   "kind": "rubber",
+   "title": "Foot pad",
+   "what": "3M Bumpon SJ5744, dia 19.05 x 4.1, black: the only thing that touches the bench.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    90,
+    220,
+    -125
+   ],
+   "cable": ""
+  },
+  {
+   "name": "tray_fl",
+   "kind": "printed",
+   "title": "Plinth tray, front-left",
+   "what": "Power rocker and blue RESET on the 45-degree bevel.",
+   "fasteners": "3 x M5x16 + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    -150,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "lid_fl",
+   "kind": "printed",
+   "title": "Lid, front-left",
+   "what": "Carries the strip in front of the column. One M3 from the side.",
+   "fasteners": "1 x M3x10 + nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    -150,
+    110
+   ],
+   "cable": ""
+  },
+  {
+   "name": "foot_fl",
+   "kind": "printed",
+   "title": "Foot",
+   "what": "Printed puck, dia 25, on a countersunk M5 x 25 into a nut in the tray floor's boss. The pad is stuck on over the screw's head.",
+   "fasteners": "1 x M5x25 countersunk + nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    -150,
+    -100
+   ],
+   "cable": ""
+  },
+  {
+   "name": "tray_fr",
+   "kind": "printed",
+   "title": "Plinth tray, front-right",
+   "what": "E-stop on the 45-degree bevel.",
+   "fasteners": "3 x M5x16 + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    150,
+    -150,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "lid_fr",
+   "kind": "printed",
+   "title": "Lid, front-right",
+   "what": "Take the motor turret off first. One M3 from the side.",
+   "fasteners": "1 x M3x10 + nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    150,
+    -150,
+    110
+   ],
+   "cable": ""
+  },
+  {
+   "name": "foot_fr",
+   "kind": "printed",
+   "title": "Foot",
+   "what": "Printed puck, dia 25, on a countersunk M5 x 25 into a nut in the tray floor's boss. The pad is stuck on over the screw's head.",
+   "fasteners": "1 x M5x25 countersunk + nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    150,
+    -150,
+    -100
+   ],
+   "cable": ""
+  },
+  {
+   "name": "tray_rl",
+   "kind": "printed",
+   "title": "Plinth tray, rear-left",
+   "what": "Holds the MaD Edge board, the host-port block over it (the CP2102N's USB-C for CTRL over the Prop Plug's Micro-B for PROG, both plugged in inside the bay), and the carrier with the DC-DC on its outer wall. The frame bond is here.",
+   "fasteners": "6 x M3x8 + nuts, 4 x M3x10 + nuts, 4 x M5x16 + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    150,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "lid_rl",
+   "kind": "printed",
+   "title": "Lid, rear-left",
+   "what": "Lift to reach the Edge board, its SD card and both host adapters; the two USB cables are plugged in, tied at their mouths and laid with it off. Lift the hood behind the column off first. Two M3 from the rear.",
+   "fasteners": "2 x M3x10 + nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    150,
+    110
+   ],
+   "cable": ""
+  },
+  {
+   "name": "foot_rl",
+   "kind": "printed",
+   "title": "Foot",
+   "what": "Printed puck, dia 25, on a countersunk M5 x 25 into a nut in the tray floor's boss. The pad is stuck on over the screw's head.",
+   "fasteners": "1 x M5x25 countersunk + nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    150,
+    -100
+   ],
+   "cable": ""
+  },
+  {
+   "name": "tray_rr",
+   "kind": "printed",
+   "title": "Plinth tray, rear-right",
+   "what": "Holds the TB6600 (two ties through four floor arches), the DIN rail with relay K1 and fuses F1 and F2, the inrush resistor, the Wago holder and, over it, the jack block with the 24 V jack, behind louvres.",
+   "fasteners": "4 x M3x6 + nuts, 2 x M3x8 + nuts, 3 x M5x16 + T-nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    90,
+    220,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "lid_rr",
+   "kind": "printed",
+   "title": "Lid, rear-right",
+   "what": "Over the driver, relay, fuses and the 24 V jack; the brick's lead is plugged in, tied and dropped into its notch with it off. Take the motor turret off, pull the grommet out of the motor leads' slot and lift the hood behind the column off first. Two M3 from the rear.",
+   "fasteners": "2 x M3x10 + nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    90,
+    220,
+    110
+   ],
+   "cable": ""
+  },
+  {
+   "name": "foot_rr",
+   "kind": "printed",
+   "title": "Foot",
+   "what": "Printed puck, dia 25, on a countersunk M5 x 25 into a nut in the tray floor's boss. The pad is stuck on over the screw's head.",
+   "fasteners": "1 x M5x25 countersunk + nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    90,
+    220,
+    -100
+   ],
+   "cable": ""
+  },
+  {
+   "name": "drip_tray",
+   "kind": "accent",
+   "title": "Drip tray",
+   "what": "Light grey. Slides out forward from under the sample.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    -330,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "end_closure_px",
+   "kind": "printed",
+   "title": "End closure",
+   "what": "Closes a cross end and the opening above it: a panel the cross's own width, flush with the plinth's faces from its bottom line up. Pushes on: four pegs in the profile's corner chambers. No screws.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    330,
+    60,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "end_closure_py",
+   "kind": "printed",
+   "title": "End closure",
+   "what": "Closes a cross end and the opening above it: a panel the cross's own width, flush with the plinth's faces from its bottom line up. Pushes on: four pegs in the profile's corner chambers. No screws.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    330,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "end_closure_nx",
+   "kind": "printed",
+   "title": "End closure",
+   "what": "Closes a cross end and the opening above it: a panel the cross's own width, flush with the plinth's faces from its bottom line up. Pushes on: four pegs in the profile's corner chambers. No screws.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -330,
+    0,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "end_closure_ny",
+   "kind": "printed",
+   "title": "End closure, front",
+   "what": "The same without the riser, under the drip tray.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    -250,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "foot_hood",
+   "kind": "printed",
+   "title": "Hood at the column's foot",
+   "what": "Covers the force and encoder cables where they leave the back slot. No screw: press it down behind the column after both rear lids; lift it off before either.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    120,
+    60
+   ],
+   "cable": ""
+  },
+  {
+   "name": "lead_grommet",
+   "kind": "printed",
+   "title": "Motor lead grommet",
+   "what": "In the closed end of the motor leads' slot in the rear-right lid, under the turret. Its kerb stands 3 mm over the deck round the leads, so they do not show through the reveal under the turret's skirt. No screw: slip the leads in one at a time through the slit on the column's side, then press it down into the slot. Pull it out before that lid.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    90,
+    220,
+    150
+   ],
+   "cable": ""
+  },
+  {
+   "name": "estop",
+   "kind": "red",
+   "title": "E-stop",
+   "what": "Schneider XB5AS8445, 1 NO + 1 NC (envelope of the head). NC in the relay chain, NO to the Edge's J13.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    150,
+    -150,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "estop_block",
+   "kind": "dark",
+   "title": "E-stop body",
+   "what": "The XB5's fixing base and two contact blocks, behind the bevel (envelope).",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    150,
+    -150,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "estop_legend",
+   "kind": "yellow",
+   "title": "E-stop legend",
+   "what": "Schneider ZBY9101, yellow, dia 60, bought. The machine's only yellow part.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    150,
+    -150,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "reset_button",
+   "kind": "blue",
+   "title": "RESET",
+   "what": "Schneider XB5AA61, blue. Re-arms motor power after an E-stop or ESD trip.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    -150,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "reset_block",
+   "kind": "dark",
+   "title": "RESET body",
+   "what": "The XB5's fixing base and its one NO contact block, behind the bevel (envelope).",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    -150,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "rocker",
+   "kind": "dark",
+   "title": "Power switch",
+   "what": "E-Switch RA1113112R, ahead of fuse F2.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    -150,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "edge_board",
+   "kind": "pcb",
+   "title": "MaD Edge v0.3",
+   "what": "From its KiCad file. Four M3 x 10 into nuts in the bosses.",
+   "fasteners": "",
+   "moving": false,
+   "source": "Real model: kicad-cli export of Hardware/EdgeBoard at v0.3 (models/mad_edge_v03)",
+   "explode": [
+    -150,
+    150,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "p2_module",
+   "kind": "pcb",
+   "title": "P2 Edge module",
+   "what": "Parallax P2-EC, the plain one: the EC32MB's PSRAM takes the control port's pins (envelope: nothing printed stands within 3 mm of its faces or 15 mm of its top).",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    150,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "prop_plug",
+   "kind": "pcb",
+   "title": "Prop Plug",
+   "what": "Parallax 32201 Rev E in the host-port block: its own Micro-B is the PROG port, flashing only. Opening this port resets the machine. Its 4-way socket goes to J1 on a jumper ribbon.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    150,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "ctrl_adapter",
+   "kind": "pcb",
+   "title": "CTRL adapter",
+   "what": "Adafruit 5335 CP2102N Friend (10C4:EA60) in the host-port block: its USB-C is the CTRL port, its pads go to the Edge's J4 (3V to J4.1).",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    150,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "dcdc_5v",
+   "kind": "dark",
+   "title": "5 V DC-DC",
+   "what": "Mean Well SPBW03F-05 (Traco TMR 3-2411 the same body), isolated and regulated, fed after F2: the drive side's 5 V into J21.1 (5.25 V at most) and the encoder's supply into J25.1.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    150,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "din_rail",
+   "kind": "zinc",
+   "title": "DIN rail",
+   "what": "TS35 x 7.5 slotted, cut to 45 mm. Two M3 x 6 through its slots, each on two washers, into nuts pressed in from under the floor.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    90,
+    220,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "din_washers",
+   "kind": "zinc",
+   "title": "DIN rail washers",
+   "what": "Under each rail screw an ISO 7093-1 M3 (9 x 0.8) on the rail, spanning its 6.3 mm slot, and an ISO 7089 M3 on that: together they keep the screw's tip inside the floor.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    90,
+    220,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "k1_relay",
+   "kind": "dark",
+   "title": "Relay K1",
+   "what": "Finder 38.52, self-holding: only RESET re-arms it. Its contact switches the TB6600's V+.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    90,
+    220,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "f1_fuse",
+   "kind": "dark",
+   "title": "Fuse F1",
+   "what": "T3.15A in a Phoenix UT 4-HESI fuse terminal, motor branch, ahead of K1.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    90,
+    220,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "f2_fuse",
+   "kind": "dark",
+   "title": "Fuse F2",
+   "what": "T2A in a Phoenix UT 4-HESI fuse terminal, logic branch, after the rocker.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    90,
+    220,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "r_inrush",
+   "kind": "dark",
+   "title": "Inrush resistor",
+   "what": "2.2 ohm 3 W wirewound after K1 11-14: limits the charge current into the TB6600's capacitor.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    90,
+    220,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "wagos",
+   "kind": "dark",
+   "title": "Wago 221-413",
+   "what": "Eight, junction X1: switched 24 V x 2, 0 V x 3 and the relay chain's joints N1 to N3.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    90,
+    220,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "dc_inlet",
+   "kind": "dark",
+   "title": "24 V jack",
+   "what": "Same Sky PJ-005A in the jack block's fin, facing +X inside the rear-right bay: the Mean Well GST60A24-P1J brick's 5.5 x 2.1 plug goes in with the lid off. Hold the lugs while tightening its nut.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    90,
+    220,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "rl_carrier",
+   "kind": "printed",
+   "title": "Module carrier",
+   "what": "Screws to pads on the rear-left tray's outer wall. Holds the DC-DC in its rear pocket between corner stubs, one tie; the front pocket stays empty. One tie window holds its leads.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    150,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "wago_holder",
+   "kind": "printed",
+   "title": "Wago holder",
+   "what": "Eight pockets in two rows on the rear-right floor, with a shelf over the levers whose three slots tie the junction's cores. Two M3 x 6.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    90,
+    220,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "usb_block",
+   "kind": "printed",
+   "title": "Host-port block",
+   "what": "Holds the two host adapters inside the rear-left bay, each in its own pocket with its socket facing -X: the CP2102N's USB-C (CTRL) over the Prop Plug's Micro-B (PROG). The boards slide in from -X at the bench and the socket plate closes them in. It hangs over the Edge board from an arm on the rear wall: two M3 x 8 from the rear face.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    150,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "usb_plate",
+   "kind": "printed",
+   "title": "Host-port socket plate",
+   "what": "Closes the host-port block's pockets: each socket's opening, two M3 x 8 into the block.",
+   "fasteners": "2 x M3x8 + nuts",
+   "moving": false,
+   "source": "",
+   "explode": [
+    -150,
+    150,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "jack_block",
+   "kind": "printed",
+   "title": "Jack block",
+   "what": "The 24 V jack's port pocket over the Wago holder: the PJ-005A faces +X in its fin, the brick's plug lies along the rear wall and its lead is tied on the floor's saddle before it drops into the notch. Two M3 x 8 from the rear face; lift it out before the Wago holder.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    90,
+    220,
+    -70
+   ],
+   "cable": ""
+  },
+  {
+   "name": "mgn_carriage",
+   "kind": "steel",
+   "title": "MGN12H carriage",
+   "what": "Z1 preload if you can, Z0 at least: its tilt is a third of the jaw-to-jaw compliance.",
+   "fasteners": "",
+   "moving": true,
+   "source": "",
+   "explode": [
+    0,
+    -15,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "carriage_plate",
+   "kind": "printed",
+   "title": "Carriage plate + lower grip",
+   "what": "One print: screws to the MGN12H against a lip on the block's side, carries the belt ear, the ramped endstop fin and the lower grip's fixed jaw and back wall. Two M3 x 45 tie screws close the clamp loop in steel; two pressed dowels guide the loose jaw. A window between the guide block and the belt ear, and one through each shoulder of the seat, take weight off where the plate carries little. Every screw is driven from the front. Print it at 40% infill, not solid.",
+   "fasteners": "4 x M3x8, 4 x M3x16 + nuts, 2 x M3x45 + nuts, 1 x M6x30 + nuts",
+   "moving": true,
+   "source": "",
+   "explode": [
+    0,
+    -40,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "belt_clamp",
+   "kind": "printed",
+   "title": "Belt clamp",
+   "what": "Pinches both belt ends against the ear; its ridges sit in the belt teeth. Its four nuts lie in traps in its rear face.",
+   "fasteners": "",
+   "moving": true,
+   "source": "",
+   "explode": [
+    0,
+    35,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "lower_jaw",
+   "kind": "printed",
+   "title": "Loose jaw",
+   "what": "Rides the grip's two hardened guide pins (a reamed bore on one, a slot on the other), clear of the two tie screws. The knob bolt pushes it shut; the threadlocked nut on the bolt's tip pulls it open.",
+   "fasteners": "",
+   "moving": true,
+   "source": "",
+   "explode": [
+    0,
+    -50,
+    30
+   ],
+   "cable": ""
+  },
+  {
+   "name": "lower_knob",
+   "kind": "accent",
+   "title": "Knob",
+   "what": "Light grey, knurled; presses onto the M6 hex bolt's head.",
+   "fasteners": "",
+   "moving": true,
+   "source": "",
+   "explode": [
+    -40,
+    -50,
+    30
+   ],
+   "cable": ""
+  },
+  {
+   "name": "lower_washers",
+   "kind": "bolt",
+   "title": "Grip washers",
+   "what": "A black M3 washer under each tie screw's head and nut, so the screws pull on the print over a washer, not a screw head or a nut's face.",
+   "fasteners": "",
+   "moving": true,
+   "source": "",
+   "explode": [
+    0,
+    -40,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "lower_pins",
+   "kind": "bolt",
+   "title": "Guide pins",
+   "what": "Two black-oxide hardened dowels, 3 m6 x 32 (DIN 6325 / ISO 8734), pressed through the back wall into a socket in the fixed jaw: the loose jaw slides on them. Drive one out from the fixed jaw's outer face through the 2 mm hole.",
+   "fasteners": "",
+   "moving": true,
+   "source": "",
+   "explode": [
+    -30,
+    -50,
+    30
+   ],
+   "cable": ""
+  },
+  {
+   "name": "cable_w1",
+   "kind": "dark",
+   "title": "W1: Motor phases",
+   "what": "the motor's own lead, in the JST PH 6-way socket under its rear end to TB6600 A+ A- B+ B-. the motor's own 4 leads (1.4 mm), twisted as two pairs; cut 330 mm. Route: the motor's own 500 mm lead, used as it comes and trimmed at the driver: out of its plug under the motor's rear end, back to the lead arm, down through the grommet in the right-rear lid's slot under the turret, east on the X beam under the lid, in through the rear-right notch onto its bridge, west along the wall at its height to over the upright saddle just east of the driver's motor block, down through it, and each lead across to its terminal. With the driver's signal block at the east end its motor block is 21 mm further west: the lead goes on along the wall over the first upright saddle to the second. Held at: MOTOR-ARM, TB-RR-Sa, RR-S1.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "motor"
+  },
+  {
+   "name": "cable_w2",
+   "kind": "dark",
+   "title": "W2: Encoder",
+   "what": "encoder's cable gland to Edge J20 (A .1, B .3, 0 V .5), J25.2 (+V). the encoder's own shielded cord, 5 mm (7 mm at the largest), uncut; cut 1010 mm. Route: the encoder's own cord, used as it comes and trimmed at the Edge: held by the encoder's own rigid gland, which is set 56 degrees up toward the pod's rear-top corner (the cord's lay is sized for the gland set within 5 degrees of that, 51 to 61, wherever along the body its maker put the gland), bending from the gland's tip, kept there by a tie round the rung it passes of the ladder in the encoder plate's finger, through that corner, along under the pod's roof, down at 62 degrees beside the column and out through the pod's rear notch, round the column's rear edge inside the cable cover, down the back slot under its strip, forward in the cavity to lie in front of the force cable, out of the mouth on it under the hood, diving with it under the rear lids, over the rear bracket's cut leg and its screw and under the runs that cross the spoke, through the rear-left wall's low notch onto the fin RL-Q on the force cable, where the jacket ends; the cores go on over the force cable and straight down into J20 and J25. Held at: ENC-GLAND, ENC-FINGER, RL-Q.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "signal"
+  },
+  {
+   "name": "cable_w3",
+   "kind": "dark",
+   "title": "W3: Load cell leads",
+   "what": "load cell's potted lead exit, at its fixed end to DS2 Addon J2 (VDDA, VSS, A0, A1). the load cell's own 4 leads (1 mm), 2.5 mm together; cut 130 mm. Route: forward beside the cell's sleeve inside the saddle, across the lead clamp, up behind the saddle's +X cheek to the tie on the carrier's front wall, over and down into J2. Held at: SAD-C, DS2-J2.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "signal"
+  },
+  {
+   "name": "cable_w4",
+   "kind": "dark",
+   "title": "W4: Force link",
+   "what": "DS2 Addon J1 (3V3, GND, RX, TX) to Edge J9 (IFG_5V .1, RX .2, TX .4, GND .5). 6 x 28 AWG foil-shielded mini cable, 3.25 mm; cut 1150 mm. Route: along the carrier's fin, over the arm's rear end, down inside the cable cover past the tie on the top plate's tab, down the back slot under its -X hook, round behind the encoder's cord and down the back of the cavity, out of the mouth under the cord, diving with it under the rear lids onto RL-Q, then an S across the rear-left bay to the saddle between J9 and J19; the cores turn back under that saddle into J9. Held at: DS2-J1, DS2-S, DS2-R, TP-T, RL-Q, RL-S1.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "signal"
+  },
+  {
+   "name": "cable_w5a",
+   "kind": "dark",
+   "title": "W5a: Lower ESD switch",
+   "what": "Omron SS-01GL2 C and NC tabs to junction X1 (Wago 221-413): N3, N2. 2 x 0.14 mm2 hook-up wire (1.3 mm), twisted; cut 1420 mm. Route: round the hood onto the bracket's saddle, straight in behind the slot's hooks inside the bracket, up the front lane, one turn, down the rear lane, out through the mouth over the corner bracket's leg and down the left-rear lid's cut-out, west on the top ballast, in through the rear-left notch onto its bridge, east along the wall, up across the rear-left bay's corner to the y 40 notches, over the spoke at their back just under the lid, over the two signal cables, north along the rear-right bay's wall over the driver, down to the jack's height and in onto the saddle south of the jack, past the jack through the saddle north of it, east and down past the Wago holder's end onto its shelf. Held at: ES-ESD-LO, TB-RL-Sa, RR-J2, RR-J1, WAG-1, WAG-2, WAG-3.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w5b",
+   "kind": "dark",
+   "title": "W5b: Lower soft limit switch",
+   "what": "Omron SS-01GL2 C and NC tabs to Edge J15.2 (sense), J7.1 (5V_IO). 2 x 0.14 mm2 hook-up wire (1.3 mm), twisted; cut 1300 mm. Route: as W5a to the rear-left bay, round its corner, north along the spoke-side wall over the two signal cables to the saddle beside J13..J16; the 5V_IO core on round the next corner to the saddle beside J7 on the rear wall. Held at: ES-SOFT-LO, TB-RL-Sa, TB-RL-E2, RL-E3, TB-RL-E5, TB-RL-E6, RL-N1.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w5c",
+   "kind": "dark",
+   "title": "W5c: Upper soft limit switch",
+   "what": "Omron SS-01GL2 C and NC tabs to Edge J16.2 (sense), J6.1 (5V_IO). 2 x 0.14 mm2 hook-up wire (1.3 mm), twisted; cut 1310 mm. Route: down the slot's rear lane with a fold under the upper brackets, then as W5b; its 5V_IO core to the saddle beside J6. Held at: ES-SOFT-HI, TB-RL-Sa, TB-RL-E2, RL-E3, TB-RL-E5, TB-RL-E6, RL-N1, RL-N2.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w5d",
+   "kind": "dark",
+   "title": "W5d: Upper ESD switch",
+   "what": "Omron SS-01GL2 C and NC tabs to junction X1 (Wago 221-413): N1, N2. 2 x 0.14 mm2 hook-up wire (1.3 mm), twisted; cut 1420 mm. Route: down the slot with a fold under the upper brackets and a crossing to the rear lane, then as W5a. Held at: ES-ESD-HI, TB-RL-Sa, RR-J2, RR-J1, WAG-1, WAG-2, WAG-3.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w6a",
+   "kind": "dark",
+   "title": "W6a: E-stop NC (relay chain)",
+   "what": "E-stop's NC contact block to junction X1 (Wago 221-413): SW, N1. 2 x 0.14 mm2 hook-up wire (1.3 mm), twisted; cut 530 mm. Route: floor saddles behind the E-stop and by the notch, over the X beam, west along the rear-right bay's wall, north along its spoke-side wall at the bridges' height over the driver, down onto the saddle south of the jack and past the jack through the saddle north of it; the SW core from there into X1, the N1 core on east and down past the Wago holder's end onto its shelf. Held at: FR-F1, FR-F2, TB-FR-a, TB-RR-Sa, RR-S3, TB-RR-W2, RR-J2, RR-J1, WAG-1.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w6b",
+   "kind": "dark",
+   "title": "W6b: E-stop NO (firmware sense)",
+   "what": "E-stop's NO contact block to Edge J13.2 (sense), J5.1 (5V_IO). 2 x 0.14 mm2 hook-up wire (1.3 mm), twisted; cut 620 mm. Route: with W6a to the rear-right bay's spoke-side wall, on north at the bridges' height, over the spoke at y 140; the sense core down to the bridge beside J13, the 5V_IO core on from the notch along the rear wall to the saddle beside J5. Held at: FR-F1, FR-F2, TB-FR-a, TB-RR-Sa, RR-S3, TB-RR-W2, TB-RR-W5, TB-RL-E5, RL-N1, RL-N2, RL-N3.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w7",
+   "kind": "dark",
+   "title": "W7: RESET (NO)",
+   "what": "RESET's contact block to junction X1 (Wago 221-413): N3; K1 A1. 2 x 0.14 mm2 hook-up wire (1.3 mm), twisted; cut 690 mm. Route: floor saddles behind RESET and by the notch, over the X beam onto the rear-left bay's bridge, east along the wall, up across the rear-left bay's corner to the y 40 notches, over the spoke at their back just under the lid, over the two signal cables, north along the rear-right bay's wall over the driver, down to the jack's height and in onto the saddle south of the jack, past the jack through the saddle north of it, east and down past the Wago holder's end onto its shelf; the A1 core on along the shelf and up to the rear wall's saddle behind K1. Held at: FL-F1, FL-F2, TB-FL-a, TB-RL-Sa, RR-J2, RR-J1, WAG-1, WAG-2, WAG-3, RR-N3.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w8",
+   "kind": "dark",
+   "title": "W8: Power rocker (ahead of F2)",
+   "what": "rocker's two 4.8 mm tabs to the 24 V jack's + lug; F2 (rear terminal). 2 x 0.75 mm2 hook-up wire (2.3 mm), twisted; cut 640 mm. Route: the two saddles on the front-left bay's outer wall, across the bay up to the notch's level, over the X beam, east along the rear-left bay's wall above its saddles (too stiff to dip to the bridges under the notches), up across the rear-left bay's corner to the y 40 notches, over the spoke at their back just under the lid, over the two signal cables, north along the rear-right bay's wall over the driver, down to the jack's height and in onto the saddle south of the jack; one core from there on one forming bend into the jack's + lug, the other on past the jack through the saddle north of it, down onto the Wago holder's shelf and along it to the rear wall's saddle by the fuses, east along the rear wall, a quarter turn south onto the post north of F2, and into F2. Held at: FL-W1, FL-W2, RR-J2, RR-J1, WAG-1, WAG-2, WAG-3, RR-N2, RR-P1.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w10",
+   "kind": "dark",
+   "title": "W10: Step, direction, enable",
+   "what": "Edge J21 (PUL+ .2, PUL- .3, DIR- .4, DIR+ .5, ENA .7, SC_5V .1) to TB6600 PUL+ PUL- DIR+ DIR- ENA+ ENA-. 6 x 0.14 mm2 hook-up wire (1.3 mm), twisted in pairs; cut 470 mm. Route: north along the rear-left bay's spoke-side wall over the two signal cables to the bridge beside J13..J16, over the spoke at y 140 with the motor-power sense pair, south along the rear-right bay's wall at the bridges' height and down the bay's corner onto the floor saddle in front of the driver's signal terminals. With the driver's signal block at the east end, on east along that lane through the first saddle to the second. Held at: TB-RL-E2, RL-E3, TB-RL-E5, TB-RR-W5, TB-RR-W2, RR-F1.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w11a",
+   "kind": "dark",
+   "title": "W11a: 24 V in",
+   "what": "the 24 V jack's lugs (pin 1 +, pin 2 0 V) to F1 (rear terminal); junction X1 (Wago 221-413): 0 V; TB6600 GND. 1 x 0.75 mm2 hook-up wire (2.3 mm); cut 580 mm. Route: three cores, each off the jack's lugs on one forming bend onto a saddle on the spoke-side wall beside it. The + core and X1's 0 V north through the saddle north of the jack, down past the Wago holder's end onto its shelf and east: the + core on to the rear wall's saddle by the fuses and into F1, the 0 V into its Wago. The driver's 0 V south through the saddle south of the jack, up to the bridge by the y 40 notch, down the bay's corner and east along the floor saddles in front of the driver to the one west of its power block. With the driver's signal block at the east end its power block is by that corner: the 0 V is formed off the bridge into it. Held at: RR-J1, RR-J2, WAG-1, WAG-2, WAG-3, RR-N2, TB-RR-W2, RR-F1, RR-F2.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "motor"
+  },
+  {
+   "name": "cable_w11b",
+   "kind": "dark",
+   "title": "W11b: Motor branch",
+   "what": "F1 (front terminal) to K1 11; K1 14 to the inrush resistor; resistor to TB6600 VCC. 1 x 0.75 mm2 hook-up wire (2.3 mm); cut 250 mm. Route: three short pieces: F1 to K1 by the saddle on the outer wall in front of the fuses; K1 to the resistor by the floor saddle under it; from the resistor (held by its own tie arch) west to the floor saddle east of the driver's power block. With the driver's signal block at the east end, on west along that lane through two more saddles to the one east of the power block there. Held at: RR-E1, RR-F6, RR-R, RR-F3.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "motor"
+  },
+  {
+   "name": "cable_w11c",
+   "kind": "dark",
+   "title": "W11c: Logic wiring in the rear-right bay",
+   "what": "F2 (front terminal); K1 21; K1 A2 to junction X1 (Wago 221-413): SW, N3, 0 V; and X1's three links. 1 x 0.34 mm2 hook-up wire (1.6 mm); cut 850 mm. Route: six single cores. F2 and K1 21 by the outer wall's saddle and the floor saddle in the aisle between the TB6600 and K1, north over the DIN rail, up past the end of the Wago holder and west along its shelf; K1 A2 from the rear wall's saddle behind K1 down onto the shelf; and the links SW a to SW b, 0 V a to 0 V c and 0 V a to 0 V b, each tied on the shelf between its two Wagos (the link from K1 24 to A1 lies along K1's side: it is not drawn). Held at: RR-E1, RR-F8, RR-N3, WAG-3, WAG-2, WAG-1.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w11d",
+   "kind": "dark",
+   "title": "W11d: 24 V logic feed to the Edge",
+   "what": "junction X1 (Wago 221-413): SW, 0 V to Edge J2 (.1 SW, .2 0 V). 2 x 0.34 mm2 hook-up wire (1.6 mm), twisted; cut 410 mm. Route: along the shelf, west and up past the Wago holder's end, south through the two saddles either side of the jack and along the spoke-side wall over the driver with the runs that come to X1, through the y 40 notches over the signal cables, down across the rear-left bay's corner to the saddle between J9 and J19. Held at: WAG-3, WAG-2, WAG-1, RR-J1, RR-J2, RL-S1.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w11e",
+   "kind": "dark",
+   "title": "W11e: 24 V logic feed to the DC-DC",
+   "what": "junction X1 (Wago 221-413): SW, 0 V to the DC-DC's input pins (2 +Vin, 1 -Vin). 2 x 0.34 mm2 hook-up wire (1.6 mm), twisted; cut 550 mm. Route: with W11d to the y 40 notches, north along the rear-left bay's spoke-side wall over the signal cables on the fin, round the corner and west along the rear wall, up under the lid's screw boss to the saddle beside the carrier, and down onto the DC-DC's pins. Held at: WAG-3, WAG-2, WAG-1, RR-J1, RR-J2, RL-E3, TB-RL-E5, TB-RL-E6, RL-N1, RL-N2, RL-N3, RL-N4.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w11f",
+   "kind": "dark",
+   "title": "W11f: Motor-power sense",
+   "what": "TB6600 VCC (through 2.2 kohm in heat-shrink) and GND to Edge J17 (.2, .1). 2 x 0.14 mm2 hook-up wire (1.3 mm), twisted; cut 390 mm. Route: west along the floor saddles in front of the driver, up the bay's corner to the spoke-side wall, north, over the spoke at y 140 to the bridge beside J17. With the driver's signal block at the east end, formed off the bridge in the bay's corner into the power block there, as the driver's 0 V is. Held at: RR-F2, RR-F1, TB-RR-W2, TB-RR-W5, TB-RL-E5.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w11g",
+   "kind": "dark",
+   "title": "W11g: Drive-side 5 V and the encoder's 5 V",
+   "what": "the DC-DC's output pins (6 +Vout, 7 -Vout), two cores on each to Edge J21.1 (through W10's SC_5V core) and .8; J25.1 and .3. 4 x 0.14 mm2 hook-up wire (1.3 mm), twisted in pairs; cut 320 mm. Route: four cores off the DC-DC's pins onto the saddle beside the carrier; east along the rear wall, round the corner, south along the spoke-side wall over the two signal cables to the bridge beside J21, where one pair goes into J21 and the other into J25. Held at: RL-N4, RL-N3, RL-N2, RL-N1, TB-RL-E6, TB-RL-E5, RL-E3, TB-RL-E2.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w11h",
+   "kind": "dark",
+   "title": "W11h: Loop links on the Edge",
+   "what": "Edge J5.3, J6.3, J7.3 (GND_IO); J8.1 and .3 to Edge J13.1, J16.1, J15.1; J14.2 and .1 (door link). 5 x 0.14 mm2 hook-up wire (1.3 mm), twisted; cut 200 mm. Route: a core from each of J5, J6 and J7 and two from J8 join along the rear wall's saddles, go round the corner to the bridge beside J13..J16; J16's core on to the next saddle south. Held at: RL-N3, RL-N2, RL-N1, TB-RL-E6, TB-RL-E5, RL-E3.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w12b",
+   "kind": "dark",
+   "title": "W12b: CTRL adapter to the Edge",
+   "what": "CP2102N Friend's pads (3V, RX, TX, GND) to Edge J4 (.1 3V3, .2 TX, .3 RX, .6 GND). 4 x 0.14 mm2 hook-up wire (1.3 mm), twisted in pairs; cut 240 mm. Route: out of the usb_block's +X end onto the bridge beside J13..J16, north round the bay's corner onto the rear wall's first saddle, across the bay past the block's north face and under its arm, onto the post north of J4 heading north, and back under into J4. Held at: TB-RL-E5, TB-RL-E6, RL-N1, RL-P2.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w12d",
+   "kind": "dark",
+   "title": "W12d: PROG ribbon to the Edge",
+   "what": "Prop Plug's 4-way socket to Edge J1 (the Prop Plug's four ways). 4 ways of 28 AWG male/male jumper ribbon (1 mm); cut 280 mm. Route: out of the usb_block's +X end onto the bridge beside J13..J16, south along the spoke-side wall over the two signal cables on the fin to the bridge beside J21, down across the bay's corner onto the saddle between J9 and J19, and back under it into J1. Held at: TB-RL-E5, RL-E3, TB-RL-E2, RL-S1.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w13",
+   "kind": "dark",
+   "title": "W13: Frame bond",
+   "what": "M5 ring lug on the X beam's rear slot to junction X1 (Wago 221-413): 0 V. 1 x 0.75 mm2 hook-up wire (2.3 mm); cut 430 mm. Route: from the saddle beside the lug east along the rear-left bay's wall, low, through the saddle between J9 and J19, up across the rear-left bay's corner to the y 40 notches, over the spoke at their back just under the lid, over the two signal cables, north along the rear-right bay's wall over the driver, down to the jack's height and in onto the saddle south of the jack, past the jack through the saddle north of it, east and down past the Wago holder's end onto its shelf. Held at: RL-S2, RL-S1, RR-J2, RR-J1, WAG-1, WAG-2.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "logic"
+  },
+  {
+   "name": "cable_w14a",
+   "kind": "dark",
+   "title": "W14a: 24 V lead (outside)",
+   "what": "the 24 V jack, in the jack_block's fin in the rear-right bay to the brick. the 24 V brick's own lead, 5.5 mm; cut 140 mm. Route: the brick's own lead, as it comes: plugged in along the rear wall inside the rear-right bay, a turn toward the wall, tied on the mouth saddle and down into the notch in the rear wall, and away. Held at: RR-M1.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "outside"
+  },
+  {
+   "name": "cable_w14b",
+   "kind": "dark",
+   "title": "W14b: CTRL USB cable (outside)",
+   "what": "CTRL socket, in the usb_block's plate to the PC. a USB cable, 4 mm; cut 110 mm. Route: threaded in through its window in the rear wall, plugged in along the wall inside the rear-left bay, a turn toward the wall, tied on the mouth saddle and out through the window, and away. Held at: RL-M1.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "outside"
+  },
+  {
+   "name": "cable_w14c",
+   "kind": "dark",
+   "title": "W14c: PROG USB cable (outside)",
+   "what": "PROG socket, in the usb_block's plate to the PC. a USB cable, 4 mm; cut 110 mm. Route: as W14b, under it, through the window west of it. Held at: RL-M2.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": "outside"
+  },
+  {
+   "name": "hw_screws",
+   "kind": "bolt",
+   "title": "Screws",
+   "what": "See the Buy list for the whole table.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "hw_tnuts",
+   "kind": "zinc",
+   "title": "Slot-8 T-nuts",
+   "what": "Every part meets the extrusion through these. Nothing is tapped.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "hw_nuts",
+   "kind": "zinc",
+   "title": "Hex nuts",
+   "what": "In printed traps or side slots.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "hw_black_nuts",
+   "kind": "bolt",
+   "title": "Nuts that show",
+   "what": "Black, because they can be seen. Grips: the tie screws' M3 nuts, sunk in the fixed jaw's outer face (threadlock them, they are only snugged), and the knob bolt's thin square M6 nut in a trap in the back wall, dropped in from the channel. Switch brackets: the two M2 clamp nuts in each bracket's back face. Idler bracket: the four M3 nuts in its arms, under the encoder plate's screws, seen through the slot along the pod's floor.",
+   "fasteners": "",
+   "moving": false,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "hw_moving_screws",
+   "kind": "bolt",
+   "title": "Screws (carriage)",
+   "what": "",
+   "fasteners": "",
+   "moving": true,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "hw_moving_nuts",
+   "kind": "zinc",
+   "title": "Hex nuts (carriage)",
+   "what": "",
+   "fasteners": "",
+   "moving": true,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": ""
+  },
+  {
+   "name": "hw_moving_black_nuts",
+   "kind": "bolt",
+   "title": "Nuts that show",
+   "what": "Black, because they can be seen. Grips: the tie screws' M3 nuts, sunk in the fixed jaw's outer face (threadlock them, they are only snugged), and the knob bolt's thin square M6 nut in a trap in the back wall, dropped in from the channel. Switch brackets: the two M2 clamp nuts in each bracket's back face. Idler bracket: the four M3 nuts in its arms, under the encoder plate's screws, seen through the slot along the pod's floor.",
+   "fasteners": "",
+   "moving": true,
+   "source": "",
+   "explode": [
+    0,
+    0,
+    0
+   ],
+   "cable": ""
+  }
+ ],
+ "printed": [
+  {
+   "name": "rail_jig",
+   "title": "Rail jig",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 27.0,
+   "size": [
+    50,
+    29,
+    50
+   ]
+  },
+  {
+   "name": "endstop_esd_lo",
+   "title": "Lower ESD bracket (E)",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 9.0,
+   "size": [
+    40,
+    44,
+    26
+   ]
+  },
+  {
+   "name": "endstop_soft_lo",
+   "title": "Lower soft-limit bracket (S)",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 10.0,
+   "size": [
+    40,
+    44,
+    26
+   ]
+  },
+  {
+   "name": "endstop_soft_hi",
+   "title": "Upper soft-limit bracket (S)",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 10.0,
+   "size": [
+    40,
+    44,
+    26
+   ]
+  },
+  {
+   "name": "endstop_esd_hi",
+   "title": "Upper ESD bracket (E)",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 9.0,
+   "size": [
+    40,
+    44,
+    26
+   ]
+  },
+  {
+   "name": "cell_plate",
+   "title": "Load-cell saddle",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 42.0,
+   "size": [
+    52,
+    66,
+    62
+   ]
+  },
+  {
+   "name": "head_cap",
+   "title": "Head cap",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 96.0,
+   "size": [
+    60,
+    158,
+    78
+   ]
+  },
+  {
+   "name": "top_plate_nx",
+   "title": "Top plate",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 27.0,
+   "size": [
+    96,
+    118,
+    22
+   ]
+  },
+  {
+   "name": "cable_cover",
+   "title": "Cable cover",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 48.0,
+   "size": [
+    55,
+    119,
+    147
+   ]
+  },
+  {
+   "name": "ds2_carrier",
+   "title": "DS2 Addon carrier",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 16.0,
+   "size": [
+    50,
+    31,
+    113
+   ]
+  },
+  {
+   "name": "lead_clamp",
+   "title": "Cell lead clamp",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 0.0,
+   "size": [
+    6,
+    16,
+    6
+   ]
+  },
+  {
+   "name": "grip_jaw",
+   "title": "Loose jaw",
+   "kind": "printed",
+   "qty": 2,
+   "grams": 5.0,
+   "size": [
+    13,
+    34,
+    20
+   ]
+  },
+  {
+   "name": "grip_knob",
+   "title": "Knob",
+   "kind": "accent",
+   "qty": 2,
+   "grams": 2.0,
+   "size": [
+    19,
+    19,
+    12
+   ]
+  },
+  {
+   "name": "upper_grip",
+   "title": "Upper grip",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 28.0,
+   "size": [
+    46,
+    36,
+    35
+   ]
+  },
+  {
+   "name": "align_gauge",
+   "title": "Alignment gauge",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 8.0,
+   "size": [
+    41,
+    48,
+    13
+   ]
+  },
+  {
+   "name": "tray_fl",
+   "title": "Plinth tray, front-left",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 295.0,
+   "size": [
+    167,
+    155,
+    89
+   ]
+  },
+  {
+   "name": "lid_fl",
+   "title": "Lid, front-left",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 67.0,
+   "size": [
+    195,
+    106,
+    15
+   ]
+  },
+  {
+   "name": "tray_fr",
+   "title": "Plinth tray, front-right",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 296.0,
+   "size": [
+    167,
+    155,
+    89
+   ]
+  },
+  {
+   "name": "lid_fr",
+   "title": "Lid, front-right",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 61.0,
+   "size": [
+    156,
+    106,
+    15
+   ]
+  },
+  {
+   "name": "tray_rl",
+   "title": "Plinth tray, rear-left",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 291.0,
+   "size": [
+    167,
+    155,
+    86
+   ]
+  },
+  {
+   "name": "lid_rl",
+   "title": "Lid, rear-left",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 122.0,
+   "size": [
+    174,
+    199,
+    15
+   ]
+  },
+  {
+   "name": "tray_rr",
+   "title": "Plinth tray, rear-right",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 293.0,
+   "size": [
+    167,
+    155,
+    86
+   ]
+  },
+  {
+   "name": "lid_rr",
+   "title": "Lid, rear-right",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 121.0,
+   "size": [
+    174,
+    199,
+    15
+   ]
+  },
+  {
+   "name": "drip_tray",
+   "title": "Drip tray",
+   "kind": "accent",
+   "qty": 1,
+   "grams": 47.0,
+   "size": [
+    42,
+    114,
+    45
+   ]
+  },
+  {
+   "name": "foot_hood",
+   "title": "Hood at the column's foot",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 1.0,
+   "size": [
+    15,
+    17,
+    13
+   ]
+  },
+  {
+   "name": "lead_grommet",
+   "title": "Motor lead grommet",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 0.0,
+   "size": [
+    12,
+    12,
+    6
+   ]
+  },
+  {
+   "name": "end_closure",
+   "title": "End closure",
+   "kind": "printed",
+   "qty": 3,
+   "grams": 21.0,
+   "size": [
+    86,
+    42,
+    13
+   ]
+  },
+  {
+   "name": "end_closure_front",
+   "title": "End closure, front",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 11.0,
+   "size": [
+    44,
+    42,
+    13
+   ]
+  },
+  {
+   "name": "foot",
+   "title": "Foot",
+   "kind": "printed",
+   "qty": 4,
+   "grams": 4.0,
+   "size": [
+    25,
+    25,
+    11
+   ]
+  },
+  {
+   "name": "rl_carrier",
+   "title": "Module carrier",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 6.0,
+   "size": [
+    41,
+    72,
+    5
+   ]
+  },
+  {
+   "name": "wago_holder",
+   "title": "Wago holder",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 10.0,
+   "size": [
+    102,
+    39,
+    27
+   ]
+  },
+  {
+   "name": "usb_block",
+   "title": "Host-port block",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 15.0,
+   "size": [
+    35,
+    53,
+    30
+   ]
+  },
+  {
+   "name": "usb_plate",
+   "title": "Host-port socket plate",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 1.0,
+   "size": [
+    35,
+    21,
+    3
+   ]
+  },
+  {
+   "name": "jack_block",
+   "title": "Jack block",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 11.0,
+   "size": [
+    85,
+    57,
+    20
+   ]
+  },
+  {
+   "name": "motor_bracket",
+   "title": "Motor bracket",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 43.0,
+   "size": [
+    89,
+    62,
+    22
+   ]
+  },
+  {
+   "name": "motor_plate",
+   "title": "Motor plate",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 13.0,
+   "size": [
+    48,
+    62,
+    19
+   ]
+  },
+  {
+   "name": "idler_bracket",
+   "title": "Idler bracket",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 69.0,
+   "size": [
+    69,
+    58,
+    65
+   ]
+  },
+  {
+   "name": "idler_guard",
+   "title": "Idler guard",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 1.0,
+   "size": [
+    22,
+    39,
+    2
+   ]
+  },
+  {
+   "name": "encoder_plate",
+   "title": "Encoder plate",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 5.0,
+   "size": [
+    57,
+    47,
+    33
+   ]
+  },
+  {
+   "name": "encoder_ring",
+   "title": "Encoder clamp ring",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 2.0,
+   "size": [
+    36,
+    36,
+    4
+   ]
+  },
+  {
+   "name": "motor_cover",
+   "title": "Motor turret",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 65.0,
+   "size": [
+    103,
+    79,
+    112
+   ]
+  },
+  {
+   "name": "motor_lead_arm",
+   "title": "Motor lead arm",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 1.0,
+   "size": [
+    39,
+    18,
+    10
+   ]
+  },
+  {
+   "name": "encoder_cover",
+   "title": "Encoder pod",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 61.0,
+   "size": [
+    81,
+    79,
+    112
+   ]
+  },
+  {
+   "name": "carriage_plate",
+   "title": "Carriage plate + lower grip",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 85.0,
+   "size": [
+    76,
+    97,
+    84
+   ]
+  },
+  {
+   "name": "belt_clamp",
+   "title": "Belt clamp",
+   "kind": "printed",
+   "qty": 1,
+   "grams": 5.0,
+   "size": [
+    20,
+    64,
+    6
+   ]
+  }
+ ],
+ "buy": [
+  {
+   "group": "Frame",
+   "what": "40 x 40 slot-8 light profile, one centred slot per face, 80/20 40-4040-LITE",
+   "qty": "5; 2 x 1 m bars: cut 800 from one; 340 + 150 + 150 + 140 from the other (four kerfs, under 1000)",
+   "defined": "80/20 40-4040-LITE (40 series light, 8 mm slot; 1.78 kg/m)",
+   "from": "Digi-Key 4876-40-4040-LITE-1M-ND",
+   "budget": "",
+   "note": "The printed parts are drawn for the section measured (docs/extrusion.md); 80/20's light 40 passes its bands. Saw the bars square and deburr the ends."
+  },
+  {
+   "group": "Frame",
+   "what": "T-nut, slot 8, 40 series, M5, hammer-head, 3 mm boss",
+   "qty": "34; 40",
+   "defined": "80/20 13116 (16.0 x 7.9 head, 4.7 under the lip, 3.0 boss, 7.7 overall)",
+   "from": "Digi-Key 4876-13116-ND",
+   "budget": "McMaster-Carr 6000N212",
+   "note": "8 corner brackets, 5 top plate, 4 motor bracket, 4 ballast, 3 cable cover, 2 idler bracket, 2 arm bracket, 2 load-cell saddle, 2 head cap, 2 DS2 Addon carrier"
+  },
+  {
+   "group": "Frame",
+   "what": "T-nut, slot 8, M5, short roll-in with spring leaf",
+   "qty": "17; 19",
+   "defined": "80/20 13091 (16.0 x 11.8, body 4.8, 9.3 with the leaf)",
+   "from": "Digi-Key 4876-13091-ND",
+   "budget": "McMaster-Carr 6000N212, and 5 of the reference part",
+   "note": "13 trays, 4 limit-switch brackets"
+  },
+  {
+   "group": "Frame",
+   "what": "Drop-in T-nut, slot 8, 15 and 40 series, M3, die-cast zinc",
+   "qty": "24; 30",
+   "defined": "80/20 13179 (20.0 long, 8.0 neck, 5.7 under the shoulder, 8.7 overall; lies along the slot, its neck in the mouth)",
+   "from": "Digi-Key 4876-13179-ND",
+   "budget": "",
+   "note": "24 MGN12 rail"
+  },
+  {
+   "group": "Frame",
+   "what": "Inside corner bracket, 40 series, 2 hole, black",
+   "qty": "5",
+   "defined": "80/20 40-4302-BLACK (40 x 40 legs, 36 wide, 6.0 thick, 8.3 holes at 20 from the heel)",
+   "from": "Digi-Key 4876-40-4302-BLACK-ND",
+   "budget": "Digi-Key 4876-40-4302-ND",
+   "note": "Four at the column's foot, one under the arm. Cut one leg of the foot's rear one to 26 mm from the heel (hacksaw, then file the cut square and break its edges): the force and encoder cables pass over it."
+  },
+  {
+   "group": "Frame",
+   "what": "1018 cold-finished steel flat 5/8 x 1-1/2 in, 2 ft",
+   "qty": "1; 1 bar of 2 ft, cut 330 + 100",
+   "defined": "ASTM A108 1018 CF flat 15.875 x 38.1 mm",
+   "from": "McMaster-Carr 8910K728",
+   "budget": "",
+   "note": "Drill 5.5 and countersink 10.6 for M5; degrease, matte black paint."
+  },
+  {
+   "group": "Frame",
+   "what": "Bumper pad, 3M Bumpon SJ5744 black, 19.05 x 4.1 mm (on the printed feet)",
+   "qty": "4; one sheet of 40",
+   "defined": "3M Bumpon SJ5744 Black (polyurethane, 72 Shore M)",
+   "from": "Digi-Key SJ5744-0-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Frame",
+   "what": "T-slot cover strip, black, push-in, for the 40 mm 8 mm slot",
+   "qty": "6; 2 x 6 ft, cut into the model's pieces",
+   "defined": "McMaster-Carr 5537T25 dust cover for 30/40 mm single rail, 8 mm slot, black, 6 ft (its drawing: cap 8.8 wide, 3.8 overall)",
+   "from": "McMaster-Carr 5537T25",
+   "budget": "",
+   "note": "Rigid, and stands about 0.5 proud of the face."
+  },
+  {
+   "group": "Motion",
+   "what": "MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600",
+   "qty": "1; 1 block, 1 rail of 635 mm",
+   "defined": "HIWIN MGN12H block (27 x 13 x 45.4, 4 x M3 on 20 x 20) + MGNR12 rail (M3 on a 25 pitch, counterbore 6 x 4.5)",
+   "from": "Digi-Key 4433-MGN-12-H-Z1-HM-ND + 4433-MGN-R12-R635-HM-ND",
+   "budget": "Zyltech HW-MGN12",
+   "note": "Set the rail's top end 725 mm above the column's foot, whichever length it is."
+  },
+  {
+   "group": "Motion",
+   "what": "NEMA 17 stepper LDO-42STH40-1684AC (1.8 deg, 40 mm, 1.68 A, 0.45 N.m, 5 mm shaft)",
+   "qty": "1",
+   "defined": "LDO Motors LDO-42STH40-1684AC (drawing Rev A, 8/10/20)",
+   "from": "Filastruder / West3D (bought elsewhere)",
+   "budget": "",
+   "note": "Fit socket down; leads leave one side at the rear."
+  },
+  {
+   "group": "Motion",
+   "what": "GT2 (2GT) open belt, 2 mm pitch, 6 mm wide, fibreglass cord, 2,000 mm",
+   "qty": "1; 1 x 2,000 mm length",
+   "defined": "McMaster-Carr 3682N1 cut-to-length GT belt, trade number LL2MR06 (2MGT, 6 mm, neoprene, fibreglass cord, nylon-faced teeth)",
+   "from": "McMaster-Carr 3682N1",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Motion",
+   "what": "GT2 (2GT) pulley, 20 teeth, 5 mm bore, 6 mm belt, two flanges, hub with set screws",
+   "qty": "2",
+   "defined": "GT2 20T 5 mm bore 6 mm belt, two flanges",
+   "from": "Digi-Key 1188-GT2-5T20-6MM-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Motion",
+   "what": "625ZZ bearing (5 x 16 x 5, two metal shields)",
+   "qty": "2",
+   "defined": "ISO 15 625-2Z",
+   "from": "Digi-Key 1188-BEARING-625ZZ-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Motion",
+   "what": "5 mm ground shaft, slip fit in a 625 bearing, 50 mm, cut to 43 mm",
+   "qty": "1",
+   "defined": "5 mm round shaft g6..h8",
+   "from": "McMaster-Carr 1327K509",
+   "budget": "",
+   "note": "Oil it: plain carbon steel."
+  },
+  {
+   "group": "Motion",
+   "what": "Aluminium beam coupling 5 x 6 mm, set screws, 16-26 mm diameter, 20-28 mm long",
+   "qty": "1",
+   "defined": "McMaster-Carr 4147N156 spiral-cut beam coupling, 6 x 5 mm, 19.1 x 25.4",
+   "from": "McMaster-Carr 4147N156",
+   "budget": "RobotShop RB-Sct-1161",
+   "note": "Centre it between the shaft ends."
+  },
+  {
+   "group": "Motion",
+   "what": "38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V",
+   "qty": "1",
+   "defined": "trade model E38S6G5-600B-G24N; catalogue part RobotShop RB-Smh-06 (ShangHai Mujie)",
+   "from": "RobotShop / Amazon (bought elsewhere)",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Motion",
+   "what": "Omron SS-01GL2 roller-lever microswitch, SPDT, solder terminals",
+   "qty": "4",
+   "defined": "Omron (Aratas) SS-01GL2",
+   "from": "Digi-Key 39-SS-01GL2-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Force",
+   "what": "Bar load cell HT Sensor TAL220, 10 kg, 80 x 12.7 x 12.7",
+   "qty": "1",
+   "defined": "HT Sensor TAL220 10 kg (sold as SparkFun SEN-13329)",
+   "from": "Digi-Key 1568-13329-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Electronics",
+   "what": "MaD Edge v0.3 board",
+   "qty": "1",
+   "defined": "project board: KiCad files on origin/main (models/mad_edge_v03)",
+   "from": "a PCB house / another PCB house (bought elsewhere)",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Electronics",
+   "what": "DS2 Addon board",
+   "qty": "1",
+   "defined": "project board: Hardware/DS2Addon",
+   "from": "a PCB house / another PCB house (bought elsewhere)",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Electronics",
+   "what": "Parallax P2 Edge module P2-EC (plain; NOT the P2-EC32MB)",
+   "qty": "1",
+   "defined": "Parallax P2-EC",
+   "from": "Digi-Key 149-P2-EC-ND",
+   "budget": "",
+   "note": "One maker: if Parallax stops, the P2 has no second maker and the firmware cannot move."
+  },
+  {
+   "group": "Electronics",
+   "what": "TB6600 stepper driver module, DFRobot DRI0043",
+   "qty": "1",
+   "defined": "DFRobot DRI0043 (TB67S109AFTG; 96 x 71 x 37 over terminals)",
+   "from": "Digi-Key DRI0043-ND",
+   "budget": "",
+   "note": "Never set above the 1.0 A row."
+  },
+  {
+   "group": "Power",
+   "what": "Mean Well GST60A24-P1J, 24 V 60 W brick, LPS, 5.5 x 2.1 barrel plug",
+   "qty": "1",
+   "defined": "Mean Well GST60A24-P1J",
+   "from": "Digi-Key 1866-2152-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Power",
+   "what": "Panel DC jack Same Sky PJ-005A, 2.0 mm pin, 5/16-32 bushing, with nut and washer",
+   "qty": "1",
+   "defined": "Same Sky PJ-005A (rev 1.09 drawing)",
+   "from": "Digi-Key CP-5-ND",
+   "budget": "",
+   "note": "Hold the lugs while tightening the nut."
+  },
+  {
+   "group": "Power",
+   "what": "Schneider XB5AS8445 E-stop, 40 mm red, turn to release, 1 NO + 1 NC",
+   "qty": "1",
+   "defined": "Schneider Electric XB5AS8445",
+   "from": "Digi-Key 4008-XB5AS8445-ND",
+   "budget": "AutomationDirect AR22V0R-01R + AR9B290",
+   "note": ""
+  },
+  {
+   "group": "Power",
+   "what": "Schneider ZBY9101 yellow 60 mm legend",
+   "qty": "1",
+   "defined": "Schneider Electric ZBY9101",
+   "from": "Digi-Key 4008-ZBY9101-ND",
+   "budget": "",
+   "note": "Without one: print the disc in yellow."
+  },
+  {
+   "group": "Power",
+   "what": "Schneider XB5AA61 blue push button, 1 NO (RESET)",
+   "qty": "1",
+   "defined": "Schneider Electric XB5AA61",
+   "from": "Digi-Key 4008-XB5AA61-ND",
+   "budget": "AutomationDirect AR22F0R-10SZA",
+   "note": ""
+  },
+  {
+   "group": "Power",
+   "what": "E-Switch RA1113112R rocker switch (power)",
+   "qty": "1",
+   "defined": "E-Switch RA1113112R",
+   "from": "Digi-Key EG5619-ND",
+   "budget": "",
+   "note": "4.8 mm tabs."
+  },
+  {
+   "group": "Power",
+   "what": "Finder 38.52.7.024.0050 relay (K1)",
+   "qty": "1",
+   "defined": "Finder 38.52.7.024.0050",
+   "from": "Digi-Key 2066-38.52.7.024.0050-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Power",
+   "what": "TS35 x 7.5 slotted DIN rail, 45 mm",
+   "qty": "1; cut 45 mm from a 250 mm length",
+   "defined": "IEC / EN 60715 TH 35-7.5, slotted, 1 mm steel",
+   "from": "Digi-Key 277-1207639-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Power",
+   "what": "Fuse terminal 5 x 20 for DIN rail, Phoenix UT 4-HESI (5X20), not LED",
+   "qty": "2",
+   "defined": "Phoenix Contact 3046032",
+   "from": "Digi-Key 277-2034-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Power",
+   "what": "Fuse 5 x 20 mm T3.15A 250 V (F1)",
+   "qty": "1",
+   "defined": "IEC 60127-2/3 time-lag T3.15A",
+   "from": "Digi-Key F1754-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Power",
+   "what": "Fuse 5 x 20 mm T2A 250 V (F2)",
+   "qty": "1",
+   "defined": "IEC 60127-2/3 time-lag T2A",
+   "from": "Digi-Key F1746-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Power",
+   "what": "Resistor 2.2 ohm 3 W wirewound, non-flammable (inrush)",
+   "qty": "1",
+   "defined": "Vishay AC03000002208JAC00",
+   "from": "Digi-Key 749-AC03000002208JAC00CT-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Power",
+   "what": "Resistor 2.2 kohm 0.6 W metal film",
+   "qty": "1",
+   "defined": "Vishay MRS25000C2201FCT00",
+   "from": "Digi-Key BC4060CT-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Power",
+   "what": "DC-DC 24 to 5 V isolated regulated, 3 W SIP8",
+   "qty": "1",
+   "defined": "Mean Well SPBW03F-05",
+   "from": "Digi-Key 1866-4802-ND",
+   "budget": "",
+   "note": "The one module on the drive side: 5 V into J21.1 for the line driver and into J25.1 for the encoder."
+  },
+  {
+   "group": "Power",
+   "what": "WAGO 221-413 lever connector",
+   "qty": "8",
+   "defined": "WAGO 221-413",
+   "from": "Digi-Key 2946-221-413-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Host link",
+   "what": "Adafruit 5335 CP2102N Friend, USB-C (CTRL)",
+   "qty": "1",
+   "defined": "Adafruit product 5335",
+   "from": "Digi-Key 1528-5335-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Host link",
+   "what": "Parallax Prop Plug 32201 Rev E (Micro-B) (PROG)",
+   "qty": "1",
+   "defined": "Parallax 32201",
+   "from": "Digi-Key 32201-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Host link",
+   "what": "Male/male jumper ribbon, 2.54 mm, 28 AWG, 300 mm (W12d: 4 ways)",
+   "qty": "1",
+   "defined": "Adafruit 1955",
+   "from": "Digi-Key 1528-1965-ND",
+   "budget": "",
+   "note": "Any 2.54 mm M/M jumper ribbon 200 mm or longer will do."
+  },
+  {
+   "group": "Wiring",
+   "what": "Shielded cable 6 x 28 AWG foil + drain, 3.25 mm (the force cable)",
+   "qty": "1.5 m (1.1 m cut); 5 ft, by the foot",
+   "defined": "Alpha Wire 78106 (EcoCable Mini)",
+   "from": "Digi-Key 216-78106SL199-DS-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Wiring",
+   "what": "Hook-up wire UL1007 26 AWG 7/34 stranded, six colours or more",
+   "qty": "27 m (21.4 m cut); 6 x 25 ft spools, one of each of six colours (7.6 m of a colour at the most)",
+   "defined": "UL style 1007 26 AWG",
+   "from": "McMaster-Carr 8054T11",
+   "budget": "McMaster-Carr 8054T11",
+   "note": ""
+  },
+  {
+   "group": "Wiring",
+   "what": "Hook-up wire UL1007 22 AWG stranded, red and black",
+   "qty": "3.5 m (2.8 m cut); 2 x 25 ft spools, one red and one black",
+   "defined": "UL style 1007 22 AWG",
+   "from": "McMaster-Carr 8054T13",
+   "budget": "Digi-Key 1528-3068-ND + 1528-1753-ND",
+   "note": ""
+  },
+  {
+   "group": "Wiring",
+   "what": "Hook-up wire UL1007 18 AWG stranded, red, black, green",
+   "qty": "3.5 m (2.5 m cut); 3 x 25 ft spools, one each of red, black and green",
+   "defined": "UL style 1007 18 AWG",
+   "from": "McMaster-Carr 8054T15",
+   "budget": "McMaster-Carr 8054T15",
+   "note": "Green-yellow is not required."
+  },
+  {
+   "group": "Wiring",
+   "what": "Molex Micro-Fit 3.0 receptacle housing, 2 x 2, 43025-0400",
+   "qty": "4",
+   "defined": "Molex 43025-0400",
+   "from": "Digi-Key WM1784-ND",
+   "budget": "",
+   "note": "Edge J5 to J8."
+  },
+  {
+   "group": "Wiring",
+   "what": "Molex Micro-Fit 3.0 receptacle housing, 2 x 3, 43025-0600",
+   "qty": "2",
+   "defined": "Molex 43025-0600",
+   "from": "Digi-Key WM1785-ND",
+   "budget": "",
+   "note": "Edge J4 and J9."
+  },
+  {
+   "group": "Wiring",
+   "what": "Molex Micro-Fit 3.0 receptacle housing, 2 x 5, 43025-1000",
+   "qty": "2",
+   "defined": "Molex 43025-1000",
+   "from": "Digi-Key WM1787-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Wiring",
+   "what": "Molex Micro-Fit 3.0 receptacle housing, 1 x 3, 43645-0300",
+   "qty": "5",
+   "defined": "Molex 43645-0300",
+   "from": "Digi-Key WM1846-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Wiring",
+   "what": "Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG",
+   "qty": "38; 50",
+   "defined": "Molex 43030-0010",
+   "from": "Digi-Key WM1838-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Wiring",
+   "what": "Molex SL housing 50-57-9402 (Edge J2)",
+   "qty": "1",
+   "defined": "Molex 50-57-9402",
+   "from": "Digi-Key WM2900-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Wiring",
+   "what": "Molex SL crimp contact 16-02-0103 (Edge J2)",
+   "qty": "2; 5",
+   "defined": "Molex 16-02-0103",
+   "from": "Digi-Key WM2512-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Wiring",
+   "what": "2.54 mm crimp housing 1 x 3",
+   "qty": "1",
+   "defined": "Harwin M20-1060300",
+   "from": "Digi-Key 952-2228-ND",
+   "budget": "",
+   "note": "Do not mix a kit's contacts with Harwin housings."
+  },
+  {
+   "group": "Wiring",
+   "what": "2.54 mm crimp housing 1 x 4",
+   "qty": "2",
+   "defined": "Harwin M20-1060400",
+   "from": "Digi-Key 952-2229-ND",
+   "budget": "",
+   "note": "Do not mix a kit's contacts with Harwin housings."
+  },
+  {
+   "group": "Wiring",
+   "what": "2.54 mm crimp housing 1 x 5",
+   "qty": "1",
+   "defined": "Harwin M20-1060500",
+   "from": "Digi-Key 952-2230-ND",
+   "budget": "",
+   "note": "Do not mix a kit's contacts with Harwin housings. Order it first: back-ordered."
+  },
+  {
+   "group": "Wiring",
+   "what": "2.54 mm crimp contact, female",
+   "qty": "15; 25",
+   "defined": "Harwin M20-1160042",
+   "from": "Digi-Key 952-M20-1160042CT-ND",
+   "budget": "",
+   "note": "Sleeve 28 AWG cores."
+  },
+  {
+   "group": "Wiring",
+   "what": "Quick-connect receptacle 0.187 x 0.032 in, fully insulated, 22-18 AWG, red",
+   "qty": "2",
+   "defined": "TE 2-520193-2",
+   "from": "Digi-Key A27806CT-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Wiring",
+   "what": "Butt splice 22-16 AWG, red",
+   "qty": "2",
+   "defined": "TE 320559",
+   "from": "Digi-Key A1069-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Wiring",
+   "what": "Ferrule DIN 46228-4, 0.14 mm2, grey",
+   "qty": "19",
+   "defined": "DIN 46228-4 insulated, 0.14 mm2",
+   "from": "Digi-Key 277-7433-ND",
+   "budget": "",
+   "note": "Pull-test every 0.14."
+  },
+  {
+   "group": "Wiring",
+   "what": "Ferrule DIN 46228-4, 0.34 mm2",
+   "qty": "7",
+   "defined": "DIN 46228-4 insulated, 0.34 mm2",
+   "from": "Digi-Key 277-2160-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Wiring",
+   "what": "Ferrule DIN 46228-4, 0.75 mm2 (18 AWG)",
+   "qty": "7",
+   "defined": "DIN 46228-4 insulated, 0.75 mm2",
+   "from": "Digi-Key 277-2186-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Wiring",
+   "what": "Heat-shrink 2:1 polyolefin assortment 1.5-6.5 mm",
+   "qty": "1",
+   "defined": "UL 224 polyolefin 2:1",
+   "from": "McMaster-Carr 7496K21",
+   "budget": "Digi-Key Q2F2-KIT-ND + Q2F3-KIT-ND + Q2F4-KIT-ND + Q2F6-KIT-ND + Q2F7-KIT-ND",
+   "note": ""
+  },
+  {
+   "group": "Wiring",
+   "what": "Heat-shrink 2:1 polyolefin, white, 3/16 in (labels)",
+   "qty": "1 x 4 ft",
+   "defined": "SAE AMS-DTL-23053/5 class 1 polyolefin 2:1, 3/16 in, white",
+   "from": "McMaster-Carr 7856K142",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Wiring",
+   "what": "Ring terminal #10 / M5, 22-18 AWG, red",
+   "qty": "1",
+   "defined": "Panduit PV18-10R",
+   "from": "Digi-Key 298-10080-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Wiring",
+   "what": "Cable tie nylon, 4 in (102 mm) x 0.10 in (2.5 mm), 18 lbf, black",
+   "qty": "90 (58 tie points); 1 x pack of 100",
+   "defined": "MS3367-4 (SAE AS33671) nylon cable tie, 4 in x 0.10 in x 0.04 in, 18 lbf",
+   "from": "McMaster-Carr 7130K52",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Wiring",
+   "what": "Cable tie nylon 6.6, 290 x 3.6 mm",
+   "qty": "2",
+   "defined": "Panduit PLT3I-C0",
+   "from": "Digi-Key 298-1052-ND",
+   "budget": "",
+   "note": "Two strap the TB6600 down through its four arches."
+  },
+  {
+   "group": "Fasteners",
+   "what": "M2 x 16 socket head, 12.9 black",
+   "qty": "8; 1 x pack of 100",
+   "defined": "ISO 4762 M2 x 16",
+   "from": "McMaster-Carr 91290A047",
+   "budget": "",
+   "note": "8 limit-switch brackets"
+  },
+  {
+   "group": "Fasteners",
+   "what": "M3 x 6 socket head, 12.9 black",
+   "qty": "4; 1 x pack of 100",
+   "defined": "ISO 4762 M3 x 6",
+   "from": "McMaster-Carr 91290A111",
+   "budget": "cut from the ISO 4762 M3 x 8",
+   "note": "4 trays"
+  },
+  {
+   "group": "Fasteners",
+   "what": "M3 x 8 socket head, 12.9 black",
+   "qty": "16; 1 x pack of 100",
+   "defined": "ISO 4762 M3 x 8",
+   "from": "McMaster-Carr 91290A400",
+   "budget": "",
+   "note": "8 trays, 4 carriage plate + lower grip, 2 DS2 Addon carrier, 2 host-port socket plate"
+  },
+  {
+   "group": "Fasteners",
+   "what": "M3 x 10 socket head, 12.9 black",
+   "qty": "19; 1 x pack of 100",
+   "defined": "ISO 4762 M3 x 10",
+   "from": "McMaster-Carr 91290A115",
+   "budget": "",
+   "note": "6 lids, 4 motor plate, 4 trays, 3 encoder clamp ring, 1 motor turret, 1 encoder pod"
+  },
+  {
+   "group": "Fasteners",
+   "what": "M3 x 12 socket head, 12.9 black",
+   "qty": "29; 1 x pack of 100",
+   "defined": "ISO 4762 M3 x 12",
+   "from": "McMaster-Carr 91290A500",
+   "budget": "",
+   "note": "24 MGN12 rail, 4 encoder plate, 1 cell lead clamp"
+  },
+  {
+   "group": "Fasteners",
+   "what": "M3 x 16 socket head, 12.9 black",
+   "qty": "4; 1 x pack of 100",
+   "defined": "ISO 4762 M3 x 16",
+   "from": "McMaster-Carr 91290A120",
+   "budget": "",
+   "note": "4 carriage plate + lower grip"
+  },
+  {
+   "group": "Fasteners",
+   "what": "M3 x 25 socket head, 12.9 black",
+   "qty": "1; 1 x pack of 100",
+   "defined": "ISO 4762 M3 x 25",
+   "from": "McMaster-Carr 91290A125",
+   "budget": "",
+   "note": "1 motor plate"
+  },
+  {
+   "group": "Fasteners",
+   "what": "M3 x 45 socket head, 12.9 black",
+   "qty": "4; 1 x pack of 25",
+   "defined": "ISO 4762 M3 x 45",
+   "from": "McMaster-Carr 91290A079",
+   "budget": "",
+   "note": "2 upper grip, 2 carriage plate + lower grip"
+  },
+  {
+   "group": "Fasteners",
+   "what": "Dowel pin 3 m6 x 32, hardened, black",
+   "qty": "4; 1 x pack of 25",
+   "defined": "DIN 6325 / ISO 8734 3 m6 x 32, black oxide",
+   "from": "McMaster-Carr 91595A138",
+   "budget": "",
+   "note": "McMaster lists no black-oxide 3 x 32 (2026-11-29): buy the bright ones and blacken them."
+  },
+  {
+   "group": "Fasteners",
+   "what": "M4 x 16 socket head, 12.9 black",
+   "qty": "6; 1 x pack of 100",
+   "defined": "ISO 4762 M4 x 16",
+   "from": "McMaster-Carr 91290A154",
+   "budget": "",
+   "note": "4 motor plate, 2 upper grip"
+  },
+  {
+   "group": "Fasteners",
+   "what": "M5 x 16 flanged button head, black",
+   "qty": "10; 1 x pack of 25",
+   "defined": "ISO 7380-2 M5 x 16",
+   "from": "McMaster-Carr 92137A420",
+   "budget": "",
+   "note": "8 corner brackets, 2 arm bracket"
+  },
+  {
+   "group": "Fasteners",
+   "what": "M5 x 16 socket head, 12.9 black",
+   "qty": "29; 1 x pack of 100",
+   "defined": "ISO 4762 M5 x 16",
+   "from": "McMaster-Carr 91290A232",
+   "budget": "",
+   "note": "13 trays, 4 motor bracket, 4 limit-switch brackets, 2 idler bracket, 2 load-cell saddle, 2 head cap, 2 DS2 Addon carrier"
+  },
+  {
+   "group": "Fasteners",
+   "what": "M5 x 16 countersunk, 10.9 black",
+   "qty": "10; 1 x pack of 100",
+   "defined": "ISO 10642 M5 x 16",
+   "from": "McMaster-Carr 91294A212",
+   "budget": "cut from the ISO 10642 M5 x 25",
+   "note": "5 top plate, 3 cable cover, 2 load-cell saddle"
+  },
+  {
+   "group": "Fasteners",
+   "what": "M5 x 25 countersunk, 10.9 black",
+   "qty": "8; 1 x pack of 100",
+   "defined": "ISO 10642 M5 x 25",
+   "from": "McMaster-Carr 91294A216",
+   "budget": "",
+   "note": "4 ballast, 4 feet"
+  },
+  {
+   "group": "Fasteners",
+   "what": "M6 x 30 hex head, fully threaded, 8.8",
+   "qty": "2; 1 x pack of 50",
+   "defined": "ISO 4017 M6 x 30",
+   "from": "McMaster-Carr 91280A338",
+   "budget": "",
+   "note": "1 upper grip, 1 carriage plate + lower grip"
+  },
+  {
+   "group": "Nuts and washers",
+   "what": "M2 hex nut, black",
+   "qty": "8; 1 x pack of 50",
+   "defined": "ISO 4032 / DIN 934 M2",
+   "from": "McMaster-Carr 90593A024",
+   "budget": "",
+   "note": "8 limit-switch brackets"
+  },
+  {
+   "group": "Nuts and washers",
+   "what": "M3 hex nut",
+   "qty": "42; 1 x pack of 100",
+   "defined": "ISO 4032 M3",
+   "from": "McMaster-Carr 90591A250",
+   "budget": "",
+   "note": "16 trays, 6 lids, 6 carriage plate + lower grip, 4 encoder plate, 2 DS2 Addon carrier, 2 upper grip, 2 host-port socket plate, 1 motor plate, 1 motor turret, 1 encoder pod, 1 cell lead clamp"
+  },
+  {
+   "group": "Nuts and washers",
+   "what": "M4 hex nut",
+   "qty": "4; 1 x pack of 100",
+   "defined": "ISO 4032 M4",
+   "from": "McMaster-Carr 90591A255",
+   "budget": "",
+   "note": "4 motor plate"
+  },
+  {
+   "group": "Nuts and washers",
+   "what": "M5 hex nut (the foot screws)",
+   "qty": "4; 1 x pack of 100",
+   "defined": "ISO 4032 / DIN 934 M5",
+   "from": "McMaster-Carr 90591A260",
+   "budget": "",
+   "note": "4 feet"
+  },
+  {
+   "group": "Nuts and washers",
+   "what": "M6 hex nut",
+   "qty": "2; 1 x pack of 100",
+   "defined": "ISO 4032 / DIN 934 M6",
+   "from": "McMaster-Carr 90591A151",
+   "budget": "",
+   "note": "1 upper grip, 1 carriage plate + lower grip"
+  },
+  {
+   "group": "Nuts and washers",
+   "what": "M6 thin square nut 10 x 3.2",
+   "qty": "2; 1 x pack of 100",
+   "defined": "DIN 562 M6",
+   "from": "McMaster-Carr 97259A104",
+   "budget": "",
+   "note": "1 upper grip, 1 carriage plate + lower grip"
+  },
+  {
+   "group": "Nuts and washers",
+   "what": "M5 washer 5.3 x 10 x 1.0",
+   "qty": "12; 1 x pack of 100",
+   "defined": "ISO 7089 M5",
+   "from": "McMaster-Carr 91166A240",
+   "budget": "",
+   "note": "12 trays"
+  },
+  {
+   "group": "Nuts and washers",
+   "what": "M3 washer 3.2 x 7 x 0.5",
+   "qty": "10; 1 x pack of 100",
+   "defined": "ISO 7089 M3",
+   "from": "McMaster-Carr 91166A210",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Nuts and washers",
+   "what": "M3 washer 9 x 0.8 (DIN rail screws)",
+   "qty": "2; 1 x pack of 100",
+   "defined": "ISO 7093-1 M3",
+   "from": "McMaster-Carr 91116A120",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Nuts and washers",
+   "what": "M5 serrated washer",
+   "qty": "1; 1 x pack of 100",
+   "defined": "DIN 6797 J M5",
+   "from": "McMaster-Carr 93925A420",
+   "budget": "",
+   "note": "1 frame bond"
+  },
+  {
+   "group": "Workshop",
+   "what": "PETG 1.75 mm, charcoal, one maker and colour",
+   "qty": "3 x 1 kg in one order",
+   "defined": "PETG 1.75 mm filament",
+   "from": "Prusa Research shop / Amazon search (bought elsewhere)",
+   "budget": "Zyltech FMT-PETG-HF-GRY",
+   "note": "One order: shades differ between batches."
+  },
+  {
+   "group": "Workshop",
+   "what": "PETG 1.75 mm, light grey",
+   "qty": "1 x 1 kg",
+   "defined": "PETG 1.75 mm filament",
+   "from": "Prusa Research shop / Amazon search (bought elsewhere)",
+   "budget": "nothing bought",
+   "note": ""
+  },
+  {
+   "group": "Workshop",
+   "what": "Medium threadlocker, Loctite 243, 10 ml",
+   "qty": "1",
+   "defined": "Henkel Loctite 243, item 1329837",
+   "from": "McMaster-Carr 91458A115",
+   "budget": "",
+   "note": "Steel on steel only: it cracks PETG."
+  },
+  {
+   "group": "Workshop",
+   "what": "Matte black spray enamel",
+   "qty": "1",
+   "defined": "matte black alkyd enamel, aerosol",
+   "from": "McMaster-Carr 7719T11",
+   "budget": "",
+   "note": "Cold blue (Birchwood Casey Perma Blue) in its place works only on bare steel."
+  },
+  {
+   "group": "Workshop",
+   "what": "3.1 mm HSS jobber drill",
+   "qty": "1",
+   "defined": "DIN 338 HSS 3.1 mm",
+   "from": "McMaster-Carr 2958A62",
+   "budget": "",
+   "note": "Turn by hand in PETG."
+  },
+  {
+   "group": "Workshop",
+   "what": "3.0 mm HSS jobber drill",
+   "qty": "1",
+   "defined": "DIN 338 HSS 3.0 mm",
+   "from": "McMaster-Carr 2951A129",
+   "budget": "",
+   "note": "Turn by hand in PETG."
+  },
+  {
+   "group": "Workshop",
+   "what": "Hand crimper for open-barrel contacts, 20-32 AWG (Engineer PA-09)",
+   "qty": "1",
+   "defined": "Engineer PA-09, sold as Adafruit 350",
+   "from": "Digi-Key 1528-350-ND",
+   "budget": "",
+   "note": "The Micro-Fit, SL and 2.54 mm contacts: the wire barrel first, then the insulation barrel."
+  },
+  {
+   "group": "Workshop",
+   "what": "Crimper for insulated terminals and butt splices, 22-10 AWG, with wire cutter",
+   "qty": "1",
+   "defined": "McMaster-Carr 7289K1 terminal and splice crimper, 22-10 AWG insulated and noninsulated, 9-1/2 in",
+   "from": "McMaster-Carr 7289K1",
+   "budget": "",
+   "note": "The quick-connects, the butt splices and the frame bond's ring terminal."
+  },
+  {
+   "group": "Workshop",
+   "what": "Crimper for wire ferrules, 26-8 AWG",
+   "qty": "1",
+   "defined": "Phoenix Contact 1031721",
+   "from": "Digi-Key 277-17730-ND",
+   "budget": "",
+   "note": "The smallest ferrule is 0.14 mm2 (26 AWG): a crimper whose range stops at 24 AWG is not specified for it."
+  },
+  {
+   "group": "Workshop",
+   "what": "IEC C13 to NEMA 5-15P mains cord, 18 AWG, UL",
+   "qty": "1",
+   "defined": "IEC 60320 C13 / NEMA 5-15P cord set, 18 AWG",
+   "from": "Digi-Key Q102-ND",
+   "budget": "",
+   "note": "The brick has a C14 inlet and comes without a cord."
+  },
+  {
+   "group": "Workshop",
+   "what": "USB A to USB-C data cable (CTRL)",
+   "qty": "1",
+   "defined": "USB 2.0 A to C data cable",
+   "from": "Digi-Key 1528-4474-ND",
+   "budget": "",
+   "note": ""
+  },
+  {
+   "group": "Workshop",
+   "what": "USB A to Micro-B data cable, not charge-only (PROG)",
+   "qty": "1",
+   "defined": "USB 2.0 A to Micro-B data cable",
+   "from": "McMaster-Carr 4974T171",
+   "budget": "",
+   "note": ""
+  }
+ ],
+ "finish": "Black oxide: every socket head screw (they are drawn so; the tie screws, the belt clamp's and the guide block's show), the four tie-screw nuts and their eight washers, the four M3 nuts in the idler bracket's arms (they show through the slot along the encoder pod's floor), and the eight M2 nuts of the switch brackets (they show from behind). The two square knob nuts are sold zinc-plated: blacken them (cold blue or matte black paint). Zinc for the rest.",
+ "wiring_hides": [
+  "motor_cover",
+  "encoder_cover",
+  "slot_covers",
+  "head_cap",
+  "cable_cover",
+  "lid_fl",
+  "lid_fr",
+  "lid_rl",
+  "lid_rr",
+  "foot_hood",
+  "lead_grommet"
+ ],
+ "cable_colours": {
+  "signal": "#1f77b4",
+  "motor": "#e4572e",
+  "logic": "#2ca25f",
+  "outside": "#8e6bbf"
+ },
+ "cable_legend": {
+  "signal": "load cell, force, encoder",
+  "motor": "motor phases, 24 V motor branch",
+  "logic": "switches, controls, logic feeds",
+  "outside": "24 V lead, USB cables"
+ },
+ "layout": {
+  "soft_lo": 179.877880859375,
+  "soft_hi": 686.12578125,
+  "travel": 506.24790039062503,
+  "gauge_min": 13.799999999999955,
+  "column_h": 799.62578125,
+  "counts_per_mm": 60.0,
+  "plate_half_z": 32.0,
+  "jaw_h": 20.0,
+  "upper_jaw_z0": 751.92578125,
+  "bench_z": -59.0
+ },
+ "belt": {
+  "x0": 32.0,
+  "x1": 38.0,
+  "t": 1.38,
+  "front_y": -20.366197723675814,
+  "back_y": -7.633802276324186,
+  "motor_z": 105.0,
+  "idler_z": 752.0,
+  "gap": 4.0
+ }
+}

@@ -29,11 +29,11 @@ relevant jobs:
 | `firmware-misra` | firmware changed | **Blocking.** `pio check` (cppcheck + MISRA) with `check_severity = medium, high` — low is not reported. Fails CI Gate on any medium/high defect. CERT is not enforced (no cert.py with bundled cppcheck) |
 | `sil-rust` | SIL / firmware / protocol changed | **Blocking.** `make protocol` + the `MaD` image, then `cargo fmt --check`, `cargo clippy -- -D warnings`, and `cargo test` on the SIL workspace — all three gating. rustfmt covers `models`, `mad-catalog` and `mad-runner`; the generated `protocol` crate is excluded because `make protocol` rewrites it every build. Generated-codec clippy allows are scoped to the `mod protoemb` declaration in `Protocol/rust/src/lib.rs`, never crate-wide |
 | `build-firmware` | firmware changed, or a firmware tag | Builds the one `MaD` image, released as `MaD-Firmware-<version>.bin`, and writes `firmware-info.json` (the release's `protocolVersion`, read from the generated header) |
-| `build-hardware` | hardware changed, or a hardware tag | KiBot → Gerbers, BOM, interactive BOM, 3D models for each board |
+| `build-hardware` | hardware changed, or a `boards-v*` tag | KiBot → Gerbers, BOM, interactive BOM, 3D models for each board |
 | `vibes` (Behaviour ledger) | every PR, after `firmware-unit-tests`, `wasm-control-ci` and `sil-rust` | **Informational** (not in `ci-gate.needs`). Runs no suite: builds the behaviour ledger from what those three jobs uploaded as they ran their tests (`vibes report --from`), diffs it against the base branch and posts the report as a sticky PR comment. A suite whose job was skipped keeps its base rows and is named in the report; a failed job's run is read test by test. A behaviour that breaks or is removed leads the comment but does not fail the job; it goes red only when a behaviour has no verdict (exit 3: a job left no run, or its run stopped before reaching it) or a picture could not be read, and it never blocks the merge |
 | `vibes-lint` (Behaviour wording) | every PR | **Blocking.** `vibes lint` over every claim in the ledger (`behaviours.jsonl`), against the wording rules in `vibes.lint.json` |
 | **`ci-gate`** | **every PR** | **Aggregates all of the above except `vibes`. Fails if any job failed/was cancelled; passes when they succeeded or were legitimately skipped. This is the single required status check (`CI Gate`) on `main`.** |
-| `release-*` | a `firmware-v*` / `hardware-v*` tag | Publishes a GitHub Release with the built artifacts. `release-firmware` then dispatches `pages.yml` on `main`, so `/app/firmware/` serves the new release's image ([Pages deploy](#pages-deploy-githubworkflowspagesyml)). MaD Control releases are cut by `pages.yml` on `madcontrol-v*` tags. |
+| `release-*` | a `firmware-v*` / `boards-v*` tag | Publishes a GitHub Release with the built artifacts. `release-firmware` then dispatches `pages.yml` on `main`, so `/app/firmware/` serves the new release's image ([Pages deploy](#pages-deploy-githubworkflowspagesyml)). MaD Control releases are cut by `pages.yml` on `madcontrol-v*` tags. |
 
 The PR trigger has **no path filter** — every PR runs at least `changes` + `ci-gate`, so the required `CI Gate` check always reports. Requiring the gate (instead of each job individually) is what keeps path-filtered skips from blocking a PR forever.
 
@@ -187,9 +187,32 @@ https://rileymccarthy.github.io/MaD/app/vX.Y.Z/    → one release, exactly as i
   `release-app` runs only on `madcontrol-v*` tags, so no app is rebuilt.
 - **Releases from before 0.4.0 carry no build** and are not hosted.
 
+- **The build guide is served beside the app.** `/build/` redirects to the
+  latest machine release's guide, `/build/vX.Y/` keeps each one as it shipped,
+  and `/build/preview/` is the guide from `main`. A `machine-vX.Y` tag runs the
+  `release-machine` job: it checks `machine/machine.yml`'s pins
+  (`machine/release.py check --tag`), builds the guide from exactly those
+  releases, attaches it as `mad-build-guide-vX.Y.zip` and asks `main` to
+  redeploy; every deploy re-assembles `/build/` from those zips and the newest
+  `build-guide-preview` artifact of `gantry-prints.yml` on `main`
+  (`machine/assemble_pages.py`).
+
 !!! note "One-time setup"
     In the repo, set **Settings → Pages → Source = GitHub Actions** so the
     workflow can publish.
+
+## The frame and its build guide (`.github/workflows/gantry-prints.yml`)
+
+Runs when `Hardware/Gantry/` changes, or the DS2 Addon's KiCad board (the model
+draws it), or the workflow itself; and on a `frame-v*` tag.
+
+| Job | Runs when | What it does |
+|---|---|---|
+| `tests` | every run | `test_guide.py`, `test_release.py` and `test_sourcing.py`: the guide's steps, counts, links and order buttons, the release tool's plate plan, and the buy list. The whole gantry suite (about 40 minutes) is not run here |
+| `prints` | every run | Every printed part as STL and STEP, and the Bambu Studio projects (`tools/release.py`) |
+| `guide` | every run | `viewer_export.py`, then the guide's inputs (`guide.facts`: `facts.json`, `guide.glb`), the order files (`guide.orders`) and a preview guide (`guide.build`, marked as not a release), uploaded as `build-guide-preview` and `build-guide-inputs` |
+| `redeploy-pages` | `main` | Dispatches `pages.yml`, so `/build/preview/` is current |
+| `release` | a `frame-v*` tag | Publishes the frame release: the STL/STEP zips, every part's own STL and STEP, the 3MFs, `facts.json`, `guide.glb` and the order files |
 
 ## Releases
 
@@ -209,11 +232,21 @@ That tag builds the release, publishes the **MaD Control X.Y.Z** GitHub Release
 with its `mad-control-vX.Y.Z.zip`, and redeploys Pages. `/app/` then opens
 X.Y.Z, and earlier releases stay at their own `/app/vX.Y.Z/` addresses.
 
-Firmware and hardware are still cut with version tags:
+Firmware, the boards and the frame are cut with version tags:
 
 ```bash
 git tag firmware-v1.0.0 && git push origin firmware-v1.0.0   # firmware binaries
-git tag hardware-v1.0.0 && git push origin hardware-v1.0.0   # manufacturing files
+git tag boards-v1.0.0 && git push origin boards-v1.0.0       # manufacturing files (Edge, DS2 Addon)
+git tag frame-v1.0.0 && git push origin frame-v1.0.0         # printed frame and the build guide's inputs
+```
+
+A **machine release** pins one release of each section, and its build guide is
+built from exactly those. Release the sections, set `machine/machine.yml`
+(its `version` and pins), run `python machine/release.py check`, merge, then
+tag `main`:
+
+```bash
+git tag machine-v1.0 origin/main && git push origin machine-v1.0
 ```
 
 ### Release order after a protocol change

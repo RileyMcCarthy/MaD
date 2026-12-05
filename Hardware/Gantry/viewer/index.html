@@ -1,0 +1,366 @@
+<title>MaD Test Frame</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: an engineering workbench — 3D model fills the bench, a parts sheet sits to the right. */
+:root {
+  --bg: #eef1f4; --panel: #ffffff; --ink: #161a20; --muted: #5d6673; --rule: #d7dce3;
+  --petg: #3a3f44; --grip: #c5c7c4; --hi: #2f8fe0; --ok: #2c8a4b; --brand: #e8701f; --yel: #f2c100;
+  --line3d: #20242b;
+  --f-display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  --f-body: "Barlow", "Helvetica Neue", Arial, sans-serif;
+  --f-data: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1216; --panel: #171b21; --ink: #e7eaef; --muted: #98a2b0; --rule: #2a3039;
+  --petg: #474d53; --grip: #c5c7c4; --hi: #5aa9f0; --ok: #4cc072; --brand: #f08a3e; --yel: #f2c100; --line3d: #0a0c0f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f1216; --panel: #171b21; --ink: #e7eaef; --muted: #98a2b0; --rule: #2a3039;
+  --petg: #474d53; --grip: #c5c7c4; --hi: #5aa9f0; --ok: #4cc072; --brand: #f08a3e; --yel: #f2c100; --line3d: #0a0c0f; color-scheme: dark }
+
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--f-body); }
+.app { height: 100%; display: grid; grid-template-rows: auto 1fr; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px;
+  padding-block: 12px 10px; padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px)); border-bottom: 1px solid var(--rule); }
+h1 { font: 700 22px/1.1 var(--f-display); letter-spacing: .01em; margin: 0; }
+.specs { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font: 13px var(--f-data); }
+.specs b { color: var(--ink); font-weight: 500; }
+main { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 380px; }
+.bench { position: relative; min-height: 0; min-width: 0; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.status { position: absolute; left: 16px; top: 12px; font: 13px var(--f-data); color: var(--muted); }
+.controls { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 10px 18px;
+  align-items: center; background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--rule);
+  border-radius: 8px; padding: 10px 14px; backdrop-filter: blur(6px); }
+.ctl { display: grid; gap: 2px; min-width: 180px; flex: 1 1 200px; }
+.ctl label { font: 600 12px var(--f-body); text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+  display: flex; justify-content: space-between; gap: 8px; }
+.ctl label span { font: 500 12px var(--f-data); color: var(--ink); text-transform: none; letter-spacing: 0; }
+input[type=range] { width: 100%; accent-color: var(--brand); }
+.btns { display: flex; gap: 6px; flex-wrap: wrap; }
+button { font: 500 13px var(--f-body); color: var(--ink); background: var(--panel); border: 1px solid var(--rule);
+  border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+button[aria-pressed="true"] { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--grip); outline-offset: 2px; }
+aside { background: var(--panel); border-left: 1px solid var(--rule); min-height: 0; display: grid; grid-template-rows: auto 1fr; }
+.tabs { display: flex; border-bottom: 1px solid var(--rule); }
+.tabs button { flex: 1; border: 0; border-radius: 0; background: transparent; padding: 11px 6px; color: var(--muted);
+  border-bottom: 2px solid transparent; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--brand); }
+.sheet { overflow: auto; padding: 16px; min-height: 0; }
+.sheet h2 { font: 700 18px/1.2 var(--f-display); margin: 0 0 4px; }
+.kind { display: inline-block; font: 600 11px var(--f-body); letter-spacing: .06em; text-transform: uppercase;
+  padding: 2px 7px; border-radius: 4px; color: #fff; background: var(--muted); }
+.kind.printed { background: var(--petg); } .kind.accent { background: var(--grip); color: #1d1f23; }
+.sheet p { margin: 10px 0; max-width: 60ch; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 12px 0; }
+dt { color: var(--muted); font-size: 13px; } dd { margin: 0; font: 13px var(--f-data); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font: 600 11px var(--f-body); text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+  border-bottom: 1px solid var(--rule); padding: 6px 4px; }
+td { border-bottom: 1px solid var(--rule); padding: 7px 4px; vertical-align: top; }
+td.n { font-family: var(--f-data); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+tr.pick { cursor: pointer; } tr.pick:hover td { background: color-mix(in srgb, var(--brand) 10%, transparent); }
+.note { color: var(--muted); font-size: 13px; }
+.sheet h3 { font: 600 12px var(--f-body); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 4px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+@media (max-width: 860px) {
+  main { grid-template-columns: 1fr; grid-template-rows: minmax(420px, 64vh) auto; }
+  aside { border-left: 0; border-top: 1px solid var(--rule); }
+  .app { height: auto; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="app">
+  <header>
+    <h1>MaD Test Frame</h1>
+    <div class="specs" id="specs">
+      <span>MGN12 rail · GT2 belt · 4040</span>
+    </div>
+  </header>
+  <main>
+    <section class="bench" aria-label="3D model">
+      <canvas id="gl"></canvas>
+      <div class="status" id="status">Loading model&hellip;</div>
+      <div class="controls">
+        <div class="ctl">
+          <label for="pos">Carriage <span id="gap">jaw gap —</span></label>
+          <input id="pos" type="range" min="0" max="1000" value="1000">
+        </div>
+        <div class="ctl">
+          <label for="explode">Explode <span id="exv">0%</span></label>
+          <input id="explode" type="range" min="0" max="100" value="0">
+        </div>
+        <div class="btns">
+          <button id="frame" aria-pressed="true">Frame</button>
+          <button id="labels-printed" aria-pressed="false">Printed only</button>
+          <button id="hw" aria-pressed="true">Hardware</button>
+          <button id="wiring" aria-pressed="false">Wiring</button>
+          <button id="fit">Fit view</button>
+        </div>
+      </div>
+    </section>
+    <aside>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="t-part" aria-selected="true" aria-controls="sheet">Part</button>
+        <button role="tab" id="t-print" aria-selected="false" aria-controls="sheet">Print list</button>
+        <button role="tab" id="t-buy" aria-selected="false" aria-controls="sheet">Buy list</button>
+      </div>
+      <div class="sheet" id="sheet" role="tabpanel"></div>
+    </aside>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script>
+(async function () {
+  const $ = (id) => document.getElementById(id);
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const data = await fetch("data.json").then((r) => r.json());
+  const L = data.layout;
+
+  // --- specs strip -------------------------------------------------------------
+  $("specs").innerHTML =
+    `<span>travel <b>${L.travel.toFixed(0)} mm</b></span>` +
+    `<span>jaws <b>${L.gauge_min.toFixed(0)}\u2013${(L.gauge_min + L.travel).toFixed(0)} mm</b></span>` +
+    `<span>encoder <b>${L.counts_per_mm.toFixed(0)} counts/mm</b></span>` +
+    `<span>column <b>${L.column_h.toFixed(0)} mm</b></span>` +
+    `<span>MGN12 \u00b7 GT2 6 mm \u00b7 40x40 slot 8 \u00b7 control plinth</span>`;
+
+  // --- scene ---------------------------------------------------------------------
+  const canvas = $("gl");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, 1, 5, 20000);
+  camera.up.set(0, 0, 1);
+  const controls = new THREE.OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 0.85));
+  const key = new THREE.DirectionalLight(0xffffff, 0.75); key.position.set(800, -1200, 1600); scene.add(key);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(-900, 600, 400); scene.add(fill);
+
+  // One entry per colour kind the model uses (each part module's KIND table; render.py STYLE).
+  // Printed: charcoal, and light grey for the two knobs and the drip tray. Everything else is bought:
+  // yellow is the E-stop's legend, red its head, blue the RESET.
+  const KIND = {
+    printed: { c: () => css("--petg"), m: 0, r: 0.6 }, accent: { c: () => css("--grip"), m: 0, r: 0.55 },
+    yellow: { c: () => css("--yel"), m: 0, r: 0.5 }, red: { c: () => "#d23c3c", m: 0, r: 0.5 },
+    blue: { c: () => "#1f5fae", m: 0, r: 0.5 },
+    rubber: { c: () => "#151618", m: 0, r: 0.9 }, pcb: { c: () => "#1f6b45", m: 0.1, r: 0.6 },
+    alu: { c: () => "#c6ccd4", m: 0.55, r: 0.38 }, steel: { c: () => "#7d848f", m: 0.75, r: 0.32 },
+    dark: { c: () => "#202227", m: 0.2, r: 0.5 }, brass: { c: () => "#c8a24a", m: 0.8, r: 0.3 },
+    cell: { c: () => "#b7c0ca", m: 0.7, r: 0.35 },
+    bolt: { c: () => "#3b3f46", m: 0.8, r: 0.3 }, zinc: { c: () => "#cfc9a6", m: 0.8, r: 0.3 },
+  };
+  const PRINTED = ["printed", "accent"];
+  const DARK = ["printed", "dark", "bolt", "rubber", "pcb", "blue"];
+  const srgb = (hex) => new THREE.Color(hex).convertSRGBToLinear();
+  const info = Object.fromEntries(data.nodes.map((n) => [n.name, n]));
+  const parts = {};   // name -> { obj, base, mat, edges }
+  const pickables = [];
+
+  // The model ships base64-encoded (artifacts don't serve .glb), so decode it and parse in place.
+  const gltf = await fetch("machine.glb.txt").then((r) => r.text()).then((b64) => {
+    const bin = atob(b64.replace(/\s+/g, "")), buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    return new Promise((res, rej) => new THREE.GLTFLoader().parse(buf.buffer, "", res, rej));
+  })
+    .catch((e) => { $("status").textContent = "The model didn't load. Reload the page to try again."; throw e; });
+  const root = gltf.scene;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const name = o.name || o.parent.name;
+    const meta = info[name]; if (!meta) return;
+    const k = KIND[meta.kind] || KIND.alu;
+    // Crease the normals: flat faces stay flat and sharp edges stay sharp (smooth normals
+    // would smear shading across a hole's rim or a chamfer).
+    const U = THREE.BufferGeometryUtils;
+    o.geometry = U && U.toCreasedNormals ? U.toCreasedNormals(o.geometry, Math.PI / 7) : o.geometry.toNonIndexed();
+    if (!(U && U.toCreasedNormals)) o.geometry.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ color: srgb(k.c()), metalness: k.m, roughness: k.r });
+    o.material = mat;
+    const darkPart = DARK.includes(meta.kind);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 32),
+      new THREE.LineBasicMaterial({ color: darkPart ? "#8a919a" : css("--line3d"), transparent: true, opacity: darkPart ? 0.22 : 0.5 }));
+    o.add(edges);
+    o.userData.part = name;
+    parts[name] = { obj: o, base: o.position.clone(), mat, edges, kind: meta.kind };
+    pickables.push(o);
+  });
+  scene.add(root);
+
+  // Belt: three straight runs, rebuilt as the carriage moves.
+  const B = data.belt;
+  const beltMat = new THREE.MeshStandardMaterial({ color: srgb("#1f2226"), roughness: 0.7 });
+  const runs = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), beltMat); scene.add(m); return m; });
+  function setRun(m, y, z0, z1) {
+    m.scale.set(B.x1 - B.x0, B.t, Math.max(0.01, z1 - z0));
+    m.position.set((B.x0 + B.x1) / 2, y, (z0 + z1) / 2);
+  }
+
+  // Ground grid in the XY plane under the feet.
+  const grid = new THREE.GridHelper(800, 32, 0x9aa3ae, 0xc9cfd6);
+  grid.rotation.x = Math.PI / 2; grid.position.z = L.bench_z; grid.material.transparent = true; grid.material.opacity = 0.5;
+  scene.add(grid);
+
+  // --- state ------------------------------------------------------------------------
+  let cz = L.soft_hi, ex = 0, showFrame = true, printedOnly = false, showHw = true, showWiring = false, selected = null;
+  const FRAME = new Set(["column", "arm", "xbeam", "spoke_f", "spoke_r"]);
+  // Wiring: the lids, covers and cover strips come off and every cable takes the colour of its class
+  // (requirement 67 keeps the quiet signals from the motor's current).
+  const WIRING_HIDES = new Set(data.wiring_hides || []);
+  const CABLE_COLOURS = data.cable_colours || {};
+  const cables = data.nodes.filter((n) => n.cable).map((n) => n.name);
+
+  function apply() {
+    for (const [name, p] of Object.entries(parts)) {
+      const e = info[name].explode;
+      p.obj.position.set(p.base.x + e[0] * ex, p.base.y + e[1] * ex, p.base.z + e[2] * ex);
+      if (info[name].moving) p.obj.position.z += cz - L.soft_hi;
+      const isPrinted = PRINTED.includes(p.kind);
+      const isHw = name.startsWith("hw_"), isCable = info[name].cable;
+      p.obj.visible = (showFrame || !FRAME.has(name)) && (!printedOnly || isPrinted) && (!isHw || (showHw && ex < 0.02))
+        && (!isCable || ex < 0.02) && !(showWiring && WIRING_HIDES.has(name));
+      if (isCable) p.mat.color.copy(srgb(showWiring ? CABLE_COLOURS[isCable] : KIND[p.kind].c()));
+    }
+    const bz = cz;
+    setRun(runs[0], B.front_y, bz + B.gap, B.idler_z);
+    setRun(runs[1], B.front_y, B.motor_z, bz - B.gap);
+    setRun(runs[2], B.back_y, B.motor_z, B.idler_z);
+    runs.forEach((r) => (r.visible = ex < 0.02 && !printedOnly));
+    const gap = L.upper_jaw_z0 - (cz + L.plate_half_z + L.jaw_h);
+    $("gap").textContent = `jaw gap ${gap.toFixed(1)} mm`;
+    $("exv").textContent = `${Math.round(ex * 100)}%`;
+  }
+
+  $("pos").addEventListener("input", (e) => { cz = L.soft_lo + (e.target.value / 1000) * L.travel; apply(); });
+  $("explode").addEventListener("input", (e) => { ex = e.target.value / 100; apply(); });
+  $("frame").addEventListener("click", (e) => { showFrame = !showFrame; e.currentTarget.setAttribute("aria-pressed", showFrame); apply(); });
+  $("labels-printed").addEventListener("click", (e) => { printedOnly = !printedOnly; e.currentTarget.setAttribute("aria-pressed", printedOnly); apply(); });
+  $("hw").addEventListener("click", (e) => { showHw = !showHw; e.currentTarget.setAttribute("aria-pressed", showHw); apply(); });
+  $("wiring").addEventListener("click", (e) => { showWiring = !showWiring; e.currentTarget.setAttribute("aria-pressed", showWiring); apply(); });
+
+  // --- camera ---------------------------------------------------------------------
+  function fit(obj, dir = new THREE.Vector3(0.75, -1.0, 0.38)) {
+    const box = new THREE.Box3().setFromObject(obj);
+    const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
+    const vf = THREE.MathUtils.degToRad(camera.fov / 2);
+    const hf = Math.atan(Math.tan(vf) * camera.aspect);
+    const d = r / Math.sin(Math.min(vf, hf)) * 1.02;
+    camera.position.copy(c).add(dir.normalize().multiplyScalar(d));
+    controls.target.copy(c);
+    camera.position.z -= r * 0.2; controls.target.z -= r * 0.2;     // lift the machine clear of the control strip
+    controls.update();
+  }
+  $("fit").addEventListener("click", () => { autoFit = true; fit(root); });
+
+  // --- picking ----------------------------------------------------------------------
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  let down = null;
+  canvas.addEventListener("pointerdown", (e) => (down = [e.clientX, e.clientY]));
+  canvas.addEventListener("pointerup", (e) => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(pickables.filter((o) => o.visible), false)[0];
+    select(hit ? hit.object.userData.part : null);
+  });
+  function select(name) {
+    if (selected) parts[selected].mat.emissive.setHex(0x000000);
+    selected = name;
+    if (name) parts[name].mat.emissive.set(css("--hi")).multiplyScalar(0.35);
+    showTab("part");
+  }
+
+  // --- side sheet ----------------------------------------------------------------------
+  // Print-list rows that stand for several nodes, or go by another name in the assembly.
+  const TO_NODE = { grip_jaw: "lower_jaw", grip_knob: "lower_knob", end_closure: "end_closure_px", end_closure_front: "end_closure_ny" };
+  let tab = "part";
+  function showTab(t) {
+    tab = t;
+    for (const id of ["part", "print", "buy"]) $("t-" + id).setAttribute("aria-selected", id === t);
+    const s = $("sheet");
+    if (t === "part") {
+      if (!selected) {
+        s.innerHTML = `<h2>Click a part</h2>
+          <p>Drag to orbit, scroll or pinch to zoom, right-drag to pan. Click any part to see what it is and what holds it on.</p>
+          <p class="note"><span class="swatch" style="background:var(--petg)"></span>printed (charcoal)
+          &nbsp; <span class="swatch" style="background:var(--grip)"></span>printed accent (the two knobs, the drip tray)
+          &nbsp; everything else is bought: silver and black parts,
+          <span class="swatch" style="background:#d23c3c"></span>the E-stop on its
+          <span class="swatch" style="background:var(--yel)"></span>yellow legend,
+          <span class="swatch" style="background:#1f5fae"></span>the RESET.</p>
+          <p class="note">Slide <b>Carriage</b> to run the lower grip down its ${L.travel.toFixed(0)} mm of travel and watch the jaw gap open.
+          <b>Wiring</b> takes the lids, covers and cover strips off and colours the ${cables.length} cables by class; click one for its run.</p>
+          <p class="note">${Object.entries(data.cable_legend || {}).map(([k, v]) => `<span class="swatch" style="background:${CABLE_COLOURS[k]}"></span>${k}: ${v}`).join(" &nbsp; ")}</p>`;
+      } else {
+        const m = info[selected], printed = PRINTED.includes(m.kind);
+        s.innerHTML = `<span class="kind ${m.kind}">${printed ? "Printed" : "Bought"}</span>
+          <h2>${m.title}</h2><p>${m.what}</p>
+          ${m.fasteners ? `<dl><dt>Fasteners</dt><dd>${m.fasteners}</dd></dl>` : ""}
+          ${m.source ? `<p class="note">${m.source}</p>` : ""}`;
+      }
+    } else if (t === "print") {
+      const total = data.printed.reduce((a, r) => a + r.qty * r.grams, 0);
+      s.innerHTML = `<h2>Print list</h2>
+        <p class="note">PETG, 4 walls, 40% infill, on a 220 mm bed; the trays, lids, drip tray and end closures at 4 perimeters, so their 3 mm walls print solid. Every part prints in the orientation shown in its STL, without supports. Charcoal, except the two knobs and the drip tray (light grey). Nuts drop into hex traps or slide into side slots; no inserts. Each part is also exported as STEP (real geometry) for CAD. The alignment gauge and the rail jig are tools: printed once, not part of the machine.</p>
+        <table><thead><tr><th>Part</th><th class="n">Qty</th><th class="n">Size mm</th><th class="n">≈ g</th></tr></thead><tbody>
+        ${data.printed.map((r) => `<tr ${info[TO_NODE[r.name] || r.name] ? `class="pick" data-n="${TO_NODE[r.name] || r.name}"` : ""}><td><span class="swatch" style="background:var(${r.kind === "accent" ? "--grip" : "--petg"})"></span>${r.title}</td>
+          <td class="n">${r.qty}</td><td class="n">${r.size.join("×")}</td><td class="n">${Math.round(r.grams * r.qty) || "&lt;1"}</td></tr>`).join("")}
+        </tbody></table><p class="note">About ${Math.round(total)} g of filament in total.</p>`;
+      s.querySelectorAll("tr.pick").forEach((tr) => tr.addEventListener("click", () => { select(tr.dataset.n); }));
+    } else {
+      let group = null;
+      s.innerHTML = `<h2>Buy list</h2>
+        <p class="note">One row per bought part, from sourcing.py; quantities are the model's. Each is bought from McMaster-Carr or Digi-Key with one alternative; the motor, the encoder, the two project boards and the PETG are bought elsewhere. docs/where_to_buy.md has every seller, the checks and the look-alikes. Some parts also have a cheaper budget option, optional and per part: where_to_buy.md's 'Budget build' says what each gives up. Nothing is tapped and there are no inserts.</p>
+        <table><thead><tr><th>Part</th><th class="n">Qty</th><th>Buy from</th><th>Note</th></tr></thead><tbody>
+        ${data.buy.map((r) => `${r.group !== group ? `<tr><td colspan="4"><h3>${(group = r.group)}</h3></td></tr>` : ""}
+          <tr><td>${r.what}<br><span class="note">${r.defined}</span></td><td class="n">${r.qty}</td><td class="note">${r.from}${r.budget ? `<br>Budget: ${r.budget}` : ""}</td><td class="note">${r.note}</td></tr>`).join("")}
+        </tbody></table>
+        <p class="note">${data.finish}</p>
+        <p class="note">Real models: encoder, load cell, NEMA17, TB6600 (downloaded); MaD Edge v0.3 and DS2 Addon (from their KiCad files). The panel parts, relay, DC-DCs, brackets and feet are datasheet envelopes: measure them before printing.</p>`;
+    }
+  }
+  $("t-part").addEventListener("click", () => showTab("part"));
+  $("t-print").addEventListener("click", () => showTab("print"));
+  $("t-buy").addEventListener("click", () => showTab("buy"));
+
+  // --- theme follow -----------------------------------------------------------------
+  function retheme() {
+    for (const p of Object.values(parts)) {
+      if (!DARK.includes(p.kind)) p.edges.material.color.set(css("--line3d"));
+      if (p.kind === "printed") p.mat.color.copy(srgb(css("--petg")));
+      if (p.kind === "accent") p.mat.color.copy(srgb(css("--grip")));
+    }
+    if (selected) parts[selected].mat.emissive.set(css("--hi")).multiplyScalar(0.35);
+  }
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", retheme);
+  new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  // --- run ------------------------------------------------------------------------------
+  // Until the viewer is first orbited, every resize re-frames the machine: the pane often has no
+  // size yet when the model finishes loading.
+  let autoFit = true;
+  controls.addEventListener("start", () => { autoFit = false; });
+  function resize() {
+    const r = canvas.parentElement.getBoundingClientRect();
+    renderer.setSize(r.width, r.height, false);
+    camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix();
+    if (autoFit && r.width > 1 && r.height > 1) fit(root);
+  }
+  new ResizeObserver(resize).observe(canvas.parentElement);
+  apply(); resize(); showTab("part");
+  $("status").textContent = "";
+  (function loop() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
+})();
+</script>

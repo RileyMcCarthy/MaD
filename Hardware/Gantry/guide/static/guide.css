@@ -1,0 +1,161 @@
+/* The guide's own styles, and GitBuilding's page colours as variables so the dark scheme can swap them. Every page
+   sets its own background: a browser in dark mode never shows the light theme's text on its own dark ground. */
+:root {
+  color-scheme: light dark;
+  --mad-bg: #fff;
+  --mad-text: #111;
+  --mad-muted: #4a4f57;
+  --mad-link: #0b4f9c;
+  --mad-line: #d7dbe0;
+  --mad-head: #e7e7e7;
+  --mad-panel: #fff;
+  --mad-sunken: #f6f7f9;
+  --mad-view: #f3f4f6;
+  --mad-accent: #f08a3e;
+  --mad-note: #eef3fb;
+  --mad-note-line: #c9d6ea;
+  --mad-old: #fff4e5;
+  --mad-old-line: #f0c48a;
+  --mad-target: #fff1c2;
+  --mad-canvas: clamp(260px, 56vh, 520px);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --mad-bg: #16181c;
+    --mad-text: #e6e8eb;
+    --mad-muted: #b3b9c2;
+    --mad-link: #8cc4ff;
+    --mad-line: #3a3f47;
+    --mad-head: #262a31;
+    --mad-panel: #1e2126;
+    --mad-sunken: #1b1e23;
+    --mad-view: #1e2126;
+    --mad-note: #1c2a3d;
+    --mad-note-line: #34506f;
+    --mad-old: #3a2a14;
+    --mad-old-line: #7a5523;
+    --mad-target: #4a3d12;
+    --secondary-color: #3a3f47;
+    --hover-color: #4d535c;
+  }
+}
+
+/* GitBuilding's chrome, in the scheme's colours */
+html, body { background: var(--mad-bg); color: var(--mad-text); }
+a, a:hover, a:active, a.bom:link, a.bom:visited { color: var(--mad-link); }
+.wrapper ul li, .sidebar a { color: var(--mad-text); }
+.site-title { color: var(--mad-text); }
+.author, .doc-info { color: var(--mad-muted); }
+.site-header, .site-footer { border-color: var(--mad-line); }
+.sidebar, .search-result-popout { background: var(--mad-panel); border-color: var(--mad-line); }
+.nav-list li.active { background: var(--mad-head); }
+.nav-list a.navhome { color: #fff; }
+.sidebar .menu-icon > svg path { fill: var(--mad-text); }
+#nav-search input { background: var(--mad-bg); color: var(--mad-text); border-color: var(--mad-line); }
+.pagebom { border-color: var(--mad-line); }
+.detail, .details-thumb { background: var(--mad-panel); border-color: var(--mad-line); }
+.details-header { background: var(--mad-head); border-color: var(--mad-line); }
+th { background: var(--mad-head); }
+table, th, td { border-color: var(--mad-line); }
+pre, code, .codehilite { background: var(--mad-sunken); color: var(--mad-text); }
+
+/* The content column takes the room beside the menu and no more, so a wide table or code block scrolls inside its
+   own box and never the whole page */
+.page-content > .wrapper { min-width: 0; flex: 1 1 0; }
+.wrapper table { display: block; width: max-content; max-width: 100%; overflow-x: auto; }
+.wrapper pre { overflow-x: auto; max-width: 100%; }
+.wrapper img { max-width: 100%; }
+.wrapper td { vertical-align: top; }
+
+/* A link to a table row (the harness cut list's runs) lands on the row's top, the row marked */
+.wrapper td a[id] { scroll-margin-top: 1.5em; }
+.wrapper tr:has(a:target) > td { background: var(--mad-target); }
+
+/* The 3D view: its controls, its canvas and its panel are in the page as it arrives and sized here, so nothing jumps
+   when the model loads. --mad-canvas (set with the colours, and again for the first page) is the canvas's height */
+.mad-view { margin: 1em 0 1.5em; border: 1px solid var(--mad-line); border-radius: 6px; overflow: hidden; background: var(--mad-view); }
+.mad-canvas { width: 100%; height: var(--mad-canvas); }
+.mad-canvas canvas { display: block; width: 100%; height: 100%; cursor: pointer; touch-action: none; }
+.mad-canvas:focus-visible { outline: 2px solid var(--mad-accent); outline-offset: -2px; }
+.mad-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 52px; box-sizing: border-box; padding: 6px;
+  background: var(--mad-panel); border-bottom: 1px solid var(--mad-line); font-size: 0.9em; }
+.mad-bar button, .mad-show-button, .mad-stage-button, .mad-paste button, .mad-order-form button {
+  font: inherit; font-size: 0.9em; border: 1px solid var(--mad-line); border-radius: 4px;
+  background: var(--mad-panel); color: var(--mad-text); cursor: pointer; }
+.mad-bar button { min-height: 40px; padding: 0 14px; white-space: nowrap; }
+.mad-bar [hidden] { display: none; }
+.mad-reset { margin-left: auto; }
+.mad-scrub { display: flex; align-items: center; gap: 6px; flex: 1 1 200px; min-height: 40px; color: var(--mad-muted); }
+.mad-scrub input { flex: 1; min-width: 80px; accent-color: var(--mad-accent); }
+.mad-check { display: flex; align-items: center; gap: 6px; min-height: 40px; }
+.mad-stages { display: flex; align-items: center; gap: 6px; }
+.mad-scope { font-weight: bold; min-width: 7em; text-align: center; }
+.mad-bar button:disabled { opacity: 0.4; cursor: default; }
+.mad-info { box-sizing: border-box; min-height: 6.5em; max-height: 12em; overflow: auto; padding: 6px 10px; font-size: 0.9em; color: var(--mad-muted);
+  background: var(--mad-panel); border-top: 1px solid var(--mad-line); }
+.mad-info p, .mad-info ul { margin: 0 0 2px; }
+.mad-info strong { color: var(--mad-text); }
+.mad-show-button, .mad-stage-button { padding: 2px 10px; margin: 0 4px; vertical-align: 1px; }
+.mad-stage-button[aria-pressed="true"] { border-color: var(--mad-accent); box-shadow: inset 0 0 0 1px var(--mad-accent); }
+li:has(> .mad-stage-button) { cursor: pointer; }
+li:has(> .mad-stage-button) a { cursor: revert; }
+.pagebom .mad-show-button { padding-block: 0; }
+
+/* A step's page: the way to the steps either side, and its parts list no taller than a few rows */
+.mad-steps-nav { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; margin: 0.5em 0; font-size: 0.95em; }
+.mad-steps-nav a { min-height: 40px; display: inline-flex; align-items: center; }
+.mad-steps-nav span { color: var(--mad-muted); }
+.pagebom { max-height: 16em; overflow: auto; }
+
+/* The first page: the whole machine beside the list of every part, the content column as wide as both need */
+.page-content > .wrapper:has(.mad-explorer) { max-width: 1180px; container-type: inline-size; }
+.mad-start { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.mad-button { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 4px;
+  background: var(--mad-accent); color: #1a1a1a; font-weight: bold; text-decoration: none; }
+a.mad-button, a.mad-button:hover { color: #1a1a1a; }
+/* In one column the view stays at the top of the window while the list scrolls under it: it is kept short, and
+   --mad-pinned (its whole height: bar, canvas, panel, borders) is how far below the top a row is scrolled to */
+.mad-explorer { --mad-canvas: clamp(180px, 28vh, 420px); --mad-pinned: calc(53px + var(--mad-canvas) + 6rem + 2px);
+  margin: 1em 0 1.5em; }
+.mad-explorer .mad-view { position: sticky; top: 0; z-index: 2; margin: 0 0 8px; }
+.mad-explorer .mad-info { height: 6rem; min-height: 0; }
+.mad-bom { border: 1px solid var(--mad-line); border-radius: 6px; overflow: auto; }
+.mad-filter { box-sizing: border-box; width: calc(100% - 12px); min-height: 40px; margin: 6px; padding: 0 10px; font: inherit;
+  border: 1px solid var(--mad-line); border-radius: 4px; background: var(--mad-bg); color: var(--mad-text); }
+.wrapper .mad-bom table { display: table; width: 100%; max-width: none; margin: 0; border: 0; font-size: 0.9em; }
+.mad-bom th, .mad-bom td { padding: 5px 8px; text-align: left; }
+.mad-bom thead th { position: sticky; top: 0; z-index: 1; }
+.mad-bom .mad-group th { background: var(--mad-sunken); color: var(--mad-muted); font-weight: bold; }
+.mad-bom tr[data-item] { scroll-margin-top: calc(var(--mad-pinned) + 8px); cursor: pointer; }
+.mad-bom tr[data-item] a { cursor: revert; }
+.mad-bom tr.mad-on > td, .mad-bom tr:target > td { background: var(--mad-target); }
+.mad-budget { color: var(--mad-muted); }
+@container (min-width: 1000px) {
+  .mad-explorer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .mad-explorer { --mad-canvas: clamp(300px, calc(100vh - 14em), 640px); }
+  .mad-explorer .mad-view { top: 12px; margin: 0; }
+  .mad-bom { max-height: calc(100vh - 24px); }
+  .mad-bom tr[data-item] { scroll-margin-top: 3em; }
+}
+@media (max-width: 700px) {
+  .mad-bar button { padding: 0 10px; }
+  .mad-scrub { flex-basis: 100%; order: 1; }
+  .mad-bom thead { display: none; }
+  .mad-bom tr[data-item] { display: block; padding: 6px 8px; border-top: 1px solid var(--mad-line); }
+  .mad-bom tr[data-item] > td { display: inline; padding: 0 6px 0 0; border: 0; }
+  .mad-bom tr[data-item] > td:first-child::after { content: " ×"; }
+}
+
+/* The buy page */
+.mad-paste { position: relative; margin: 0.5em 0 1em; }
+.mad-paste pre { max-height: 18em; overflow: auto; padding: 8px 10px; border: 1px solid var(--mad-line); border-radius: 4px; }
+.mad-paste button { position: absolute; top: 6px; right: 6px; }
+.mad-order-form { margin: 0.5em 0 1em; }
+.mad-order-form button { font-size: 1em; padding: 6px 14px; border: 0; background: var(--mad-accent); color: #fff; }
+.mad-paste button { padding: 3px 10px; }
+.mad-fastadd li { margin-bottom: 2px; }
+
+/* The version bar */
+.mad-version { padding: 6px 14px; font-size: 0.9em; background: var(--mad-note); border-bottom: 1px solid var(--mad-note-line); }
+.mad-version.old { background: var(--mad-old); border-bottom-color: var(--mad-old-line); }
+.mad-version select { margin-left: 8px; }
