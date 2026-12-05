@@ -740,7 +740,7 @@ def test_the_usb_block_hangs_on_its_arm_from_two_screws_through_the_rear_wall(tr
     arm = blk & box(-200, 0, C.usb_block_box()[3] + 0.1, C.REAR_IN, -50, 50)
     for name in ("RL-N1", "RL-N2", "RL-N3"):
         a = STATIONS[name]
-        assert C.ARM_Z[0] - (a.at[2] + H.ENVELOPE[5] * D14 / 2) >= 0.45            # over the largest bundle there, 5 x 0.14
+        assert C.ARM_Z[0] - (a.at[2] + H.ENVELOPE[5] * D25 / 2) >= 0.45            # over the largest bundle there, 5 x 0.25
         assert (arm & parts.plinth.tie_room(a.at, a.off, a.along)).volume < 1e-3, name
     assert [k for k, v in plinth_rest.items() if _near(arm, v) and (arm & v).volume > 1e-3] == []
     assert C.ARM_X1 <= -(P.REAR_LID_SCREW_X[0] + 12.0) - 1.0                     # west of the lid screw's pad
@@ -1050,9 +1050,9 @@ def test_the_j4_post_stands_beside_the_boards_west_edge_clear_of_it(prints):
     low = post & box(bb.min.X - 1, bb.max.X + 1, bb.min.Y - 1, bb.max.Y + 1, FLOOR_TOP, FLOOR_TOP + 5.0)
     lb = low.bounding_box()
     assert lb.size.X >= 6.0 and lb.size.Y >= 9.5                                  # a T foot: stiff both ways
-    assert a.at[1] == pytest.approx(VC.edge_connector("J4")[1] + (P.TIE_CLEAR + P.LEAD_FORM[0.14] + P.TIE_EASE))
+    assert a.at[1] == pytest.approx(VC.edge_connector("J4")[1] + (P.TIE_CLEAR + P.LEAD_FORM[0.25] + P.TIE_EASE))
     assert [k for k, v in prints.items() if (post & v).volume > 1e-3] == []
-    assert math.dist(_hold(a, 2.42 * D14), VC.edge_plug("J4")) <= 20.0
+    assert math.dist(_hold(a, 2.42 * D25), VC.edge_plug("J4")) <= 20.0
 
 
 def test_f2s_core_is_tied_north_of_f2_on_a_post_a_quarter_turn_off_n2(trays, vit):
@@ -1196,7 +1196,7 @@ def test_the_rear_left_walls_saddles_stand_level_with_the_bridges_clear_of_the_e
     assert sx - driver - (n1.at[0] + half) == pytest.approx(P.TIE_EASE)           # ... and N1's post stands west of it
     screw = next(f for f in trays["tray_rl"].fasteners if f.size == "M3" and math.dist(f.head[:2], (sx, sy)) < 0.1)
     assert TF._blockers(screw, trays | vit | prints) == []
-    short = P.TIE_CLEAR + F14 + P.TIE_EASE
+    short = P.TIE_CLEAR + F25 + P.TIE_EASE
     assert n2.at[0] - VC.edge_connector("J6")[0] == pytest.approx(short)
     assert n3.at[0] - VC.edge_connector("J5")[0] == pytest.approx(short)
     assert n1.at[0] - VC.edge_connector("J7")[0] >= short and n1.at[0] - VC.edge_connector("J8")[0] < short
@@ -1285,8 +1285,8 @@ def test_the_drivers_power_block_has_a_saddle_each_side_and_its_signal_block_one
     _, _, y0, _, _, _ = P.TB6600_BOX
     near, far = (y0 - v for v in P.TB6600_LANE)
     mid = {k: sum(v) / 2 for k, v in VC.tb6600_terminal_x(order).items()}
-    s75, s14 = P.TIE_CLEAR + F75 + P.TIE_EASE, P.TIE_CLEAR + F14 + P.TIE_EASE
-    want = {"signal": (mid["signal"] - s14, near), "power west": (mid["power"] - s75, far), "power east": (mid["power"] + s75, far)}
+    s75, s25 = P.TIE_CLEAR + F75 + P.TIE_EASE, P.TIE_CLEAR + F25 + P.TIE_EASE
+    want = {"signal": (mid["signal"] - s25, near), "power west": (mid["power"] - s75, far), "power east": (mid["power"] + s75, far)}
     own = [STATIONS[names[k]] for k in want if k in names]
     for k in names.keys() & want.keys():
         assert tuple(STATIONS[names[k]].at[:2]) == pytest.approx(want[k]), k
@@ -1411,7 +1411,7 @@ def test_either_way_round_the_drivers_cores_climb_over_the_saddles_laid_for_the_
     tag = TB6600_TAG[order]
     y0, z = P.TB6600_BOX[2], ends[f"{tag} signal"][2]
     worst = []
-    for role, way, block, d, bend in (("signal", EAST, "signal", D14, F14), ("power west", EAST, "power", D75, F75),
+    for role, way, block, d, bend in (("signal", EAST, "signal", D25, F25), ("power west", EAST, "power", D75, F75),
                                       ("power east", WEST, "power", D75, F75),
                                       ("motor", DOWN, "motor", P.MOTOR_LEAD_D, P.MOTOR_LEAD_FORM)):
         if role not in C.TB6600_STATIONS[order]:
@@ -1449,18 +1449,18 @@ def test_a_formed_end_is_measured_as_it_is_laid():
     assert straight[0] == pytest.approx(30.0, abs=1e-6) and straight[1:] == (0.0, 0.0)
 
 
-F14, F34, F75 = (P.LEAD_FORM[k] for k in (0.14, 0.34, 0.75))
-D14, D34, D75 = (P.HOOKUP_D[k] for k in (0.14, 0.34, 0.75))
+F25, F34, F75 = (P.LEAD_FORM[k] for k in (0.25, 0.34, 0.75))
+D25, D34, D75 = (P.HOOKUP_D[k] for k in (0.25, 0.34, 0.75))
 # station, the way the core leaves it, the end it reaches, the core's diameter, its forming bend, the way it leaves the end
 FACES = [
-    ("RL-E3", NORTH, "edge J16", D14, F14, UP), ("RL-E3", NORTH, "edge J15", D14, F14, UP),
-    ("RL-N1", WEST, "edge J7", D14, F14, UP), ("RL-N2", WEST, "edge J6", D14, F14, UP), ("RL-N3", WEST, "edge J5", D14, F14, UP),
+    ("RL-E3", NORTH, "edge J16", D25, F25, UP), ("RL-E3", NORTH, "edge J15", D25, F25, UP),
+    ("RL-N1", WEST, "edge J7", D25, F25, UP), ("RL-N2", WEST, "edge J6", D25, F25, UP), ("RL-N3", WEST, "edge J5", D25, F25, UP),
     ("RL-N4", WEST, "dcdc_5v pins", D34, F34, UP),
-    ("RL-S1", WEST, "edge J19", D14, F14, UP), ("RL-S1", WEST, "edge J2", D34, F34, UP),
+    ("RL-S1", WEST, "edge J19", D25, F25, UP), ("RL-S1", WEST, "edge J2", D34, F34, UP),
     ("RL-S2", WEST, "frame bond lug", D75, F75, UP),
-    ("RL-P2", SOUTH, "edge J4", D14, F14, UP),
+    ("RL-P2", SOUTH, "edge J4", D25, F25, UP),
     *[(names[role], way, f"{TB6600_TAG[order]} {block}", d, form, SOUTH) for order, names in C.TB6600_STATIONS.items()
-      for role, way, block, d, form in (("signal", EAST, "signal", D14, F14), ("motor", DOWN, "motor", P.MOTOR_LEAD_D,
+      for role, way, block, d, form in (("signal", EAST, "signal", D25, F25), ("motor", DOWN, "motor", P.MOTOR_LEAD_D,
                                         P.MOTOR_LEAD_FORM), ("power west", EAST, "power", D75, F75),
                                         ("power east", WEST, "power", D75, F75)) if role in names],
     ("RR-E1", NORTH, "f1 south", D75, F75, SOUTH), ("RR-E1", NORTH, "f2 south", D34, F34, SOUTH),
@@ -1469,8 +1469,8 @@ FACES = [
     ("RR-N2", EAST, "f1 north", D75, F75, NORTH), ("RR-P1", SOUTH, "f2 north", D75, F75, NORTH),
     ("RR-N3", EAST, "k1 north", D34, F34, NORTH),
     ("RR-J1", SOUTH, "inlet cups", D75, F75, WEST), ("RR-J2", NORTH, "inlet cups", D75, F75, WEST),
-    ("FL-W1", SOUTH, "rocker tabs", D75, F75, INTO_BAY), ("FL-F1", SOUTH, "reset block", D14, F14, INTO_BAY),
-    ("FR-F1", SOUTH, "estop blocks", D14, F14, INTO_BAY),
+    ("FL-W1", SOUTH, "rocker tabs", D75, F75, INTO_BAY), ("FL-F1", SOUTH, "reset block", D25, F25, INTO_BAY),
+    ("FR-F1", SOUTH, "estop blocks", D25, F25, INTO_BAY),
 ]
 FACES += [(f"WAG-{col + 1}", EAST, f"wago {2 * (col + 1) + row}", D75, F75, UP) for col in range(3) for row in range(2)]
 FACES += [(f"WAG-{col + 1}", WEST, f"wago {2 * col + row}", D75, F75, UP) for col in range(3) for row in range(2)]
@@ -1490,7 +1490,7 @@ def test_every_last_tie_faces_its_terminal(trays, vit):
     is no longer than 80 mm. The two ends in ARCHED are the ones whose tie cannot face
     them."""
     ends = _harness_ends(vit, trays)
-    assert all(LEAD == pytest.approx(3.0 * d) for LEAD, d in ((F14, D14), (F34, D34), (F75, D75)))
+    assert all(LEAD == pytest.approx(3.0 * d) for LEAD, d in ((F25, D25), (F34, D34), (F75, D75)))
     worst = {}
     for name, way, end, d, bend, out in FACES:
         a = ANCHORS[name]
@@ -1535,13 +1535,13 @@ def test_the_named_stations_relieve_the_ends_over_their_whole_unverified_range(v
             for k, x in enumerate(span):
                 ends[f"{TB6600_TAG[order]} {block} end {k}"] = (x, y0, mouth)
         pairs += [(names[role], f"{TB6600_TAG[order]} {block} end {k}", d) for role, block, d in (
-            ("signal", "signal", D14), ("motor", "motor", P.MOTOR_LEAD_D), ("power west", "power", D75),
+            ("signal", "signal", D25), ("motor", "motor", P.MOTOR_LEAD_D), ("power west", "power", D75),
             ("power east", "power", D75)) if role in names for k in (0, 1)]
     pairs += [(st, f"{dev} {end} {tag}", d) for st, dev, end, d in (
         ("RR-E1", "f1", "south", D75), ("RR-E1", "f2", "south", D34), ("RR-E1", "k1", "south", D75),
         ("RR-N2", "f1", "north", D75), ("RR-P1", "f2", "north", D75), ("RR-N3", "k1", "north", D34)) for tag in ("low", "high")]
     pairs += [("RR-R", "resistor west", D75), ("RR-R", "resistor east", D75), ("RR-F6", "k1 south", D75),
-              ("RL-N4", "dcdc_5v pins rear", D34), ("RL-N4", "dcdc_5v pins front", D34), ("RL-S1", "edge J1", D14), ("RL-N1", "edge J8", D14), ("RL-S1", "edge J9", D14)]
+              ("RL-N4", "dcdc_5v pins rear", D34), ("RL-N4", "dcdc_5v pins front", D34), ("RL-S1", "edge J1", D25), ("RL-N1", "edge J8", D25), ("RL-S1", "edge J9", D25)]
     far = [(st, end, round(math.dist(_hold(ANCHORS[st], d), ends[end]), 1)) for st, end, d in pairs
            if math.dist(_hold(ANCHORS[st], d), ends[end]) > END_REACH]
     assert far == []

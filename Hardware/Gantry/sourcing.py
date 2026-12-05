@@ -55,7 +55,8 @@ EXCEPTIONS = ("motor", "encoder", "edge_board", "ds2_addon", "petg_charcoal", "p
 READ = "2026-11-29"                           # the day the McMaster / Digi-Key findings were read
 REREAD = "2026-11-30"                         # the day the first budget options and the re-read sources were read
 BUDGET_READ = "2026-12-01"                    # the day the budget plan's swaps were read
-WORKSHOP_READ = "2026-12-02"                  # the day the workshop's ferrule crimper was read
+SIGNAL_READ = "2026-12-04"                    # the day the 24 AWG signal wire, its ferrule and contacts, and the
+                                              # ferrule crimper were read
 # The shops a budget option may be bought from besides McMaster-Carr and Digi-Key: three at the most
 # (BUDGET_SHOPS_MAX), each one used.
 BUDGET_SHOPS = ("Zyltech", "AutomationDirect", "RobotShop")
@@ -499,13 +500,14 @@ RECORDS: tuple[Record, ...] = (
                       "buy the part by another listing"),
                 Check("each lead's diameter over its insulation", "MOTOR_LEAD_D", (None, 1.6), "on arrival", "calipers",
                       "a fatter lead: open the grommet's slit with a knife"),
-                Check("each lead's gauge, printed on its insulation: 26 AWG takes the 0.14 mm2 ferrules at the driver, "
-                      "22 AWG the 0.34 (four of each are on the buy list)", "", frozenset({"26 AWG", "22 AWG"}),
+                Check("each lead's gauge, printed on its insulation: 24 AWG takes the 0.25 mm2 ferrules at the driver, "
+                      "22 AWG the 0.34 (four of each are on the buy list)", "", frozenset({"24 AWG", "22 AWG"}),
                       "on arrival", "read the print on a lead",
-                      "another gauge: buy four DIN 46228-4 ferrules of its cross-section (0.25 mm2 for 24 AWG) for the "
-                      "driver's terminals"),
+                      "another gauge: solder a 22 AWG hook-up tail to each lead under heat-shrink in the rear-right bay "
+                      "and put the 0.34 mm2 ferrules on the tails"),
                 Check("the leads' length as they come", "", (380.0, None), "on arrival", "tape measure",
-                      "shorter: butt-splice 22 AWG hook-up wire to each lead inside the rear-right bay (the splices are on the buy list)")),
+                      "shorter: solder a 22 AWG hook-up extension to each lead under heat-shrink in the rear-right bay "
+                      "and put the 0.34 mm2 ferrules on the extensions")),
         not_this=("LDO-42STH40-1684AC (RSS9T) pinion version",), verified="datasheet",
         note="Fit socket down; leads leave one side at the rear."),
     Record(
@@ -612,6 +614,11 @@ RECORDS: tuple[Record, ...] = (
                 Check("cord diameter (the cord runs uncut to the Edge board)", "ENC_LEAD_D_MAX", (None, 7.0),
                       "on arrival", "calipers",
                       "a fatter cord does not lie under the cable cover and the slot strip: return it"),
+                Check("each core's gauge: 26 to 30 AWG takes the Molex 43030-0010 contacts at J20", "",
+                      frozenset({"26 AWG", "28 AWG", "30 AWG"}), "on arrival",
+                      "read the print on the cord's jacket; with none, calipers across a stripped core's twisted "
+                      "strands (26 AWG is about 0.5 mm, 24 AWG about 0.6)",
+                      "24 to 20 AWG: crimp its four cores at J20 in Molex 43030-0007, of which the order has spares"),
                 Check("the gland's tip above the body's side", "ENC_OUTLET_H", (3.0, 15.0), "on arrival",
                       "calipers from the body's side to the end of the gland",
                       "longer: the cord's turn presses the pod's corner; run without the pod, or set ENC_OUTLET_H_RANGE"
@@ -1001,22 +1008,22 @@ RECORDS: tuple[Record, ...] = (
                       "buy the part by another listing"),),
         verified="datasheet"),
     Record(
-        "wire_26awg", "Wiring", "Hook-up wire UL1007 26 AWG 7/34 stranded, six colours or more", "standard",
-        "UL style 1007 26 AWG", used_by=("HOOKUP_D",),
-        qty_buy="6 x 25 ft spools, one of each of six colours (7.6 m of a colour at the most)",
-        primary=mcmaster("8054T11", "$3.22 per 25 ft spool", unit="25 ft spool", read=REREAD,
-                         notes="7/34, AWM 1007/1569, 0.05 in OD; choose the colour on the page"),
-        checks=(Check("insulation diameter", "HOOKUP_D[0.14]", (None, 1.30), "before ordering", "the datasheet",
+        "wire_24awg", "Wiring",
+        "Hook-up wire 24 AWG 7/32 stranded, thin insulation, at most 1.30 mm over the insulation, four colours",
+        "maker_pn", "Alpha Wire 6712 (EcoWire: 24 AWG 7/32 tinned copper, mPPE insulation, 0.043 +/- 0.002 in over it, 600 V)",
+        maker="Alpha Wire", maker_pn="6712",
+        drawing="https://www.alphawire.com/products/wire/ecogen/ecowire/6712", drawing_read=SIGNAL_READ,
+        used_by=("HOOKUP_D",),
+        qty_buy="4 x 25 ft lengths, one each of black, green, red and white",
+        primary=mcmaster("6450T23", "$9.75 per 25 ft length ($0.39 per ft)", unit="25 ft length", read=SIGNAL_READ,
+                         notes="thin-insulation lead wire, Alpha Wire 6712, 7/32, 0.04 in OD; choose the colour and "
+                               "the 25 ft length on the page"),
+        checks=(Check("insulation diameter", "HOOKUP_D[0.25]", (None, 1.30), "before ordering", "the maker's page",
                       "buy the part by another listing"),),
-        not_this=("silicone wire",), verified="distributor page",
-        budget=Budget(
-            "the same wire in four colours, not six", "standard",
-            mcmaster("8054T11", "$3.22 per 25 ft spool", unit="25 ft spool", read=REREAD,
-                     notes="7/34, AWM 1007/1569, 0.05 in OD; choose the colour on the page"),
-            "a colour for every core of the 5- and 6-core runs (W10, W11h): there two cores share a colour and are told "
-            "apart by their housing positions, read off the harness table",
-            "a builder who will rework the harness and wants each core told apart by colour alone",
-            qty_buy="4 x 25 ft spools, one of each of four colours")),
+        not_this=("UL 1007 24 AWG (1.5 mm over the insulation)", "silicone wire"), verified="maker's page",
+        note="Each run's cores take the colours the harness table gives them, spread so that no colour's 7.6 m runs "
+             "out. In the 5- and 6-core runs (W10, W11h) two cores share a colour and are told apart by their housing "
+             "positions."),
     Record(
         "wire_22awg", "Wiring", "Hook-up wire UL1007 22 AWG stranded, red and black", "standard", "UL style 1007 22 AWG",
         used_by=("HOOKUP_D",), qty_buy="2 x 25 ft spools, one red and one black",
@@ -1070,10 +1077,20 @@ RECORDS: tuple[Record, ...] = (
         primary=digikey("WM1846-ND", "", "$0.42 each", "154,532"),
         verified="distributor page"),
     Record(
-        "microfit_female", "Wiring", "Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG", "maker_pn", "Molex 43030-0010",
-        maker="Molex", maker_pn="43030-0010", qty_buy="50",
-        primary=digikey("WM1838-ND", "", "$0.20 at 1, $0.153 at 50, $0.1456 at 100", "173,260", read=BUDGET_READ),
-        not_this=("43030-0001 / 43030-0007 (20-24 AWG)",), verified="distributor page"),
+        "microfit_female_20_24", "Wiring", "Molex Micro-Fit 3.0 female crimp terminal, 20-24 AWG", "maker_pn",
+        "Molex 43030-0007", maker="Molex", maker_pn="43030-0007", qty_buy="40",
+        primary=digikey("WM1837-ND", "", "$0.20 at 1, $0.171 at 10, $0.1608 at 25, $0.153 at 50, $0.1456 at 100",
+                        "983,889", read=SIGNAL_READ),
+        not_this=("43030-0010 (26-30 AWG)",), verified="distributor page",
+        note="On every hook-up core (24 AWG) in a Micro-Fit housing."),
+    Record(
+        "microfit_female_26_30", "Wiring", "Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG", "maker_pn",
+        "Molex 43030-0010", maker="Molex", maker_pn="43030-0010", qty_buy="15",
+        primary=digikey("WM1838-ND", "", "$0.20 at 1, $0.171 at 10, $0.1608 at 25, $0.153 at 50, $0.1456 at 100",
+                        "172,185", read=SIGNAL_READ),
+        not_this=("43030-0007 (20-24 AWG)",), verified="distributor page",
+        note="On a cable's own cores: the force cable's 28 AWG at J9, the encoder cord's at J20 (its arrival check "
+             "reads their gauge)."),
     Record(
         "sl_housing", "Wiring", "Molex SL housing 50-57-9402 (Edge J2)", "maker_pn", "Molex 50-57-9402", maker="Molex",
         maker_pn="50-57-9402",
@@ -1116,13 +1133,12 @@ RECORDS: tuple[Record, ...] = (
                         "$1.31 at 1, $1.115 at 10", "24,209"),
         verified="distributor page"),
     Record(
-        "ferrule_014", "Wiring", "Ferrule DIN 46228-4, 0.14 mm2, grey", "standard", "DIN 46228-4 insulated, 0.14 mm2",
-        maker="Phoenix Contact", maker_pn="3203011",
-        primary=digikey("277-7433-ND", "https://www.digikey.com/en/products/detail/phoenix-contact/3203011/3596771",
-                        "$0.38 each", "26,459"),
-        verified="distributor page", note="Pull-test every 0.14."),
+        "ferrule_025", "Wiring", "Ferrule DIN 46228-4, 0.25 mm2 (24 AWG), yellow", "standard",
+        "DIN 46228-4 insulated, 0.25 mm2", maker="Phoenix Contact", maker_pn="3203037",
+        primary=digikey("277-2183-ND", "", "$0.32 each", "77,897", read=SIGNAL_READ),
+        verified="distributor page", note="Pull-test every 0.25."),
     Record(
-        "ferrule_034", "Wiring", "Ferrule DIN 46228-4, 0.34 mm2", "standard", "DIN 46228-4 insulated, 0.34 mm2",
+        "ferrule_034", "Wiring", "Ferrule DIN 46228-4, 0.34 mm2 (22 AWG)", "standard", "DIN 46228-4 insulated, 0.34 mm2",
         maker="Phoenix Contact", maker_pn="3203066",
         primary=digikey("277-2160-ND", "", "$0.32 each", "122,706"),
         verified="distributor page"),
@@ -1365,13 +1381,13 @@ RECORDS: tuple[Record, ...] = (
         qty_buy="1", primary=mcmaster("7289K1", "$30.73 each", read=BUDGET_READ),
         verified="distributor page", note="The quick-connects, the butt splices and the frame bond's ring terminal."),
     Record(
-        "crimper_ferrule", WORKSHOP, "Crimper for wire ferrules, 26-8 AWG", "maker_pn",
-        "Phoenix Contact 1031721", maker="Phoenix Contact", maker_pn="1031721",
-        qty_buy="1", primary=digikey("277-17730-ND", "https://www.digikey.com/en/products/detail/phoenix-contact/1031721/9467394",
-                                     "$167.04 each", "87", read=WORKSHOP_READ,
-                                     notes="'TOOL HAND CRIMPER 8-26AWG', CrimpFox series, for ferrules, no ratchet"),
+        "crimper_ferrule", WORKSHOP, "Crimper for wire ferrules, 24-14 AWG", "catalogue",
+        "McMaster-Carr 5378N11 wire ferrule crimper, 24-14 AWG insulated and noninsulated ferrules on stranded wire, "
+        "trapezoid crimp, fixed slots, no ratchet, 5-3/4 in",
+        drawing="https://www.mcmaster.com/5378N11", drawing_read=SIGNAL_READ,
+        qty_buy="1", primary=mcmaster("5378N11", "$43.24 each", read=SIGNAL_READ),
         verified="distributor page",
-        note="The smallest ferrule is 0.14 mm2 (26 AWG): a crimper whose range stops at 24 AWG is not specified for it."),
+        note="The smallest ferrule is 0.25 mm2 (24 AWG), the bottom of its range: pull-test each."),
     Record(
         "mains_cord", WORKSHOP, "IEC C13 to NEMA 5-15P mains cord, 18 AWG, UL", "standard",
         "IEC 60320 C13 / NEMA 5-15P cord set, 18 AWG", maker="Qualtek", maker_pn="312007-01",

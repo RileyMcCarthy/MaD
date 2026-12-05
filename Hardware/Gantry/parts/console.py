@@ -994,15 +994,15 @@ def saddle_stations() -> dict[str, Anchor]:
     out = {}
     # RL
     west = VC.edge_board_envelope().bounding_box().min.X
-    out["RL-E3"] = _on_wall("RL", NX, -XBEAM_IN, j("J13")[1] - short[0.14], P.TIE_EDGE_Z)
+    out["RL-E3"] = _on_wall("RL", NX, -XBEAM_IN, j("J13")[1] - short[0.25], P.TIE_EDGE_Z)
     screw = max(VC.edge_holes(), key=lambda xy: xy[0] + xy[1])[0]             # the Edge's mounting screw in the bay's corner
     out["RL-N1"] = _on_wall("RL", NY, REAR_IN, screw - P.KEY["M3"] / 2 - DRIVER_ROOM - P.TIE_EASE - half, BRIDGE_Z)
-    out["RL-N2"] = _on_wall("RL", NY, REAR_IN, j("J6")[0] + short[0.14], BRIDGE_Z)
-    out["RL-N3"] = _on_wall("RL", NY, REAR_IN, j("J5")[0] + short[0.14], BRIDGE_Z)
+    out["RL-N2"] = _on_wall("RL", NY, REAR_IN, j("J6")[0] + short[0.25], BRIDGE_Z)
+    out["RL-N3"] = _on_wall("RL", NY, REAR_IN, j("J5")[0] + short[0.25], BRIDGE_Z)
     out["RL-N4"] = _on_wall("RL", NY, REAR_IN, dcdc_pin_x() + short[0.34], carrier_tab()[3] - P.TIE_WEB / 2)
     out["RL-S1"] = _on_wall("RL", Y, XBEAM_IN, (j("J9")[0] + j("J19")[0]) / 2, P.TIE_EDGE_Z_FRONT)
     out["RL-S2"] = _on_wall("RL", Y, XBEAM_IN, P.FRAME_BOND_X + short[0.75], P.TIE_EDGE_Z_FRONT)
-    out["RL-P2"] = Anchor((west - P.TIE_POST_OFF, j("J4")[1] + short[0.14], P.TIE_POST_Z), Y, Z, t / 2, TRAY["RL"])
+    out["RL-P2"] = Anchor((west - P.TIE_POST_OFF, j("J4")[1] + short[0.25], P.TIE_POST_Z), Y, Z, t / 2, TRAY["RL"])
     for name, port in (("RL-M1", "ctrl"), ("RL-M2", "prog")):
         out[name] = mouth_saddle(ports()[port])
     # RR
@@ -1014,7 +1014,7 @@ def saddle_stations() -> dict[str, Anchor]:
     beside = motor_x - mid(VC.tb6600_terminal_x("signal west")["motor"])   # ... just east of the motor block
     for order, names in TB6600_STATIONS.items():
         span = VC.tb6600_terminal_x(order)
-        floor = {"signal": (mid(span["signal"]) - short[0.14], near), "power west": (mid(span["power"]) - short[0.75], far),
+        floor = {"signal": (mid(span["signal"]) - short[0.25], near), "power west": (mid(span["power"]) - short[0.75], far),
                  "power east": (mid(span["power"]) + short[0.75], far)}
         for role, (x, y) in floor.items():
             if role in names:

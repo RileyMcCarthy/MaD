@@ -182,8 +182,8 @@ Check:
 - rated current (NEMA_RATED_MIN) (at least 1.6; modelled as NEMA_RATED_A): before ordering. The maker's data. Outside it: Buy the part by another listing.
 - phase resistance (NEMA_R_MAX) (at most 2; modelled as NEMA_R_PHASE): before ordering. The maker's data. Outside it: Buy the part by another listing.
 - each lead's diameter over its insulation (at most 1.6; modelled as MOTOR_LEAD_D): on arrival. Calipers. Outside it: A fatter lead: open the grommet's slit with a knife.
-- each lead's gauge, printed on its insulation: 26 AWG takes the 0.14 mm2 ferrules at the driver, 22 AWG the 0.34 (four of each are on the buy list) (one of 22 AWG, 26 AWG): on arrival. Read the print on a lead. Outside it: Another gauge: buy four DIN 46228-4 ferrules of its cross-section (0.25 mm2 for 24 AWG) for the driver's terminals.
-- the leads' length as they come (at least 380): on arrival. Tape measure. Outside it: Shorter: butt-splice 22 AWG hook-up wire to each lead inside the rear-right bay (the splices are on the buy list).
+- each lead's gauge, printed on its insulation: 24 AWG takes the 0.25 mm2 ferrules at the driver, 22 AWG the 0.34 (four of each are on the buy list) (one of 22 AWG, 24 AWG): on arrival. Read the print on a lead. Outside it: Another gauge: solder a 22 AWG hook-up tail to each lead under heat-shrink in the rear-right bay and put the 0.34 mm2 ferrules on the tails.
+- the leads' length as they come (at least 380): on arrival. Tape measure. Outside it: Shorter: solder a 22 AWG hook-up extension to each lead under heat-shrink in the rear-right bay and put the 0.34 mm2 ferrules on the extensions.
 
 Not this: LDO-42STH40-1684AC (RSS9T) pinion version.
 
@@ -283,6 +283,7 @@ Check:
 - shaft length (12.5 to 15; modelled as ENC_SHAFT_L): on arrival. Calipers. Outside it: Shorter: move the coupler toward the encoder until it grips 6 mm; longer than 15: cut the shaft back.
 - pulses per revolution (400 P/R: set 40 counts/mm) (one of 400, 600): before ordering. The listing. Outside it: Buy the part by another listing.
 - cord diameter (the cord runs uncut to the Edge board) (at most 7; modelled as ENC_LEAD_D_MAX): on arrival. Calipers. Outside it: A fatter cord does not lie under the cable cover and the slot strip: return it.
+- each core's gauge: 26 to 30 AWG takes the Molex 43030-0010 contacts at J20 (one of 26 AWG, 28 AWG, 30 AWG): on arrival. Read the print on the cord's jacket; with none, calipers across a stripped core's twisted strands (26 AWG is about 0.5 mm, 24 AWG about 0.6). Outside it: 24 to 20 AWG: crimp its four cores at J20 in Molex 43030-0007, of which the order has spares.
 - the gland's tip above the body's side (3 to 15; modelled as ENC_OUTLET_H): on arrival. Calipers from the body's side to the end of the gland. Outside it: Longer: the cord's turn presses the pod's corner; run without the pod, or set ENC_OUTLET_H_RANGE and print the pod and the turret again.
 - the gland's centre from the body's rear end (5 to 17; modelled as ENC_OUTLET_IN): on arrival. Calipers from the rear end to the gland's middle. Outside it: The cord misses the plate's ladder: tie it to the nearest rung with two ties end to end, or set ENC_OUTLET_IN_RANGE and print the plate and the pod again.
 - the gland's hex across flats (at most 13; modelled as ENC_GLAND_AF): on arrival. Calipers. Outside it: A larger hex touches the pod: run without the pod.
@@ -647,21 +648,21 @@ Check:
 Check:
 - outside diameter (at most 3.5; modelled as SIGNAL_CABLE_D): before ordering. A substitute: 5 or more cores 28-26 AWG, overall shield with drain. Outside it: Buy the part by another listing.
 
-### Hook-up wire UL1007 26 AWG 7/34 stranded, six colours or more
+### Hook-up wire 24 AWG 7/32 stranded, thin insulation, at most 1.30 mm over the insulation, four colours
 
-- **Defined by:** UL style 1007 26 AWG
-- **Quantity:** 27 m (21.4 m cut); 6 x 25 ft spools, one of each of six colours (7.6 m of a colour at the most)
-- **Budget option** (optional, see 'Budget build'): the same wire in four colours, not six
+- **Defined by:** Alpha Wire 6712 (EcoWire: 24 AWG 7/32 tinned copper, mPPE insulation, 0.043 +/- 0.002 in over it, 600 V) (Alpha Wire 6712)
+- **Drawing:** https://www.alphawire.com/products/wire/ecogen/ecowire/6712 (read 2026-12-04)
+- **Quantity:** 27 m (21.4 m cut); 4 x 25 ft lengths, one each of black, green, red and white
+- **Note:** Each run's cores take the colours the harness table gives them, spread so that no colour's 7.6 m runs out. In the 5- and 6-core runs (W10, W11h) two cores share a colour and are told apart by their housing positions.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| seller | [McMaster-Carr](https://www.mcmaster.com/8054T11) | 8054T11 | 25 ft spool |  | 2026-11-30 | $3.22 per 25 ft spool | not confirmed | 7/34, AWM 1007/1569, 0.05 in OD; choose the colour on the page |
-| budget | [McMaster-Carr](https://www.mcmaster.com/8054T11) | 8054T11 | 25 ft spool |  | 2026-11-30 | $3.22 per 25 ft spool | not confirmed | 7/34, AWM 1007/1569, 0.05 in OD; choose the colour on the page |
+| seller | [McMaster-Carr](https://www.mcmaster.com/6450T23) | 6450T23 | 25 ft length |  | 2026-12-04 | $9.75 per 25 ft length ($0.39 per ft) | not confirmed | thin-insulation lead wire, Alpha Wire 6712, 7/32, 0.04 in OD; choose the colour and the 25 ft length on the page |
 
 Check:
-- insulation diameter (at most 1.3; modelled as HOOKUP_D[0.14]): before ordering. The datasheet. Outside it: Buy the part by another listing.
+- insulation diameter (at most 1.3; modelled as HOOKUP_D[0.25]): before ordering. The maker's page. Outside it: Buy the part by another listing.
 
-Not this: silicone wire.
+Not this: UL 1007 24 AWG (1.5 mm over the insulation); silicone wire.
 
 ### Hook-up wire UL1007 22 AWG stranded, red and black
 
@@ -730,16 +731,29 @@ Check:
 |---|---|---|---|---|---|---|---|---|
 | seller | [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM1846-ND) | WM1846-ND | each |  | 2026-11-29 | $0.42 each | 154,532 |  |
 
-### Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG
+### Molex Micro-Fit 3.0 female crimp terminal, 20-24 AWG
 
-- **Defined by:** Molex 43030-0010 (Molex 43030-0010)
-- **Quantity:** 38; 50
+- **Defined by:** Molex 43030-0007 (Molex 43030-0007)
+- **Quantity:** 29; 40
+- **Note:** On every hook-up core (24 AWG) in a Micro-Fit housing.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| seller | [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM1838-ND) | WM1838-ND | each |  | 2026-12-01 | $0.20 at 1, $0.153 at 50, $0.1456 at 100 | 173,260 |  |
+| seller | [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM1837-ND) | WM1837-ND | each |  | 2026-12-04 | $0.20 at 1, $0.171 at 10, $0.1608 at 25, $0.153 at 50, $0.1456 at 100 | 983,889 |  |
 
-Not this: 43030-0001 / 43030-0007 (20-24 AWG).
+Not this: 43030-0010 (26-30 AWG).
+
+### Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG
+
+- **Defined by:** Molex 43030-0010 (Molex 43030-0010)
+- **Quantity:** 9; 15
+- **Note:** On a cable's own cores: the force cable's 28 AWG at J9, the encoder cord's at J20 (its arrival check reads their gauge).
+
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| seller | [Digi-Key](https://www.digikey.com/en/products/result?keywords=WM1838-ND) | WM1838-ND | each |  | 2026-12-04 | $0.20 at 1, $0.171 at 10, $0.1608 at 25, $0.153 at 50, $0.1456 at 100 | 172,185 |  |
+
+Not this: 43030-0007 (20-24 AWG).
 
 ### Molex SL housing 50-57-9402 (Edge J2)
 
@@ -820,17 +834,17 @@ Not this: 0.020 in tab quick-connect; barrel-insulated quick-connect.
 |---|---|---|---|---|---|---|---|---|
 | seller | [Digi-Key](https://www.digikey.com/en/products/detail/te-connectivity-amp-connectors/320559/20588) | A1069-ND | each |  | 2026-11-29 | $1.31 at 1, $1.115 at 10 | 24,209 |  |
 
-### Ferrule DIN 46228-4, 0.14 mm2, grey
+### Ferrule DIN 46228-4, 0.25 mm2 (24 AWG), yellow
 
-- **Defined by:** DIN 46228-4 insulated, 0.14 mm2 (Phoenix Contact 3203011)
+- **Defined by:** DIN 46228-4 insulated, 0.25 mm2 (Phoenix Contact 3203037)
 - **Quantity:** 19
-- **Note:** Pull-test every 0.14.
+- **Note:** Pull-test every 0.25.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| seller | [Digi-Key](https://www.digikey.com/en/products/detail/phoenix-contact/3203011/3596771) | 277-7433-ND | each |  | 2026-11-29 | $0.38 each | 26,459 |  |
+| seller | [Digi-Key](https://www.digikey.com/en/products/result?keywords=277-2183-ND) | 277-2183-ND | each |  | 2026-12-04 | $0.32 each | 77,897 |  |
 
-### Ferrule DIN 46228-4, 0.34 mm2
+### Ferrule DIN 46228-4, 0.34 mm2 (22 AWG)
 
 - **Defined by:** DIN 46228-4 insulated, 0.34 mm2 (Phoenix Contact 3203066)
 - **Quantity:** 7
@@ -1258,15 +1272,16 @@ Check:
 |---|---|---|---|---|---|---|---|---|
 | seller | [McMaster-Carr](https://www.mcmaster.com/7289K1) | 7289K1 | each |  | 2026-12-01 | $30.73 each | not confirmed |  |
 
-### Crimper for wire ferrules, 26-8 AWG
+### Crimper for wire ferrules, 24-14 AWG
 
-- **Defined by:** Phoenix Contact 1031721 (Phoenix Contact 1031721)
+- **Defined by:** McMaster-Carr 5378N11 wire ferrule crimper, 24-14 AWG insulated and noninsulated ferrules on stranded wire, trapezoid crimp, fixed slots, no ratchet, 5-3/4 in
+- **Drawing:** https://www.mcmaster.com/5378N11 (read 2026-12-04)
 - **Quantity:** 1
-- **Note:** The smallest ferrule is 0.14 mm2 (26 AWG): a crimper whose range stops at 24 AWG is not specified for it.
+- **Note:** The smallest ferrule is 0.25 mm2 (24 AWG), the bottom of its range: pull-test each.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| seller | [Digi-Key](https://www.digikey.com/en/products/detail/phoenix-contact/1031721/9467394) | 277-17730-ND | each |  | 2026-12-02 | $167.04 each | 87 | 'TOOL HAND CRIMPER 8-26AWG', CrimpFox series, for ferrules, no ratchet |
+| seller | [McMaster-Carr](https://www.mcmaster.com/5378N11) | 5378N11 | each |  | 2026-12-04 | $43.24 each | not confirmed |  |
 
 ### IEC C13 to NEMA 5-15P mains cord, 18 AWG, UL
 
@@ -1321,13 +1336,12 @@ Optional, part by part. The reference part above is what the model is drawn and 
 | Aluminium beam coupling 5 x 6 mm, set screws, 16-26 mm diameter, 20-28 mm long | McMaster-Carr 4147N156 $61.47 | RobotShop RB-Sct-1161 $6.99 | $54.48 |
 | Schneider XB5AS8445 E-stop, 40 mm red, turn to release, 1 NO + 1 NC | Digi-Key 4008-XB5AS8445-ND $121.28 | AutomationDirect AR22V0R-01R + AR9B290 $33.75 | $87.53 |
 | Schneider XB5AA61 blue push button, 1 NO (RESET) | Digi-Key 4008-XB5AA61-ND $28.30 | AutomationDirect AR22F0R-10SZA $12.50 | $15.80 |
-| Hook-up wire UL1007 26 AWG 7/34 stranded, six colours or more | McMaster-Carr 8054T11 $19.32 | McMaster-Carr 8054T11 $12.88 | $6.44 |
 | Hook-up wire UL1007 22 AWG stranded, red and black | McMaster-Carr 8054T13 $7.82 | Digi-Key 1528-3068-ND + 1528-1753-ND $5.90 | $1.92 |
 | Hook-up wire UL1007 18 AWG stranded, red, black, green | McMaster-Carr 8054T15 $18.72 | McMaster-Carr 8054T15 $12.48 | $6.24 |
 | Heat-shrink 2:1 polyolefin assortment 1.5-6.5 mm | McMaster-Carr 7496K21 $43.36 | Digi-Key Q2F2-KIT-ND + Q2F3-KIT-ND + Q2F4-KIT-ND + Q2F6-KIT-ND + Q2F7-KIT-ND $9.18 | $34.18 |
 | M3 x 6 socket head, 12.9 black | McMaster-Carr 91290A111 $11.59 | cut from the ISO 4762 M3 x 8 $0.00 | $11.59 |
 | M5 x 16 countersunk, 10.9 black | McMaster-Carr 91294A212 $10.56 | cut from the ISO 10642 M5 x 25 $0.00 | $10.56 |
-| **Every one taken** | | | **$550.76** |
+| **Every one taken** | | | **$544.32** |
 
 ### The workshop's budget options
 
@@ -1413,14 +1427,6 @@ Its own checks, besides the reference part's:
 - the UL mark on the body or the contact block (one of UL): on arrival. Look. Outside it: No mark: return it.
 - after the E-stop is pressed and released, the motor stays unpowered until RESET is pressed (a RESET stuck closed would defeat K1's latch) (one of stays off): after assembly. Press and release the E-stop; try to jog; press RESET; jog again. Outside it: The motor runs before RESET: switch off at the rocker and replace the button.
 
-### Hook-up wire UL1007 26 AWG 7/34 stranded, six colours or more
-
-- **Budget part:** the same wire in four colours, not six
-- **Gives up:** A colour for every core of the 5- and 6-core runs (W10, W11h): there two cores share a colour and are told apart by their housing positions, read off the harness table.
-- **Not for:** A builder who will rework the harness and wants each core told apart by colour alone.
-
-Its own checks, besides the reference part's:
-
 ### Hook-up wire UL1007 22 AWG stranded, red and black
 
 - **Budget part:** Adafruit 3068 (red) and 2976 (black) 22 AWG stranded hook-up wire, 25 ft spools: UL AWM 1007, 300 V, 80 C, 1.6 OD (Adafruit's page)
@@ -1485,7 +1491,7 @@ Its own checks, besides the reference part's:
 
 Grouped by shop; a budget part is marked. Without a budget option its line moves back to the reference part's seller. A budget option that buys nothing has no line, and the workshop is in none of the lists.
 
-#### McMaster-Carr: 33 lines, $348.56 priced
+#### McMaster-Carr: 33 lines, $374.68 priced
 
 | What | Seller | Part number | Order | Line |
 |---|---|---|---|---|
@@ -1495,7 +1501,7 @@ Grouped by shop; a budget part is marked. Without a budget option its line moves
 | T-slot cover strip, black, push-in, for the 40 mm 8 mm slot | McMaster-Carr | 5537T25 | 2 x 6 ft strip | $7.60 |
 | GT2 (2GT) open belt, 2 mm pitch, 6 mm wide, fibreglass cord, 2,000 mm | McMaster-Carr | 3682N1 | 1 x 2,000 mm length | $15.08 |
 | 5 mm ground shaft, slip fit in a 625 bearing, 50 mm, cut to 43 mm | McMaster-Carr | 1327K509 | 1 | $4.72 |
-| Budget option for: Hook-up wire UL1007 26 AWG 7/34 stranded, six colours or more | McMaster-Carr | 8054T11 | 4 x 25 ft spool | $12.88 |
+| Hook-up wire 24 AWG 7/32 stranded, thin insulation, at most 1.30 mm over the insulation, four colours | McMaster-Carr | 6450T23 | 4 x 25 ft length | $39.00 |
 | Budget option for: Hook-up wire UL1007 18 AWG stranded, red, black, green | McMaster-Carr | 8054T15 | 2 x 25 ft spool | $12.48 |
 | Heat-shrink 2:1 polyolefin, white, 3/16 in (labels) | McMaster-Carr | 7856K142 | 1 x 4 ft length | $4.19 |
 | Cable tie nylon, 4 in (102 mm) x 0.10 in (2.5 mm), 18 lbf, black | McMaster-Carr | 7130K52 | 1 x pack of 100 | $3.59 |
@@ -1523,7 +1529,7 @@ Grouped by shop; a budget part is marked. Without a budget option its line moves
 | M3 washer 9 x 0.8 (DIN rail screws) | McMaster-Carr | 91116A120 | 1 x pack of 100 | $4.81 |
 | M5 serrated washer | McMaster-Carr | 93925A420 | 1 x pack of 100 | $4.38 |
 
-#### Digi-Key: 48 lines, $535.63 priced
+#### Digi-Key: 49 lines, $535.84 priced
 
 | What | Seller | Part number | Order | Line |
 |---|---|---|---|---|
@@ -1560,7 +1566,8 @@ Grouped by shop; a budget part is marked. Without a budget option its line moves
 | Molex Micro-Fit 3.0 receptacle housing, 2 x 3, 43025-0600 | Digi-Key | WM1785-ND | 2 | $1.02 |
 | Molex Micro-Fit 3.0 receptacle housing, 2 x 5, 43025-1000 | Digi-Key | WM1787-ND | 2 | $1.50 |
 | Molex Micro-Fit 3.0 receptacle housing, 1 x 3, 43645-0300 | Digi-Key | WM1846-ND | 5 | $2.10 |
-| Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG | Digi-Key | WM1838-ND | 50 | $7.65 |
+| Molex Micro-Fit 3.0 female crimp terminal, 20-24 AWG | Digi-Key | WM1837-ND | 40 | $6.43 |
+| Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG | Digi-Key | WM1838-ND | 15 | $2.57 |
 | Molex SL housing 50-57-9402 (Edge J2) | Digi-Key | WM2900-ND | 1 | $0.32 |
 | Molex SL crimp contact 16-02-0103 (Edge J2) | Digi-Key | WM2512-ND | 5 | $1.25 |
 | 2.54 mm crimp housing 1 x 3 | Digi-Key | 952-2228-ND | 1 | $0.15 |
@@ -1569,8 +1576,8 @@ Grouped by shop; a budget part is marked. Without a budget option its line moves
 | 2.54 mm crimp contact, female | Digi-Key | 952-M20-1160042CT-ND | 25 | $2.00 |
 | Quick-connect receptacle 0.187 x 0.032 in, fully insulated, 22-18 AWG, red | Digi-Key | A27806CT-ND | 2 | $0.62 |
 | Butt splice 22-16 AWG, red | Digi-Key | A1069-ND | 2 | $2.62 |
-| Ferrule DIN 46228-4, 0.14 mm2, grey | Digi-Key | 277-7433-ND | 19 | $7.22 |
-| Ferrule DIN 46228-4, 0.34 mm2 | Digi-Key | 277-2160-ND | 7 | $2.24 |
+| Ferrule DIN 46228-4, 0.25 mm2 (24 AWG), yellow | Digi-Key | 277-2183-ND | 19 | $6.08 |
+| Ferrule DIN 46228-4, 0.34 mm2 (22 AWG) | Digi-Key | 277-2160-ND | 7 | $2.24 |
 | Ferrule DIN 46228-4, 0.75 mm2 (18 AWG) | Digi-Key | 277-2186-ND | 7 | $1.26 |
 | Budget option for: Heat-shrink 2:1 polyolefin assortment 1.5-6.5 mm | Digi-Key | Q2F2-KIT-ND + Q2F3-KIT-ND + Q2F4-KIT-ND + Q2F6-KIT-ND + Q2F7-KIT-ND | 1 x set of five refill packs | $9.18 |
 | Ring terminal #10 / M5, 22-18 AWG, red | Digi-Key | 298-10080-ND | 1 | $0.79 |
@@ -1606,9 +1613,9 @@ Grouped by shop; a budget part is marked. Without a budget option its line moves
 
 ### Totals
 
-- **Reference build, the priced lines:** $1,588.27
-- **Budget build, the priced lines with every budget option taken:** $1,037.51 ($550.76 less)
-- **Workshop, optional, in neither:** $403.35 if every line is bought, $356.62 with its budget options taken
+- **Reference build, the priced lines:** $1,608.16
+- **Budget build, the priced lines with every budget option taken:** $1,063.84 ($544.32 less)
+- **Workshop, optional, in neither:** $279.55 if every line is bought, $232.82 with its budget options taken
 
 Neither is the whole cost of a machine. Not in either: shipping and tax, the workshop (the filament, tools and supplies a builder may already own: buy only what you do not already have), and the lines with no price to add (MaD Edge v0.3 board; DS2 Addon board: the project boards are quoted by the PCB house that builds them).
 

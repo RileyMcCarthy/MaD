@@ -84,7 +84,7 @@ def test_only_mcmaster_and_digikey_sell_anything_but_the_named_exceptions_and_th
 
 # --- budget options -------------------------------------------------------------------------
 BUDGETED = {"rail_mgn12", "petg_charcoal", "petg_light", "reset_button", "estop", "corner_bracket", "tnut_m5_hammer",
-            "tnut_m5_roll_in", "coupler", "wire_26awg", "wire_22awg", "wire_18awg", "heat_shrink_kit", "m3x6",
+            "tnut_m5_roll_in", "coupler", "wire_22awg", "wire_18awg", "heat_shrink_kit", "m3x6",
             "m5x16_csk"}
 
 
@@ -264,13 +264,22 @@ def test_the_one_colour_filament_option_prints_from_the_charcoal_order():
     assert S.record("petg_light").budget.primary is None
 
 
-def test_the_wire_budgets_still_cover_the_cut_lengths(counts):
-    """Four 25 ft spools of 26 AWG and two each of 22 and 18 AWG cover what the harness cuts with the
-    spare the buy list adds.
+def test_the_wire_budgets_still_cover_the_cut_lengths(L, counts):
+    """The four 25 ft lengths of 24 AWG the build orders, one of each colour, cover what the harness
+    cuts of each colour (harness.colour_lengths, from the colours the table gives each run) with
+    the spare the buy list adds; the budget's two spools each of 22 and 18 AWG cover theirs.
 
     Requirements 63 (the harness is part of the model) and 71 (bought from McMaster-Carr or Digi-Key)."""
+    import harness as H
     spool = 25 * 0.3048
-    for rid, n in (("wire_26awg", 4), ("wire_18awg", 2), ("wire_22awg", 2)):
+    signal = S.record("wire_24awg")
+    assert signal.budget is None and "25 ft" in signal.primary.unit and int(signal.qty_buy[0]) == len(H.COLOURS) == 4
+    assert all(re.search(rf"\b{colour}\b", signal.qty_buy) for colour in H.COLOURS)
+    by_colour = H.colour_lengths(L)
+    assert sum(by_colour.values()) == pytest.approx(counts["wire_24awg"], abs=0.03)
+    for colour, metres in by_colour.items():
+        assert metres * VE.WIRE_SPARE <= spool, colour
+    for rid, n in (("wire_18awg", 2), ("wire_22awg", 2)):
         b = S.record(rid).budget
         spools = int(b.qty_buy[0]) * len(b.primary.seller_pn.split(" + "))
         assert spools == n and counts[rid] * VE.WIRE_SPARE <= n * spool, rid
@@ -725,13 +734,14 @@ def _awg(text: str) -> tuple[int, int]:
 def test_the_workshops_crimpers_close_every_crimped_end_the_harness_takes():
     """A crimper for each kind of crimped end (harness.terminations): the contacts (Micro-Fit, SL and
     2.54 mm, down to the force cable's 28 AWG cores), the insulated terminals and splices, and the
-    ferrules from 0.14 mm2 (26 AWG) to 0.75 mm2 (18 AWG); each crimper's range takes every gauge
+    ferrules from 0.25 mm2 (24 AWG) to 0.75 mm2 (18 AWG); each crimper's range takes every gauge
     its ends are crimped on.
 
     Requirements 63 (the harness is part of the model) and 70 (wiring service)."""
     import harness as H
-    gauge = {0.14: 26, 0.34: 22, 0.75: 18}
-    kinds = {"crimper_contacts": ({"microfit_female", "sl_contact", "dupont_contact"}, {26, 22, 28}),
+    gauge = {0.25: 24, 0.34: 22, 0.75: 18}
+    kinds = {"crimper_contacts": ({"microfit_female_20_24", "microfit_female_26_30", "sl_contact", "dupont_contact"},
+                                  {24, 22, 28}),
              "crimper_terminals": ({"quick_connect", "butt_splice", "ring_terminal"}, set(range(18, 23))),
              "crimper_ferrule": ({H.FERRULE[mm2] for mm2 in gauge}, set(gauge.values()))}
     ends = set(H.terminations()) - set(H.HOUSING.values())
@@ -741,24 +751,79 @@ def test_the_workshops_crimpers_close_every_crimped_end_the_harness_takes():
         assert all(lo <= a <= hi for a in awgs), tool
 
 
+def test_every_ferrule_the_harness_uses_is_inside_the_ferrule_crimpers_stated_range():
+    """Each ferrule the runs' ends take (harness.terminations) names the gauge of its cross-section,
+    the one its core's copper maps to, and that gauge lies inside the range the ferrule crimper's
+    record states: a smaller ferrule on a run, or a crimper with a shorter range, fails here.
+
+    Requirements 70 (wiring service) and 71 (bought from McMaster-Carr or Digi-Key)."""
+    import harness as H
+    lo, hi = _awg(S.record("crimper_ferrule").name)
+    used = {rid for rid in H.terminations() if rid in H.FERRULE.values()}
+    assert used == set(H.FERRULE.values()) == {H.FERRULE[mm2] for r in H.RUNS if any(f.kind == "ferrule" for f in r.fits)
+                                               for mm2 in H.STOCK[r.wire].copper}
+    for mm2, rid in H.FERRULE.items():
+        name = S.record(rid).name
+        assert f"{mm2:g} mm2" in name, rid
+        (awg,) = re.findall(r"\((\d+) AWG\)", name)
+        assert lo <= int(awg) <= hi, (rid, awg, lo, hi)
+    smallest = max(int(re.search(r"\((\d+) AWG\)", S.record(rid).name).group(1)) for rid in used)
+    assert f"({smallest} AWG)" in S.record("crimper_ferrule").note and "pull-test" in S.record("crimper_ferrule").note
+
+
+def test_each_micro_fit_contact_takes_the_gauge_of_the_cores_crimped_into_it():
+    """A Micro-Fit contact is chosen by its core: the hook-up wire's gauge (its record's) lies inside
+    the range of the contact its cores take, the force cable's inside the other's, and each
+    contact's record warns off the other. The harness table names each by its maker's number.
+    The encoder's cord comes with the encoder: its arrival check accepts the gauges of the contact
+    its cores take and no other, and sends a heavier cord to the other contact, of which the order
+    has enough over the harness's count for J20's ways.
+
+    Requirements 70 (wiring service) and 71 (bought from McMaster-Carr or Digi-Key)."""
+    import harness as H
+    cores = {"microfit_female_20_24": S.record("wire_24awg").name, "microfit_female_26_30": S.record("shielded_6x28").name}
+    assert set(H.MICROFIT_CONTACT.values()) == set(cores) == set(H.MICROFIT_NAMED)
+    for rid, wire in cores.items():
+        r = S.record(rid)
+        lo, hi = _awg(r.name)
+        assert lo <= int(re.search(r"(\d+) AWG", wire).group(1)) <= hi, rid
+        assert H.MICROFIT_NAMED[rid] == f"{r.maker} {r.maker_pn} ({lo}-{hi} AWG)"
+        (other,) = set(cores) - {rid}
+        assert any(S.record(other).maker_pn in n for n in r.not_this), rid
+    assert S.record(H.MICROFIT_CONTACT["2x0.25"]).id == "microfit_female_20_24"
+    assert {H.MICROFIT_CONTACT[k] for k in ("signal", "encoder")} == {"microfit_female_26_30"}
+    (gauge,) = [c for c in S.record("encoder").checks if c.what.startswith("each core's gauge")]
+    lo, hi = _awg(S.record(H.MICROFIT_CONTACT["encoder"]).name)
+    assert gauge.when == "on arrival" and S.record(H.MICROFIT_CONTACT["encoder"]).maker_pn in gauge.what
+    assert gauge.accepted == frozenset(f"{awg} AWG" for awg in range(lo, hi + 1, 2))
+    other = S.record("microfit_female_20_24")
+    lo, hi = _awg(other.name)
+    assert f"{hi} to {lo} AWG" in gauge.outside and other.maker_pn in gauge.outside
+    j20 = [way for r in H.RUNS if r.wire == "encoder" for c in r.crimps if H.HOUSING[c.ref] not in H.CONTACT for way in c.ways]
+    assert int(other.qty_buy) - H.terminations()[other.id] >= len(j20) == 4
+    assert VE.WIRE_RECORDS[H.BUY["2x0.25"]] == "wire_24awg" and VE.WIRE_RECORDS[H.BUY["signal"]] == "shielded_6x28"
+
+
 def test_the_budget_builds_lines_are_priced_at_the_price_break_and_parts_sold_together(counts):
     """where_to_buy.md's totals price each line at the price break its order reaches (the force
-    cable's 5 ft at the 5-ft price, the contacts' 100 at the 100 price) and add parts sold together
-    (the rail and its block), and the budget build is the reference build less the saving of each
-    option outside the workshop.
+    cable's 5 ft at the 5-ft price, the hook-up contacts' 40 at the 25 price) and add parts sold
+    together (the rail and its block), and the budget build is the reference build less the saving
+    of each option outside the workshop.
 
     Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
     assert VE.line_cost(S.record("shielded_6x28"), S.record("shielded_6x28").primary, "5 ft, by the foot", counts) == 33.77
-    assert VE.line_cost(S.record("microfit_female"), S.record("microfit_female").primary, "100", counts) == 14.56
-    contacts = S.record("microfit_female")
-    assert VE.line_cost(contacts, contacts.primary, contacts.qty_buy, counts) == 7.65
+    contacts = S.record("microfit_female_20_24")
+    assert VE.line_cost(contacts, contacts.primary, "100", counts) == 14.56
+    assert VE.line_cost(contacts, contacts.primary, contacts.qty_buy, counts) == pytest.approx(40 * 0.1608, abs=0.005)
+    cable = S.record("microfit_female_26_30")
+    assert VE.line_cost(cable, cable.primary, cable.qty_buy, counts) == pytest.approx(15 * 0.171, abs=0.005)
     estop = S.record("estop")
     assert VE.budget_cost(estop, counts) == 33.75                                 # the button and its NO block
     roll_in = S.record("tnut_m5_roll_in")
     assert VE.budget_cost(roll_in, counts) == pytest.approx(4 * 3.43 + roll_in.budget.keep * 2.79)
     rail = S.record("rail_mgn12")
     assert VE.line_cost(rail, rail.primary, rail.qty_buy, counts) == 324.0
-    wires = {"wire_26awg": 6 * 3.22, "wire_22awg": 2 * 3.91, "wire_18awg": 3 * 6.24}
+    wires = {"wire_24awg": 4 * 25 * 0.39, "wire_22awg": 2 * 3.91, "wire_18awg": 3 * 6.24}
     for rid, cost in wires.items():
         r = S.record(rid)
         assert VE.line_cost(r, r.primary, r.qty_buy, counts) == pytest.approx(cost), rid
@@ -854,7 +919,7 @@ def test_the_m3_washer_band_fits_the_grips_slit_and_the_din_rail_stack_at_both_e
 def test_the_harness_terminations_are_on_the_buy_list_at_the_harness_count(counts):
     """The housings, contacts, ferrules and fittings the harness's ends take (harness.terminations,
     from each run's crimps and fits) are on the buy list at that count, inside the order a record
-    names. The motor's leads come 26 or 22 AWG: four ferrules of each size are bought, and the
+    names. The motor's leads come 24 or 22 AWG: four ferrules of each size are bought, and the
     motor's arrival check reads which to use. Every record has a number to order: the model's
     count, or its own.
 
@@ -866,9 +931,10 @@ def test_the_harness_terminations_are_on_the_buy_list_at_the_harness_count(count
         assert counts[rid] == n, rid
         if S.record(rid).qty_buy:
             assert int(S.record(rid).qty_buy) >= n, rid
-    assert t["microfit_10"] == 2 and t["microfit_4"] == 4 and t["microfit_1x3"] == 5 and t["microfit_female"] == 38
-    assert t["ferrule_014"] == 19 and t["ferrule_034"] == 7 and t["butt_splice"] == 2
-    awg = {0.14: "26 AWG", 0.34: "22 AWG"}
+    assert t["microfit_10"] == 2 and t["microfit_4"] == 4 and t["microfit_1x3"] == 5
+    assert t["microfit_female_20_24"] == 29 and t["microfit_female_26_30"] == 9
+    assert t["ferrule_025"] == 19 and t["ferrule_034"] == 7 and t["butt_splice"] == 2
+    awg = {0.25: "24 AWG", 0.34: "22 AWG"}
     (gauge,) = [c for c in S.record("motor").checks if c.what.startswith("each lead's gauge")]
     assert gauge.accepted == frozenset(awg[mm2] for mm2 in H.MOTOR_COPPER) and gauge.when == "on arrival"
     for mm2 in H.MOTOR_COPPER:

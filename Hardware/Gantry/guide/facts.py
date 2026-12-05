@@ -179,7 +179,8 @@ def _run_records(r: harness.Run) -> list[str]:
     housings = [harness.HOUSING[c.ref] for c in r.crimps]
     fitted = [rid for f in r.fits
               for rid in ([harness.FERRULE[mm2] for mm2 in harness.STOCK[r.wire].copper] if f.kind == "ferrule" else [f.kind])]
-    return list(dict.fromkeys(wire + housings + [harness.CONTACT[h] for h in housings] + fitted))
+    contacts = [harness.contact(c.ref, r.wire) for c in r.crimps]
+    return list(dict.fromkeys(wire + housings + contacts + fitted))
 
 
 def _order_json() -> dict:

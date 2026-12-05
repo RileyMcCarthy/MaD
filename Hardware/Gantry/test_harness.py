@@ -133,7 +133,7 @@ def test_a_corner_is_rounded_tangent_to_both_legs_at_the_radius_asked():
     """Requirement 66's ground: rounded() puts an arc of the given radius in each corner,
     tangent to both legs, also where the legs are not in a principal plane."""
     segs = H.rounded([(0, 0, 0), (40, 0, 0), (40, 30, 30), (0, 30, 30)], 8.0)
-    sec = H.Section("2x0.14", tuple(segs))
+    sec = H.Section("2x0.25", tuple(segs))
     arcs = [s for s in segs if isinstance(s, H.Arc)]
     assert len(arcs) == 2 and all(a.r == 8.0 for a in arcs) and sec.least_bend() == 8.0
     assert sec.kinks() < 1e-3
@@ -185,14 +185,14 @@ def test_a_formed_end_leaves_its_tie_along_the_bar_and_comes_into_its_terminal_a
     side by side, each on its own line at 3 x its own diameter. Where the tie does not face
     the terminal the end goes over an arch (three bends), or back under."""
     tie, end = (0.0, 0.0, 0.0), (20.0, 12.0, -15.0)
-    faced = H._formed("4x0.14", tie, H.X, end, H.Z)
+    faced = H._formed("4x0.25", tie, H.X, end, H.Z)
     assert faced.free and faced.start == tie and faced.end == end and len(faced.cores) == 4
     assert _angle(faced.heading(0), H.X) < 1e-6 and _angle(faced.heading(1), H.NZ) < 1e-6
     first = faced.segs[0]
     assert isinstance(first, H.Line) and first.length >= H.CLEAR - 1e-6                     # straight past the post
     arcs = [g for g in faced.segs if isinstance(g, H.Arc)]
     assert len(arcs) == 2 and all(math.degrees(g.angle) <= H.QUARTER + 1e-6 for g in arcs)
-    r = H.FORM * H.STOCK["4x0.14"].core
+    r = H.FORM * H.STOCK["4x0.25"].core
     assert all(g.r == pytest.approx(r) for core in faced.cores for g in core if isinstance(g, H.Arc)) and r == 3 * 1.3
     assert faced.length <= 1.3 * math.dist(tie, end)
     ends = sorted(core[-1].b[1] for core in faced.cores)                                    # side by side across the terminal
@@ -273,7 +273,7 @@ def test_a_switch_lead_is_its_two_cores_as_endstops_lays_them_until_it_leaves_th
         theirs = E.lead_cores(L, which)
         for mine, core in zip(zip(tab.cores, slot.cores), theirs):
             assert mine[0][0].a == pytest.approx(core[0]) and mine[1][-1].b[2] == pytest.approx(take)
-            line = H.Section("1x0.14", mine[0] + mine[1]).points(0.5)
+            line = H.Section("1x0.25", mine[0] + mine[1]).points(0.5)
             above = [p for p in core if p[2] >= take + 1.0 or abs(p[0]) > P.HALF]
             assert max(min(math.dist(p, q) for q in line) for p in above[::25]) < 0.3      # the same line, point for point
         assert slot.end[2] == pytest.approx(take) and slot.end[:2] == pytest.approx(E.lead_in_slot(L, which)[-1][:2])
@@ -333,13 +333,32 @@ def test_the_wire_to_buy_is_summed_from_the_cut_lengths(L):
     the wire it is cut from. The devices' own leads, the bought panel leads and the cables
     outside are not cut and not in it."""
     wire = H.wire_lengths(L)
-    assert set(wire) == {"0.14 mm2 hook-up wire", "0.34 mm2 hook-up wire", "0.75 mm2 hook-up wire",
+    assert set(wire) == {"0.25 mm2 hook-up wire", "0.34 mm2 hook-up wire", "0.75 mm2 hook-up wire",
                          "6 x 28 AWG foil-shielded mini cable"}
-    for mm2 in (0.14, 0.34, 0.75):
+    for mm2 in (0.25, 0.34, 0.75):
         runs = [r for r in H.RUNS if r.wire.endswith(f"x{mm2:g}")]
         assert wire[f"{mm2:g} mm2 hook-up wire"] == pytest.approx(sum(CUT[r.id] * int(r.wire[0]) for r in runs) / 1000.0, abs=0.006)
     assert wire["6 x 28 AWG foil-shielded mini cable"] == pytest.approx(CUT["W4"] / 1000.0)
-    assert 20.0 < wire["0.14 mm2 hook-up wire"] < 26.0 and 2.0 < wire["0.75 mm2 hook-up wire"] < 3.0
+    assert 20.0 < wire["0.25 mm2 hook-up wire"] < 26.0 and 2.0 < wire["0.75 mm2 hook-up wire"] < 3.0
+
+
+def test_every_core_of_the_four_colour_wire_has_its_colour_and_a_runs_pairs_are_told_apart(L):
+    """Requirement 63, the colour plan: every run cut from the 0.25 mm2 hook-up wire, and no other,
+    names one of the wire's four colours for each of its cores, and the table carries them. A
+    pair has two colours, and the pairs twisted into one run each have a pairing of their own.
+    The colours' lengths are the wire's whole cut."""
+    for r in H.RUNS:
+        n = H.STOCK[r.wire].n if H.BUY.get(r.wire) == H.COLOURED else 0
+        assert len(r.colours) == n and set(r.colours) <= set(H.COLOURS), r.id
+        pairs = [frozenset(r.colours[i:i + 2]) for i in range(0, n - n % 2, 2)]
+        assert all(len(p) == 2 for p in pairs) and len(set(pairs)) == len(pairs), r.id
+        (wire,) = [row[5] for row in H.rows(L) if row[0] == r.id]
+        assert wire.endswith("colours, in the To column's order: " + ", ".join(r.colours)) == bool(n), r.id
+    by_colour = H.colour_lengths(L)
+    assert set(by_colour) == set(H.COLOURS) and all(m > 0 for m in by_colour.values())
+    assert sum(by_colour.values()) == pytest.approx(H.wire_lengths(L)[H.COLOURED], abs=0.03)
+    assert by_colour == {c: pytest.approx(sum(CUT[r.id] * r.colours.count(c) for r in H.RUNS) / 1000.0, abs=0.006)
+                         for c in H.COLOURS}
 
 
 def test_docs_harness_md_is_the_table_the_model_writes(L):
@@ -838,7 +857,7 @@ def test_a_crossing_is_found_where_one_run_is_not_lifted_clear_of_another(L, mon
     spoke-side wall OUT off the saddles' line, clear of the drive's signal bundle (W10), the
     thickest run that lies there at the bridges' height. They share no tie: 2 mm nearer the
     wall, the rocker's pair, the thickest of the bundle, is found in W10."""
-    assert H.OUT == pytest.approx(H.STOCK["6x0.14"].d + H.AIR)
+    assert H.OUT == pytest.approx(H.STOCK["6x0.25"].d + H.AIR)
     monkeypatch.setattr(H, "OUT", H.OUT - 2.0)
     for cached in (H._route, H.crossings):
         cached.cache_clear()
@@ -866,7 +885,7 @@ def test_the_bundle_to_x1_passes_in_front_of_the_runs_at_the_bridges_height_and_
     than AIR with a driver a millimetre taller and half a millimetre longer at each end (what
     its bay takes). The rocker's pair parts on the slant in onto RR-J2: its + core turns into
     the jack's lug from that saddle, as the inlet's own cores leave theirs."""
-    level, thick = H._hold(L, "TB-RR-W5", "6x0.14"), H.STOCK["6x0.14"].d
+    level, thick = H._hold(L, "TB-RR-W5", "6x0.25"), H.STOCK["6x0.25"].d
     xo = H._hold(L, "RR-J2", H.TRUNK)[0] + H.OUT
     x0, x1, y0, y1, _, top = P.TB6600_BOX
     j2, j1 = H.stations(L)["RR-J2"], H.stations(L)["RR-J1"]
@@ -983,7 +1002,7 @@ def test_each_rows_driver_runs_are_tied_on_that_rows_saddles_and_cut_for_the_lon
     # where the west row's rule would put a saddle west of the east row's power block
     short, far = P.TIE_CLEAR + P.LEAD_FORM[0.75] + P.TIE_EASE, P.TB6600_BOX[2] - P.TB6600_LANE[1]
     west_of = C._on_floor("RR", sum(VC.tb6600_terminal_x(east)["power"]) / 2 - short, far, H.X)
-    for k, rid in (("1x0.75", "W11a"), ("2x0.14", "W11f")):
+    for k, rid in (("1x0.75", "W11a"), ("2x0.25", "W11f")):
         w2, r, d = H._hold(L, "TB-RR-W2", k), H.STOCK[k].bend, H.STOCK[k].d
         at = tuple(c + o * (west_of.reach + d / 2) for c, o in zip(west_of.at, west_of.off))
         assert H._link(w2, H.NY, H._hold(L, names[west]["signal"], k), H.X, r)[1][0] > PL.IN_SEAM + d / 2   # onto F1 in the bay
@@ -1024,7 +1043,7 @@ def test_the_host_leads_keep_every_rule_at_both_ends_of_what_the_boards_makers_l
         c.cache_clear()
     try:
         cs = H.chains(L)
-        for rid, name, at in (("W12b", "ctrl pads", H._add(pads, (0.0, 0.0, H.STOCK["4x0.14"].core / 2 + H.LAY))),
+        for rid, name, at in (("W12b", "ctrl pads", H._add(pads, (0.0, 0.0, H.STOCK["4x0.25"].core / 2 + H.LAY))),
                               ("W12d", "prop plug", sock)):
             (chain,) = cs[rid]
             assert chain[0].start == pytest.approx(at), rid
@@ -1052,7 +1071,7 @@ def test_one_dc_dc_feeds_the_drive_side_and_the_encoder(L, chains):
     pins = en["dcdc 5v pins"]
     assert math.dist(chains["W11e"][0][-1].end, pins) < 1e-6
     feed = chains["W11g"]
-    assert math.dist(feed[0][0].start, pins) < 1e-6 and feed[0][0].stock == H.RUN["W11g"].wire == "4x0.14"
+    assert math.dist(feed[0][0].start, pins) < 1e-6 and feed[0][0].stock == H.RUN["W11g"].wire == "4x0.25"
     assert [c.ref for c in H.RUN["W11g"].crimps] == ["Edge J21", "Edge J25"]
     assert H.RUN["W11g"].crimps[1].ways == (".1", ".3")
     assert "+Vout" in H.RUN["W11g"].src and "two cores on each" in H.RUN["W11g"].src
@@ -1155,16 +1174,31 @@ def test_each_runs_crimps_and_fittings_are_what_its_connectors_name_on_the_board
     assert sorted(H.HOUSING) == sorted(H.filled())
 
 
-def test_the_terminations_are_counted_from_the_runs_ends(monkeypatch):
-    """A housing a connector, a contact a way filled, and each fitting on its record, a ferrule
-    sized by its stock's copper: the motor's leads take four of each size they may come in.
-    Adding a ferrule end to a run adds one to the buy list's count.
+def test_the_terminations_are_counted_from_the_runs_ends(L, monkeypatch):
+    """A housing a connector, a contact a way filled (a Micro-Fit's by the core crimped into it: the
+    hook-up wire's, or a cable's own), and each fitting on its record, a ferrule sized by its
+    stock's copper: the motor's leads take four of each size they may come in. Adding a ferrule
+    end to a run adds one to the buy list's count.
 
     Requirements 70 (wiring service) and 71 (bought from McMaster-Carr or Digi-Key)."""
     t = H.terminations()
-    assert t["microfit_10"] == 2 and t["microfit_female"] == sum(
-        len(w) for ref, w in H.filled().items() if H.CONTACT[H.HOUSING[ref]] == "microfit_female")
-    assert set(H.STOCK["motor"].copper) == set(H.MOTOR_COPPER) == {0.14, 0.34}
+    assert t["microfit_10"] == 2
+    micro = {ref: ways for ref, ways in H.filled().items() if H.HOUSING[ref].startswith("microfit")}
+    cable = {ref: ways for ref, ways in micro.items() if ref in ("Edge J9", "Edge J20")}       # W4's and W2's cores
+    assert t["microfit_female_26_30"] == sum(len(w) for w in cable.values()) == 9
+    assert t["microfit_female_20_24"] == sum(len(w) for ref, w in micro.items() if ref not in cable) == 29
+    assert len(H.contacts()) == sum(len(w) for w in H.filled().values())
+    for r in H.RUNS:
+        for c in r.crimps:
+            if H.HOUSING[c.ref].startswith("microfit"):
+                hookup = H.STOCK[r.wire].copper == (0.25,)
+                assert hookup or r.wire in ("signal", "encoder"), r.id
+                assert H.contact(c.ref, r.wire) == ("microfit_female_20_24" if hookup else "microfit_female_26_30"), r.id
+                assert f"Micro-Fit contacts {H.MICROFIT_NAMED[H.contact(c.ref, r.wire)]}" in dict(
+                    (row[0], row[4]) for row in H.rows(L))[r.id], r.id
+            else:
+                assert H.contact(c.ref, r.wire) == H.CONTACT[H.HOUSING[c.ref]], r.id
+    assert set(H.STOCK["motor"].copper) == set(H.MOTOR_COPPER) == {0.25, 0.34}
     w1 = Counter({H.FERRULE[mm2]: 4 for mm2 in H.MOTOR_COPPER})
     monkeypatch.setattr(H, "RUNS", tuple(r for r in H.RUNS if r.id != "W1"))
     assert t - H.terminations() == w1

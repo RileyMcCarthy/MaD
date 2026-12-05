@@ -98,7 +98,7 @@ _S = MARK_STROKE
 _BARS = [(0.0, b, LETTER_W, b + _S) for b in (0.0, 2 * _S, 4 * _S)]
 STROKES = {"E": _BARS + [(0.0, 0.0, _S, LETTER_H)],
            "S": _BARS + [(0.0, 2 * _S, _S, LETTER_H), (LETTER_W - _S, 0.0, LETTER_W, 3 * _S)]}
-# The lead: two 0.14 mm2 cores, side by side. Each core keeps CORE_BEND on its own centre line;
+# The lead: two 0.25 mm2 cores, side by side. Each core keeps CORE_BEND on its own centre line;
 # the pair's centre line keeps LEAD_BEND where the two bend in one plane, one inside the other.
 LEAD_D = 1.3                                   # one core
 CORE_BEND = 6 * LEAD_D                         # requirement 66, for one core
