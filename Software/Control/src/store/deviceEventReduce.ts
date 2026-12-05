@@ -66,6 +66,7 @@ export function reduceDeviceEvent(e: DeviceEvent, userDisconnect: boolean): Devi
     case 'data':
     case 'deviceInfo':
     case 'sdCardEraseStatus':
+    case 'programCheck':
       return {};
     default:
       return {};

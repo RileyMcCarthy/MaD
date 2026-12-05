@@ -8,7 +8,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 import { behaviour } from '@vibes/behaviour';
-import type { MotionProfileEntry, SampleProfileEntry } from '@/domain';
+import { DriveReadyInput, type MachineConfiguration, type MotionProfileEntry, type SampleProfileEntry, type TestRunEntry } from '@/domain';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -17,6 +17,7 @@ const folder = vi.hoisted(() => ({
   samples: new Map<string, SampleProfileEntry>(),
   motion: new Map<string, MotionProfileEntry>(),
   runsCreated: 0,
+  created: [] as TestRunEntry[],
 }));
 /** Why the device client refuses firmware-dependent commands, or null. */
 const firmware = vi.hoisted(() => ({ block: null as string | null, calls: 0 }));
@@ -34,9 +35,12 @@ vi.mock('@/storage/DataStore', () => ({
       folder.motion.set(entry.id, structuredClone(entry));
       return true;
     },
-    createTestRun: async () => {
+    createTestRun: async (entry: TestRunEntry) => {
       folder.runsCreated += 1;
+      folder.created.push(structuredClone(entry));
     },
+    nextTestName: async () => '000007',
+    updateTestRun: async () => true,
   },
 }));
 vi.mock('@/device/session', () => {
@@ -114,6 +118,7 @@ describe('new test card', () => {
     firmware.block = null;
     firmware.calls = 0;
     folder.runsCreated = 0;
+    folder.created = [];
     folder.samples.clear();
     folder.motion.clear();
     folder.samples.set(SAMPLE.id, SAMPLE);
@@ -292,6 +297,82 @@ describe('new test card', () => {
       expect(useStore.getState().notifications.map((n) => n.Message)).toContain(reason);
       expect(firmware.calls).toBe(0);
       expect(folder.runsCreated).toBe(0);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'ui.runner-records-machine-configuration',
+      covers: 'src/ui/components/TestRunner.tsx#TestRunner',
+      given: 'a test started on a machine whose running configuration the app has read since the machine started',
+      expect: {
+        'config-recorded':
+          'the run is recorded with that machine configuration, alongside its sample and motion profiles',
+      },
+    },
+    async () => {
+      const running: MachineConfiguration = {
+        Name: 'Bench',
+        'Encoder (step/mm)': 2400,
+        'Servo (step/mm)': 6400,
+        'Load Cell Capacity (N)': 500,
+        'Load Cell Sensitivity (mV/V)': 2,
+        'Load Cell Zero Balance (mV/V)': 0.01,
+        'Position Max (mm)': 200,
+        'Velocity Max (mm/s)': 50,
+        'Acceleration Max (mm/s^2)': 500,
+        'Tensile Force Max (N)': 450,
+        'Homing Velocity (mm/s)': 10,
+        'Homing Offset (mm)': 5,
+        'Jaw Offset (mm)': 25,
+        'Restricted Velocity (mm/s)': 10,
+        'Servo Kp (1/s)': 30,
+        'Servo Ki (1/s^2)': 0,
+        'Drive Enable Active Low': false,
+        'In-Position Window (um)': 20,
+        'Settling Time (ms)': 500,
+        'Drive Ready Input': DriveReadyInput.READY_WHEN_HIGH,
+      };
+      const { deviceClient } = await import('@/device/session');
+      const machine = deviceClient as unknown as Record<string, unknown>;
+      const unreached = { ...machine };
+      Object.assign(machine, {
+        recordingExists: async () => false,
+        setMotionEnabled: async () => ({ outcome: 'accepted' }),
+        writeSampleProfile: async () => ({ outcome: 'accepted' }),
+        runTest: async () => ({ success: true, gcodeId: '000007', testDataId: '000007' }),
+      });
+      try {
+        folder.motion.set('pull', {
+          id: 'pull',
+          name: 'Pull',
+          description: '',
+          createdAt: '2026-11-01T00:00:00.000Z',
+          profile: {
+            name: 'Pull',
+            description: '',
+            sets: [{ name: 'S', executions: 1, moves: [{ moveType: 'linear', moveParameters: { position: 5, velocity: 1, time: 0 } }] }],
+          },
+        });
+        act(() =>
+          useStore.setState({
+            bootConfig: running,
+            latestSample: { 'Machine Position (mm)': 30, 'Sample Position (mm)': 0 } as never,
+          }),
+        );
+        await open();
+        choose(lists()[0], SAMPLE.id);
+        choose(lists()[1], 'pull');
+        await act(async () => {
+          runButton().click();
+        });
+        await settle();
+
+        expect(folder.created).toHaveLength(1);
+        expect(folder.created[0].machineConfiguration).toEqual(running);
+      } finally {
+        Object.assign(machine, unreached);
+      }
     },
   );
 });

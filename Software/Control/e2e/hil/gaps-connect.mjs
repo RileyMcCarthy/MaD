@@ -1149,8 +1149,17 @@ async function mainScenario(H) {
     const LIMIT_SAMPLE = { serial: 'GC-Limits', maxForce: 2, maxVelocity: 25, maxDisplacement: 10, sampleWidth: 4, sampleThickness: 1.5 };
     const sp0 = await samplePosNow(page);
     await H.seedProfiles(page, { sample: LIMIT_SAMPLE, motion: { name: 'GC-Idle', moves: [MOVE(sp0 + 5, 2)] } });
-    // Choosing the sample on Control's runner makes it the active profile for the chart.
-    await selectProfiles(page, 's-GC-Limits', 'm-GC-Idle');
+    // The chart draws the limits of the sample profile the machine holds: apply it.
+    // Control lists the folder's profiles when it mounts: through About, as selectProfiles does.
+    await page.goto(`${APP_URL}#/about`);
+    await page.goto(`${APP_URL}#/control`);
+    const limitsChoice = page.getByTestId('sample-limits-choice');
+    await limitsChoice.locator('option[value="s-GC-Limits"]').waitFor({ state: 'attached', timeout: DEVICE_WAIT_MS });
+    await limitsChoice.selectOption('s-GC-Limits');
+    await press(page.getByTestId('apply-sample-profile'));
+    await until(page, 'the machine to hold GC-Limits', async () =>
+      /^GC-Limits: /.test((await page.getByTestId('sample-limits-active').textContent()) ?? ''),
+    { timeoutMs: DEVICE_WAIT_MS });
     await combined.getByRole('button', { name: 'Sample', exact: true }).waitFor({ timeout: DEVICE_WAIT_MS });
     await press(combined.getByRole('button', { name: 'Sample', exact: true }));
     await until(page, 'the Sample chart', async () => {

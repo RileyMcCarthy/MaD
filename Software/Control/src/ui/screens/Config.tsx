@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '@/store/useStore';
-import { MachineConfiguration, NotificationType, blocksMotion } from '@/domain';
+import {
+  DriveReadyInput,
+  MACHINE_CONFIG_RANGES,
+  MachineConfigNumberField,
+  MachineConfiguration,
+  NotificationType,
+  blocksMotion,
+  machineConfigRangeProblem,
+  machineConfigUnit,
+} from '@/domain';
 import { nackReasonDescription } from '@/device/nackReason';
 import NumberField from '@/ui/components/NumberField';
 import MotorCalibrationPanel from '@/ui/components/MotorCalibrationPanel';
@@ -18,23 +27,32 @@ const NEEDS_RESTART =
   'Restart the machine first: a configuration was written to it since it started, and it runs the one it ' +
   'started with until it restarts.';
 
-const NUMERIC_FIELDS: Array<keyof MachineConfiguration> = [
-  'Encoder (step/mm)',
-  'Servo (step/mm)',
-  'Load Cell Capacity (N)',
-  'Load Cell Sensitivity (mV/V)',
-  'Load Cell Zero Balance (mV/V)',
-  'Position Max (mm)',
-  'Velocity Max (mm/s)',
-  'Acceleration Max (mm/s^2)',
-  'Tensile Force Max (N)',
-  'Homing Velocity (mm/s)',
-  'Homing Offset (mm)',
-  'Jaw Offset (mm)',
-  'Restricted Velocity (mm/s)',
-  'Servo Kp (1/s)',
-  'Servo Ki (1/s^2)',
+/** What each choice of the drive's ready input means, for the editor. */
+const DRIVE_READY_CHOICES: ReadonlyArray<{ value: DriveReadyInput; label: string }> = [
+  { value: DriveReadyInput.NOT_WIRED, label: 'Not wired (ignored)' },
+  { value: DriveReadyInput.READY_WHEN_HIGH, label: 'Ready when high' },
+  { value: DriveReadyInput.READY_WHEN_LOW, label: 'Ready when low' },
 ];
+
+/** What a field means, in plain words, where its name alone does not say. */
+const FIELD_MEANING: Partial<Record<MachineConfigNumberField, string>> = {
+  'Tensile Force Max (N)': 'The most force the machine may pull or push with; past it the machine is restricted.',
+  'Restricted Velocity (mm/s)':
+    'Top speed while the machine is restricted (an end stop, the door, a force or length limit); 0 holds it still.',
+  'In-Position Window (um)': 'How close the axis must be to its target to count as arrived.',
+  'Settling Time (ms)': 'How long the axis may take to settle inside the window after a move.',
+};
+
+/** The line under a field: what it means, and the range the machine accepts. */
+function fieldHint(field: MachineConfigNumberField, min: number, max: number): string {
+  const range = `${min} to ${max} ${machineConfigUnit(field)}`;
+  const meaning = FIELD_MEANING[field];
+  return meaning === undefined ? range : `${meaning} ${range}.`;
+}
+
+/** A field's test id: its name without the unit, e.g. `settling-time`. */
+const fieldTestId = (field: string): string =>
+  field.replace(/\s*\([^)]*\)$/, '').toLowerCase().replace(/\s+/g, '-');
 
 /** Machine configuration editor. Rendered as a section inside Settings
  *  (`embedded`), or standalone with its own page heading. */
@@ -72,8 +90,11 @@ export default function Config({ embedded = false }: { embedded?: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connected]);
 
+  // A value the machine would refuse: the write is not sent.
+  const rangeProblem = draft && machineConfigRangeProblem(draft);
+
   const onSave = async () => {
-    if (!draft) return;
+    if (!draft || rangeProblem) return;
     setSaving(true);
     setMessage(null);
     const result = await saveConfig(draft);
@@ -207,7 +228,7 @@ export default function Config({ embedded = false }: { embedded?: boolean }) {
         <button
           className={justSaved ? 'ok' : 'primary'}
           onClick={onSave}
-          disabled={!draft || saving}
+          disabled={!draft || saving || rangeProblem !== null}
           data-testid="save-machine-config"
         >
           {saving ? 'Writing…' : justSaved ? 'Saved ✓' : 'Write to device'}
@@ -218,6 +239,11 @@ export default function Config({ embedded = false }: { embedded?: boolean }) {
           </span>
         )}
       </div>
+      {rangeProblem && (
+        <p className="run-error" style={{ marginTop: 0 }} data-testid="config-range-problem">
+          Not written: {rangeProblem}
+        </p>
+      )}
       {message && (
         <p className={message.tone === 'ok' ? 'save-ok' : 'run-error'} style={{ marginTop: 0 }}>
           {message.text}
@@ -240,34 +266,19 @@ export default function Config({ embedded = false }: { embedded?: boolean }) {
                 onChange={(e) => setDraft({ ...draft, Name: e.target.value })}
               />
             </label>
-            {NUMERIC_FIELDS.map((field) => (
+            {MACHINE_CONFIG_RANGES.map(({ field, min, max, decimals }) => (
               <NumberField
                 key={field}
                 label={field}
-                value={draft[field] as number}
+                value={draft[field]}
+                min={min}
+                max={max}
+                integer={decimals === 0}
+                hint={fieldHint(field, min, max)}
+                testId={fieldTestId(field)}
                 onChange={(n) => setDraft((d) => (d ? { ...d, [field]: n } : d))}
               />
             ))}
-            <NumberField
-              label="In-Position Window (um)"
-              value={draft['In-Position Window (um)']}
-              min={1}
-              max={1000}
-              integer
-              hint="How close the axis must be to its target to count as arrived (1 to 1000 um)."
-              testId="in-position-window"
-              onChange={(n) => setDraft((d) => (d ? { ...d, 'In-Position Window (um)': n } : d))}
-            />
-            <NumberField
-              label="Settling Time (ms)"
-              value={draft['Settling Time (ms)']}
-              min={10}
-              max={5000}
-              integer
-              hint="How long the axis may take to settle inside the window after a move (10 to 5000 ms)."
-              testId="settling-time"
-              onChange={(n) => setDraft((d) => (d ? { ...d, 'Settling Time (ms)': n } : d))}
-            />
             <label className="field">
               Drive enable
               <select
@@ -277,6 +288,23 @@ export default function Config({ embedded = false }: { embedded?: boolean }) {
                 <option value="high">High enables (servo drives, DMM DYN4 default)</option>
                 <option value="low">Low enables (most stepper drivers)</option>
               </select>
+            </label>
+            <label className="field">
+              Drive Ready Input
+              <select
+                value={draft['Drive Ready Input']}
+                data-testid="drive-ready-input"
+                onChange={(e) => setDraft({ ...draft, 'Drive Ready Input': Number(e.target.value) as DriveReadyInput })}
+              >
+                {DRIVE_READY_CHOICES.map((choice) => (
+                  <option key={choice.value} value={choice.value}>
+                    {choice.label}
+                  </option>
+                ))}
+              </select>
+              <span className="field-hint">
+                The drive&apos;s ready output on P5. Wired, the machine faults when the drive is powered but not ready.
+              </span>
             </label>
           </div>
         </>

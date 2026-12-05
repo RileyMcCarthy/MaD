@@ -1225,6 +1225,11 @@ async function scenarioWaves(H) {
       p15.expect(status !== 'completed', `refused run's row '${status}'`,
         `BUG-20: the firmware-refused run ${r.name} is filed '${status}' (expected not 'completed': the store marks any ` +
           "running→idle edge completed, runTracking.ts:46-48, and nothing reads the refusal)");
+      const refusedRec = await runRecord(page, r.name);
+      const why = refusedRec?.errorMessage ?? '';
+      p15.expect(/^the machine refused its program: line \d+ \(G123 [^)]*\) is a waveform too fast for the machine or the sample\.$/.test(why),
+        `the row's reason names the G123 line: '${why}'`,
+        `the refused run's reason reads '${why}' (want the G123 line the program check names)`);
       fwOk = true;
     });
 

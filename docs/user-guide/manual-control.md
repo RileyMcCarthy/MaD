@@ -78,6 +78,20 @@ then approaches again. If the switch does not release, or is not met within
 Position Max, homing stops with a *Homing failed* error and the position is left
 as it was.
 
+## Sample limits
+
+The **Sample limits** panel, above **Controls**, shows the sample profile the
+machine holds: its name, when it is one saved in your data folder, and its
+force, velocity and displacement limits and sample size. It says *None* when no
+profile has been applied since the machine started. The machine restricts
+motion past these limits in manual moves as well as in tests, so apply the
+sample's profile before jogging a loaded sample.
+
+Choose a saved profile and click **Apply to machine**. Starting a test applies
+that test's sample profile, which stays applied after the test. While a test
+runs, **Apply to machine** is unavailable: the test keeps the limits it
+started with.
+
 ## During a test
 
 Jog, home and zero are locked while a test is running. **Disable motion**

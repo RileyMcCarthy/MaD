@@ -175,8 +175,8 @@ export default function Profiles() {
           </label>
         </div>
         <div className="row" style={{ marginTop: 14 }}>
-          {/* No device read/write here: a test writes its sample profile to the
-              machine when it starts, and the limits only apply during a test. */}
+          {/* Sent to the machine from the Control screen: Sample limits applies a
+              saved profile, and a test applies its own when it starts. */}
           <button className={justSaved ? 'ok' : 'primary'} onClick={saveToDisk} data-testid="save-sample-profile">
             {justSaved ? 'Saved ✓' : 'Save sample profile'}
           </button>

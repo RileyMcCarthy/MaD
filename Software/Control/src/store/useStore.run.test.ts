@@ -14,6 +14,7 @@ import {
   RestrictedReason,
   type MachineState,
   type MotionProfile,
+  type ProgramCheck,
   type SampleProfile,
   type TestRunEntry,
 } from '@/domain';
@@ -22,6 +23,7 @@ import { MSG_WRITE_TEST_RUN } from '@/protocol/generated/protoemb';
 
 const device = vi.hoisted(() => ({
   sink: null as null | ((events: DeviceEvent[]) => void),
+  readProgramCheck: vi.fn<() => Promise<ProgramCheck>>(),
 }));
 
 vi.mock('@/device/session', () => ({
@@ -36,6 +38,7 @@ vi.mock('@/device/session', () => ({
     getPorts: async () => [],
     motionBlockReason: () => null,
     setMotionBlock: () => undefined,
+    readProgramCheck: () => device.readProgramCheck(),
   },
 }));
 
@@ -428,6 +431,54 @@ describe('following a test run', () => {
 
       expect(folder.updateTestRun).toHaveBeenCalledWith(NAME, expect.objectContaining({ status: 'completed' }));
       expect(runInProgress(useStore.getState().run)).toBe(false);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'store.refused-program-names-line',
+      covers: 'src/store/useStore.ts',
+      given:
+        "a run whose start the machine acknowledged, then refused because its check found the program's second line would leave the travel",
+      expect: {
+        'ended-error': 'the run ends in error at once, without waiting for state reports',
+        'line-named':
+          'the reason recorded and shown names line 2 of the program, its G-code, and that it would leave the travel',
+      },
+    },
+    async () => {
+      device.readProgramCheck.mockResolvedValue({ fault: 'outside-travel', record: 1 });
+      useStore.getState().followRun(NAME, PROGRAM, EXPECTED_SEC);
+      deliver(startAcknowledged);
+      deliver(notice(NotificationType.WARN, 'Test refused: program record 1 would leave the travel, 0 to Position Max'));
+      await settle();
+      await settle();
+
+      const reason = 'the machine refused its program: line 2 (G1 X25 F3) would leave the travel, 0 to Position Max.';
+      expect(useStore.getState().run).toMatchObject({ phase: 'ended', ending: { status: 'error', reason } });
+      expect(folder.updateTestRun).toHaveBeenCalledWith(NAME, expect.objectContaining({ status: 'error', errorMessage: reason }));
+    },
+  );
+
+  behaviour(
+    {
+      id: 'store.refused-program-check-unread',
+      covers: 'src/store/useStore.ts',
+      given: "a run the machine refused, whose program check the machine does not answer when it is read",
+      expect: {
+        'notice-kept': "the run ends in error with the machine's own refusal as the reason",
+      },
+    },
+    async () => {
+      device.readProgramCheck.mockRejectedValue(new Error('timeout'));
+      useStore.getState().followRun(NAME, PROGRAM, EXPECTED_SEC);
+      deliver(startAcknowledged);
+      const refusal = 'Test refused: program record 1 would leave the travel, 0 to Position Max';
+      deliver(notice(NotificationType.WARN, refusal));
+      await settle();
+      await settle();
+
+      expect(useStore.getState().run).toMatchObject({ phase: 'ended', ending: { status: 'error', reason: refusal } });
     },
   );
 });

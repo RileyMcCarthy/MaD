@@ -15,11 +15,13 @@ import {
   MSG_READ_MACHINE_CONFIGURATION,
   MSG_READ_SAMPLE_PROFILE,
   MSG_READ_SD_CARD_ERASE_STATUS,
+  MSG_READ_PROGRAM_CHECK,
   SAMPLE_WIRE_SIZE,
   MACHINESTATE_WIRE_SIZE,
   MACHINECONFIGURATION_WIRE_SIZE,
   SAMPLEPROFILE_WIRE_SIZE,
   SDCARDERASESTATUS_WIRE_SIZE,
+  PROGRAMCHECK_WIRE_SIZE,
 } from '@/protocol/generated/protoemb';
 
 /** A reply whose length does not match this app's schema. */
@@ -40,6 +42,7 @@ const FIXED_READ_REPLIES: ReadonlyMap<number, { name: string; bytes: number }> =
   [MSG_READ_MACHINE_CONFIGURATION, { name: 'machine configuration', bytes: MACHINECONFIGURATION_WIRE_SIZE }],
   [MSG_READ_SAMPLE_PROFILE, { name: 'sample profile', bytes: SAMPLEPROFILE_WIRE_SIZE }],
   [MSG_READ_SD_CARD_ERASE_STATUS, { name: 'SD card erase status', bytes: SDCARDERASESTATUS_WIRE_SIZE }],
+  [MSG_READ_PROGRAM_CHECK, { name: 'program check', bytes: PROGRAMCHECK_WIRE_SIZE }],
 ]);
 
 /** The mismatch for a read reply, or null when its length is the schema's. */

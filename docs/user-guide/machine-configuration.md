@@ -19,6 +19,11 @@ folder.
   and its range. If the machine doesn't answer at all, the message says the
   configuration *may not have been saved*: the write may have landed with only
   its answer lost, so **Read from device** to see what the machine holds.
+- Each number is held to the range in the table below, shown under its box: a
+  value typed past either end is brought back to it when you leave the box.
+  A configuration read from the machine with a value outside its range says
+  which, and **Write to device** stays disabled until it is fixed, so the
+  machine is never sent a write it would refuse.
 - **Read from device** re-reads it, discarding unsaved edits.
 - Leaving **Settings** with unsaved edits asks first.
 - If the machine doesn't answer a read, Settings says so and why. Values

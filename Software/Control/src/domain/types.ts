@@ -133,6 +133,21 @@ export interface SdCardEraseStatus {
 }
 
 /**
+ * The machine's check of a test program before the test moves: the rule the
+ * first offending record breaks, or `none` when every record passed (or no
+ * program has been checked since the machine started).
+ *  - `no-speed`: a move at speed 0 (a G28 with Homing or Restricted Velocity 0).
+ *  - `outside-travel`: a move that would leave the travel, 0 to Position Max.
+ *  - `waveform`: a waveform too fast for the machine or the sample.
+ *  - `waveform-shape`: a waveform of a shape the firmware does not know.
+ */
+export interface ProgramCheck {
+  fault: 'none' | 'no-speed' | 'outside-travel' | 'waveform' | 'waveform-shape';
+  /** The offending record, counted from 0 in the order the program runs. */
+  record: number;
+}
+
+/**
  * The waveform a `math` move runs:
  *  - `sine`: a cosine from rest where the gantry is (amplitude, frequency): it
  *    swings out twice the amplitude, in the direction of the amplitude's sign,
@@ -225,6 +240,13 @@ export interface TestRunEntry {
   gcode: string[];
   gaugeLengthMm?: number;
   initialMachinePositionMm?: number;
+  /**
+   * The configuration the machine ran the test with, as it reported it when
+   * the run started. Absent when that was not known: a configuration had been
+   * written since the machine started, which it does not run until it
+   * restarts.
+   */
+  machineConfiguration?: MachineConfiguration;
   startedAt: string;
   completedAt?: string;
   /** How the run ended (or that it has not yet): kept whatever happens to its data. */

@@ -36,6 +36,8 @@ import {
   RestrictedReason,
   TestRunEntry,
   generateTestGcode,
+  isProgramRefusal,
+  programRefusalReason,
   MIN_FIRMWARE,
   CHECKING,
   describeFirmwareCompat,
@@ -110,6 +112,10 @@ interface AppState {
   bootConfig: MachineConfiguration | null;
   /** Why the last configuration read brought nothing back, or null. */
   configError: string | null;
+  /**
+   * The sample profile the machine holds and restricts motion by: read when
+   * the app connects, and the one last applied since. Null until read.
+   */
   sampleProfile: SampleProfile | null;
   firmwareVersion: string | null;
   /** The protocol version the firmware reported; null when it reported none
@@ -166,9 +172,12 @@ interface AppState {
    * data folder that was not downloaded is marked as no longer on the machine.
    */
   eraseSdCard: (onProgress: (filesRemoved: number) => void) => Promise<SdCardEraseOutcome>;
-  /** Set the active sample profile locally (e.g. the one selected for a run) so
-   *  the live charts show its limits without a device round-trip. */
-  setSampleProfile: (profile: SampleProfile | null) => void;
+  /**
+   * Send `profile` to the machine as its sample profile: from then on it
+   * restricts motion past the profile's limits, in manual moves and in tests.
+   * Accepted, it is `sampleProfile`, the profile the machine holds.
+   */
+  applySampleProfile: (profile: SampleProfile) => Promise<CommandResult>;
   setMotionEnabled: (enabled: boolean) => Promise<CommandResult>;
   /** Disable all motion immediately (software stop), preempting any in-flight upload. */
   emergencyStop: () => Promise<void>;
@@ -589,7 +598,23 @@ function noticeRunTracking(message: string): void {
   const testName = runTrack?.testName;
   const step = noticeRunTrack(runTrack, message);
   runTrack = step.track;
-  if (step.ended && testName !== undefined) endFollowedRun(testName, step.ended);
+  if (step.ended === undefined || testName === undefined) return;
+  if (step.ended.status === 'error' && isProgramRefusal(step.ended.reason)) {
+    void endRefusedRun(testName, runGcode, step.ended.reason);
+  } else {
+    endFollowedRun(testName, step.ended);
+  }
+}
+
+/**
+ * The machine refused the followed run's program before it moved: end the run
+ * naming the line of `gcode` its check found, read from the machine, or with
+ * the machine's `notice` when the check cannot be read.
+ */
+async function endRefusedRun(testName: string, gcode: readonly string[], notice: string): Promise<void> {
+  const check = await deviceClient.readProgramCheck().catch(() => null);
+  const reason = (check && programRefusalReason(check, gcode)) ?? notice;
+  endFollowedRun(testName, { status: 'error', reason });
 }
 
 /**
@@ -1135,7 +1160,14 @@ export const useStore = create<AppState>((set, getState) => ({
     return outcome;
   },
 
-  setSampleProfile: (profile) => set({ sampleProfile: profile }),
+  applySampleProfile: async (profile) => {
+    const refused = refusedForFirmware(getState, 'apply-sample-profile');
+    if (refused) return refused;
+    const result = await deviceClient.writeSampleProfile(profile);
+    logStore.info('applySampleProfile', result.outcome, { ...result });
+    if (accepted(result)) set({ sampleProfile: profile });
+    return result;
+  },
 
   setMotionEnabled: async (enabled) => {
     logStore.info('motion-enable', undefined, { enabled });

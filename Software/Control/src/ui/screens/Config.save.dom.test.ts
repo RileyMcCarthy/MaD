@@ -9,7 +9,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 import { behaviour } from '@vibes/behaviour';
 import { NACK_REASON } from '@/protocol/generated/protoemb';
-import type { MachineConfiguration } from '@/domain';
+import { DriveReadyInput, type MachineConfiguration } from '@/domain';
 import type { CommandResult } from '@/device/events';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -50,7 +50,8 @@ const CONFIG = {
   'Drive Enable Active Low': true,
   'In-Position Window (um)': 1,
   'Settling Time (ms)': 100,
-} as unknown as MachineConfiguration;
+  'Drive Ready Input': DriveReadyInput.NOT_WIRED,
+} satisfies MachineConfiguration;
 
 /** The message under the Write to device button. */
 const message = () => document.querySelector('.run-error, .save-ok')?.textContent ?? null;
@@ -67,7 +68,7 @@ describe('writing the machine configuration', () => {
 
   beforeEach(() => {
     device.writeMachineConfiguration.mockReset();
-    useStore.setState({ connection: 'connected', config: CONFIG, refreshConfig: async () => {} });
+    useStore.setState({ connection: 'connected', config: { ...CONFIG }, refreshConfig: async () => {} });
     const host = document.createElement('div');
     document.body.appendChild(host);
     root = createRoot(host);
@@ -158,6 +159,62 @@ describe('writing the machine configuration', () => {
       const sent = device.writeMachineConfiguration.mock.calls[0][0] as MachineConfiguration;
       expect(sent['In-Position Window (um)']).toBe(5);
       expect(sent['Settling Time (ms)']).toBe(100);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'ui.config-drive-ready-input',
+      covers: 'src/ui/screens/Config.tsx#Config',
+      given: "the machine configuration screen with the drive's ready input set to Ready when low and Write to device pressed",
+      expect: {
+        'three-choices': 'the ready input offers not wired, ready when high and ready when low',
+        'written': 'the configuration written to the machine says a low ready input means the drive is ready',
+      },
+    },
+    async () => {
+      device.writeMachineConfiguration.mockResolvedValue({ outcome: 'accepted' });
+      const select = document.querySelector<HTMLSelectElement>('[data-testid="drive-ready-input"]')!;
+      expect([...select.options].map((o) => o.textContent)).toEqual([
+        'Not wired (ignored)',
+        'Ready when high',
+        'Ready when low',
+      ]);
+
+      act(() => {
+        select.value = String(DriveReadyInput.READY_WHEN_LOW);
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await writeToDevice();
+
+      const sent = device.writeMachineConfiguration.mock.calls[0][0];
+      expect(sent['Drive Ready Input']).toBe(DriveReadyInput.READY_WHEN_LOW);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'ui.config-out-of-range-held',
+      covers: 'src/ui/screens/Config.tsx#Config',
+      given: 'a configuration read from the machine with a Velocity Max of 0 mm/s, outside the 1 to 1000 mm/s the machine accepts',
+      expect: {
+        'says-range': 'the screen names Velocity Max and its range, 1 to 1000 mm/s',
+        'write-disabled': 'Write to device cannot be pressed, so nothing is sent to the machine',
+        'range-shown': 'every number in the editor shows the range the machine accepts under it',
+      },
+    },
+    async () => {
+      act(() => useStore.setState({ config: { ...CONFIG, 'Velocity Max (mm/s)': 0 } }));
+
+      expect(document.querySelector('[data-testid="config-range-problem"]')?.textContent).toBe(
+        'Not written: Velocity Max (mm/s) must be 1 to 1000 mm/s.',
+      );
+      const write = document.querySelector<HTMLButtonElement>('[data-testid="save-machine-config"]')!;
+      expect(write.disabled).toBe(true);
+      await writeToDevice();
+      expect(device.writeMachineConfiguration).not.toHaveBeenCalled();
+      const velocity = document.querySelector('[data-testid="velocity-max"]')!.closest('label')!;
+      expect(velocity.querySelector('.field-hint')?.textContent).toBe('1 to 1000 mm/s');
     },
   );
 });

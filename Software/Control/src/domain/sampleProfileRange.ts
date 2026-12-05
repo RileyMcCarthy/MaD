@@ -57,6 +57,22 @@ export function sampleProfileRangeProblem(profile: SampleProfile): string | null
   return null;
 }
 
+/**
+ * Whether two sample profiles hold the same limits and sample size as the
+ * machine keeps them (to its own unit: mN, µm/s, nm, µm).
+ */
+export function sameOnMachine(a: SampleProfile, b: SampleProfile): boolean {
+  return FIELDS.every(({ key, scale }) => Math.round(a[key] * scale) === Math.round(b[key] * scale));
+}
+
+/**
+ * Whether the machine holds no sample profile: one has not been sent since it
+ * started, which it reports as every value 0.
+ */
+export function noSampleProfile(profile: SampleProfile): boolean {
+  return FIELDS.every(({ key }) => profile[key] === 0);
+}
+
 /** Encode a sample profile for the machine, refusing one it cannot be sent. */
 export function validateAndEncodeSampleProfile(profile: SampleProfile): Uint8Array {
   const problem = sampleProfileRangeProblem(profile);
