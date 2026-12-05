@@ -237,7 +237,7 @@ VITAMIN_RECORDS: dict[str, tuple[tuple[str, str], ...]] = {
     "ctrl_adapter": (("ctrl_adapter", "one"),), "prop_plug": (("prop_plug", "one"),),
 }
 # The wire the harness cuts (harness.wire_lengths), by record: bought by the metre with WIRE_SPARE over.
-WIRE_RECORDS = {"6 x 28 AWG foil-shielded mini cable": "shielded_6x28", "0.14 mm2 hook-up wire": "wire_26awg",
+WIRE_RECORDS = {"6 x 28 AWG foil-shielded mini cable": "shielded_6x28", "0.25 mm2 hook-up wire": "wire_24awg",
                 "0.34 mm2 hook-up wire": "wire_22awg", "0.75 mm2 hook-up wire": "wire_18awg"}
 WIRE_SPARE = 1.25          # wire to buy over what the runs cut: stripped ends, a re-termination or two, one mistake
 WIRE_STEP = 0.5            # ... rounded up to this, metres

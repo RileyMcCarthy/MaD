@@ -830,8 +830,9 @@ TIE_CLEAR = TIE_BRIDGE[0] / 2 + TIE_POST + 0.5   # a cable is straight this far 
 TIE_WINDOW_CLEAR = TIE_BRIDGE[0] / 2 + 0.5       # ... and of a tie window's (no posts)
 TIE_EASE = 0.5                       # a station stands this much further from its terminal than the clear length and
                                      # the forming bend ask: an end is formed by hand
-HOOKUP_D = {0.14: 1.3, 0.34: 1.6, 0.75: 2.3}     # hook-up wire over its insulation, by copper mm2: UL 1007's 26 and
-                                     # 22 AWG, and an H05V-K 0.75 (an 18 AWG UL 1007 is 2.1). A tie takes what is less
+HOOKUP_D = {0.25: 1.3, 0.34: 1.6, 0.75: 2.3}     # hook-up wire over its insulation, by copper mm2: the thin-insulation
+                                     # 24 AWG signal wire, laid at its check's bound; UL 1007's 22 AWG; and an
+                                     # H05V-K 0.75 (an 18 AWG UL 1007 is 2.1). A tie takes what is less
 LEAD_FORM = {mm2: 3.0 * d for mm2, d in HOOKUP_D.items()}   # the bend a single core is formed at between its last tie
                                      # and its terminal: 3 x its diameter (requirement 66)
 LEAD_BEND = {mm2: 6.0 * d for mm2, d in HOOKUP_D.items()}   # ... and the least bend of a core between two ties: 6 x
@@ -841,8 +842,8 @@ ROCKER_PAIR = (2.0 * HOOKUP_D[0.75], LEAD_BEND[0.75] + HOOKUP_D[0.75])   # the r
 TB6600_LANE = (10.5, 15.0)           # the driver's floor saddles stand on two lanes this far in front of its terminal
                                      # face (signal on the near one, power on the far one), clear of its own tie
                                      # arches; a core rises from its lane and turns in to its terminal
-MOTOR_LEAD_D = 1.4                   # one of the motor's own four leads, drawn: a NEMA 17's are UL 1007, 26 to 22 AWG
-                                     # (1.3 to 1.6). The grommet's slit takes each of them, one at a time
+MOTOR_LEAD_D = 1.4                   # one of the motor's own four leads, drawn: a NEMA 17's are UL 1007, 24 to 22 AWG
+                                     # (up to 1.6). The grommet's slit takes each of them, one at a time
 MOTOR_LEAD_MOST = 1.6
 MOTOR_LEAD_FORM = 3.0 * MOTOR_LEAD_D # its forming bend
 MOTOR_BUNDLE = (2.42 * MOTOR_LEAD_D, (6.0 + 1.21) * MOTOR_LEAD_D)   # the four laid together: the bundle's diameter, and
