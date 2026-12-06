@@ -1,6 +1,6 @@
 # Where to buy the parts
 
-Written by `viewer_export.py --readme` from `sourcing.py`, one record per bought part, with the quantity the model uses (requirement 71). Every part is defined by a published standard, a maker's part number or a catalogue number with its drawing, and is bought from one seller: McMaster-Carr, Digi-Key, AutomationDirect or RobotShop. The named exceptions say why, and name a second seller. **Order** is the seller's units for the model's count. **Last read** is the date a seller's page was read; re-read every source before ordering (README, 'Check sources'). 'Order lists', at the end, groups the lines by shop and gives the totals. The workshop group is the filament, tools and supplies a builder may already own. It is optional: buy only what you do not already have. It is priced on its own, in no machine total and in no order list.
+Written by `viewer_export.py --readme` from `sourcing.py`, one record per bought part, with the quantity the model uses (requirement 71). Every part is defined by a published standard, a maker's part number or a catalogue number with its drawing, and is bought from one seller: McMaster-Carr, Digi-Key, AutomationDirect, RobotShop or Zyltech. The named exceptions say why, and name a second seller. **Order** is the seller's units for the model's count. **Last read** is the date a seller's page was read; re-read every source before ordering (README, 'Check sources'). 'Order lists', at the end, groups the lines by shop and gives the totals. The workshop group is the filament, tools and supplies a builder may already own. It is optional: buy only what you do not already have. It is priced on its own, in no machine total and in no order list.
 
 ## Frame
 
@@ -135,23 +135,29 @@ Check:
 
 ## Motion
 
-### MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600
+### MGN12 rail with one MGN12H long block, rail 1000 cut to 600
 
-- **Defined by:** HIWIN MGN12H block (27 x 13 x 45.4, 4 x M3 on 20 x 20) + MGNR12 rail (M3 on a 25 pitch, counterbore 6 x 4.5) (HIWIN MGN-12-H-Z1-HM + MGN-R12-R635-HM)
-- **Quantity:** 1; 1 block, 1 rail of 635 mm
+- **Defined by:** Zyltech HW-MGN12: MGN12 rail and one MGN12H long block built to HIWIN's MGN12 catalogue dimensions (rail 12 x 8, M3 on a 25 pitch, counterbore 6 x 4.5; block 27 wide, 13 high, 4 x M3 on 20 x 20, 45 long as Zyltech states it, within the record's 44.0 to 52.0); Zyltech's page states the pitch, the block's 27 x 45, its 20 x 20 holes and its height to +/- 0.04, and gives no drawing: the arrival checks hold the rest
+- **Drawing:** https://www.zyltech.com/zyltech-mgn12-h-type-linear-rail-with-single-or-double-carriage-block/ (read 2026-12-01)
+- **Quantity:** 1; 1 rail of 1000 mm with one block
 - **Note:** Set the rail's top end 725 mm above the column's foot, whichever length it is.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| seller | [Digi-Key](https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-12-H-Z1-HM/16622980) | 4433-MGN-12-H-Z1-HM-ND + 4433-MGN-R12-R635-HM-ND | block and 635 mm rail |  | 2026-11-29 | $59.00 block + $265 rail | block 96; about 20 days | Digi-Key Marketplace, ships from Midwest Machine Tool Supply; read once; a re-read was refused (403). Rail: https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-R12-R635-HM/16623239 |
+| seller | [Zyltech](https://www.zyltech.com/zyltech-mgn12-h-type-linear-rail-with-single-or-double-carriage-block/) | HW-MGN12 | 1000 mm rail and one MGN12H block |  | 2026-12-01 | $62.45 for 1000 mm and one block | 7 | 'grade C', H and N +/- 40 microns, hole spacing 25, block '27x45mm', M3 on 20 x 20 |
 
 Check:
-- hole pitch (HIWIN's MGNR12: 25) (one of 25): on arrival. Tape along ten holes. Outside it: Another pitch does not meet the rail jig's holes: return it.
-- rail length as cut, its end holes the same distance from each end (one of 595, 600): on arrival, after the cut. Measure the 635 rail's end holes first (HIWIN's MG catalogue, table 2-4-15: MGNR12 pitch 25, standard end 10; 635 is not a standard length); keep 24 holes and mark each cut 12.5 past the last hole kept at that end (17.5 ends: 5 off one end, 30 off the other; 5 ends: 17.5 off each); cut with an abrasive disc, the block off and the rail cooled, and stone the cut ends. Outside it: A factory 10 end (the rail cut from longer stock): keep that end and cut the other 10 past its 24th hole, to 595 with 10 at each end.
+- hole pitch (Zyltech states 25) (one of 25): on arrival. Tape along ten holes. Outside it: Another pitch does not meet the rail jig's holes: return it.
+- rail width (no seller states it; the rail jig's channel is 12.05) (11.95 to 12.05; modelled as RAIL_W): on arrival. Calipers at three places along the rail. Outside it: Narrower it rattles in the jig, wider it binds: return it.
+- rail height (no seller states it; the rail jig's channel is 8.5 deep) (at most 8.5; modelled as RAIL_H): on arrival. Calipers from the rail's back to its top. Outside it: Taller: the jig does not seat over it: return it.
+- block height, the rail's back to the block's top face (Zyltech states 13 +/- 0.04) (12.96 to 13.04; modelled as CAR_H): on arrival. Calipers, the block on the rail. Outside it: Outside: the block is not to its seller's figure: return it.
+- rail length as cut from the 1000 mm rail, its end holes the same distance from each end (one of 595, 600): on arrival, after the cut. Keep 24 holes and mark each cut 12.5 past the last hole kept at that end; cut with an abrasive disc, the block off and the rail cooled, and stone the cut ends. Outside it: A cut off its mark: cut again at 10 past the end holes, to 595.
 - rail counterbore depth, at least RAIL_CBORE_MIN (else M3 x 14 on the rail) (at least 4; modelled as RAIL_CBORE[1]): on arrival. Depth gauge. Outside it: Shallower: use M3 x 14 on the rail (the M3 x 12 row's check says the same).
-- block length over its end seals (HIWIN draws 45.4; generic MGN12H blocks are sold as 45) (44 to 52; modelled as CAR_L): on arrival. Calipers; 4 x M3 on 20 x 20. Outside it: A shorter block (MGN12C, 34.7) does not carry the plate's lip land: return it.
-- rock on a dial indicator (at most 0.01): on arrival. Dial indicator on the block. Outside it: More rock: return it, or fit the next size of balls; the alignment figures assume this.
+- block length over its end seals (Zyltech states 45) (44 to 52; modelled as CAR_L): on arrival. Calipers; 4 x M3 on 20 x 20. Outside it: A shorter block (MGN12C, 34.7) does not carry the plate's lip land: return it.
+- the block's steel body between its plastic end caps (the plate's 30 mm lip land bears on it, 1 mm in from each end) (at least 32): on arrival. Calipers along the block's side. Outside it: Shorter: the land meets an end cap, not steel: return it.
+- block rock on a dial indicator (at most 0.01; modelled as CAR_ROCK_MAX): on arrival. The block on the rail, the indicator on its top face near one end, then near one side, then on its side face near one end; at each, rock the block by hand both ways and read the whole swing. Outside it: More rock: return it; the joint table and the alignment figures assume this.
 - an M3 x 8 through the plate does not bottom in the block (one of clears): on arrival. Try one. Outside it: It bottoms: put an M3 washer under each of the four heads.
+- the block runs the whole rail by hand with no gritty spot, and no ball falls out (one of smooth): on arrival. Slide it end to end; keep it on the rail. Outside it: Gritty or losing balls: return it.
 
 ### NEMA 17 stepper LDO-42STH40-1684AC (1.8 deg, 40 mm, 1.68 A, 0.45 N.m, 5 mm shaft)
 
@@ -1347,7 +1353,7 @@ Grouped by shop. The workshop is in none of the lists.
 | M3 washer 9 x 0.8 (DIN rail screws) | McMaster-Carr | 91116A120 | 1 x pack of 100 | $4.81 |
 | M5 serrated washer | McMaster-Carr | 93925A420 | 1 x pack of 100 | $4.38 |
 
-### Digi-Key: 50 lines, $859.84 priced
+### Digi-Key: 49 lines, $535.84 priced
 
 | What | Seller | Part number | Order | Line |
 |---|---|---|---|---|
@@ -1356,7 +1362,6 @@ Grouped by shop. The workshop is in none of the lists.
 | Drop-in T-nut, slot 8, 15 and 40 series, M3, die-cast zinc | Digi-Key | 4876-13179-ND | 30 | $54.60 |
 | Inside corner bracket, 40 series, 2 hole | Digi-Key | 4876-40-4302-ND | 5 | $28.65 |
 | Bumper pad, 3M Bumpon SJ5744 black, 19.05 x 4.1 mm (on the printed feet) | Digi-Key | SJ5744-0-ND | 1 x sheet of 40 | $14.03 |
-| MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600 | Digi-Key | 4433-MGN-12-H-Z1-HM-ND + 4433-MGN-R12-R635-HM-ND | 1 x block and 635 mm rail | $324.00 |
 | GT2 (2GT) pulley, 20 teeth, 5 mm bore, 6 mm belt, two flanges, hub with set screws | Digi-Key | 1188-GT2-5T20-6MM-ND | 2 | $1.86 |
 | 625ZZ bearing (5 x 16 x 5, two metal shields) | Digi-Key | 1188-BEARING-625ZZ-ND | 2 | $1.62 |
 | Omron SS-01GL2 roller-lever microswitch, SPDT, solder terminals | Digi-Key | 39-SS-01GL2-ND | 4 | $18.88 |
@@ -1416,6 +1421,12 @@ Grouped by shop. The workshop is in none of the lists.
 | Flexible clamping shaft coupler 5 x 6 mm, aluminium, 16-26 mm diameter, 20-28 mm long | RobotShop | RB-Sct-1161 | 1 | $6.99 |
 | 38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V | RobotShop | RB-Smh-06 | 1 | $20.64 |
 
+### Zyltech: 1 line, $62.45 priced
+
+| What | Seller | Part number | Order | Line |
+|---|---|---|---|---|
+| MGN12 rail with one MGN12H long block, rail 1000 cut to 600 | Zyltech | HW-MGN12 | 1 x 1000 mm rail and one MGN12H block | $62.45 |
+
 ### Bought elsewhere: 3 lines, $16.99 priced
 
 | What | Seller | Part number | Order | Line |
@@ -1426,7 +1437,7 @@ Grouped by shop. The workshop is in none of the lists.
 
 ## Totals
 
-- **The machine, the priced lines:** $1,347.54
+- **The machine, the priced lines:** $1,085.99
 - **Workshop, optional, not in it:** $279.55 if every line is bought
 
 That is not the whole cost of a machine. Not in it: shipping and tax, the workshop (the filament, tools and supplies a builder may already own: buy only what you do not already have), and the lines with no price to add (MaD Edge v0.3 board; DS2 Addon board: the project boards are quoted by the PCB house that builds them).

@@ -40,7 +40,7 @@ MACHINE
 4. Jaw-to-jaw machine compliance:
    - ≤ 10 µm/N raw after the cell_plate and arm-bracket fixes;
    - ≤ 2 µm/N after a C(z) calibration with a steel dummy at bottom, mid and top of travel;
-   - MGN12H must be Z0 or Z1 preload, and play at the lower jaw under ±5 N must be < 10 µm.
+   - the MGN12H block must rock at most 0.010 mm on a dial indicator on its rail (else return it), and play at the lower jaw under ±5 N must be < 10 µm.
 5. Upper and lower grip centrelines within 0.2 mm across the full travel. Position accuracy ±0.05 mm over 100 mm (dial indicator).
 
 SAFETY
@@ -630,7 +630,7 @@ Rocker, relay, fuse terminal, inlet, brackets, feet and end caps stay as datashe
 6. **Power rocker position.** *Default: front-left bevel, next to RESET.* Every latched fault currently needs a reboot. The alternative is the rear face, which gives a cleaner front.
 7. **Plinth size.** *Default: 350 x 350 x 99 mm.* Going to 320 x 320 saves about 0.3 kg of PETG and some print time, but tip force falls to about 12–13 N without ballast, and the Edge board no longer fits a quadrant (it needs a 148.5 mm interior).
 8. **Load cell range.** *Default: keep the 10 kg cell in this CAD stage, and buy a 2 kg (about 20 N) cell in the same 80 x 12.7 x 12.7 TAL220 body so no geometry changes.* It gives about 5x the signal and about ±10 mN non-linearity. Confirm the body size before buying.
-9. **MGN12H preload class.** *Default: buy a Z0 or Z1 block from a known source, not ZF.* A ZF block can add up to 46 µm of play that flips at about 1.2 N, which puts a step into the start of every test.
+9. **MGN12H block.** *Default: Zyltech's HW-MGN12, which states no preload class, held on arrival to a rock of at most 0.010 mm on a dial indicator; return a block that rocks more.* A block with clearance can add up to 46 µm of play that flips at about 1.2 N, which puts a step into the start of every test.
 10. **Colours.** *Default: charcoal PETG (about RAL 7021) for the body; light grey (about RAL 7035) only on the grip knobs and drip tray; yellow only on the E-stop ring.* A blue knob is the one allowed brand-colour alternative.
 11. **Head-cap fixing.** *Default: two counterbored M5 screws down through the cap top.* At about 1.75 m on a 0.9 m bench they can't be seen. The alternative is side screws, which would need M3 T-nuts, a new part type.
 12. **Belt guarding.** *Default: guard only the motor and idler pulley nips in this stage.* A full-length belt cover on the +X side of the column would add three 200 mm prints; defer it to the next simplification and looks pass.

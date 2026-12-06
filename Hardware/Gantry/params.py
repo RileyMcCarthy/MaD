@@ -40,34 +40,34 @@ EXT_KG_PER_M = 1.38         # 2.70 g/cm3 x the modelled 509 mm2 section (test_fi
 SLOT_OFFSET = 0.0           # slot centre from face centre: this profile has one, centred
 ARM_FRONT = -80.0           # the top arm runs from y = ARM_REAR to here
 
-# --- MGN12 rail + MGN12H carriage (HIWIN MGN catalogue) ----------------------
+# --- MGN12 rail + MGN12H carriage (MGN12 catalogue dimensions) -----------------
 RAIL_X = 0.0                # on the front face's (centred) slot
 RAIL_W = 12.0               # rail width
 RAIL_H = 8.0                # rail height off the column's face
 RAIL_PITCH = 25.0           # M3 holes
-# The rail is bought 635 long and cut (HIWIN MGNR12: pitch 25, standard end 10, ends at most half a pitch). Cut at both
-# ends it is 600 with 12.5 ends; where one end is a factory 10 it is cut at the other only, to 595 with 10 ends. It is
-# placed by its TOP end, so either length fits: its holes stand symmetric about its middle, at least RAIL_END_MIN from
-# each end.
+# The rail is bought 1000 long and cut (pitch 25): 24 holes kept and each end cut 12.5 past its last hole, it is 600
+# with 12.5 ends; a cut off its mark is cut again 10 past the end holes, to 595 with 10 ends. It is placed by its TOP
+# end, so either length fits: its holes stand symmetric about its middle, at least RAIL_END_MIN from each end.
 RAIL_TOP_Z = 725.0
 RAIL_LEN = 600.0            # the length drawn: cut at both ends
 RAIL_LENGTHS = (595.0, 600.0)   # the two cuts the parts take
-RAIL_END_MIN = 10.0         # least hole-to-end distance (HIWIN's standard end)
+RAIL_END_MIN = 10.0         # least hole-to-end distance (the MGN12 catalogue's standard end)
 RAIL_HOLES = int((RAIL_LEN - 2 * RAIL_END_MIN) // RAIL_PITCH) + 1   # holes that fit at RAIL_PITCH inside the ends
 RAIL_Z0 = RAIL_TOP_Z - RAIL_LEN   # the rail's bottom end
 RAIL_END = (RAIL_LEN - (RAIL_HOLES - 1) * RAIL_PITCH) / 2   # first hole from each end
-RAIL_CBORE = (6.0, 4.5)     # the M3 counterbore: diameter, depth (HIWIN MGNR12)
+RAIL_CBORE = (6.0, 4.5)     # the M3 counterbore: diameter, depth (MGN12 catalogue)
 RAIL_CBORE_MIN = 4.0        # the shallowest that still takes the M3 x 12: check on arrival
 CAR_W = 27.0                # block width across the rail
-CAR_L = 45.4                # block length, as HIWIN draws it
-# The block lengths the printed parts take (HIWIN draws 45.4; generic MGN12H blocks are sold as 45): the carriage
-# plate's 30 mm lip land ends 7 or more inside the block's ends from 44.0, and up to 52.0 the block stays on the
-# rail at the upper hard stop. No printed part is drawn from it (test_sourcing builds both ends).
+CAR_L = 45.0                # block length, as Zyltech states it
+# The block lengths the printed parts take (Zyltech states 45): the carriage plate's 30 mm lip land ends 7 or more
+# inside the block's ends from 44.0, and up to 52.0 the block stays on the rail at the upper hard stop. No printed
+# part is drawn from it (test_sourcing builds both ends).
 CAR_L_RANGE = (44.0, 52.0)
 CAR_H = 13.0                # rail bottom to carriage top
 CAR_H1 = 3.0                # rail bottom to carriage underside
 CAR_HOLE_B = 20.0           # 4x M3, across
 CAR_HOLE_C = 20.0           # along
+CAR_ROCK_MAX = 0.010        # the most rock a block may show on a dial indicator: its play a side on the rail
 
 # --- GT2 6 mm belt, 20T pulleys ---------------------------------------------
 BELT_W = 6.0

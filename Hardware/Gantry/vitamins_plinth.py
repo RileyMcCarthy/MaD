@@ -242,7 +242,8 @@ def foot_stiffness(shore_a: float = P.FOOT_SHORE_A, h: float = P.FOOT_PAD[1]) ->
 # g/cm3 times it is params.EXT_KG_PER_M.
 MASS_KG = {
     "motor": 0.28, "driver": 0.20, "encoder": 0.12, "load_cell": 0.03,
-    "mgn_carriage": 0.054,               # HIWIN MGN12H block: the one weight for it (loadtrain's carriage weight too)
+    "mgn_carriage": 0.054,               # MGN12H block, HIWIN's catalogue weight (Zyltech states none): the one
+                                         # weight for it (loadtrain's carriage weight too)
     "edge_board": 0.08, "board": 0.01, "k1_relay": 0.04, "f1_fuse": 0.015, "f2_fuse": 0.015, "p2_module": 0.01,
     "estop": 0.03, "estop_block": 0.06,                      # the E-stop is two solids: its head, and its base and blocks
 }

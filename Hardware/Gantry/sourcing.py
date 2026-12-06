@@ -26,7 +26,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import quote_plus
 
-SELLER_KINDS = ("authorised_distributor", "distributor_marketplace", "maker_shop", "named_shop", "marketplace")
+SELLER_KINDS = ("authorised_distributor", "maker_shop", "named_shop", "marketplace")
 DEFINED_BY_KINDS = ("standard", "maker_pn", "catalogue", "project")
 WHENS = ("before ordering", "on arrival", "on arrival, before wiring", "on arrival, after the cut", "after assembly")
 VERIFIED = ("maker's page", "datasheet", "distributor page", "search result", "measured", "")
@@ -36,18 +36,19 @@ GROUPS = ("Frame", "Motion", "Force", "Electronics", "Power", "Controls", "Host 
 
 PRIMARY = ("McMaster-Carr", "Digi-Key")       # the two places the buy plan uses first
 # The other shops a part may be bought from: three at the most (OTHER_SHOPS_MAX), each one selling a machine line.
-OTHER_SHOPS = ("AutomationDirect", "RobotShop")
+OTHER_SHOPS = ("AutomationDirect", "RobotShop", "Zyltech")
 OTHER_SHOPS_MAX = 3
 # The parts bought elsewhere, each with its reason (Record.exception): two the project designs, two whose
 # replacement would move a design margin, and the filament.
 EXCEPTIONS = ("motor", "encoder", "edge_board", "ds2_addon", "petg_charcoal", "petg_light")
 READ = "2026-11-29"                           # the day the McMaster / Digi-Key findings were read
 REREAD = "2026-11-30"                         # the day the re-read sources were read
-THIRD_READ = "2026-12-01"                     # the day the 80/20 roll-in, Fuji, ServoCity, Qualtek, Adafruit, 6000N212
-                                              # and crimper pages were read
+THIRD_READ = "2026-12-01"                     # the day the 80/20 roll-in, Fuji, ServoCity, Qualtek, Adafruit, 6000N212,
+                                              # crimper and Zyltech rail pages were read
 SIGNAL_READ = "2026-12-04"                    # the day the 24 AWG signal wire, its ferrule and contacts, and the
                                               # ferrule crimper were read
 MARKETPLACES = ("Amazon", "AliExpress", "eBay")
+ZYLTECH_RAIL = "https://www.zyltech.com/zyltech-mgn12-h-type-linear-rail-with-single-or-double-carriage-block/"
 
 
 @dataclass(frozen=True)
@@ -117,12 +118,11 @@ def mcmaster(pn: str, price: str = "", pack: int = 1, unit: str = "each", stock:
 
 
 def digikey(pn: str, url: str = "", price: str = "", stock: str = "not confirmed", pack: int = 1, unit: str = "each",
-            read: str = READ, marketplace: str = "", notes: str = "") -> Source:
-    """A Digi-Key listing; `marketplace` names the third party that ships a Digi-Key Marketplace item."""
-    kind = "distributor_marketplace" if marketplace else "authorised_distributor"
-    note = "; ".join(x for x in (f"Digi-Key Marketplace, ships from {marketplace}" if marketplace else "", notes) if x)
-    return Source("Digi-Key", kind, "Digi-Key", pn, url or f"https://www.digikey.com/en/products/result?keywords={quote_plus(pn)}",
-                  read, price, stock, pack, unit, notes=note)
+            read: str = READ, notes: str = "") -> Source:
+    """A Digi-Key listing, sold and shipped by Digi-Key."""
+    return Source("Digi-Key", "authorised_distributor", "Digi-Key", pn,
+                  url or f"https://www.digikey.com/en/products/result?keywords={quote_plus(pn)}",
+                  read, price, stock, pack, unit, notes=notes)
 
 
 def amazon_search(phrase: str) -> Source:
@@ -136,6 +136,12 @@ def shop(seller: str, pn: str, url: str, price: str = "", stock: str = "not conf
          unit: str = "each", read: str = REREAD, kind: str = "named_shop", notes: str = "") -> Source:
     """A shop's own storefront, the company its own name."""
     return Source(seller, kind, seller, pn, url, read, price, stock, pack, unit, notes=notes)
+
+
+def zyltech(pn: str, url: str, price: str, stock: str = "not confirmed", unit: str = "each", read: str = THIRD_READ,
+            notes: str = "") -> Source:
+    """ZYLtech Engineering (Texas): a maker's shop for its own rails, filament and motion parts."""
+    return shop("Zyltech", pn, url, price, stock, unit=unit, read=read, kind="maker_shop", notes=notes)
 
 
 def automationdirect(pn: str, url: str, price: str, stock: str = "not confirmed", pack: int = 1, unit: str = "each",
@@ -335,41 +341,55 @@ RECORDS: tuple[Record, ...] = (
 
     # --- Motion --------------------------------------------------------------------------
     Record(
-        "rail_mgn12", "Motion", "MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600",
-        "maker_pn", "HIWIN MGN12H block (27 x 13 x 45.4, 4 x M3 on 20 x 20) + MGNR12 rail (M3 on a 25 pitch, "
-        "counterbore 6 x 4.5)", maker="HIWIN", maker_pn="MGN-12-H-Z1-HM + MGN-R12-R635-HM",
-        qty_buy="1 block, 1 rail of 635 mm",
+        "rail_mgn12", "Motion", "MGN12 rail with one MGN12H long block, rail 1000 cut to 600", "catalogue",
+        "Zyltech HW-MGN12: MGN12 rail and one MGN12H long block built to HIWIN's MGN12 catalogue dimensions (rail 12 x 8, "
+        "M3 on a 25 pitch, counterbore 6 x 4.5; block 27 wide, 13 high, 4 x M3 on 20 x 20, 45 long as Zyltech states "
+        "it, within the record's 44.0 to 52.0); Zyltech's page states the pitch, the block's 27 x 45, its 20 x 20 holes "
+        "and its height to +/- 0.04, and gives no drawing: the arrival checks hold the rest",
+        drawing=ZYLTECH_RAIL, drawing_read=THIRD_READ,
+        qty_buy="1 rail of 1000 mm with one block",
         used_by=("RAIL_W", "RAIL_H", "RAIL_LEN", "RAIL_LENGTHS", "RAIL_PITCH", "RAIL_CBORE", "RAIL_CBORE_MIN", "CAR_W", "CAR_L",
-                 "CAR_H", "vitamins.rail", "vitamins.mgn_carriage"),
-        primary=digikey("4433-MGN-12-H-Z1-HM-ND + 4433-MGN-R12-R635-HM-ND",
-                        "https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-12-H-Z1-HM/16622980",
-                        "$59.00 block + $265 rail", "block 96; about 20 days", unit="block and 635 mm rail",
-                        marketplace="Midwest Machine Tool Supply",
-                        notes="read once; a re-read was refused (403). Rail: "
-                              "https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-R12-R635-HM/16623239"),
-        checks=(Check("hole pitch (HIWIN's MGNR12: 25)", "RAIL_PITCH", frozenset({25.0}), "on arrival",
+                 "CAR_H", "CAR_ROCK_MAX", "vitamins.rail", "vitamins.mgn_carriage"),
+        primary=zyltech("HW-MGN12", ZYLTECH_RAIL, "$62.45 for 1000 mm and one block", "7",
+                        unit="1000 mm rail and one MGN12H block",
+                        notes="'grade C', H and N +/- 40 microns, hole spacing 25, block '27x45mm', M3 on 20 x 20"),
+        checks=(Check("hole pitch (Zyltech states 25)", "RAIL_PITCH", frozenset({25.0}), "on arrival",
                       "tape along ten holes",
                       "another pitch does not meet the rail jig's holes: return it"),
-                Check("rail length as cut, its end holes the same distance from each end", "RAIL_LEN",
-                      frozenset({595.0, 600.0}), "on arrival, after the cut",
-                      "measure the 635 rail's end holes first (HIWIN's MG catalogue, table 2-4-15: MGNR12 pitch 25, "
-                      "standard end 10; 635 is not a standard length); keep 24 holes and mark each cut 12.5 past the "
-                      "last hole kept at that end (17.5 ends: 5 off one end, 30 off the other; 5 ends: 17.5 off "
-                      "each); cut with an abrasive disc, the block off and the rail cooled, and stone the cut ends",
-                      "a factory 10 end (the rail cut from longer stock): keep that end and cut the other 10 past its "
-                      "24th hole, to 595 with 10 at each end"),
+                Check("rail width (no seller states it; the rail jig's channel is 12.05)", "RAIL_W", (11.95, 12.05),
+                      "on arrival", "calipers at three places along the rail",
+                      "narrower it rattles in the jig, wider it binds: return it"),
+                Check("rail height (no seller states it; the rail jig's channel is 8.5 deep)", "RAIL_H", (None, 8.5),
+                      "on arrival", "calipers from the rail's back to its top",
+                      "taller: the jig does not seat over it: return it"),
+                Check("block height, the rail's back to the block's top face (Zyltech states 13 +/- 0.04)", "CAR_H",
+                      (12.96, 13.04), "on arrival", "calipers, the block on the rail",
+                      "outside: the block is not to its seller's figure: return it"),
+                Check("rail length as cut from the 1000 mm rail, its end holes the same distance from each end",
+                      "RAIL_LEN", frozenset({595.0, 600.0}), "on arrival, after the cut",
+                      "keep 24 holes and mark each cut 12.5 past the last hole kept at that end; cut with an abrasive "
+                      "disc, the block off and the rail cooled, and stone the cut ends",
+                      "a cut off its mark: cut again at 10 past the end holes, to 595"),
                 Check("rail counterbore depth, at least RAIL_CBORE_MIN (else M3 x 14 on the rail)", "RAIL_CBORE[1]", (4.0, None),
                       "on arrival", "depth gauge",
                       "shallower: use M3 x 14 on the rail (the M3 x 12 row's check says the same)"),
-                Check("block length over its end seals (HIWIN draws 45.4; generic MGN12H blocks are sold as 45)", "CAR_L",
+                Check("block length over its end seals (Zyltech states 45)", "CAR_L",
                       (44.0, 52.0), "on arrival", "calipers; 4 x M3 on 20 x 20",
                       "a shorter block (MGN12C, 34.7) does not carry the plate's lip land: return it"),
-                Check("rock on a dial indicator", "", (None, 0.010), "on arrival", "dial indicator on the block",
-                      "more rock: return it, or fit the next size of balls; the alignment figures assume this"),
+                Check("the block's steel body between its plastic end caps (the plate's 30 mm lip land bears on it, "
+                      "1 mm in from each end)", "", (32.0, None), "on arrival", "calipers along the block's side",
+                      "shorter: the land meets an end cap, not steel: return it"),
+                Check("block rock on a dial indicator", "CAR_ROCK_MAX", (None, 0.010), "on arrival",
+                      "the block on the rail, the indicator on its top face near one end, then near one side, then on "
+                      "its side face near one end; at each, rock the block by hand both ways and read the whole swing",
+                      "more rock: return it; the joint table and the alignment figures assume this"),
                 Check("an M3 x 8 through the plate does not bottom in the block", "", frozenset({"clears"}),
                       "on arrival", "try one",
-                      "it bottoms: put an M3 washer under each of the four heads")),
-        verified="datasheet",
+                      "it bottoms: put an M3 washer under each of the four heads"),
+                Check("the block runs the whole rail by hand with no gritty spot, and no ball falls out", "",
+                      frozenset({"smooth"}), "on arrival", "slide it end to end; keep it on the rail",
+                      "gritty or losing balls: return it")),
+        verified="maker's page",
         note="Set the rail's top end 725 mm above the column's foot, whichever length it is."),
     Record(
         "motor", "Motion", "NEMA 17 stepper LDO-42STH40-1684AC (1.8 deg, 40 mm, 1.68 A, 0.45 N.m, 5 mm shaft)", "maker_pn",

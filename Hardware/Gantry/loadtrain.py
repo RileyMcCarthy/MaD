@@ -70,14 +70,15 @@ RAW_LIMIT = 12.0                              # um/N jaw to jaw before calibrati
 CELL_DEFLECTION = 0.3                         # mm at full scale: a 10 kg straight-bar cell, datasheet class value
 CELL_FULL_SCALE = 10.0 * 9.80665              # N
 CELL_SAFE_OVERLOAD = 1.2                      # of full scale: the TAL220's datasheet safe overload
-# MGN12H: no catalogue gives its stiffness. A size-12 miniature guide with light preload (Z1) is
-# about 40 N/um across its ball rows, and its balls carry load over about 28 mm of the 32.4 mm
-# steel body; with no preload (Z0) the rows are softer at these small loads, so the budget is
-# held over MGN_K_RANGE. No printed part is sized by it; calibration measures the whole train.
+# MGN12H: no catalogue gives its stiffness, and the block bought states no preload. A size-12
+# miniature guide with light preload is about 40 N/um across its ball rows, and its balls carry
+# load over about 28 mm of the 32.4 mm steel body; with no preload the rows are softer at these
+# small loads, so the budget is held over MGN_K_RANGE. The rock check (P.CAR_ROCK_MAX) bounds the
+# block's play, not its stiffness. No printed part is sized by it; calibration measures the whole train.
 MGN_K = 40e3                                  # N/mm
 MGN_K_RANGE = (20e3, 80e3)
 MGN_ROW_L = 28.0                              # mm
-MGN_BLOCK_G = VP.MASS_KG["mgn_carriage"] * 1000   # g, HIWIN MGN12H block: the tipping model's figure
+MGN_BLOCK_G = VP.MASS_KG["mgn_carriage"] * 1000   # g, an MGN12H block: the tipping model's figure
 JOINT_K = 50e6                                # N.mm/rad: one bolted 4040 corner with one extruded bracket, as the arm's
 JOINT_K_RANGE = (30e6, 100e6)                 # (30..100 kN.m/rad for such a joint); the column's foot has several, and
                                               # vitamins_plinth.foot_joint builds its stiffness per side from them
@@ -327,6 +328,17 @@ def saddle_cones(saddle: Part) -> list[tuple[float, float, float]]:
     return sorted(out)
 
 
+def guide_play() -> float:
+    """mm a side the lower jaw's middle can move as the guide block rocks on its rail. The rock
+    check reads the whole swing at the block's end and at its side; half of it over the shorter
+    arm, half the block's width, is the most the block tilts a side, and the jaw is that tilt
+    times its distance from the block's middle."""
+    tilt = (P.CAR_ROCK_MAX / 2) / (P.CAR_W / 2)
+    block = (P.RAIL_X, P.CAR_TOP_Y + (P.CAR_H - P.CAR_H1) / 2, 0.0)
+    jaw = (P.LOAD_X, P.LOAD_Y, P.SEAT_TOP + P.JAW_H / 2)
+    return tilt * math.dist(block, jaw)
+
+
 @lru_cache(maxsize=2)
 def joints(L) -> tuple[Joint, ...]:
     """The datum chain, each play measured on the built solids by moving one part against the
@@ -349,11 +361,11 @@ def joints(L) -> tuple[Joint, ...]:
                      Datum("the rail's back on the column's front face", "stop", seat, (seat,)),
                      how="jig at the top, middle and bottom screw, pressed to the same side each time"))
 
-    # the guide block on its rail: bought, located by its own ball tracks
+    # the guide block on its rail: bought, located by its own ball tracks; its rock tilts the lower jaw
+    rock = f"MGN12H ball tracks; the block's rock, at most {P.CAR_ROCK_MAX:.3f} mm, carried to the lower jaw"
     out.append(Joint("guide block on the rail", "lower",
-                     Datum("MGN12H ball tracks, preload Z0 or Z1 (no clearance)", "guide", 0.0),
-                     Datum("MGN12H ball tracks, preload Z0 or Z1 (no clearance)", "guide", 0.0),
-                     how="buy the Z0 or Z1 class"))
+                     Datum(rock, "guide", guide_play()), Datum(rock, "guide", guide_play()),
+                     how=f"dial indicator on the block: return one that rocks more than {P.CAR_ROCK_MAX:.3f} mm"))
 
     # the carriage plate on the block
     plate = _near(C.carriage_plate(cz), (-32, 32), (P.PLATE_Y0 - 1, P.FRONT), (cz - 34, cz + 34))

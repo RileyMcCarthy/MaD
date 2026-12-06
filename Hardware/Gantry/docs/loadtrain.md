@@ -11,7 +11,7 @@ What requirements 36–47 ask, checked on the built model. The numbers come from
 | 36 | met | both fixed-jaw planes at x +0.0 and both jaws centred on y -100 at three heights; the cell's screws 7.5 mm either side of it |
 | 37 | met | 4.0 mm from the sample plane; 40 N.mm of twist at 10 N at most |
 | 38 | met | 8 joints, each with an X and a Y datum; the loosest leaves 0.125 mm a side |
-| 39 | met | the saddle moves 0.55 mm each way; the other joints' plays add up to 0.225; the gauge sits on both fixed jaws and both screws take a straight key (test_loadtrain) |
+| 39 | met | the saddle moves 0.55 mm each way; the other joints' plays add up to 0.256; the gauge sits on both fixed jaws and both screws take a straight key (test_loadtrain) |
 | 40 | measure | dial indicator on the carriage against the column's side face |
 | 41 | met | 0.22 degrees about the bolt; the gripping face can tilt 0.48 degrees |
 | 42 | met | every section inside 10 MPa (highest: lower grip: back wall, from the knob nut to each tie screw, 6.86); no member the steel bears on is pulled across its layers; beside the tie screws the lower grip's printed U carries 0.96 MPa across its layers |
@@ -45,7 +45,7 @@ Each step uses the datum the chain table names.
 - **The clamp loop (requirement 42).** No printed part of the loop is pulled across its layers, and no printed section is over 10 MPa at 400 N. Each back wall bends between the knob nut and the tie screws, in its layers: 4.7 MPa (upper) and 6.9 MPa (lower), because the floor shares the load; taken alone they would see 12.0 and 14.7. The lower back wall is the highest section of all, at 69 % of the limit. The one member loaded across its layers is the lower grip's printed U at its neck, beside the tie screws, where it leaves the channel's floor: 0.96 MPa across its layers from the 9 % of the clamp force the tie screws leave, and 11 MPa without the tie screws.
 - **Stiffness (requirements 4 and 45): 11.5 µm/N raw, against a limit of 12.** Three bought parts make up 8.7 of it:
   - the load cell, 3.1. A 2 kg cell of the same body would give about 15 on its own;
-  - the guide block tilting, 2.9. The pull is 80 mm in front of the belt. This is the least certain term (1.4 to 5.8): no catalogue gives the MGN12H's stiffness. Buy the Z1 preload;
+  - the guide block tilting, 2.9. The pull is 80 mm in front of the belt. This is the least certain term (1.4 to 5.8): no catalogue gives the MGN12H's stiffness and the block bought states no preload. The figure is a light-preload block's; the rock check bounds the block's play, not its stiffness;
   - the belt, 2.7 at mid travel, less at both ends.
 
   The dummy calibration at three heights takes all of it out: the belt's part is a parabola in height, the column's a straight line. The 2 µm/N after calibration is the figure the results rest on. Over the ranges of the uncertain terms the raw sum runs from 9 to 17, so measure it.
@@ -87,7 +87,7 @@ Load line: x +0.0, y -100.0. The cell's two load screws are at y -107.5 and -92.
 | joint | chain | X datum; play a side | Y datum; play a side | at assembly |
 |---|---|---|---|---|
 | rail on the column | lower | rail jig: legs on the column's side flats, rail in its channel; 0.125 mm | the rail's back on the column's front face; 0.000 mm | jig at the top, middle and bottom screw, pressed to the same side each time |
-| guide block on the rail | lower | MGN12H ball tracks, preload Z0 or Z1 (no clearance); 0.000 mm | MGN12H ball tracks, preload Z0 or Z1 (no clearance); 0.000 mm | buy the Z0 or Z1 class |
+| guide block on the rail | lower | MGN12H ball tracks; the block's rock, at most 0.010 mm, carried to the lower jaw; 0.031 mm | MGN12H ball tracks; the block's rock, at most 0.010 mm, carried to the lower jaw; 0.031 mm | dial indicator on the block: return one that rocks more than 0.010 mm |
 | carriage plate on the guide block | lower | lip down the block's -X side face; 0.000 mm | the plate's back on the block's top face; 0.000 mm | push the plate toward +X against the block, then tighten the four M3 |
 | lower grip on the carriage plate | lower | one print with the plate; 0.000 mm | one print with the plate; 0.000 mm |  |
 | arm on the column | upper | top plate flat on the column's and the arm's -X faces; 0.000 mm | top plate's tab on the column's back face, its lip on the arm's rear end; 0.000 mm | seat the tab, tighten the column's three; push the arm back on the lip, tighten its two |
@@ -95,7 +95,7 @@ Load line: x +0.0, y -100.0. The cell's two load screws are at y -107.5 and -92.
 | load cell in the saddle | upper | two countersunk M5 seat in cones on the cell's holes (beside the pad the channel is 0.2 off it on -X, 1.2 on +X past the sleeve); 0.000 mm | two countersunk M5 seat in cones on the cell's holes; 0.000 mm | on the bench: both countersunk screws down to their seats |
 | upper grip on the cell | upper | two shoulders hug the cell's sides over its free-end block; 0.100 mm | stop in front of the cell's end face; 0.000 mm | push the grip back against the cell's end while tightening its two M4 |
 
-Plays the saddle has to take up: 0.225 mm in X, 0.000 in Y. It can move 0.55 each way in X and 0.8 back in Y (forward freely).
+Plays the saddle has to take up: 0.256 mm in X, 0.031 in Y. It can move 0.55 each way in X and 0.8 back in Y (forward freely).
 
 Loose jaws (requirement 41): guide pins 26.0 mm apart, a 3.10 bore on one and a 3.10 x 4.10 slot on the other, guided over 12.0 mm. Turn about the bolt 0.22 degrees; tilt of the gripping face 0.48 degrees.
 
@@ -120,7 +120,7 @@ Stress in MPa. Clamp: 400 N on the knob bolt, limit 10. Stall: 71 N at the belt 
 | loose jaws: the pins' bores under half the pull | grip_jaw | bearing | across | A 36 mm2 a pin (3 x 12) |  | 0.49 | 0.07 |  |
 | lower grip: neck at the back wall's root, a quarter of the pull on the wall | carriage_plate | bending | across | A 308 mm2, Z 438 mm3, fill 0.82 |  | 0.26 | 0.04 |  |
 | carriage: the seat where it leaves the plate | carriage_plate | bending | in | A 811 mm2, Z 5810 mm3, fill 0.65 |  | 1.11 | 0.16 |  |
-| carriage: the plate between the seat's web and the lower guide screws | carriage_plate | bending | in | A 160 mm2, Z 213 mm3, fill 0.78 |  | 2.65 | 0.38 | 0.89 N in each lower M3 per N of pull |
+| carriage: the plate between the seat's web and the lower guide screws | carriage_plate | bending | in | A 160 mm2, Z 213 mm3, fill 0.78 |  | 2.68 | 0.38 | 0.90 N in each lower M3 per N of pull |
 | carriage: the plate between the guide block and the belt ear | carriage_plate | bending | in | A 160 mm2, Z 3688 mm3, fill 0.98 |  | 0.31 | 0.04 |  |
 | carriage: the belt ear where it stands off the plate | carriage_plate | bending | in | A 1155 mm2, Z 12369 mm3, fill 0.63 |  | 0.11 | 0.02 |  |
 | belt clamp: the ridges in one belt end's teeth | belt_clamp | shear | across | A 72 mm2 a belt end |  | 1.40 | 0.56 | span tension: the pretension and the whole pull |
@@ -160,7 +160,7 @@ Metal in the same loops:
 | arm, bending | 0.02 | 0.02 | 0.02 |  | 1.77 N per N on a 49 mm cantilever |
 | saddle on the arm | 1.07 | 1.07 | 1.07 | 0.53 to 1.60 | ring 0.19 + base under the front screw 0.15 um/N, x 1.77 squared |
 | carriage seat, cantilever | 0.52 | 0.52 | 0.52 |  | 59 mm, I 26.0 cm4, fill 0.65 |
-| carriage plate on the guide block | 0.23 | 0.23 | 0.23 |  | 0.89 N per N in each lower M3, plate 4.7 mm under its head |
+| carriage plate on the guide block | 0.23 | 0.23 | 0.23 |  | 0.90 N per N in each lower M3, plate 4.7 mm under its head |
 | upper grip floor and its screw seats | 0.05 | 0.05 | 0.05 |  | a quarter of the pull on the back wall; two M4 seats |
 | idler shaft and bearings | 0.01 | 0.05 | 0.09 |  | the idler carries 2 x 0.24 of the pull |
 | **sum** | **9.9** | **11.5** | **9.0** | 9.0 to 16.9 | requirement 4: 12 um/N raw |

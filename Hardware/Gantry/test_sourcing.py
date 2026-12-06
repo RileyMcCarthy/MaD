@@ -95,6 +95,7 @@ def test_the_buy_plan_keeps_to_mcmaster_digikey_and_at_most_three_other_shops_ea
     machine = {r.primary.company for r in ordinary if r.group != S.WORKSHOP}
     assert set(S.OTHER_SHOPS) <= machine                                          # no shop named for nothing
     assert S.record("coupler").primary.company == S.record("encoder").primary.company == "RobotShop"
+    assert S.record("rail_mgn12").primary.company == "Zyltech"
     assert {S.record(rid).primary.company for rid in ("estop", "reset_button")} == {"AutomationDirect"}
     for r in S.RECORDS:
         for s in r.sources:
@@ -103,8 +104,8 @@ def test_the_buy_plan_keeps_to_mcmaster_digikey_and_at_most_three_other_shops_ea
 
 def test_no_part_is_bought_from_a_marketplace_but_as_a_named_exceptions_second_seller():
     """No record's seller is a marketplace, by its kind or by a marketplace's name on its
-    storefront; an Amazon search is only ever a named exception's second seller. The rail's
-    Digi-Key Marketplace listing is Digi-Key's own storefront, shipped by the maker's distributor.
+    storefront; an Amazon search is only ever a named exception's second seller, and every part's
+    seller is an authorised distributor, a maker's own shop or a named shop.
 
     Requirement 71 (one seller per part)."""
     for r in S.RECORDS:
@@ -115,7 +116,7 @@ def test_no_part_is_bought_from_a_marketplace_but_as_a_named_exceptions_second_s
             assert r.id in S.EXCEPTIONS, r.id
     amazon = [r.id for r in S.RECORDS for s in r.sources if s.company == "Amazon"]
     assert amazon and set(amazon) <= set(S.EXCEPTIONS)
-    assert [r.id for r in S.RECORDS if r.primary.seller_kind == "distributor_marketplace"] == ["rail_mgn12"]
+    assert {r.primary.seller_kind for r in S.RECORDS} <= {"authorised_distributor", "maker_shop", "named_shop"}
 
 
 def test_the_e_stop_and_reset_state_their_listing_and_are_proved_after_assembly():
@@ -264,21 +265,24 @@ def test_an_order_is_the_models_count_in_the_sellers_units(counts):
     assert S.order(S.record("foot_pad").primary, counts["foot_pad"]) == "1 x sheet of 40"
 
 
-def test_the_rail_is_bought_635_long_and_cut_to_600_with_its_ends_as_the_model_has_them():
-    """HIWIN's MGNR12 holes are on 25 mm with equal ends. A 635 rail has 25 holes and 17.5 ends;
-    cut 5 off one end and 30 (a hole and 5) off the other, it is the model's 600 rail: 24 holes,
-    12.5 at each end.
+def test_the_rail_is_bought_1000_long_and_cut_to_600_and_its_block_is_held_to_the_rock_check():
+    """Zyltech's HW-MGN12 is a 1000 mm rail, holes on 25 mm, with one block. Kept to 24 holes and cut
+    12.5 past the last hole at each end, it is the model's 600 rail; a cut off its mark is cut again
+    10 past the end holes, to 595. Its width is held to the rail jig's channel, and the block to a
+    rock of at most CAR_ROCK_MAX on a dial indicator, the play the joint table gives the guide
+    (test_loadtrain).
 
-    Requirement 71 (one seller per part)."""
+    Requirements 4 (compliance) and 71 (one seller per part)."""
     r = S.record("rail_mgn12")
-    assert "635" in r.maker_pn and "R635" in r.primary.notes
-    holes = int((635.0 - 2 * P.RAIL_END_MIN) // P.RAIL_PITCH) + 1
-    end = (635.0 - (holes - 1) * P.RAIL_PITCH) / 2
-    assert (holes, end) == (25, 17.5)
-    one, other = end - 5.0, end + P.RAIL_PITCH - 30.0
-    assert one == other == P.RAIL_END == 12.5 and holes - 1 == P.RAIL_HOLES and 635.0 - 35.0 == P.RAIL_LEN
+    assert (r.primary.seller_pn, r.primary.unit) == ("HW-MGN12", "1000 mm rail and one MGN12H block")
+    assert (P.RAIL_HOLES - 1) * P.RAIL_PITCH + 2 * P.RAIL_END == P.RAIL_LEN == 600.0 and P.RAIL_END == 12.5
+    assert (P.RAIL_HOLES - 1) * P.RAIL_PITCH + 2 * P.RAIL_END_MIN == 595.0 and 1000.0 >= P.RAIL_LEN
     (cut,) = [c for c in r.checks if c.param == "RAIL_LEN"]
-    assert "5 off one end, 30 off the other" in cut.how and set(cut.accepted) == set(P.RAIL_LENGTHS)
+    assert "12.5 past the last hole kept" in cut.how and set(cut.accepted) == set(P.RAIL_LENGTHS)
+    (width,) = [c for c in r.checks if c.param == "RAIL_W"]
+    assert width.accepted == (11.95, 12.05)
+    (rock,) = [c for c in r.checks if c.param == "CAR_ROCK_MAX"]
+    assert rock.accepted == (None, 0.010) == (None, P.CAR_ROCK_MAX) and rock.outside.startswith("more rock: return it")
 
 
 # --- the checks -----------------------------------------------------------------------------
@@ -722,7 +726,7 @@ def test_the_lines_are_priced_at_the_price_break_and_parts_sold_together(counts)
     assert line("microfit_female_26_30") == pytest.approx(15 * 0.171, abs=0.005)
     assert line("estop") == 33.75                                                 # the button and its NO block
     assert line("tnut_m5_hammer") == pytest.approx(13 * 3.43) and line("tnut_m5_roll_in") == pytest.approx(5 * 2.79)
-    assert line("rail_mgn12") == 324.0
+    assert line("rail_mgn12") == 62.45
     wires = {"wire_24awg": 4 * 25 * 0.39, "wire_22awg": 2 * 2.95, "wire_18awg": 2 * 6.24}
     for rid, cost in wires.items():
         assert line(rid) == pytest.approx(cost), rid
@@ -731,12 +735,12 @@ def test_the_lines_are_priced_at_the_price_break_and_parts_sold_together(counts)
     assert unpriced == [S.record("edge_board").name, S.record("ds2_addon").name]   # the project boards only
     priced = [r for r in S.RECORDS if r.group != S.WORKSHOP and r.name not in unpriced]
     assert total == pytest.approx(sum(line(r.id) for r in priced))
-    assert total == pytest.approx(sum(VE.shop_totals(counts).values())) == pytest.approx(1347.54)
+    assert total == pytest.approx(sum(VE.shop_totals(counts).values())) == pytest.approx(1085.99)
     assert VE._money(total) in VE.totals_markdown(counts)
 
 
 def test_the_block_length_band_is_what_the_carriage_takes_and_no_more(L):
-    """The rail's CAR_L check accepts HIWIN's 45.4 and a generic MGN12H's 45. At both ends of the
+    """The rail's CAR_L check accepts Zyltech's 45 and any MGN12H from 44 to 52. At both ends of the
     band the block runs the travel clear of everything, stays on either rail length at both hard
     stops, and the carriage plate's 30 mm lip land ends 7 or more inside its ends (test_grips);
     a block shorter than the band leaves the land that near its end caps, and a longer one runs
@@ -746,7 +750,7 @@ def test_the_block_length_band_is_what_the_carriage_takes_and_no_more(L):
     from parts import carriage as C
     import vitamins as V
     lo, hi = _band("rail_mgn12", "CAR_L")
-    assert (lo, hi) == P.CAR_L_RANGE and lo <= 45.0 and 45.4 <= hi
+    assert (lo, hi) == P.CAR_L_RANGE and lo <= P.CAR_L == 45.0 <= hi
 
     def land_margin(car_l):
         return car_l / 2 - C.LIP_LAND / 2

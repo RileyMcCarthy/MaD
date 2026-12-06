@@ -54,7 +54,7 @@ INFO = {
     "lower_washers": _WASHERS, "upper_washers": _WASHERS, "lower_pins": _PINS, "upper_pins": _PINS,
     "upper_grip": ("Upper grip", "The same jaw frame with its own floor. Two M4 run up through the floor into the load cell's free end; shoulders hug the cell's sides and a stop meets its end face, so the grip sits on the load line without measuring. Its knob bolt turns in a thin square nut in the back wall, like the lower grip's."),
     "align_gauge": ("Alignment gauge", "A tool, not a machine part. Clamped in both grips at once, it registers on both fixed jaws in X and Y while the saddle's two screws are tightened."),
-    "mgn_carriage": ("MGN12H carriage", "Z1 preload if you can, Z0 at least: its tilt is a third of the jaw-to-jaw compliance."),
+    "mgn_carriage": ("MGN12H carriage", f"Return one that rocks more than {P.CAR_ROCK_MAX:.3f} mm on a dial indicator: its tilt is a third of the jaw-to-jaw compliance."),
     # head
     "cell_plate": ("Load-cell saddle", "A ring round the arm's front end, closed in front by a wall over the arm's cut end. It holds the cell's fixed end under the arm and its strap bears on the arm's top, so the cell's moment is carried in compression on aluminium. Its cheeks clad the arm's sides. The machine's one adjustable joint: set with the alignment gauge, clamped by two M5 that pull in Z only."),
     "head_cap": ("Head cap", "A cover: it closes the arm, the saddle's ring, the DS2 Addon and the top plate's finger, one reveal outside the parts that clad the arm, and nothing is fixed or tied to it. Two M5 x 16, fitted last; it lifts off with every plug in. The MaD wordmark is on its front."),

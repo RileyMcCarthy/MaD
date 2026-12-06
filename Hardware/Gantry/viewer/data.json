@@ -1489,7 +1489,7 @@
    "name": "mgn_carriage",
    "kind": "steel",
    "title": "MGN12H carriage",
-   "what": "Z1 preload if you can, Z0 at least: its tilt is a third of the jaw-to-jaw compliance.",
+   "what": "Return one that rocks more than 0.010 mm on a dial indicator: its tilt is a third of the jaw-to-jaw compliance.",
    "fasteners": "",
    "moving": true,
    "source": "",
@@ -2710,10 +2710,10 @@
   },
   {
    "group": "Motion",
-   "what": "MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600",
-   "qty": "1; 1 block, 1 rail of 635 mm",
-   "defined": "HIWIN MGN12H block (27 x 13 x 45.4, 4 x M3 on 20 x 20) + MGNR12 rail (M3 on a 25 pitch, counterbore 6 x 4.5)",
-   "from": "Digi-Key 4433-MGN-12-H-Z1-HM-ND + 4433-MGN-R12-R635-HM-ND",
+   "what": "MGN12 rail with one MGN12H long block, rail 1000 cut to 600",
+   "qty": "1; 1 rail of 1000 mm with one block",
+   "defined": "Zyltech HW-MGN12: MGN12 rail and one MGN12H long block built to HIWIN's MGN12 catalogue dimensions (rail 12 x 8, M3 on a 25 pitch, counterbore 6 x 4.5; block 27 wide, 13 high, 4 x M3 on 20 x 20, 45 long as Zyltech states it, within the record's 44.0 to 52.0); Zyltech's page states the pitch, the block's 27 x 45, its 20 x 20 holes and its height to +/- 0.04, and gives no drawing: the arrival checks hold the rest",
+   "from": "Zyltech HW-MGN12",
    "note": "Set the rail's top end 725 mm above the column's foot, whichever length it is."
   },
   {
