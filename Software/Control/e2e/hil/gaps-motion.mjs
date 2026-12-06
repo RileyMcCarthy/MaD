@@ -1311,9 +1311,8 @@ export default function scenarios(H) {
             const s = await snap(page);
             ev.f10.away = {
               moved: away.after.machinePosition - away.before.machinePosition,
-              // A jog is relative to where the machine holds the carriage (its
-              // target), not to where the encoder reads it.
               commanded: away.after.machineSetpoint - away.before.machineSetpoint,
+              fromEncoder: away.after.machineSetpoint - away.before.machinePosition,
               startOff: (away.before.machinePosition - away.before.machineSetpoint) / cnt,
               landedOff: (away.after.machinePosition - away.after.machineSetpoint) / cnt,
               fault: s.badges.Fault,
@@ -1380,7 +1379,7 @@ export default function scenarios(H) {
             `gave ${badgeLine(clear.snap)} ${clear.ms} ms later; Enable then held 5 s (${hold.n} samples over ${hold.spanMs} ms): ` +
             `${hold.stalls} stall state(s), moved up to ${fmt(hold.maxDev, 1)} counts (${hold.peakMs} ms after the press), ended ` +
             `${fmt(hold.endDev, 1)} counts off, last 2 s spread ${fmt(hold.lateSpread, 1)} counts; 2 mm jog away (down, 2 mm/s): ` +
-            `target moved ${fmt(away.commanded, 6)} mm, started ${fmt(away.startOff, 1)} counts and landed ${fmt(away.landedOff, 1)} ` +
+            `target moved ${fmt(away.commanded, 6)} mm (${fmt(away.fromEncoder, 6)} mm from the encoder), started ${fmt(away.startOff, 1)} counts and landed ${fmt(away.landedOff, 1)} ` +
             `counts off its target (encoder moved ${fmt(away.moved, 6)} mm), then ${away.fault}/${away.motion}. Run on the 1/2-scale profile the stall was made ` +
             'on: the profile is read only at boot and a reboot would clear the latch; the jog closes on the encoder, so it ' +
             'lands where it would on 6400/mm';
@@ -1391,15 +1390,15 @@ export default function scenarios(H) {
             [clear.snap.badges.Fault === 'NONE' && clear.snap.badges.Motion === 'disabled', 'one press did not clear it'],
             [hold.stalls === 0 && hold.motionOn, 'the machine stalled or dropped motion while holding'],
             [hold.endDev <= 3 + 0.01 && hold.lateSpread <= 1 + 0.01, 'it did not come to rest where it was enabled'],
-            // The jog is 2 mm from the target the machine was holding, and the servo
-            // calls a move done once the encoder is within the In-Position Window of
-            // its target. So the target must move exactly 2 mm, and the carriage land
-            // within the window, plus 1 count for a sample taken between encoder
-            // edges, of the new target. The encoder's own displacement adds where the
-            // carriage rested inside the window before the jog (the hold above ends
-            // up to 3 counts off), so it may differ from 2 mm by two windows: it says
-            // nothing about this jog beyond that.
-            [Math.abs(away.commanded + 2) <= 0.5 * cnt, 'the 2 mm jog away did not move its target by 2 mm'],
+            // A jog is measured from where the encoder reads when it starts
+            // (app_motion linear_start). The carriage rests anywhere within the
+            // In-Position Window of its target, so the reading taken just before
+            // the jog and the one it starts from can differ by the window's
+            // width: the new target is 2 mm from the earlier reading within two
+            // windows, plus 1 count for a sample taken between encoder edges.
+            // The servo calls the move done once the encoder is within the
+            // window of that target.
+            [Math.abs(away.fromEncoder + 2) <= (2 * window + 1) * cnt + 1e-6, 'the 2 mm jog away did not set its target 2 mm from the encoder'],
             [Math.abs(away.landedOff) <= window + 1 + 0.01, 'the 2 mm jog away did not land within the In-Position Window plus 1 count of its target'],
             [away.fault === 'NONE', 'the jog away stalled'],
             // The free rotor's snap (and its ring) comes at once; a move that peaks later is the loop's.

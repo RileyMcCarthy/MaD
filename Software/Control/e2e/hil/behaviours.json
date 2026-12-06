@@ -548,7 +548,7 @@
   "title": "Clearing a stall takes one Disable; re-enabling holds still and a jog away moves",
   "priority": "P0",
   "kind": "edge",
-  "expected": "Enable is NACKed while the stall is latched. One press of 'Clear stall (disable motion)' gives 'Fault: NONE' and 'Motion: disabled'. 'Enable motion' then holds still, with no new stall for 5 s. A 2 mm jog away moves its target by exactly 2 mm and lands within the In-Position Window plus 1 count of that target (the encoder's own displacement may differ from 2 mm by where the carriage rested inside the window before the jog).",
+  "expected": "Enable is NACKed while the stall is latched. One press of 'Clear stall (disable motion)' gives 'Fault: NONE' and 'Motion: disabled'. 'Enable motion' then holds still, with no new stall for 5 s. A 2 mm jog away sets its target 2 mm from where the encoder reads when it starts (within two In-Position Windows plus 1 count of the reading taken just before it, since the carriage rests anywhere within the window) and lands within the In-Position Window plus 1 count of that target.",
   "how": "Continue from HIL-FAULT-09: press clear and assert the badges. Enable, watch for 5 s, then jog away and measure.",
   "scenario": "NEW:HIL-GAPS-MOTION",
   "source": "Firmware/MaDCore/src/APP/app_control.c:112-123,171-180,357-368; Firmware/MaDCore/src/DEV/dev_servo.c:574-582",
