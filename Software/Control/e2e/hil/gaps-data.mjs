@@ -169,7 +169,9 @@ function cfgScenario(H) {
             return Object.keys(zero).filter((k) => k !== 'name' && k !== 'servoEnableActiveLow').length;
           });
           assert(numeric.length === stored, `the bench profile has ${numeric.length} numeric fields, the machine stores ${stored}`);
-          const missing = numeric.filter((k) => typeof form[k] !== 'string');
+          // Drive Ready Input is a choice: a select, whose value is the stored number.
+          const missing = numeric.filter((k) =>
+            k === 'Drive Ready Input' ? typeof form[k]?.value !== 'string' : typeof form[k] !== 'string');
           assert(missing.length === 0, `no input for ${missing.join(', ')}`);
           assert(form['Encoder (step/mm)'] === '2400' && form['Servo (step/mm)'] === '6400',
             `Encoder ${form['Encoder (step/mm)']}, Servo ${form['Servo (step/mm)']} (the bench is 2400 / 6400)`);

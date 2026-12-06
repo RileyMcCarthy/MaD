@@ -148,6 +148,8 @@ export function runnerMessage(page) {
  */
 export async function runTest(page, { timeoutMs = DEVICE_WAIT_MS } = {}) {
   const warnings = await limitWarnings(page);
+  // The runner keeps the last run's message until this one says something.
+  const earlier = await runnerMessage(page);
   await press(page.getByTestId('run-test'));
   const anyway = page.getByTestId('run-anyway');
   const askedNow = await anyway.waitFor({ timeout: 1500 }).then(() => true, () => false);
@@ -160,7 +162,7 @@ export async function runTest(page, { timeoutMs = DEVICE_WAIT_MS } = {}) {
   let message = '';
   while ((await clock.elapsed()) < timeoutMs) {
     message = await runnerMessage(page);
-    if (/started\.|fail|could|refus|Choose a data folder|rejected|not /i.test(message)) break;
+    if (message !== earlier && /started\.|fail|could|refus|Choose a data folder|rejected|not /i.test(message)) break;
     await waitPageTime(page, 100);
   }
   return { warnings, asked, message, started: /started\./.test(message) };

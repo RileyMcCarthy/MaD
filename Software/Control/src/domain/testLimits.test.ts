@@ -147,6 +147,24 @@ describe('pre-run limit check', () => {
 
   behaviour(
     {
+      id: 'test-limits.restricted-held-still',
+      covers: 'src/domain/testLimits.ts#checkTestLimits',
+      given: 'a machine that is restricted right now with a Restricted Velocity of 0, and a test moving at 2 mm/s',
+      expect: {
+        'held': 'the warning says the test will not move until the restriction clears',
+      },
+      why: { 'held': 'a Restricted Velocity of 0 holds the machine still while it is restricted' },
+    },
+    () => {
+      const issues = checkTestLimits(profile([linear(5, 2)]), { ...ctx, restrictedVelocityMmS: 0 });
+      expect(issues.map((i) => i.message)).toEqual([
+        'The machine is restricted and its Restricted Velocity is 0, so the test will not move until the restriction clears.',
+      ]);
+    },
+  );
+
+  behaviour(
+    {
       id: 'test-limits.offline',
       covers: 'src/domain/testLimits.ts#checkTestLimits',
       given: 'no machine configuration (not connected) and a test that breaks only machine limits',

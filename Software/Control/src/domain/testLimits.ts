@@ -43,6 +43,7 @@ export interface LimitIssue {
     | 'machine-position-min'
     | 'sample-force-above-machine'
     | 'restricted-velocity'
+    | 'restricted-hold'
     | 'zero-velocity';
   /** Whose limit it is. */
   source: 'machine' | 'sample';
@@ -202,7 +203,15 @@ export function checkTestLimits(profile: TestProfile, ctx: LimitContext): LimitI
     });
   }
 
-  if (ctx.restrictedVelocityMmS !== null && ctx.restrictedVelocityMmS > 0 && env.maxVelocity > ctx.restrictedVelocityMmS) {
+  // A Restricted Velocity of 0 holds the machine still while it is restricted.
+  if (ctx.restrictedVelocityMmS === 0) {
+    issues.push({
+      id: 'restricted-hold',
+      source: 'machine',
+      message:
+        'The machine is restricted and its Restricted Velocity is 0, so the test will not move until the restriction clears.',
+    });
+  } else if (ctx.restrictedVelocityMmS !== null && env.maxVelocity > ctx.restrictedVelocityMmS) {
     issues.push({
       id: 'restricted-velocity',
       source: 'machine',
