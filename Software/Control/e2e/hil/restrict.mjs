@@ -16,9 +16,9 @@
  *
  * One scenario, two tricks with the tension restriction held: Restricted
  * Velocity 2 (the cap on jogs and tests, its warning before Run, and what it
- * misses), then Restricted Velocity 0, the firmware's default (no cap on a
- * jog or a test, and no warning: HIL-LIMIT-14 and the last clause of
- * HIL-LIMIT-20, so that behaviour gets one verdict from one scenario).
+ * misses), then Restricted Velocity 0, which holds the machine still while it
+ * is restricted (a jog and a test do not move, and Run warns: HIL-LIMIT-14 and
+ * the last clause of HIL-LIMIT-20).
  *
  * Speeds are measured on the live stream (`__madLive.latest()`, the
  * unrounded sample the chart plots, ~100 Hz): a straight-line fit over the
@@ -326,6 +326,29 @@ async function jog(H, page, mm, speed) {
   return { p0, p1, moved: p1 - p0, rows };
 }
 
+/** How long a held machine is watched, and how far it may wander at rest (a few encoder counts). */
+const HOLD_MS = 3000;
+const HELD_MM = 0.005;
+
+/**
+ * Record the live stream while `act` runs and for HOLD_MS after it: how far
+ * the carriage strayed from where it rested before, and the badges at the end.
+ */
+async function heldFor(H, page, act) {
+  await H.awaitRest(page);
+  const p0 = (await live(page)).machinePosition;
+  await startRec(page);
+  let rows = [];
+  try {
+    await act();
+    await waitPageTime(page, HOLD_MS);
+  } finally {
+    rows = await stopRec(page);
+  }
+  const exc = rows.length ? Math.max(...rows.map((r) => Math.abs(r[1] - p0))) : NaN;
+  return { rows, exc, after: await badges(page) };
+}
+
 /**
  * Zero Sample Position where the carriage is (the programs' moves are
  * absolute in Sample coordinates), pick the seeded sample and `motionName`
@@ -415,13 +438,13 @@ const MAIN_PARTS = {
   'HIL-LIMIT-17': ['door'],
   'HIL-LIMIT-18': ['mid-move', 'waveform', 'home'],
   'HIL-LIMIT-19': ['priority'],
-  'HIL-LIMIT-20': ['warning', 'badges', 'capped test', 'zero: no warning, no cap'],
-  'HIL-LIMIT-14': ['uncapped jog'],
+  'HIL-LIMIT-20': ['warning', 'badges', 'capped test', 'zero: warned, held still'],
+  'HIL-LIMIT-14': ['held jog'],
 };
 
 /**
  * MACHINE_TENSION held: Restricted Velocity 2 (the badge, the cap on jogs and
- * tests, and what it misses), then Restricted Velocity 0 (no cap, no warning).
+ * tests, and what it misses), then Restricted Velocity 0 (held still, and Run warns).
  */
 async function restricted(H) {
   const L = ledger(H, MAIN, MAIN_PARTS);
@@ -651,7 +674,7 @@ async function restricted(H) {
           return said;
         });
 
-        // Restricted Velocity 0 (the firmware's default), the tension trick kept: no cap and no warning.
+        // Restricted Velocity 0, the tension trick kept: the machine holds still.
         const zeroPatch = { ...patch, 'Restricted Velocity (mm/s)': 0 };
         const zeroTrick = `Tensile Force Max ${patch['Tensile Force Max (N)']} N against ${f3(rest.mean)} N at rest, Restricted Velocity 0`;
         let atZero = false;
@@ -660,72 +683,56 @@ async function restricted(H) {
           atZero = true;
         } catch (err) {
           const why = `writing ${JSON.stringify(zeroPatch)} failed: ${msg(err)}`;
-          L.fail('HIL-LIMIT-14', 'uncapped jog', why);
-          L.fail('HIL-LIMIT-20', 'zero: no warning, no cap', why);
+          L.fail('HIL-LIMIT-14', 'held jog', why);
+          L.fail('HIL-LIMIT-20', 'zero: warned, held still', why);
         }
         if (atZero) {
           await page.goto(CONTROL_URL);
-          // HIL-LIMIT-14: a jog at Speed 20 runs at min(20, Velocity Max).
-          await L.part('HIL-LIMIT-14', 'uncapped jog', async () => {
+          // HIL-LIMIT-14: a jog sent while restricted at Restricted Velocity 0 does not move.
+          await L.part('HIL-LIMIT-14', 'held jog', async () => {
             const boot = await awaitBadge(page, 'Restriction', 'MACHINE_TENSION');
             await enableMotion(page);
             const on = await awaitBadge(page, 'Motion', 'enabled');
             if (on.Restriction !== 'MACHINE_TENSION') throw new Error(`with motion enabled the badges read ${fmtBadges(on)}`);
-            const vmax = Number(H.machine().config['Velocity Max (mm/s)']);
-            const want = Math.min(20, vmax);
-            const j = await jog(H, page, 20, 20);
-            keepSamples('jog 20 mm at 20, Restricted Velocity 0', j.rows);
-            const c = cruise(j.rows, j.p0, j.p1);
-            const b = await badges(page);
-            const said = `${zeroTrick}; at boot ${fmtBadges(boot)}: 20 mm at Speed 20 cruised ${f3(c.mmS)} mm/s ` +
-              `(fit of ${c.n} samples over ${f2(c.spanS)} s), moved ${f3(j.moved)} mm, ${fmtBadges(b)}`;
-            if (b.Restriction !== 'MACHINE_TENSION') throw new Error(`not restricted at the end of the jog: ${said}`);
-            if (Math.abs(c.mmS - want) > 1.5) throw new Error(`expected min(20, Vmax ${vmax}) = ${want} mm/s: ${said}`);
-            if (Math.abs(j.moved - 20) > 0.05) throw new Error(`did not reach +20 mm: ${said}`);
-            return `${said}. As the code says (app_motion.c:477-481, restrictedFeedrate > 0): RESTRICTED at Restricted ` +
-              'Velocity 0 differs from MANUAL only in the badge. Safety gap: 0 should stop motion or be refused (design question DQ-1)';
-          });
-
-          // HIL-LIMIT-20 (zero): the same test as above, restricted at Run, neither warned about nor capped.
-          await L.part('HIL-LIMIT-20', 'zero: no warning, no cap', async () => {
-            const before = await badges(page);
-            if (before.Motion !== 'enabled') {
-              // A fault left by the jog above (it has its own verdict) is cleared by one Disable.
-              if (before.Fault !== 'NONE') await stopMotion(page);
-              await enableMotion(page).catch(async (err) => {
-                throw new Error(`motion could not be enabled for the test (${fmtBadges(await badges(page))}): ${msg(err)}`);
-              });
+            const held = await heldFor(H, page, async () => {
+              await H.fieldInput(page, 'Jog (mm)').fill('2');
+              await H.fieldInput(page, 'Speed (mm/s)').fill('20');
+              await press(page.getByRole('button', { name: '+ Jog up' }));
+            });
+            keepSamples('jog 2 mm at 20, Restricted Velocity 0', held.rows);
+            const said = `${zeroTrick}; at boot ${fmtBadges(boot)}: +2 mm at Speed 20, then ${HOLD_MS} ms: moved at most ` +
+              `${f3(held.exc)} mm (${held.rows.length} samples), ${fmtBadges(held.after)}`;
+            if (held.after.Restriction !== 'MACHINE_TENSION' || held.after.Motion !== 'enabled' || held.after.Fault !== 'NONE') {
+              throw new Error(`not held restricted with motion on: ${said}`);
             }
-            await H.awaitRest(page);
-            const p0 = (await live(page)).machinePosition;
-            await startRec(page);
-            let started = null;
-            let watched = null;
-            let rows = [];
-            try {
-              started = await startTest(page, LINEAR.name);
-              watched = await watchTest(page);
-            } finally {
-              rows = await stopRec(page);
-              keepSamples('linear test 15 mm at F5, Restricted Velocity 0', rows);
-            }
-            await H.awaitRest(page);
-            const p1 = (await live(page)).machinePosition;
-            const c = cruise(rows, p0, p1);
-            const capWarn = started.warnings.find((x) => x.id === 'restricted-velocity');
-            const askedCap = (started.asked ?? []).filter((t) => /restricted machine limit/i.test(t));
-            const restrictedSnaps = watched.running.filter((b) => b.Restriction === 'MACHINE_TENSION').length;
-            const said = `${zeroTrick}: limit warnings ${JSON.stringify(started.warnings.map((x) => x.text))}; ` +
-              `'Run past the limits?' ${started.asked ? `listed ${JSON.stringify(started.asked)}` : 'did not ask'}; ` +
-              `G1 ${LINEAR_MM} mm at F5 in a test: cruise ${f3(c.mmS)} mm/s (fit of ${c.n} samples over ${f2(c.spanS)} s), ` +
-              `moved ${f3(p1 - p0)} mm; ${restrictedSnaps} of ${watched.running.length} running snapshots read Restriction: MACHINE_TENSION`;
-            if (watched.aborted) throw new Error(`the test ended early (${watched.aborted}): ${said}`);
-            if (capWarn || askedCap.length) throw new Error(`warned about a restricted speed at Restricted Velocity 0: ${said}`);
-            if (restrictedSnaps === 0) throw new Error(`not restricted while the test ran: ${said}`);
-            if (Math.abs(c.mmS - 5) > 0.25) throw new Error(`expected the uncapped 5 mm/s: ${said}`);
-            if (Math.abs(p1 - p0 - LINEAR_MM) > 0.1) throw new Error(`did not run the whole move: ${said}`);
+            if (!(held.exc <= HELD_MM)) throw new Error(`the jog moved the carriage more than ${HELD_MM} mm: ${said}`);
             return said;
           });
+          await stopMotion(page);
+
+          // HIL-LIMIT-20 (zero): a test started while restricted at Restricted Velocity 0 is warned about and holds still.
+          await L.part('HIL-LIMIT-20', 'zero: warned, held still', async () => {
+            await enableMotion(page);
+            await H.awaitRest(page);
+            let started = null;
+            const held = await heldFor(H, page, async () => {
+              started = await startTest(page, LINEAR.name);
+            });
+            keepSamples('linear test 15 mm at F5, Restricted Velocity 0', held.rows);
+            const holdWarn = started.warnings.find((x) => x.id === 'restricted-hold');
+            const said = `${zeroTrick}: limit warnings ${JSON.stringify(started.warnings.map((x) => x.text))}; ` +
+              `'Run past the limits?' ${started.asked ? `listed ${JSON.stringify(started.asked)}` : 'did not ask'}; ` +
+              `runner "${started.message}"; for ${HOLD_MS} ms after the start the carriage moved at most ${f3(held.exc)} mm ` +
+              `(${held.rows.length} samples), ${fmtBadges(held.after)}`;
+            if (!holdWarn) throw new Error(`no warning that the test will not move: ${said}`);
+            if (!(started.asked ?? []).some((t) => t.includes(holdWarn.text))) throw new Error(`Run did not ask with the warning: ${said}`);
+            if (held.after.Test !== 'running' || held.after.Restriction !== 'MACHINE_TENSION') {
+              throw new Error(`not a restricted running test: ${said}`);
+            }
+            if (!(held.exc <= HELD_MM)) throw new Error(`the test moved the carriage more than ${HELD_MM} mm: ${said}`);
+            return said;
+          });
+          await stopMotion(page);
         }
       },
     );
@@ -757,7 +764,7 @@ export default function scenarios(H) {
     {
       id: MAIN,
       name: 'RESTRICTED by machine tension: badge, jogs still accepted, Restricted Velocity 2 caps jogs and tests but not ' +
-        'homing or waveforms; Restricted Velocity 0 caps nothing and warns of nothing',
+        'homing or waveforms; Restricted Velocity 0 holds still, and Run warns',
       run: () => restricted(H),
     },
   ];

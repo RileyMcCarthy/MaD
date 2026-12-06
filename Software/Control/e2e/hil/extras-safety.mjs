@@ -713,13 +713,18 @@ async function compressionCheck(H, page, limitN, rest) {
 }
 
 async function machineLimitTestCheck(H, page, limitN, rest) {
+  // The program asks for more than Restricted Velocity, so the cap shows.
+  const rv = Number(H.machine().config['Restricted Velocity (mm/s)']);
+  const vmax = Number(H.machine().config['Velocity Max (mm/s)']);
+  if (!(rv > 0)) throw new Error(`HARNESS: the bench's Restricted Velocity is ${rv}; LIMIT-22 needs a cap above 0`);
+  const pullMmS = Math.min(vmax, rv + 5);
   // The control: the machine says it is over its limit before the test.
   await gotoControl(page);
   await page.getByText('Restriction: MACHINE_TENSION').waitFor({ timeout: DEVICE_WAIT_MS });
   await chooseDataFolder(page);
   await H.seedProfiles(page, {
     sample: sampleProfile('L22-Sample', { maxForce: 50 }),
-    motion: { name: 'L22-Pull', moves: [lin(8, 2)] },
+    motion: { name: 'L22-Pull', moves: [lin(8, pullMmS)] },
   });
   // Machine 0 and Zero length, so the program's +8 mm is from where it starts.
   await zeroAtOrigin(H, page);
@@ -739,7 +744,7 @@ async function machineLimitTestCheck(H, page, limitN, rest) {
     if (!started.name) {
       await stopTrace(page);
       await tracing;
-      return `the test was refused while the machine was over Tensile Force Max: runner "${started.text}"`;
+      throw new Error(`the test was refused while the machine was over Tensile Force Max: runner "${started.text}"`);
     }
     finished = await awaitFinished(page, started.name, 40_000).then(() => true, (e) => `(${e.message})`);
     await sleep(page, 1500);
@@ -770,18 +775,16 @@ async function machineLimitTestCheck(H, page, limitN, rest) {
   const evidence =
     `Tensile Force Max ${limitN} N with the machine force at ${fmt(rest.mean, 2)} N (over it by ` +
     `${fmt(Math.abs(rest.mean) - limitN, 2)} N from boot; 'Restriction: MACHINE_TENSION' on Control before the start); sample Max ` +
-    `force 50 N; program G1 to +8 mm at 2 mm/s; Restricted Velocity 0 (bench). Test ${started.name}: ` +
+    `force 50 N; program G1 to +8 mm at ${pullMmS} mm/s; Restricted Velocity ${rv}. Test ${started.name}: ` +
     `${finished === true ? 'finished' : `not finished ${finished}`}, row '${status}', ` +
     `${during.length} state reads while running, all ${restrDuring.join('/') || '—'}; firmware notifications ` +
     `${JSON.stringify(notes)}; recorded ${csvText(csv)}, travel ${fmt(travel)} mm, mid-run speed ${fmt(csv?.midSpeed, 2)} mm/s` +
     `${stalls.length ? ` (after ${stalls.length} test(s) the bench motor stalled: ${stalls.join('; ')})` : ''}`;
   H.assert(Number.isFinite(travel), `HARNESS: no recording of test ${started.name} to measure (${evidence})`);
+  H.assert(finished === true && Math.abs(travel - 8) <= 0.05, `the test did not run its whole program: ${evidence}`);
   H.assert(
-    !(travel > 7.5),
-    `DQ-1 (design question: RESTRICTED only slows, and the bench's Restricted Velocity 0 caps nothing): expected the ` +
-      `test or the carriage to stop with the machine force over Tensile Force Max; observed the whole program ran: ` +
-      `MACHINE_TENSION only restricts (app_control.c), a test ends only on sample limits or motion off ` +
-      `(app_testManagement.c), and Restricted Velocity 0 caps nothing (app_motion.c) — ${evidence}`,
+    csv.midSpeed <= rv * 1.03,
+    `expected the test capped at Restricted Velocity ${rv} mm/s while the machine force is over Tensile Force Max: ${evidence}`,
   );
   return evidence;
 }

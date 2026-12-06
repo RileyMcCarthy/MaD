@@ -730,12 +730,14 @@ async function restrictScenario(H) {
     'HIL-MAIN-CONTROL-RESTRICT',
     {
       'HIL-CTRL-04': ['banner and badge', 'jogs enabled', 'capped jog'],
-      'HIL-CTRL-14': ['warned while restricted', 'gone when the restriction clears', 'no line at Restricted Velocity 0'],
+      'HIL-CTRL-14': ['warned while restricted', 'gone when the restriction clears', 'held-still line at Restricted Velocity 0'],
     },
     async (page, L, s) => {
       const rest = await restingForce(page);
       const trick = tensionPastRest(rest);
       const RVLINE = 'Motion profile speed of 5 mm/s exceeds restricted machine limit of 2 mm/s.';
+      const HOLDLINE =
+        'The machine is restricted and its Restricted Velocity is 0, so the test will not move until the restriction clears.';
       const rvLine = async () => {
         await selectProfiles(page, 's-CC-L5', mid(V5));
         await waitPageTime(page, 1500);
@@ -794,13 +796,16 @@ async function restrictScenario(H) {
           return verdict(bad, `Tensile Force Max back to 5 N with Restricted Velocity 2: 'Restriction: ${b}', no restricted-velocity line`);
         });
         await bootPatch(H, page, { 'Tensile Force Max (N)': trick, 'Restricted Velocity (mm/s)': 0 });
-        await L.part('HIL-CTRL-14', 'no line at Restricted Velocity 0', async () => {
+        await L.part('HIL-CTRL-14', 'held-still line at Restricted Velocity 0', async () => {
           const w = await rvLine();
+          const all = await readWarnings(page);
+          const hold = all.find((x) => x.id === 'restricted-hold') ?? null;
           const b = (await controlSnap(page)).badges.Restriction?.v;
           const bad = [];
           must(bad, b === 'MACHINE_TENSION', `Restriction '${b}'`);
-          must(bad, w === null, `line shown: '${w?.text}'`);
-          return verdict(bad, `Restricted Velocity 0 with 'Restriction: ${b}': no restricted-velocity line`);
+          must(bad, w === null, `restricted-velocity line shown: '${w?.text}'`);
+          must(bad, hold?.text === HOLDLINE, `restricted-hold line '${hold?.text ?? '(none)'}'; all ${JSON.stringify(all)}`);
+          return verdict(bad, `Restricted Velocity 0 with 'Restriction: ${b}': '${hold?.text ?? '(none)'}'`);
         });
       });
     },
