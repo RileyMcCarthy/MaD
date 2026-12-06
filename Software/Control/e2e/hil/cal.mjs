@@ -73,7 +73,6 @@ const DRIVE = 'Drive Enable Active Low';
 /** OUTCOME_TEXT and the plan's reasons (motorCalibration.ts), and the panel's hints (MotorCalibrationPanel.tsx:234-243). */
 const T = {
   enableHint: 'Enable motion to run it.',
-  steps: 'Encoder and servo steps/mm must both be greater than zero.',
   tooMany: (pulses) => `That is ${pulses} pulses each way; the calibration allows at most 200000. Check servo steps/mm.`,
   busy: 'Not run: the machine is busy with a move or a test.',
   disabled: 'Stopped: motion was disabled.',
@@ -210,11 +209,12 @@ function calScenario(H) {
             if (blur) await field.blur();
           };
           await look('ready');
-          await put(encF, 0, false);
-          await look('encoder 0');
+          // Steps/mm of 0 is outside the machine's range (1 to 100000): it settles to 1.
+          await put(encF, 0);
+          const encSettled = await encF.inputValue();
           await put(encF, enc);
-          await put(servoF, 0, false);
-          await look('servo 0');
+          await put(servoF, 0);
+          const servoSettled = await servoF.inputValue();
           await put(servoF, servo);
           await put(servoF, 40001, false);
           await look('servo 40001');
@@ -241,8 +241,6 @@ function calScenario(H) {
           const want = [
             ['motion off', offLook, { disabled: true, hint: T.enableHint, text: RUN_TEXT }],
             ['ready', rows.ready, { disabled: false, hint: null }],
-            ['encoder 0', rows['encoder 0'], { disabled: true, hint: T.steps }],
-            ['servo 0', rows['servo 0'], { disabled: true, hint: T.steps }],
             ['servo 40001', rows['servo 40001'], { disabled: true, hint: T.tooMany(5 * 40001) }],
             ['restored', rows.restored, { disabled: false, hint: null }],
           ];
@@ -250,6 +248,7 @@ function calScenario(H) {
           const said = want.map(([k, got]) => `${k}: ${got?.disabled ? 'disabled' : 'enabled'}, hint ${JSON.stringify(got?.hint)}`).join('; ');
           const unlocked = [...Object.entries(locks).filter(([, l]) => l.disabled !== true).map(([k, l]) => `${k}: ${JSON.stringify(l)}`), ...motionUnlocked(busy.rec)];
           const problems = [];
+          if (encSettled !== '1' || servoSettled !== '1') problems.push(`steps/mm 0 settled to encoder "${encSettled}", servo "${servoSettled}" (want "1")`);
           if (bad.length) problems.push(`refusals off: ${bad.map(([k, got, w]) => `${k} showed ${JSON.stringify(got)}, wanted ${JSON.stringify(w)}`).join(' | ')}`);
           if (!description.includes(T.fixed)) problems.push(`the check does not state '${T.fixed}': "${description}"`);
           if (fields !== 0) problems.push(`${fields} distance/speed field(s) are offered`);
@@ -258,7 +257,7 @@ function calScenario(H) {
           if (!(busy.report.badge === 'not run' && busy.report.text.includes(T.busy))) problems.push(`during a test the report read: ${busy.report.text}`);
           if (busyMoves !== 0) problems.push(`${busyMoves} open-loop move(s) were sent during the test`);
           assert(problems.length === 0, `${problems.join('; ')} — ${said}`);
-          return `${said}; the check states '${T.fixed}', no distance/speed fields; during a 10 s dwell test: '${busy.report.text}', ` +
+          return `${said}; steps/mm 0 settles to 1; the check states '${T.fixed}', no distance/speed fields; during a 10 s dwell test: '${busy.report.text}', ` +
             `0 G124 sent; 'Run motion calibration' disabled at every look (${Object.keys(locks).length} looks, hint "${locks.ready?.hint}")`;
         });
 

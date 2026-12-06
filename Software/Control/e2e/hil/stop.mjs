@@ -76,7 +76,7 @@ import {
   clearBenchStall,
   zeroAtOrigin,
 } from './safety-probe.mjs';
-import { writeProfile } from '../hil-profile.mjs';
+import { tensionPastRest, writeProfile } from '../hil-profile.mjs';
 
 const JOG_UP = '+ Jog up';
 const JOG_DOWN = '− Jog down';
@@ -819,7 +819,7 @@ export default function scenarios(H) {
 
         // RESTRICTED and SERVO_STALL need the profile trick (and a reboot).
         const force = (await liveSample(page)).machineForce;
-        const maxF = Math.floor(force) - 1;
+        const maxF = tensionPastRest(force);
         tricked = true;
         await applyProfile(page, { ...k.cfg, 'Drive Enable Active Low': false, 'Tensile Force Max (N)': maxF });
         await gotoControl(page);

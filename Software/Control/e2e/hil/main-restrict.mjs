@@ -12,8 +12,8 @@
  * sources are not here. What it has is the load cell's noise: at rest it
  * reads about -1.174 N with a white, Gaussian 5 mN spread, sampled at 1 kHz
  * (the ADS122U04 at 1000 SPS; app_control on the 1 kHz CONTROL cog compares
- * every reading, untared, with Tensile Force Max: app_control.c:215-216). A
- * Tensile Force Max at about the 99th percentile of that reading (measured
+ * the size of every reading, untared, with Tensile Force Max). A Tensile
+ * Force Max at about the 99th percentile of that size (measured
  * on the live stream just before, then written and rebooted onto, as main
  * reads it only at boot) makes the machine RESTRICTED (MACHINE_TENSION) for
  * a millisecond at a time, about ten times a second, at random, whether the
@@ -119,8 +119,8 @@ async function restingForce(page, ms = 4000) {
   return { mean, sd, min: Math.min(...xs), max: Math.max(...xs), n: xs.length };
 }
 
-/** Tensile Force Max (N, whole mN) at the reading's 99th percentile. */
-const blipLimit = (rest) => Math.round((rest.mean + Z99 * rest.sd) * 1000) / 1000;
+/** Tensile Force Max (N, whole mN) at the 99th percentile of the reading's size. */
+const blipLimit = (rest) => Math.round((Math.abs(rest.mean) + Z99 * rest.sd) * 1000) / 1000;
 
 /**
  * On a fresh page: the bench profile with `patchFor(rest)` written and
@@ -188,7 +188,7 @@ const encSpeed = (s, i, halfS = 0.005) => slope(s.t, s.p, idxAt(s.t, s.t[i] - ha
 
 /**
  * The two-move run in numbers: the first move's cruise (middle 60 %), the
- * blips (force above `limitMn`) while it ran, the junction, the second move's
+ * blips (force past `limitMn` in size) while it ran, the junction, the second move's
  * cruise and the end. Positions are in the run's frame (p0 = Sample 0).
  */
 function twoMoveNumbers(s, { split, end, limitMn }) {
@@ -199,14 +199,14 @@ function twoMoveNumbers(s, { split, end, limitMn }) {
   const v1 = fitOver(s, s.p, m1.lo, m1.hi);
   const v2 = fitOver(s, s.p, m2.lo, m2.hi);
   const v2sp = fitOver(s, s.sp, m2.lo, m2.hi);
-  // Blips: 1 kHz force readings above the limit while the first move ran.
+  // Blips: 1 kHz force readings past the limit while the first move ran.
   const i1 = firstIdx(s.n, (i) => s.sp[i] - p0 > 0.001);
   const iJ = firstIdx(s.n, (i) => s.p[i] - p0 >= split);
   const blips = [];
   if (limitMn !== null) {
-    for (let i = Math.max(0, i1); i < (iJ < 0 ? s.n : iJ); i += 1) if (s.f[i] > limitMn) blips.push({ t: s.t[i], p: s.p[i] - p0, f: s.f[i] });
+    for (let i = Math.max(0, i1); i < (iJ < 0 ? s.n : iJ); i += 1) if (Math.abs(s.f[i]) > limitMn) blips.push({ t: s.t[i], p: s.p[i] - p0, f: s.f[i] });
   }
-  const above = limitMn === null ? 0 : s.f.filter((x) => x > limitMn).length / s.n;
+  const above = limitMn === null ? 0 : s.f.filter((x) => Math.abs(x) > limitMn).length / s.n;
   // The junction: the encoder's slowest point within ±1 mm of it (±5 ms fits).
   let vJmin = Infinity;
   for (let i = 0; i < s.n; i += 1) {
@@ -369,7 +369,7 @@ async function restrictRuns(H) {
       await L.part('HIL-LIMIT-25', 'staged move capped mid-move', () => {
         const bad = [];
         if (trig.end !== COMPLETE) bad.push(`the run ended '${trig.end}'`);
-        if (!inWindow.length) throw new Error(`premise: no restriction (force above ${limitN} N) between p0+2 and p0+13 mm [${trigNote}]`);
+        if (!inWindow.length) throw new Error(`premise: no restriction (force past ${limitN} N in size) between p0+2 and p0+13 mm [${trigNote}]`);
         if (!(t.v1 >= 4.8 && t.v1 <= 5.2)) bad.push(`move 1 cruised at ${f2(t.v1)} mm/s (want 4.8-5.2: the running move is not slowed)`);
         if (!(after >= 4.8 && after <= 5.2)) bad.push(`after the trigger move 1 ran at ${f2(after)} mm/s (want 4.8-5.2)`);
         if (t.vJmin < 0.5) bad.push(`the carriage stopped at the junction (${f2(t.vJmin)} mm/s)`);
@@ -438,7 +438,7 @@ async function restrictRuns(H) {
       await L.part('HIL-LIMIT-27', 'slower move not sped up', () => {
         const bad = [];
         if (slow.end !== COMPLETE) bad.push(`the run ended '${slow.end}'`);
-        if (!u.blips.length) throw new Error(`premise: no restriction (force above ${limitN} N) seen while move 1 ran`);
+        if (!u.blips.length) throw new Error(`premise: no restriction (force past ${limitN} N in size) seen while move 1 ran`);
         if (!(u.v1 >= 4.8 && u.v1 <= 5.2)) bad.push(`move 1 ran at ${f2(u.v1)} mm/s`);
         if (!(Math.abs(u.v2 - 1) <= 0.1)) bad.push(`move 2 cruised at ${f2(u.v2)} mm/s (want 1.0 within 0.1, not the cap ${RV})`);
         if (Math.abs(u.endP - 25) > 0.1) bad.push(`ended at p0+${mm(u.endP)} (want 25 within 0.1)`);
@@ -453,7 +453,7 @@ async function restrictRuns(H) {
         const iStart2 = t.iJ;
         const at = trig.s.f[iStart2];
         const n = `in the run above the machine was restricted on ${(t.above * 100).toFixed(2)} % of ticks, one ms at a time; at move 2's ` +
-          `start the reading was ${at} mN against ${limitMn} (${at > limitMn ? 'restricted' : 'not restricted'}), yet move 2 ` +
+          `start the reading was ${at} mN against ${limitMn} (${Math.abs(at) > limitMn ? 'restricted' : 'not restricted'}), yet move 2 ` +
           `cruised at ${f2(t.v2)} mm/s over its whole middle (max ${f2(maxSpeedOver(trig.s, t.p0, 15.05, 29))} after p0+15.05)`;
         if (!(t.v2 <= CAP)) throw new Error(`move 2 was not held at the cap after the restriction cleared [${n}]`);
         return n;
@@ -552,7 +552,7 @@ async function jogsFollowed(H, page, second, label) {
 /**
  * Two jogs in numbers: the first jog's cruise, the second's (middle 60 % of
  * each 15 mm, on machine position over page time), the slowest point around
- * the junction (80 ms fits), the blips seen (live force above `limitN`) and the end.
+ * the junction (80 ms fits), the blips seen (live force past `limitN` in size) and the end.
  */
 function jogNumbers(j, { back, limitN }) {
   const rows = j.rows.map((r) => [r[0], r[1] - j.p0, r[2], r[3]]);
@@ -568,7 +568,7 @@ function jogNumbers(j, { back, limitN }) {
     vJmin = Math.min(vJmin, Math.abs(slope(win.map((r) => r[0] / 1000), win.map((r) => r[1]), 0, win.length - 1)));
   }
   const top = Math.max(...rows.map((r) => r[1]));
-  const blips = limitN === null ? [] : rows.filter((r) => r[3] > limitN && r[1] < 15);
+  const blips = limitN === null ? [] : rows.filter((r) => Math.abs(r[3]) > limitN && r[1] < 15);
   return { v1: Math.abs(v1.v), v2: Math.abs(v2.v), n2: v2.n, vJmin, top, end: j.end - j.p0, blips };
 }
 
@@ -580,7 +580,7 @@ function heldBefore(j, limitN, ms) {
   const t2 = j.pressedAt?.[1];
   if (!Number.isFinite(t2)) return { ok: false, note: 'the second press time is unknown' };
   const win = j.rows.filter((r) => r[0] >= t2 - ms && r[0] <= t2);
-  const over = win.filter((r) => r[3] > limitN).length;
+  const over = win.filter((r) => Math.abs(r[3]) > limitN).length;
   const ok = win.length >= 10 && over === win.length;
   return { ok, note: `${over} of ${win.length} live readings in the ${ms} ms before jog 2 over ${limitN} N` };
 }

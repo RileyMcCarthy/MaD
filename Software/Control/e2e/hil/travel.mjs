@@ -28,7 +28,7 @@
  *     and a G1 to -5. Every excursion is bounded (25 mm) on a free shaft.
  *   - HOME-01: Home with no endstop: travel, speed, stop, a failure toast,
  *     and no new origin.
- *   - HOME-02 (Homing Velocity 0): Home, and the speed it runs at.
+ *   - HOME-02: Homing Velocity 0 is never set: Settings settles it to 1 mm/s.
  * HIL-TRAVEL-2:
  *   - LIVE-07: protocol 5 carries positions to ±1000 mm and forces to
  *     ±1,000,000 N, held at the ends, never wrapped. No position that could
@@ -63,8 +63,6 @@ const POS_MIN_MM = -200;
 const POS_MAX_MM = POS_MIN_MM + (2 ** 29 - 1) / 1e6;
 /** HAL_encoder_config.c:26-34: the servo encoder channel's lo/hi limits. */
 const ENCODER_LIMIT_COUNTS = 1_000_000;
-/** dev_nvram_config.c:54: the default Homing Velocity, the slowest speed the machine ships homing at. */
-const DEFAULT_HOMING_MM_S = 10;
 /** Where the force is pushed for HIL-LIVE-07: 130 N below its at-rest reading. */
 const FORCE_SHIFT_N = 130;
 
@@ -581,7 +579,7 @@ export default function scenarios(H) {
 
   const travel1 = {
     id: 'HIL-TRAVEL',
-    name: 'Travel soft limits (jog, absolute G1, waveform past Position Max/below 0); Home without an endstop; Home at Homing Velocity 0',
+    name: 'Travel soft limits (jog, absolute G1, waveform past Position Max/below 0); Home without an endstop; Homing Velocity 0 never set',
     async run() {
       const k = benchConstants(H, 'HIL-TRAVEL');
       const v = H.verdicts('HIL-TRAVEL');
@@ -719,32 +717,21 @@ export default function scenarios(H) {
           return homeText(h1);
         });
 
-        // ── HIL-HOME-02: Homing Velocity 0 ──
-        let h2 = null;
+        // ── HIL-HOME-02: Homing Velocity 0 is never set ──
+        // Typed into Settings, 0 settles to the lowest the machine takes, 1 mm/s,
+        // and that is what the machine boots onto.
+        let h2;
         try {
           await bootInto(page, { ...k.cfg, [PM]: LIMIT_MM, [HV]: 0 });
-          console.log(`    profile: Position Max ${LIMIT_MM} mm, Homing Velocity 0 (rebooted, read back)`);
-          await page.goto(CONTROL_URL);
-          h2 = await homeRun(page, LIMIT_MM, k.vmax);
-          console.log(`    [HOME-02] ${homeText(h2)}`);
+          h2 = { took: 0 };
         } catch (e) {
           h2 = { error: e };
         }
         await b.check('HIL-HOME-02', async () => {
-          if (h2.error) throw h2.error;
-          const moved = Math.abs(h2.travel) > 0.05;
-          const v2 = Math.abs(h2.cruise.v);
-          if (!moved) {
-            const warned = h2.toasts.filter((t) => t.type === 'WARN' || t.type === 'ERROR');
-            assert(warned.length > 0, `Home at Homing Velocity 0 did not move, and nothing said why [${homeText(h2)}]`);
-            return `refused: ${homeText(h2)}`;
-          }
-          assert(
-            Number.isFinite(v2) && v2 <= DEFAULT_HOMING_MM_S * 1.1,
-            `BUG-6: Homing Velocity 0 homed at ${f1(v2)} mm/s — Velocity Max is ${k.vmax} mm/s (dev_servo.c:1410: a feedrate of 0 means maxVelocity; ` +
-              `app_motion.c:264 passes homingVelocity × steps/mm unchecked) [${homeText(h2)}]`,
-          );
-          return `homed at a safe ${f1(v2)} mm/s: ${homeText(h2)}`;
+          if (h2.took === 0) throw new Error('the machine booted onto Homing Velocity 0');
+          const msg = String(h2.error?.message ?? h2.error);
+          assert(/Homing Velocity \(mm\/s\) 1 \(wanted 0\)/.test(msg), `writing Homing Velocity 0: ${msg}`);
+          return 'Homing Velocity 0 typed in Settings settled to 1 mm/s, and the machine booted onto 1 mm/s';
         });
 
         assert(errors.length === 0, `page errors: ${errors.join('; ')}`);

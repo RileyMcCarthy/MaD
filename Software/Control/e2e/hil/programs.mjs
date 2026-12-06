@@ -78,7 +78,6 @@ import {
   installRunProbe,
   readRunProbe,
   parseRunCsv,
-  slope,
   say,
   installAckDropTap,
   armAckDrop,
@@ -480,30 +479,15 @@ export default function scenarios(H) {
     if (!done) return c.verdict();
     const csv = await downloadCsv(page, 'HIL-PROGRAMS', name, H.RUN_WAIT_MS);
     const s = parseRunCsv(csv);
-    let hi = s.sp[0];
-    let iProg = -1;
-    for (let i = 0; i < s.n; i += 1) {
-      if (s.sp[i] > hi) hi = s.sp[i];
-      else if (s.sp[i] < hi - 0.01) {
-        iProg = i;
-        break;
-      }
+    // The test waits for the jog to finish, then checks and runs its program: the recording
+    // opens at the jog's end, and the setpoint never passes it.
+    const hi = Math.max(...s.sp);
+    const facts = `${c.facts().join('; ')}; the recording (${s.n} rows) opens with the setpoint at ${mm(s.sp[0])}, ` +
+      `peaks at ${mm(hi)}; the jog ends at ${mm(jogEnd)}`;
+    if (!(jogEnd !== null && Math.abs(s.sp[0] - jogEnd) <= 0.01 && hi - jogEnd <= 0.01)) {
+      return { status: 'FAIL', note: `the recording did not open at the jog's end: ${facts}` };
     }
-    const firstSlope = slope(s.t, s.pos, 0.05, 0.55);
-    const tProg = iProg >= 0 ? s.t[iProg] : NaN;
-    const risen = iProg >= 0 ? hi - s.sp[0] : NaN;
-    const facts = `${c.facts().join('; ')}; the recording (${s.n} rows) opens moving at ${firstSlope.toFixed(2)} mm/s ` +
-      `(rows 0.05-0.55 s), its setpoint rises ${mm(risen)} more, and the program's first move starts ${tProg.toFixed(2)} s in`;
-    // As designed (DQ-8): the firmware queues the test behind the accepted jog, so the jog
-    // finishes its 20 mm (the setpoint peaks at the jog's end) before the program's
-    // first move; the recording starts with the jog's tail.
-    if (!(Number.isFinite(hi) && jogEnd !== null && Math.abs(hi - jogEnd) <= 0.01)) {
-      return {
-        status: 'FAIL',
-        note: `the jog did not finish before the program's first move (the setpoint peaked at ${mm(hi)}, the jog ends at ${mm(jogEnd)}): ${facts}`,
-      };
-    }
-    return `Run accepted mid-jog, the test queued behind it: ${facts}`;
+    return `Run accepted mid-jog, the test waited for the jog to finish: ${facts}`;
   }
 
   /**
@@ -815,7 +799,6 @@ export default function scenarios(H) {
     // A raw F0 move, past the app, reaching the firmware.
     await ensureIdle(page);
     const read = await logMark(page, 'HIL-PROGRAMS-2 TEST-09 raw F0');
-    const t0 = await pageNow(page);
     const live0 = await liveClock(page);
     const id = `F0${String(Date.now()).slice(-4)}`;
     const gauge = (await H.readoutNum(page, 'Machine Position')) - (await H.readoutNum(page, 'Sample Position'));
@@ -830,20 +813,19 @@ export default function scenarios(H) {
     }, { id, gauge });
     const said = await until(page, 'the firmware ending the raw F0 test', async () => {
       const n = firmwareSaid(await read());
-      return n.some((m) => /Test aborted|Test Complete/.test(m)) ? n : null;
+      return n.some((m) => /Test refused|Test aborted|Test Complete/.test(m)) ? n : null;
     }, { timeoutMs: 15_000 }).catch(async () => firmwareSaid(await read()));
     await until(page, 'the machine idle', async () => {
       const st = await machineState(page);
       return st && !st.testRunning ? st : null;
     }, { timeoutMs: 10_000 }).catch(() => null);
     const motion = await liveSpan(page, live0);
-    const warns = (await notificationsSince(page, t0)).filter((n) => n.type === 'WARN' || n.type === 'WARNING');
-    const refusedWarn = warns.some((n) => /^Move refused: its speed is 0/.test(n.msg)) || said.some((m) => /^Move refused: its speed is 0/.test(m));
-    const aborted = said.some((m) => /^Test aborted: move refused/.test(m));
+    // The machine checks the whole program first: record 1 (G1 X5 F0, after G90) is refused before anything moves.
+    const refused = said.some((m) => /^Test refused: program record 1 moves at speed 0/.test(m));
     c.expect(
-      refusedWarn && aborted && motion.span < 0.01,
-      `raw 'G1 X5 F0' (${id}, start ${JSON.stringify(res)}): firmware said ${JSON.stringify(said)}, warnings ${JSON.stringify(warns.map((w) => w.msg))}, ` +
-        `encoder span ${mm(motion.span)} (want 'Move refused: its speed is 0', 'Test aborted: move refused', nothing moving)`,
+      refused && motion.span < 0.01,
+      `raw 'G1 X5 F0' (${id}, start ${JSON.stringify(res)}): firmware said ${JSON.stringify(said)}, ` +
+        `encoder span ${mm(motion.span)} (want 'Test refused: program record 1 moves at speed 0…', nothing moving)`,
       `raw 'G1 X5 F0' reaching the firmware: ${JSON.stringify(said)}, span ${mm(motion.span)}`,
     );
     return c.verdict();

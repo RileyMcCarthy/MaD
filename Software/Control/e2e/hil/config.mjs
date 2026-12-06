@@ -77,7 +77,7 @@ const SERVO_STALL = 9;
 const SAVED = /^Written to the machine at /;
 const REJECTED = 'Not saved: the machine rejected the configuration.';
 const REJECTED_TOAST = 'Machine configuration was not saved: the machine rejected it.';
-const INVALID_TOAST = /Machine profile is missing or invalid; motion is refused until it is set/;
+const REFUSED_BUSY = `${REJECTED} A test is running, or earlier moves have not been taken up yet.`;
 const BUSY_TEXT = 'A test is running. Reboot once it has finished.';
 
 const sleep = (page, ms) => waitPageTime(page, ms);
@@ -120,16 +120,6 @@ async function recordToasts(page) {
 }
 const toastsSince = (page, t) => page.evaluate((since) => (window.__cfgToasts ?? []).filter((n) => n.t >= since), t);
 const showToasts = (list) => (list.length ? list.map((n) => `${n.type} "${n.msg}"`).join(', ') : 'none');
-
-/** Wait for a toast matching `re` raised at or after `since`; null if none within `ms`. */
-async function waitToast(page, since, re, ms) {
-  const t0 = Date.now();
-  for (;;) {
-    const hit = (await toastsSince(page, since)).find((n) => re.test(n.msg));
-    if (hit || Date.now() - t0 > ms) return hit ?? null;
-    await sleep(page, 150);
-  }
-}
 
 /** The store, as plain data. */
 const storeView = (page) =>
@@ -650,7 +640,7 @@ async function rebootWhileTesting(H, page) {
     if (!running) await sleep(page, 200);
   }
   H.assert(running, 'HARNESS: the test never reported running');
-  // The prompt, as a configuration write mid-test would open it.
+  // The prompt, as a write accepted before Run leaves it (a write mid-test is refused).
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/useStore.ts');
     useStore.setState({ rebootNeeded: true });
@@ -861,132 +851,39 @@ async function rebootEffects({ H, b, bench }, page) {
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-// HIL-CONFIG-INVALID: Encoder 0 steps/mm (CFG-03)
+// HIL-CONFIG-INVALID: Encoder 0 steps/mm never reaches the machine (CFG-03)
 // ════════════════════════════════════════════════════════════════════════════
 
-async function unusableProfile({ H, b, bench }, page) {
-  await chooseDataFolder(page);
+async function unusableProfile({ H, b }, page) {
   await awaitResponding(page);
-  // 10 mm at 2 mm/s; on a machine that refuses motion it never moves.
-  await seedRun(H, page, 'CFG03-Sample', 'CFG03-Pull', (s0) => [lin(s0 + 10, 2)]);
-  H.assert(await deviceRead(page), 'no profile read at the start');
+  const before = await deviceRead(page);
+  H.assert(before, 'no profile read at the start');
+  // Settings: 0 settles to 1, the lowest the machine accepts.
   await fill(page, K.enc, 0);
-  const w = await writeForm(H, page);
-  const bootMark = await pageNow(page);
-  const rb = await rebootNow(H, page);
-  const toast = await waitToast(page, bootMark, INVALID_TOAST, 8000);
-  // The boot notification goes out ~100 ms into the boot, while the app's
-  // reboot waits 2 s before it reconnects. A J1 reset keeps the control
-  // session open across the boot: does the toast come then?
-  let viaJ1 = null;
-  if (!toast) {
-    const j1Mark = await pageNow(page);
-    const boot = await H.j1Reset();
-    const j1Toast = await waitToast(page, j1Mark, INVALID_TOAST, 8000);
-    await H.awaitBooted(page, { reconnect: true });
-    viaJ1 = { bootLine: boot.bootLine, toast: j1Toast, logged: /unusable machine profile/.test(boot.text) };
-  }
-  const read = await deviceRead(page);
-  await liveKnown(page);
-
-  // Motion on. With Encoder 0 the position reads one count per "mm"
-  // (IO_positionFeedback.c), so the guard below is 50 counts (21 um).
-  let enable = 'enabled';
-  try {
-    await enableMotion(page);
-  } catch (err) {
-    enable = `not enabled (${msgOf(err)})`;
-  }
-  const jogMark = await pageNow(page);
-  let jog = null;
-  try {
-    jog = await tracedJog(page, 1, 2, { ms: 3000, guardMm: 50 });
-  } catch (err) {
-    jog = { error: msgOf(err), travel: NaN, posDev: 0, tripped: false, faults: [], cruise: NaN, fitN: 0, cmdPeak: NaN, stallMs: null };
-  }
-  const jogLog = await logSince(H, page, jogMark);
-  const jogAcks = tagged(jogLog, 'proto', 'ack').filter((e) => /MANUAL_MOVE/.test(e.msg ?? '')).length;
-  const jogNacks = tagged(jogLog, 'proto', 'nack').filter((e) => /MANUAL_MOVE/.test(e.msg ?? '')).length;
-  const jogRejected = tagged(jogLog, 'store', 'jog-rejected').length;
-  const jogToasts = (await toastsSince(page, jogMark)).filter((n) => n.type === 'WARN' || n.type === 'ERROR');
-
-  // Run, and watch it for 30 s.
-  await H.selectSeeded(page);
-  const runMark = await pageNow(page);
-  await H.startRun(page);
-  const said = runner(page).getByText(/started|failed|not started|couldn't|refused|rejected|aborted/i).first();
-  await said.waitFor({ timeout: DEVICE_WAIT_MS });
-  const saidAtStart = ((await said.textContent()) ?? '').trim();
-  const held = await watch(page, 33_000, 50);
-  const runningStates = held.states.map((s) => s.running);
-  const runnerAt33 = ((await runner(page).innerText()) ?? '').split('\n').map((l) => l.trim()).filter((l) => /started|stuck|has run|failed|aborted|finished|Test /.test(l));
-  const st33 = (await storeView(page)).machineState;
-  const stopMark = await pageNow(page);
-  await press(page.getByTestId('estop'));
-  let idleAfterStop = false;
-  for (let i = 0; i < 40 && !idleAfterStop; i++) {
-    await sleep(page, 250);
-    idleAfterStop = (await storeView(page)).machineState?.testRunning === false;
-  }
-  const runToasts = await toastsSince(page, runMark);
-  const stopToasts = await toastsSince(page, stopMark);
-  await motionOff(page);
-
-  // Restored and rebooted (writeProfile): normal jogs.
+  await field(page, K.enc).blur();
+  const settled = await field(page, K.enc).inputValue();
   await forgetReboot(page);
-  H.assert(await deviceRead(page), 'no profile read before the restore');
-  const readBack = await writeProfile(page, bench);
-  await liveEnabled(H, page);
-  const back = await tracedJog(page, 2, 5, { ms: 2500 });
-  await H.awaitRest(page);
-  await motionOff(page);
+  // The wire: a whole profile with Encoder 0, written past the form.
+  const mark = await pageNow(page);
+  const raw = await page.evaluate(async ({ config, enc }) => {
+    const { deviceClient } = await import('/src/device/session.ts');
+    return JSON.parse(JSON.stringify(await deviceClient.writeMachineConfiguration({ ...config, [enc]: 0 })));
+  }, { config: before, enc: K.enc });
+  await sleep(page, 1000);
+  const notes = await toastsSince(page, mark);
+  const after = await deviceRead(page);
 
   await b.check('HIL-CFG-03', async () => {
     const problems = [];
-    if (Number(read?.[K.enc]) !== 0) problems.push(`the reboot did not take Encoder 0 (Read ${read?.[K.enc]})`);
-    if (!toast) {
-      problems.push(
-        `NEW BUG (boot notification lost by the app's reboot): no "Machine profile is missing or invalid" toast after 'Reboot now' (${rb.used})` +
-          (viaJ1
-            ? `; after a J1 reset with the control session left open: ${viaJ1.toast ? `${viaJ1.toast.type} ${q(viaJ1.toast.msg)}` : 'no toast either'}` +
-              (H.HIL_DEBUG_IMAGE
-                ? ` (debug log ${viaJ1.logged ? 'says "unusable machine profile"' : 'silent'}, ${viaJ1.bootLine ?? 'no boot line'})`
-                : '') +
-              (viaJ1.toast
-                ? ". The firmware sends the notification once, ~100 ms into the boot (app_motion.c init), and the app's reboot " +
-                  'disconnects, waits 2 s and reconnects (useStore.ts rebootMachine, REBOOT_BOOT_MS), so it is never heard'
-                : '')
-            : ''),
-      );
-    }
-    if (jog.tripped || jog.posDev > 5) problems.push(`the encoder moved ${f3(jog.posDev)} counts on the jog`);
-    if (held.tripped) problems.push('the encoder moved during the Run');
-    const jogRefused = jogNacks > 0 || jogRejected > 0 || jogToasts.length > 0;
-    if (!jogRefused) {
-      problems.push(
-        `BUG-13: the jog was ACKed (${jogAcks} MANUAL_MOVE ACKs, ${jogNacks} NACKs) and then silently dropped: nothing moved and ` +
-          'nothing said why (expected refused with a reason)',
-      );
-    }
-    const runRefused = !/started/i.test(saidAtStart);
-    const stuck = runningStates.includes(true) && st33?.testRunning === true;
-    if (!runRefused) {
-      problems.push(
-        `BUG-13: Run was accepted ("${saidAtStart}")${stuck ? ' and stuck at "Test: running" for 33 s until STOP' : ''} (expected refused with a reason)`,
-      );
-    }
-    if (Math.abs(back.travel - 2) > 0.1) problems.push(`after restoring Encoder ${bench[K.enc]} and rebooting, a 2 mm jog ${describeJog(back)}`);
-    if (profileDiff(bench, readBack).length) problems.push(`the restored profile did not come back (${profileDiff(bench, readBack).join(', ')})`);
+    if (settled !== '1') problems.push(`Encoder 0 in Settings settled to "${settled}" (want "1")`);
+    if (!(raw?.outcome === 'refused' && raw?.reason === 0x29)) problems.push(`the raw write of Encoder 0 was answered ${JSON.stringify(raw)} (want refused, CONFIG_OUT_OF_RANGE 0x29)`);
+    if (Number(after?.[K.enc]) !== Number(before[K.enc])) problems.push(`the machine's Encoder now reads ${after?.[K.enc]}, not ${before[K.enc]}`);
+    const named = notes.filter((n) => /Encoder/.test(n.msg));
+    if (!named.length) problems.push(`no notification named the Encoder field (${showToasts(notes)})`);
     return verdict(
       problems,
-      `wrote Encoder 0: "${w.msg}"; after 'Reboot now' (${rb.used}) Read Encoder ${read?.[K.enc]}, toast ` +
-        `${toast ? `${toast.type} ${q(toast.msg)}` : 'none'}; motion ${enable}; jog 1 mm @ 2 mm/s: ${jog.error ? `${jog.error}; ` : ''}${jogAcks} ACKs, ` +
-        `${jogNacks} NACKs, ${jogRejected} jog-rejected, toasts ${showToasts(jogToasts)}, encoder moved ${f3(jog.posDev)} ` +
-        `counts; Run: "${saidAtStart}", testRunning over 33 s ${JSON.stringify([...new Set(runningStates)])} ` +
-        `(${held.states.length} state changes), at 33 s ${st33?.testRunning ? 'running' : 'idle'}, runner ` +
-        `${q(runnerAt33.join(' | '))}; STOP → ${idleAfterStop ? 'idle' : 'still running'} (toasts after STOP ` +
-        `${showToasts(stopToasts)}); all run toasts ${showToasts(runToasts)}; restored + rebooted: 2 mm jog ` +
-        `${describeJog(back)}`,
+      `Settings settled Encoder 0 to ${settled}; a raw write of Encoder 0 was ${raw?.outcome} (reason 0x${Number(raw?.reason).toString(16)}), ` +
+        `notifications ${showToasts(notes)}; the machine still holds Encoder ${after?.[K.enc]}`,
     );
   });
 }
@@ -1013,7 +910,6 @@ const fieldFlagged = (page, key) =>
       return why.join(', ');
     }, key);
 
-const NAME21 = 'CFG07-ABCDEFGHIJKLMNO';
 const NAME30 = 'CFG10-ABCDEFGHIJKLMNOPQRSTUVWX';
 const NAME_SPLIT = 'CFG10-ABCDEFGHIJKLMéXYZ'; // é is bytes 20-21: cut after its first byte
 
@@ -1084,26 +980,23 @@ async function formChecks(ctx, page) {
   });
   await sleep(page, 500);
 
-  // ── CFG-09: fractional values are rounded silently ──
+  // ── CFG-09: whole-number fields take whole numbers; mV/V keeps 6 decimals ──
   await b.check('HIL-CFG-09', async () => {
     H.assert(await deviceRead(page), 'no profile read');
-    const mark = await pageNow(page);
-    await fill(page, K.vmax, '12.5');
+    const before = await field(page, K.vmax).inputValue();
+    await field(page, K.vmax).fill('12.5');
+    const shownV = await field(page, K.vmax).inputValue();
     await fill(page, K.zero, '0.1234567');
     const w = await writeLater(H, page);
     const cfg = await deviceRead(page);
-    const shownV = await field(page, K.vmax).inputValue();
     const shownZ = await field(page, K.zero).inputValue();
-    const warned = (await toastsSince(page, mark)).filter((n) => n.type === 'WARN' || n.type === 'ERROR');
     const problems = [];
+    if (shownV !== before) problems.push(`Velocity Max took "12.5" (shows "${shownV}", was "${before}")`);
     if (!isSaved(w)) problems.push(`the write said "${w.msg}"`);
-    if (Number(cfg?.[K.vmax]) !== 13 || shownV !== '13') problems.push(`Velocity Max read back ${cfg?.[K.vmax]} (field "${shownV}"), not 13`);
     if (!(Math.abs(Number(cfg?.[K.zero]) - 0.123457) < 1e-9) || shownZ !== '0.123457') problems.push(`Zero Balance read back ${cfg?.[K.zero]} (field "${shownZ}"), not 0.123457`);
-    if (warned.length) problems.push(`a warning appeared: ${showToasts(warned)}`);
     return verdict(
       problems,
-      `wrote Velocity Max 12.5 and Load Cell Zero Balance 0.1234567: "${w.msg}"; Read shows ${shownV} and ${shownZ} ` +
-        `(6 decimals kept); warnings ${showToasts(warned)}`,
+      `Velocity Max refused "12.5" and kept "${shownV}"; Load Cell Zero Balance 0.1234567 wrote "${w.msg}" and reads back ${shownZ} (6 decimals kept)`,
     );
   });
 
@@ -1135,48 +1028,46 @@ async function formChecks(ctx, page) {
     );
   });
 
-  // ── CFG-07: invalid values ──
+  // ── CFG-07: values outside the machine's range ──
   await b.check('HIL-CFG-07', async () => {
     H.assert(await deviceRead(page), 'no profile read');
+    // [field, typed, the nearest value the machine accepts]
     const cases = [
-      [K.vmax, -5],
-      [K.vmax, 0],
-      [K.amax, 0],
-      [K.posMax, -1],
-      [K.enc, -1],
-      [K.enc, 0],
-      [K.kp, 0],
-      [K.kp, -1],
-      [K.name, NAME21],
+      [K.vmax, -5, 1],
+      [K.vmax, 0, 1],
+      [K.vmax, 5000, 1000],
+      [K.amax, 0, 1],
+      [K.posMax, -1, 1],
+      [K.enc, 0, 1],
+      [K.kp, 0, 0.001],
     ];
     const rows = [];
-    for (const [key, bad] of cases) {
+    for (const [key, bad, near] of cases) {
       await fill(page, key, bad);
-      const flagged = await fieldFlagged(page, key);
-      const blocked = await page.getByTestId('save-machine-config').isDisabled();
-      const w = blocked ? { msg: '(Write disabled)' } : await writeLater(H, page);
+      const hint = await fieldFlagged(page, key);
+      await field(page, key).blur();
+      const settled = await field(page, key).inputValue();
+      const w = await writeLater(H, page);
       const cfg = await deviceRead(page);
-      rows.push({ key, bad, flagged, msg: w.msg, stored: cfg?.[key] });
-      // Back to the bench's value in the draft, so the next case is the only bad value.
+      rows.push({ key, bad, near, hint, settled, msg: w.msg, stored: cfg?.[key] });
+      // Back to the bench's value in the draft, so the next case is the only one off.
       await fill(page, key, bench[key]);
     }
     const driveOptions = await field(page, K.drive).evaluate((sel) => [...sel.options].map((o) => o.value));
-    const accepted = rows.filter((r) => SAVED.test(r.msg ?? ''));
     const show = rows
-      .map((r) => `${r.key} ${q(r.bad)}: ${r.flagged ? `flagged (${r.flagged}), ` : 'no field error, '}"${r.msg}", stored ${q(r.stored)}`)
+      .map((r) => `${r.key} ${q(r.bad)}: settled to ${q(r.settled)} (${r.hint || 'no range shown'}), "${r.msg}", stored ${q(r.stored)}`)
       .join('; ');
     const problems = [];
-    if (accepted.length) {
-      problems.push(
-        `DQ-10 (design question): ${accepted.length} of ${rows.length} invalid values were written with "Written to the machine at …" ` +
-          '(expected a field error and no write; Config.tsx has no validation and the firmware ACKs any profile)',
-      );
+    for (const r of rows) {
+      if (!r.hint) problems.push(`${r.key} shows no range under the field`);
+      if (Number(r.settled) !== r.near) problems.push(`${r.key} ${r.bad} settled to ${q(r.settled)}, not ${r.near}`);
+      if (Number(r.stored) !== r.near) problems.push(`${r.key} ${r.bad} stored ${q(r.stored)}, not ${r.near}`);
     }
     return verdict(problems, `${show}. Drive enable offers only ${q(driveOptions)}, so 2 cannot be entered`);
   });
 
   // The bench's profile back (writeProfile reboots), before the next check.
-  // This restore is itself a save after a burst of nine (CFG-07): when it is
+  // This restore is itself a save after a burst of seven (CFG-07): when it is
   // ACKed and still does not survive the reboot, that is the SD-04 claim
   // failing, so it is recorded for SD-04, and the restore is retried on the
   // freshly booted machine (its save path starts clean) so SD-04's own two
@@ -1333,18 +1224,8 @@ async function writeDuringTest({ H, b }, page) {
   const w = await writeForm(H, page);
   const runningAtAck = (await storeView(page)).machineState?.testRunning === true;
   const posAtAck = (await latest(page)).machinePosition;
-  // The prompt mid-test: Reboot now disabled, the note, and what it covers.
   const prompt = { open: await page.getByTestId('reboot-now').count() };
-  if (prompt.open) {
-    prompt.disabled = await page.getByTestId('reboot-now').isDisabled();
-    prompt.note = await page.getByText(BUSY_TEXT).count();
-    prompt.stopCovered = await page.getByTestId('estop').evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return at && (at === el || el.contains(at)) ? '' : (at?.className ?? 'nothing');
-    });
-    prompt.asked = await H.dismissRebootPrompt(page);
-  }
+  if (prompt.open) await H.dismissRebootPrompt(page);
 
   await page.goto(`${APP_URL}#/control`);
   await page.getByText('Test: idle').waitFor({ timeout: 30_000 });
@@ -1357,26 +1238,22 @@ async function writeDuringTest({ H, b }, page) {
   const after = await deviceRead(page);
 
   await b.check('HIL-CFG-08', async () => {
-    const landed = after?.Name === 'HIL-CFG08';
+    const kept = after?.Name === before.Name;
     const problems = [];
     if (!runningAtPress) problems.push('HARNESS: the test had already ended when Write was pressed (the check needs it running)');
-    if (isSaved(w) && runningAtPress) {
-      problems.push(
-        `DQ-11 (design question): Write to device during "Test: running" said "${w.msg}" (${w.ms} ms) and the save went to the card ` +
-          `mid-recording${landed ? '' : ' — and did not land: after a reboot the old name was back'} (expected refused or deferred; ` +
-          'neither Config.tsx nor app_messageSlave.c checks for a running test)',
-      );
-    }
-    if (prompt.open && prompt.stopCovered) problems.push(`BUG-29: the Reboot needed prompt covers STOP (the point under it is .${prompt.stopCovered})`);
-    if (trouble.length) problems.push(`the recording raised ${showToasts(trouble)}`);
+    if (w.msg !== REFUSED_BUSY) problems.push(`Write during "Test: running" said "${w.msg}" (want "${REFUSED_BUSY}")`);
+    if (prompt.open) problems.push('the Reboot needed prompt opened');
+    if (!kept) problems.push(`after a reboot the machine's name is ${q(after?.Name)}, not ${q(before.Name)}`);
+    if (!complete) problems.push('the test did not end "Test Complete!"');
+    // The write's own refusal toast is the claim; anything else during the run is trouble.
+    const others = trouble.filter((n) => n.msg !== REJECTED_TOAST);
+    if (others.length) problems.push(`the recording raised ${showToasts(others)}`);
     return verdict(
       problems,
       `20 mm @ 3 mm/s test; at the press testRunning ${runningAtPress}, at the outcome ${runningAtAck} (carriage ` +
-        `${f3(posAtAck - pos0)} mm into the 20 mm): "${w.msg}" after ${w.ms} ms; Reboot needed ${prompt.open ? `opened with 'Reboot now' ` +
-        `${prompt.disabled ? 'disabled' : 'ENABLED'}, ${prompt.note ? `"${BUSY_TEXT}"` : 'no test note'}, STOP ${prompt.stopCovered ? `covered by .${prompt.stopCovered}` : 'reachable'} ` +
-        `(answered 'Do it later' ${prompt.asked}x)` : 'did not open'}; the carriage stopped ${f3(posEnd - pos0)} mm from its start ` +
-        `with ${complete ? q(complete.msg) : 'no "Test Complete!"'}; toasts during the run ${showToasts(runToasts)}; after 'Reboot now' ` +
-        `(${rb.used}) the machine's name was ${q(after?.Name)} (${landed ? 'the save landed on SD' : 'the save did NOT land on SD'})`,
+        `${f3(posAtAck - pos0)} mm into the 20 mm): "${w.msg}" after ${w.ms} ms; no Reboot needed prompt; the carriage stopped ` +
+        `${f3(posEnd - pos0)} mm from its start with ${complete ? q(complete.msg) : 'no "Test Complete!"'}; after 'Reboot now' ` +
+        `(${rb.used}) the machine's name is still ${q(after?.Name)}`,
     );
   });
 }
@@ -1394,10 +1271,9 @@ export default function scenarios(H) {
     scenario(
       H,
       'HIL-CONFIG-INVALID',
-      'Encoder 0 steps/mm: the boot toast, and what a jog and a Run do on a machine that refuses motion',
+      'Encoder 0 steps/mm never reaches the machine: Settings settles it to 1, and the machine refuses it on the wire',
       ['HIL-CFG-03'],
       unusableProfile,
-      { opensProgrammingPort: true },
     ),
     scenario(
       H,

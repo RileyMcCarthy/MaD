@@ -71,6 +71,7 @@ import {
   awaitMachineIdle,
   downloadRun,
   liveBadges,
+  liveWindow,
   onMachine,
 } from './limits-lib.mjs';
 import { press, enableMotion, waitPageTime, awaitResponding, DEVICE_WAIT_MS } from '../fixtures.mjs';
@@ -455,11 +456,11 @@ export default function scenarios(H) {
     {
       // HIL-TEST-11 (the selected limits are on the machine once Run has
       // started, in this session; a reconnect keeps them; a reboot clears
-      // them), HIL-LIMIT-13 (a MANUAL jog past the last run's 2 mm limit is
-      // not restricted) and HIL-LIMIT-16 (a 5 mm limit counts from the gauge
+      // them), HIL-LIMIT-13 (a MANUAL jog past the 2 mm limit the machine
+      // holds is restricted, at Restricted Velocity) and HIL-LIMIT-16 (a 5 mm limit counts from the gauge
       // zeroed at machine 10 mm).
       id: 'HIL-SAMPLE-LIMITS-3',
-      name: 'Run sends the selected limits (kept over a reconnect, cleared by a reboot); they act only during a test, measured from the zeroed gauge',
+      name: 'Run sends the selected limits (kept over a reconnect, cleared by a reboot); they restrict jogs too, measured from the zeroed gauge',
       async run() {
         const scenario = 'HIL-SAMPLE-LIMITS-3';
         const v = verdictBook(H, scenario, ['HIL-TEST-11', 'HIL-LIMIT-13', 'HIL-LIMIT-16']);
@@ -506,40 +507,27 @@ export default function scenarios(H) {
             await H.awaitRest(page);
             const p0 = await latest(page);
             const baseId = await maxNotificationId(page);
-            // Every machine state the app receives from here on.
-            await page.evaluate(async () => {
-              const { useStore } = await import('/src/store/useStore.ts');
-              window.__slStates = [];
-              window.__slUnsub = useStore.subscribe((s, prev) => {
-                if (s.machineState && s.machineState !== prev.machineState) window.__slStates.push({ ...s.machineState });
-              });
-            });
-            await jog(H, page, 5, 2.5);
-            // At least one more 1 Hz state poll after the jog has landed.
+            const rv = Number(H.machine().config?.['Restricted Velocity (mm/s)']);
+            if (!(rv > 0)) throw new Error(`HARNESS: the bench's Restricted Velocity is ${rv}; the cap needs one above 0`);
+            const fast = Math.min(Number(H.machine().config?.['Velocity Max (mm/s)']), rv + 5);
+            // A +5 mm jog faster than Restricted Velocity, from the 2 mm limit: past it, the sample length restricts.
+            const [rows] = await Promise.all([liveWindow(page, 5000), jog(H, page, 5, fast)]);
             await waitPageTime(page, 1500);
-            const states = await page.evaluate(() => {
-              window.__slUnsub?.();
-              return window.__slStates ?? [];
-            });
             const p1 = await latest(page);
             const badges = await liveBadges(page);
             const notes = await notificationsSince(page, baseId);
             const moved = p1.machinePosition - p0.machinePosition;
-            const restricted = states.filter((s) => s.restrictedReason !== 0);
+            const fit = fitSlope(rows.map((r) => ({ t: r.t, p: r.mp - p0.machinePosition })), 1, 4);
             const said =
-              `with the 2 mm profile still loaded, a +5 mm jog moved ${fmt(moved, 4)} mm to sample ` +
-              `${fmt(p1.samplePosition)} mm; ${states.length} states seen, restrictions ` +
-              `${JSON.stringify([...new Set(states.map((s) => s.restrictedReason))])}; "${badges.restriction}", "${badges.fault}", ` +
-              `status ${badges.tone}; notifications ${JSON.stringify(notes.map((n) => n.msg))}`;
+              `with the 2 mm profile on the machine, a +5 mm jog at ${fast} mm/s moved ${fmt(moved, 4)} mm to sample ` +
+              `${fmt(p1.samplePosition)} mm, cruising at ${fit ? fmt(fit.slope, 2) : '?'} mm/s (Restricted Velocity ${rv}); ` +
+              `"${badges.restriction}", "${badges.fault}"; notifications ${JSON.stringify(notes.map((n) => n.msg))}`;
             const bad = [];
             if (Math.abs(moved - 5) > 0.02) bad.push(`the jog moved ${fmt(moved, 4)} mm, not 5`);
-            if (p1.samplePosition <= 2) bad.push(`the sample only reached ${fmt(p1.samplePosition)} mm, inside the limit: proves nothing`);
-            if (states.length === 0) bad.push('no machine state arrived during the jog');
-            if (restricted.length) bad.push(`restricted during the jog: ${JSON.stringify(restricted[0])}`);
-            if (badges.restriction !== 'Restriction: NONE') bad.push(`the badge reads "${badges.restriction}"`);
+            if (badges.restriction !== 'Restriction: SAMPLE_LENGTH') bad.push(`the badge reads "${badges.restriction}"`);
+            if (!fit) bad.push('too few live samples to time the jog');
+            else if (fit.slope > rv * 1.03) bad.push(`the jog cruised at ${fmt(fit.slope, 2)} mm/s, over Restricted Velocity ${rv}`);
             if (badges.fault !== 'Fault: NONE') bad.push(`the badge reads "${badges.fault}"`);
-            const limitNotes = notes.filter((n) => /limit|exceed|restrict|reject/i.test(n.msg));
-            if (limitNotes.length) bad.push(`a limit toast: ${JSON.stringify(limitNotes)}`);
             if (bad.length) throw new Error(`${bad.join('; ')} — ${said}`);
             return said;
           });

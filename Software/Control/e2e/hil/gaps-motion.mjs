@@ -84,7 +84,7 @@ import {
 } from './gaps-motion-probe.mjs';
 import { ensureProbe, snap, hints, recStart, recStop, pageNow, watchConnect, watchReboot } from './motion-probe.mjs';
 import { CONTROL_URL, bootInto, motionOff, selectTest, runTest, linear, withMachineState } from './motion-lib.mjs';
-import { inPosition } from '../hil-profile.mjs';
+import { inPosition, tensionPastRest } from '../hil-profile.mjs';
 
 const S1 = 'HIL-GAPS-MOTION';
 const S2 = 'HIL-GAPS-MOTION-STALL';
@@ -1177,9 +1177,9 @@ export default function scenarios(H) {
               `DISABLED: disable ${reply?.tag ?? 'unanswered'}, ${fr ? `${badgeLine(fr[1])}, ${bannerLine(fr[1])} ${fr[0] - reply.t} ms after it` : 'never disabled'}`);
           }
 
-          // ── 6. Reboot: Servo 1/8 (the travel check) and Tensile Force Max under the force at rest (RESTRICTED) ──
+          // ── 6. Reboot: Servo 1/8 (the travel check) and Tensile Force Max under the size of the force at rest (RESTRICTED) ──
           const restForce = (await latest(page)).machineForce;
-          const tension = Math.min(-5, Math.floor(restForce) - 3);
+          const tension = tensionPastRest(restForce);
           page = await m.rebootInto({ ...bench, 'Servo (step/mm)': servo / 8, 'Tensile Force Max (N)': tension });
           await liveKnown(page);
           const rBoot = await waitSnap(page, (f) => f.badges.Fault === 'NONE' && f.badges.Restriction === 'MACHINE_TENSION',

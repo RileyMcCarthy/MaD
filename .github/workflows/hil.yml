@@ -59,16 +59,24 @@ jobs:
           persist-credentials: false
 
       # The image under test, stamped hil-<sha> so the suite can tell it is
-      # the one the board runs.
+      # the one the board runs; and the same tree stamped hil-fw02, which the
+      # flash scenarios write to come back on a new version that speaks this
+      # app's protocol.
       - name: Build the firmware (pio env MaD)
         if: inputs.firmware == 'build'
         working-directory: Firmware/MaDCore
         run: |
+          stamp() {
+            PLATFORMIO_BUILD_FLAGS="-DFIRMWARE_VERSION=\\\"$1\\\"" pio run -e MaD
+            strings .pio/build/MaD/program | grep -qx "$1"
+            cp .pio/build/MaD/program "$RUNNER_TEMP/$1.bin"
+          }
           name="hil-${GITHUB_SHA::7}"
-          PLATFORMIO_BUILD_FLAGS="-DFIRMWARE_VERSION=\\\"$name\\\"" pio run -e MaD
-          strings .pio/build/MaD/program | grep -qx "$name"
+          stamp "$name"
+          stamp hil-fw02
           echo "FW_NAME=$name" >> "$GITHUB_ENV"
-          echo "FW_IMAGE=$PWD/.pio/build/MaD/program" >> "$GITHUB_ENV"
+          echo "FW_IMAGE=$RUNNER_TEMP/$name.bin" >> "$GITHUB_ENV"
+          echo "E2E_HIL_NEW_IMAGE=$RUNNER_TEMP/hil-fw02.bin" >> "$GITHUB_ENV"
 
       - name: Build the app
         working-directory: Software/Control

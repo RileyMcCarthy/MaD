@@ -44,8 +44,10 @@ This follows the usual pattern for hardware in the loop on GitHub Actions
 6. It stops everything it started.
 
 In CI, the workflow builds the firmware at the chosen ref, stamped
-`hil-<sha>`, and flashes it. It then puts `REPORT.md` on the run's summary
-page and uploads the folder.
+`hil-<sha>`, and flashes it. It also builds the same tree stamped `hil-fw02`
+and passes it as `E2E_HIL_NEW_IMAGE`: the flash scenarios write it to come
+back on a new version. It then puts `REPORT.md` on the run's summary page and
+uploads the folder.
 
 ## Setting up a bench
 
@@ -82,7 +84,9 @@ On the computer wired to the bench:
      `e2e/hil/bench-profile.json`.
    - The firmware scenarios (HIL-FLASH and others) also need the older
      images they flash in `MAD_HIL_FW_DIR`. A scenario whose image is
-     missing reports itself blocked.
+     missing reports itself blocked. By hand, the new-version image is
+     `MAD_HIL_FW_DIR/hil-fw02.bin` unless `E2E_HIL_NEW_IMAGE` names one:
+     build it from the tree under test with `FIRMWARE_VERSION` `hil-fw02`.
 4. Run it as a service, so it survives logout and restarts: `./svc.sh install`,
    then `./svc.sh start`. A Mac must not sleep with the bench connected.
    `bench.sh` holds it awake during a run with `caffeinate`, and the

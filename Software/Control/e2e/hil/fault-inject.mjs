@@ -6,12 +6,15 @@
  * LOW input. Flip the profile's "Drive enable" to High and the firmware drives
  * the input HIGH whenever it means to enable the drive, so the drive is
  * de-energised for every move: the firmware sends pulses, the drive ignores
- * them, and the encoder stays where it is. To the firmware that is a lost
- * encoder, or a drive that is off: it never reads the drive's ready output
- * (SERVO_RDY, P5: declared in HAL_GPIO.h, configured in HAL_GPIO_config.c,
- * read nowhere). dev_servo's travel check then reports a stall
- * (dev_servo.h:196-240), and app_control latches SERVO_STALL until motion is
- * disabled (app_control.c:128-194).
+ * them, and the encoder stays where it is. With the drive's ready output not
+ * wired (Drive Ready Input, as on the bench), that is a lost encoder or a
+ * drive that is off: dev_servo's travel check reports a stall, and
+ * app_control latches SERVO_STALL until motion is disabled.
+ *
+ * The drive-ready fault (FAULT-13) is made from P5 as it reads: of the two
+ * wired settings, ready when high and ready when low, one calls the level
+ * P5 reads not ready, and that one faults SERVO_NOT_READY after the drive's
+ * 2 s start-up time.
  *
  * The profile is read once, at boot (dev_cogManager_config.c MOTOR init;
  * app_control_init for the tension limit), and the control port has no reset
@@ -42,7 +45,7 @@ import {
   motionOff,
   verdictBook,
 } from './safety-probe.mjs';
-import { writeProfile } from '../hil-profile.mjs';
+import { tensionPastRest, writeProfile } from '../hil-profile.mjs';
 
 const SCENARIO = 'HIL-FAULT-INJECT';
 
@@ -57,6 +60,7 @@ const COVERS = [
 const FAULT_NAMES = [
   'NONE', 'COG', 'WATCHDOG', 'ESD_POWER', 'ESD_SWITCH', 'ESD_UPPER', 'ESD_LOWER',
   'SERVO_COMMUNICATION', 'FORCE_GAUGE_COMMUNICATION', 'SERVO_STALL', 'FORCE_OVERLOAD', 'SERVO_SETTLING_TIMEOUT',
+  'SERVO_NOT_READY',
 ];
 const faultName = (n) => FAULT_NAMES[n] ?? String(n);
 
@@ -64,6 +68,9 @@ const STALL = 'Fault: SERVO_STALL';
 const STALL_HINT = /stopped moving while the drive was still pushing it/;
 const FAULT_TAIL = ' Motion stays off until the fault clears.';
 const DRIVE_ENABLE = 'Drive Enable Active Low';
+const DRIVE_READY = 'Drive Ready Input';
+/** Drive Ready Input as the wire numbers it: ready when high, ready when low. */
+const READY_WHEN = { high: 1, low: 2 };
 const FORCE_MAX = 'Tensile Force Max (N)';
 const SAFE23_TEXT = 'Test failed: device NACKed command 2: MOTION_DISABLED: Motion is off. Turn motion on first.';
 
@@ -379,6 +386,45 @@ export default function scenarios(H) {
             }
             return [...seen.entries()];
           });
+          // ── FAULT-13: the drive-ready input (P5). Whatever level P5 reads,
+          // one of the two wired settings calls it not ready: that one faults
+          // the machine about 2 s after motion is enabled, before any move.
+          const ready = {};
+          for (const [level, input] of Object.entries(READY_WHEN)) {
+            page = await rebootInto(page, { ...bench, [DRIVE_READY]: input });
+            await controlAtRest(page);
+            await enableMotion(page);
+            ready[level] = await page.evaluate(async () => {
+              const { useStore } = await import('/src/store/useStore.ts');
+              const t0 = performance.now();
+              const seen = [];
+              while (performance.now() - t0 < 5000) {
+                const st = useStore.getState().machineState;
+                if (st) seen.push([Math.round(performance.now() - t0), st.faultedReason, st.motionEnabled]);
+                await new Promise((r) => setTimeout(r, 100));
+              }
+              return seen;
+            });
+            await motionOff(page);
+          }
+          await b.check('HIL-FAULT-13', async () => {
+            const firstNotReady = (seen) => seen.find((x) => faultName(x[1]) === 'SERVO_NOT_READY') ?? null;
+            const show = (level) => {
+              const f = firstNotReady(ready[level]);
+              const names = [...new Set(ready[level].map((x) => faultName(x[1])))].join('/');
+              return `ready when ${level}: ${f ? `SERVO_NOT_READY ${f[0]} ms after enabling (motion ${f[2] ? 'on' : 'off'})` : `no fault for 5 s (${names})`}`;
+            };
+            const faulted = Object.keys(READY_WHEN).filter((level) => firstNotReady(ready[level]));
+            const what = `${show('high')}; ${show('low')}`;
+            assert(faulted.length === 1, `expected exactly one of the two settings to fault: ${what}`);
+            const other = Object.keys(READY_WHEN).find((level) => level !== faulted[0]);
+            assert(ready[other].every((x) => x[1] === 0), `the setting P5 reads ready on still faulted: ${what}`);
+            const at = firstNotReady(ready[faulted[0]])[0];
+            // Timed from 'Motion: enabled' on the 1 Hz state poll: the 2 s start-up time lands within 3.5 s.
+            assert(at <= 3500, `SERVO_NOT_READY came ${at} ms after enabling (want within the drive's 2 s start-up time): ${what}`);
+            return what;
+          });
+
           const flipped = { ...bench, [DRIVE_ENABLE]: false };
           page = await rebootInto(page, flipped);
 
@@ -388,49 +434,12 @@ export default function scenarios(H) {
           await controlAtRest(page);
           await enableMotion(page);
 
-          // FAULT-13: the drive is off (de-energised) from the moment motion is enabled.
-          let latched = false;
-          await b.check('HIL-FAULT-13', async () => {
-            const idle = await page.evaluate(async () => {
-              const { useStore } = await import('/src/store/useStore.ts');
-              const seen = [];
-              const t0 = performance.now();
-              while (performance.now() - t0 < 5000) {
-                const st = useStore.getState().machineState;
-                seen.push(st ? [st.faultedReason, st.motionEnabled] : null);
-                await new Promise((r) => setTimeout(r, 250));
-              }
-              return seen;
-            });
-            const idleFault = idle.some((s) => s !== null && s[0] !== 0);
-            const states = [...new Set(idle.map((s) => (s ? `${faultName(s[0])}/motion ${s[1] ? 'on' : 'off'}` : 'unknown')))];
-            const jog = await tracedJog(page, 1, 2, 5000);
-            assert(jog.clicked, 'the 1 mm jog click was never seen');
-            assert(!jog.tripped, `the encoder moved more than 5 mm (${describe(jog)}): the drive did not ignore the move`);
-            latched = jog.badgeS !== null;
-            const what =
-              `with the drive de-energised (Drive enable flipped to High) and motion enabled, the Fault badge read ` +
-              `${idleFault ? 'a fault' : 'NONE'} for 5 s at idle (${idle.length} reads, states seen: ` +
-              `${states.join(', ')}); a 1 mm jog at 2 mm/s then gave ${describe(jog)}`;
-            // The safe expectation: a fault BEFORE any move. SERVO_RDY (P5) is
-            // never read, so nothing can say the drive is off until a move stalls.
-            assert(
-              idleFault,
-              `DQ-3 (design question: SERVO_RDY, P5, is never read): expected a fault before any move; observed none: ${what}`,
-            );
-            return what;
-          });
-          if (!latched) {
-            // Every check below needs a latched stall: force one, with a jog
-            // long enough that the travel check must see it.
-            const shown = (await readBadges(page)).fault;
-            if (shown !== STALL) {
-              try {
-                await latchStall(page, 5);
-              } catch (err) {
-                throw new Error(`no SERVO_STALL after a 5 mm jog the drive ignored either: ${err.message}`);
-              }
-            }
+          // Every check below needs a latched stall: force one, with a jog long
+          // enough that the travel check must see it.
+          try {
+            await latchStall(page, 5);
+          } catch (err) {
+            throw new Error(`no SERVO_STALL after a 5 mm jog the drive ignored: ${err.message}`);
           }
           await badge(page, STALL).waitFor({ timeout: DEVICE_WAIT_MS });
           // The state poll is 1 Hz: let the banner and the button catch up.
@@ -646,12 +655,12 @@ export default function scenarios(H) {
           if ((await readBadges(page)).fault === STALL) await clearStall(page);
 
           // ── C: a fault and a restriction at once (FAULT-16's last sentence) ──
-          // Tensile Force Max below the load cell's reading at rest puts the
+          // Tensile Force Max under the size of the load cell's reading at rest puts the
           // machine over its tension limit: MACHINE_TENSION, a restriction
           // (app_control.c processRestrictions; the limit is read at boot).
           const rest = await page.evaluate(() => globalThis.__madLive?.latest()?.machineForce ?? null);
           assert(Number.isFinite(rest), 'no force reading at rest');
-          const limit = Math.floor(rest) - 2;
+          const limit = tensionPastRest(rest);
           await motionOff(page);
           page = await rebootInto(page, { ...flipped, [FORCE_MAX]: limit });
           await controlAtRest(page);

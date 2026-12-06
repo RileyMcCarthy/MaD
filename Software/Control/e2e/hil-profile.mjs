@@ -104,12 +104,17 @@ export async function writeProfile(page, profile, { reboot: doReboot = true } = 
     changed.push(key);
     if (key === 'Drive Enable Active Low') {
       await fieldInput(page, 'Drive enable').selectOption(value ? 'low' : 'high');
+    } else if (key === 'Drive Ready Input') {
+      await page.getByTestId('drive-ready-input').selectOption(String(value));
     } else {
       await fieldInput(page, key).fill(String(value));
     }
   }
   if (changed.length === 0) return doReboot ? now : { changed, saved: null };
   await closeRebootPrompt(page, { quietMs: 300 });
+  // A value outside the machine's range holds Write and says which.
+  const held = page.getByTestId('config-range-problem');
+  if (await held.count()) throw new Error(`the editor held the profile: ${(await held.textContent())?.trim()}`);
   await press(page.getByTestId('save-machine-config'));
   const ok = page.locator('p.save-ok', { hasText: /^Written to the machine at / });
   const refused = page.locator('p.run-error', { hasText: /^Not saved:/ });
@@ -155,6 +160,23 @@ export function inPosition(profile) {
   const settlingMs = settlingSet > 0 ? settlingSet : 1000;
   const counts = Math.max(2, Math.floor((windowUm * enc) / 1000));
   return { enc, counts, countUm: 1000 / enc, setUm: windowUm, windowUm: (counts * 1000) / enc, settlingMs };
+}
+
+/**
+ * A Tensile Force Max the load cell's reading at rest is already past, so the
+ * machine boots restricted (MACHINE_TENSION). The machine restricts on the
+ * force's size in either direction and takes a limit of 0.001 N or more, so
+ * the limit is half the smallest size the reading took at rest, in whole mN.
+ * `rest` is one reading or the { min, max } of several, in N.
+ */
+export function tensionPastRest(rest) {
+  const [lo, hi] = typeof rest === 'number' ? [rest, rest] : [rest.min, rest.max];
+  const least = lo > 0 ? lo : hi < 0 ? -hi : 0;
+  const limit = Math.floor(least * 500) / 1000;
+  if (!(limit >= 0.001)) {
+    throw new Error(`HARNESS: the force at rest (${lo} to ${hi} N) is too near 0 N for a Tensile Force Max it is past`);
+  }
+  return limit;
 }
 
 /** Fields of `a` that `b` does not match. */

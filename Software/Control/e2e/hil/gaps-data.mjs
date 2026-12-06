@@ -105,6 +105,7 @@ async function typeConfig(page, fields) {
   const panel = configPanel(page);
   for (const [key, value] of Object.entries(fields)) {
     if (key === 'Drive Enable Active Low') await fieldIn(panel, 'Drive enable').selectOption(value ? 'low' : 'high');
+    else if (key === 'Drive Ready Input') await panel.getByTestId('drive-ready-input').selectOption(String(value));
     else await fieldIn(panel, key).fill(String(value));
   }
 }
@@ -404,6 +405,13 @@ function analyseCsv(text, windowCounts, encoderPerMm) {
   };
 }
 
+/** The run's machine configuration as the export writes it: name=value; …, the drive ready input by name. */
+const DRIVE_READY_NAMES = ['NOT_WIRED', 'READY_WHEN_HIGH', 'READY_WHEN_LOW'];
+const configLine = (config) =>
+  Object.entries(config)
+    .map(([k, v]) => `${k}=${k === 'Drive Ready Input' ? DRIVE_READY_NAMES[v] : String(v)}`)
+    .join('; ');
+
 function runScenario(H) {
   const ID = 'HIL-GAPS-DATA-RUN';
   const IDS = ['HIL-REC-01', 'HIL-REC-02', 'HIL-HIST-03', 'HIL-VIEW-01', 'HIL-VIEW-02'];
@@ -663,6 +671,7 @@ function runScenario(H) {
             '# Motion profile: Life-Motion',
             `# Sample profile: ${sp.serial} (maxForce=${sp.maxForce}N, maxDisp=${sp.maxDisplacement}mm, w×t=${sp.sampleWidth}×${sp.sampleThickness}mm)`,
             `# Gauge length (mm): ${runJson.gaugeLengthMm}`,
+            `# Machine configuration: ${configLine(bench)}`,
             '',
           ];
           assert(runJson.completedAt && runJson.gaugeLengthMm !== undefined, `the bench run has completedAt ${runJson.completedAt}, gaugeLengthMm ${runJson.gaugeLengthMm}`);
@@ -689,7 +698,7 @@ function runScenario(H) {
           ].join('\n');
           assert(exp.file === 'E2EEXP_export.csv', `the seeded export is named ${exp.file}`);
           assert(exp.text === expWant, `the seeded export (no completedAt, no gauge length) reads ${JSON.stringify(exp.text)}`);
-          return `${real.file}: '# Test', '# Status: completed', '# Downloaded: ${runJson.downloadedAt}', '# Started', '# Completed', '# Motion profile: Life-Motion', '# Sample profile: Life-Sample (maxForce=500N, maxDisp=100mm, w×t=4×1.5mm)', '# Gauge length (mm): ${runJson.gaugeLengthMm}', a blank line, then the ${csv.length}-char CSV byte for byte; E2EEXP_export.csv (no completedAt / gauge length) has 6 header lines, no Completed or Gauge length`;
+          return `${real.file}: '# Test', '# Status: completed', '# Downloaded: ${runJson.downloadedAt}', '# Started', '# Completed', '# Motion profile: Life-Motion', '# Sample profile: Life-Sample (maxForce=500N, maxDisp=100mm, w×t=4×1.5mm)', '# Gauge length (mm): ${runJson.gaugeLengthMm}', '# Machine configuration:' with the bench profile the machine ran, a blank line, then the ${csv.length}-char CSV byte for byte; E2EEXP_export.csv (no completedAt / gauge length) has 6 header lines, no Completed or Gauge length`;
         });
 
         // ── HIL-VIEW-01 ──

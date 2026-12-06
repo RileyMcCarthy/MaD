@@ -1451,3 +1451,20 @@ export function installFakeBootRom(options = 1) {
     },
   });
 }
+
+/**
+ * Apply the saved sample profile named `name` to the machine from Control's
+ * Sample limits panel, and wait until the panel names it as the profile the
+ * machine holds. Leaves the page on Control.
+ */
+export async function applySampleProfile(page, name) {
+  // Control lists the folder's profiles when it mounts: through About first.
+  await page.goto(`${APP_URL}#/about`);
+  await page.goto(`${APP_URL}#/control`);
+  const choice = page.getByTestId('sample-limits-choice');
+  await choice.locator('option', { hasText: name }).first().waitFor({ state: 'attached', timeout: DEVICE_WAIT_MS });
+  await choice.selectOption({ label: name });
+  await press(page.getByTestId('apply-sample-profile'));
+  const active = page.getByTestId('sample-limits-active');
+  await active.filter({ hasText: `${name}: ` }).waitFor({ timeout: DEVICE_WAIT_MS });
+}

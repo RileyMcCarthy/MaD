@@ -649,9 +649,13 @@ export async function writeConfigUI(page, profile) {
     if (now[key] === value) continue;
     changed.push(key);
     if (key === 'Drive Enable Active Low') await configField(page, 'Drive enable').selectOption(value ? 'low' : 'high');
+    else if (key === 'Drive Ready Input') await page.getByTestId('drive-ready-input').selectOption(String(value));
     else await configField(page, key).fill(String(value));
   }
   if (!changed.length) return { changed, sentAt: null, ackAt: null };
+  // A value outside the machine's range holds Write and says which.
+  const held = page.getByTestId('config-range-problem');
+  if (await held.count()) throw new Error(`the editor held the profile: ${(await held.textContent())?.trim()}`);
   const sentAt = await pageNow(page);
   await press(page.getByTestId('save-machine-config'));
   const ok = page.locator('p.save-ok', { hasText: /^Written to the machine at / });
