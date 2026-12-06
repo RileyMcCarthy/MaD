@@ -2,10 +2,9 @@
 
 The build guide walks through building a MaD machine: every printed part and
 how it goes in, step by step with a 3D view, the full bill of materials, and an
-order page with one step per seller, for the reference build and the cheaper
-budget build. The filament, tools and supplies you may already own (PETG,
-crimpers, drills, threadlocker, cables) are on a workshop page of their own:
-optional, outside both totals.
+order page with one step per seller. The filament, tools and supplies you may
+already own (PETG, crimpers, drills, threadlocker, cables) are on a workshop
+page of their own: optional, outside the machine's total.
 
 [Open the build guide](https://rileymccarthy.github.io/MaD/build/){ .md-button .md-button--primary }
 

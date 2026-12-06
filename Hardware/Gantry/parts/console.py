@@ -126,8 +126,8 @@ def _key_notch(half_w: float, reach: float, floor_w: float) -> Part:
     return rprism(Plane.YZ.offset(-half_w), key, 0.0, 2 * half_w)
 
 
-def xb5_outline_r() -> float:
-    """How far from its centre an XB5 hole reaches on the bevel face: the further of its
+def button_outline_r() -> float:
+    """How far from its centre a button's hole reaches on the bevel face: the further of its
     roof's corners and its notch's, each with the eased mouth."""
     grow = (P.ESTOP_CUT_D / 2 + BEVEL_EASE) / (P.ESTOP_CUT_D / 2)
     roof = math.hypot(roof_half(P.ESTOP_CUT_D), P.ESTOP_CUT_D / 2) * grow
@@ -135,8 +135,8 @@ def xb5_outline_r() -> float:
     return max(roof, notch)
 
 
-def _xb5_hole(x: float) -> Part:
-    """Harmony XB5 dia-22.5 hole (bevel_bore) with Schneider's anti-rotation notch, 3.2 wide to
+def _button_hole(x: float) -> Part:
+    """A 22 mm button's dia-22.5 hole (bevel_bore) with Fuji's anti-rotation key notch, 3.2 wide to
     24.1 from the hole's far side, right through the wall: the head's lug then fits whatever
     its length. The notch points DOWN the slant, so the head goes in with its lug down. Up
     the slant it would part the roof's lip in two, each half held at one end only; down it
@@ -188,11 +188,11 @@ def _label_reset(v: float) -> Part:
 
 def _front_features(qx: int) -> tuple[Part | None, Part | None, list[F]]:
     if qx > 0:                                             # FR: E-stop, its tie saddles
-        return _union(_saddles("FR")), _xb5_hole(P.ESTOP_X), []
-    cut = _rocker_cut() + _xb5_hole(P.RESET_X)           # FL: rocker, RESET, labels, their tie saddles
+        return _union(_saddles("FR")), _button_hole(P.ESTOP_X), []
+    cut = _rocker_cut() + _button_hole(P.RESET_X)           # FL: rocker, RESET, labels, their tie saddles
     bezel = P.ROCKER_BEZEL[1] / 2
     cut += _through(P.ROCKER_X, _label_power(bezel + 3.0 + P.LABEL_CAP_H / 2))
-    cut += _through(P.RESET_X, _label_reset(P.XB5_BEZEL_D / 2 + 2.0 + P.LABEL_CAP_H / 2))
+    cut += _through(P.RESET_X, _label_reset(P.RESET_LABEL_R + P.LABEL_CAP_H / 2))
     return _union(_saddles("FL")), cut, []
 
 
@@ -988,8 +988,8 @@ def saddle_stations() -> dict[str, Anchor]:
     def mid(span: tuple[float, float]) -> float:
         return (span[0] + span[1]) / 2
 
-    def block_end(behind: float) -> float:                    # y of an XB5 contact block's bay end
-        return VC.bevel_point(0.0, 0.0, P.XB5_BODY[1] / 2, -behind)[1]
+    up, behind = P.BUTTON_LEADS
+    leads = VC.bevel_point(0.0, 0.0, up, -behind)[1]          # y where a front button's leads leave its contact blocks
 
     out = {}
     # RL
@@ -1046,7 +1046,7 @@ def saddle_stations() -> dict[str, Anchor]:
     out["RR-J2"] = _on_wall("RR", X, XBEAM_IN, cy - short[0.75], cz)
     out["RR-S3"] = _on_wall("RR", Y, XBEAM_IN, (XBEAM_IN + P.NOTCH_XBEAM_X - notch_w / 4) / 2, BRIDGE_Z)
     # FR
-    out["FR-F1"] = _on_floor("FR", P.ESTOP_X, block_end(P.ESTOP_BEHIND) + P.TIE_BESIDE, Y)
+    out["FR-F1"] = _on_floor("FR", P.ESTOP_X, leads + P.TIE_BESIDE, Y)
     out["FR-F2"] = _on_floor("FR", P.NOTCH_XBEAM_X + notch_w / 4, P.FRONT_LID_SCREW_Y, Y)
     # FL
     turn = form[0.75] + 0.1                                   # the rocker's cores: out of its tabs square to the bevel,
@@ -1055,7 +1055,7 @@ def saddle_stations() -> dict[str, Anchor]:
     y2 = P.ROCKER_W2_Y
     out["FL-W2"] = _on_wall("FL", X, -REAR_IN, y2, tabs[2] + _s_rise(y2 - out["FL-W1"].at[1] - 2 * clear,
                                                                         P.ROCKER_PAIR[1]) - 1.0)
-    out["FL-F1"] = _on_floor("FL", P.RESET_X, block_end(P.RESET_BEHIND) + P.TIE_BESIDE, Y)
+    out["FL-F1"] = _on_floor("FL", P.RESET_X, leads + P.TIE_BESIDE, Y)
     out["FL-F2"] = _on_floor("FL", -P.NOTCH_XBEAM_X, P.FRONT_LID_SCREW_Y, Y)
     return out
 
@@ -1125,7 +1125,7 @@ def _rl_features() -> tuple[Part, Part, list[F]]:
     lug = 1.4                                                             # serrated washer 0.6 + ring lug 0.8
     head = XBEAM_IN + pad + lug
     fs.append(F("M5", (bx, head, -20.0), NY, tnut_length(head - H), entry=(bx, H, -20.0), slot="x",
-                tnut=P.ROLL_IN_TNUT, before=RL_PARTS))           # placed blind, before the skeleton goes in
+                before=RL_PARTS))                                # placed blind, before the skeleton goes in
     # The harness: tie saddles on the walls, a post and the mouths' corbels.
     add += _saddles("RL")
     return _union(add), _union(cut), fs

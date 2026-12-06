@@ -168,8 +168,8 @@ ENC_OUTLET_CLOCK = 56.0     # degrees: the gland's axis above the rear (+Y) hori
 ENC_GLAND_TO_HOLE = 15.0    # degrees from the gland's axis round to the nearest face hole, as drawn (the photo's reading;
                             # the sellers' drawings give 30): no printed part depends on it
 ENC_FACE_HOLE_ANGLES = tuple(ENC_OUTLET_CLOCK + ENC_GLAND_TO_HOLE + 120.0 * k for k in range(3))   # (71, 191, 311)
-COUPLER_D = 19.0            # 5 -> 6 mm flexible coupler
-COUPLER_L = 25.0
+COUPLER_D = 19.0            # 5 -> 6 mm flexible coupler, as drawn: its maker publishes neither figure, so the buy
+COUPLER_L = 25.0            # list's arrival checks hold the part to the bands the pod takes (sourcing.py)
 
 # --- Wishiot 10 kg bar load cell (B0C3QJ8J59) --------------------------------
 CELL_L = 80.0               # SparkFun TAL220 datasheet + model
@@ -192,12 +192,11 @@ CSK_D = {"M5": 10.4}                                                 # ISO 10642
 KEY = {"M2": 1.5, "M3": 2.5, "M4": 3.0, "M5": 4.0, "M6": 5.0}     # hex key across flats
 FLANGE_HEAD = {"M5": (11.8, 2.75)}   # ISO 7380-2 flanged button head: flange diameter, head height (the largest the standard allows)
 
-# The T-nuts are 80/20 parts, each with generic equivalents (sourcing.py). Each size is (along the slot, across it, under
-# the lip) as the nut sits in the cavity. Every screw into the extrusion needs TNUT_ENGAGE of thread past the nut's near
-# face, which sits 0.3 under the hooks; the nuts are thicker than that, and a boss or neck in the mouth adds thread above
-# it, so the figure is a floor.
-TNUT = (7.9, 16.0, 4.7)          # M5 hammer nut, 80/20 13116, from the maker's specs table (8020.net/13116.html): A 16.0 x
-                                 # B 7.9 head, F 4.7 under the lip, E 3.0 boss, G 7.7 overall
+# The T-nuts (sourcing.py): each size is (along the slot, across it, under the lip) as the nut sits in the cavity.
+# Every screw into the extrusion needs TNUT_ENGAGE of thread past the nut's near face, which sits 0.3 under the hooks;
+# the nuts are thicker than that, and a boss or neck in the mouth adds thread above it, so the figure is a floor.
+TNUT = (7.7, 16.0, 4.5)          # M5 drop-in hammer nut, McMaster-Carr 6000N212, from its drawing: a 16.0 x 7.7 head,
+                                 # 4.5 under the lip, a 3.0 boss, 7.5 overall
 # The rail's M3 nut, 80/20 13179, from the maker's specs table (8020.net/13179.html): D 20.00 long, C 5.70 from its bottom
 # to the shoulder, A 8.70 overall, B 8.00 the neck's width. Its neck runs its whole length and, pulled up, sits in the
 # slot's mouth, so the nut lies along the slot with its wings on the hooks. The wings' width across (J) and the plan's
@@ -208,9 +207,8 @@ TNUT_M3_NECK = (8.0, 8.7 - 5.7)  # B the neck's width; A - C, how far it stands 
 TNUT_M3_END = 45.0               # each slanted end of the plan to the long sides
 TNUT_ENGAGE = {"M3": 3.0, "M5": 4.0}   # least thread past the nut's near face
 # The roll-in nut with a spring leaf (M5, 80/20 13091; the maker's specs table, 8020.net/13091.html: A 16.0 long, B 11.8
-# wide, E 4.8 the body, 9.3 with the leaf) goes where a nut is placed blind or a lead lies in the slot beside it, so its
-# size matters: at most this long, wide and thick under the lip. A hammer nut turns to span the cavity and closes both
-# lanes beside it.
+# wide, E 4.8 the body, 9.3 with the leaf) goes where a lead lies in the slot beside it, so its size matters: at most
+# this long, wide and thick under the lip. A hammer nut turns to span the cavity and closes both lanes beside it.
 ROLL_IN_TNUT = (16.0, 12.0, 4.8)  # the 13091 with 0.2 to spare across, for an equivalent
 
 # --- Microswitches -----------------------------------------------------------------------
@@ -345,7 +343,7 @@ COL_PRIMARY, COL_ACCENT = '#2E3234', '#CBD0CC'   # ~RAL 7021 / 7035: the prints'
 XBEAM_LEN = 340.0                 # x -170..170, y +-20: each end 5 inside the plinth's side (PLINTH_HALF), for its closure
 SPOKE_LEN = 150.0                 # y -170..-20 and +20..+170: from the X beam's faces to the same 170 as its ends
 BRACKET_LEG, BRACKET_W, BRACKET_T, BRACKET_HOLE = 40.0, 36.0, 6.0, 20.0   # 80/20 40-4302 extruded L (its drawing): legs,
-                                  # width, leg thickness, hole from the heel. Bought black: two show down the lids' cut-outs
+                                  # width, leg thickness, hole from the heel. Painted black: they show down the lids' cut-outs
 BRACKET_HOLE_D = 8.3              # its holes: the M5's flanged button head spans them
 # The column's back face takes a fourth 40-4302 with its upright leg cut down (hacksaw, file): the two signal cables
 # leave the back slot's mouth just above the deck and slope down over the rear spoke, and the bundle to X1 crosses
@@ -626,29 +624,35 @@ FOOT_STRIP_STOP = DECK_Z + 7.6     # the back strip's foot: the foot hood's roof
 # --- CONSOLE ---------------------------------------------------------------------------
 # Controls on the front bevels and the electronics in the rear bays. Bevel frame: u = +X, v = up the slant, w = out of the outer
 # bevel face (w 0 outer surface, w -WALL_PANEL inner face), centred at (x, CTRL_YZ).
-# The two Harmony XB5 buttons, from Schneider's sheets (XB5AS8445, XB5AA61, ZB5AS844, ZB5AA6; instruction sheet
-# BRU46063). The panel cut-out: a hole of 22.3 +0.4 (22.5 recommended) and an anti-rotation notch 3.2 +0.2 wide, cut
-# right THROUGH the panel, its bottom 24.1 +0.4 from the far side of the hole. The lug's own size is not published, and
-# with a through notch it does not matter. Behind the panel's rear face a unit with one row of contact blocks is 43
-# deep; its fixing collar is 30 wide, and 43 (E-stop) or 41.5 (RESET) high. It clamps a panel of 1 to 6.
+# The two 22 mm buttons, from Fuji's drawings on AutomationDirect's sheets (AR22V0R-01R, the E-stop, with an AR9B290
+# NO block beside its NC; AR22F0R-10SZA, the RESET). The panel cut-out: a fixing hole of 22.3 +0.4 and an anti-rotation
+# key notch 3.2 wide, cut right THROUGH the panel, its bottom 24.1 from the far side of the hole. The lug's own size
+# is not published, and with a through notch it does not matter. Behind the panel's rear face a unit with one tier of
+# contact blocks is 40 deep (two tiers stand 60); the E-stop's body is 30 x 44 and the RESET's 32 x 44. Each clamps a
+# panel of 1 to 6.
 ESTOP_X, ESTOP_CUT_D, ESTOP_KEY_W, ESTOP_KEY_FLAT = 140.0, 22.5, 3.2, 24.1
 RESET_X, RESET_CUT_D = -70.0, 22.5   # the RESET button: x on the bevel, its cut-out
-XB5_BEHIND = 43.0                    # one row of contact blocks, from the panel's rear face
-XB5_BEHIND_MAX = 55.0                # ... and the deepest 22 mm unit each front bay takes there (test_console builds it)
-XB5_BODY = (30.0, 43.0)              # the body behind the panel, u x v
-XB5_PANEL = (1.0, 6.0)               # what the unit clamps: the bevel's wall, and under the E-stop the legend with it
-ESTOP_BEHIND = RESET_BEHIND = WALL_PANEL + XB5_BEHIND   # 46: the contact blocks' end behind the OUTER panel face
-XB5_BEZEL_D = 28.5                   # the RESET's bezel on the panel face (ZB5AA6)
-RESET_HEAD_H = 9.0                   # its flush head in front of the panel face
-# The E-stop's collar on the panel is not dimensioned on any sheet. Nothing printed waits for it: Schneider's ZBY9101,
+BUTTON_BEHIND = 40.0                 # one tier of contact blocks, from the panel's rear face
+BUTTON_BEHIND_MAX = 55.0             # ... and the deepest 22 mm unit each front bay takes there (test_console builds it)
+ESTOP_BODY = (30.0, 44.0)            # the E-stop's body behind the panel, u x v
+RESET_BODY = (32.0, 44.0)            # ... and the RESET's
+BUTTON_PANEL = (1.0, 6.0)            # what a unit clamps: the bevel's wall, and under the E-stop the legend with it
+ESTOP_BEHIND = RESET_BEHIND = WALL_PANEL + BUTTON_BEHIND   # 43: the contact blocks' end behind the OUTER panel face
+BUTTON_LEADS = (21.5, 46.0)          # where the first floor saddle of each front bay stands from: v up the slant from
+                                     # the button's axis (0.5 inside the end of a 44 body), depth behind the outer
+                                     # panel face (3 past the blocks' terminals)
+RESET_BEZEL_D = 32.0                 # the RESET's bezel on the panel face
+RESET_HEAD_H = 12.0                  # its flush head in front of the panel face
+RESET_LABEL_R = 16.25                # the re-arm label's near edge from the button's axis, 0.25 outside the bezel
+# The E-stop's collar on the panel is not dimensioned on its sheet. Nothing printed waits for it: Schneider's ZBY9101,
 # the bought yellow dia-60 legend, is clamped under that collar, so the collar covers the legend's bore and the legend
 # covers the panel out to 60. Its thickness and its bore are not published either: it is drawn 1 thick with a plain
 # bore, and the model holds for the whole of the two ranges below.
 ESTOP_LEGEND_D, ESTOP_LEGEND_T, ESTOP_LEGEND_BORE = 60.0, 1.0, 22.6
-ESTOP_LEGEND_T_RANGE = (0.5, XB5_PANEL[1] - WALL_PANEL)   # ... to what the clamp still takes on top of the wall
+ESTOP_LEGEND_T_RANGE = (0.5, BUTTON_PANEL[1] - WALL_PANEL)   # ... to what the clamp still takes on top of the wall
 ESTOP_LEGEND_BORE_RANGE = (22.0, 26.0)                    # from the head's own thread to well past any 22 mm cut-out
-ESTOP_COLLAR_D = 30.0                # drawn only (an unlabelled circle of about 30 on BRU46063)
-ESTOP_HEAD = (40.0, 39.5 + ESTOP_LEGEND_T)   # mushroom dia, top above the panel face: Schneider's 39.5 over the legend
+ESTOP_COLLAR_D = 30.0                # drawn only
+ESTOP_HEAD = (40.0, 31.0)            # mushroom dia, top above the panel face (Fuji's 31)
 ROCKER_X, ROCKER_CUT, ROCKER_WALL = -140.0, (19.4, 13.1), 1.6   # the power rocker: x, its cut-out u x v, the wall it clips in
 ROCKER_POCKET = (25.0, 19.0)         # u x v, thinning the bevel to ROCKER_WALL from inside
 ROCKER_BEZEL, ROCKER_BODY = (21.0, 15.0, 2.0), (18.5, 12.9, 19.5)   # E-Switch RA1113112R drawing (Wurth 471001264143

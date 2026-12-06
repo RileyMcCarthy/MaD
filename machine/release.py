@@ -172,7 +172,7 @@ def notes(m: dict) -> str:
     else:
         lines += [f"No section changed since {prev_tag.removeprefix(TAG)}; the guide itself did.", ""]
     lines += ["The files attached here: the guide as a static site (unzip and open index.html), the manifest, "
-              "and the order files of the reference and budget builds (Digi-Key cart upload, McMaster-Carr "
+              "and the order files (Digi-Key cart upload, McMaster-Carr "
               "paste, the other sellers' links), the workshop list and the harness cut list.", ""]
     return "\n".join(lines)
 

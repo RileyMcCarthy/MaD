@@ -1346,7 +1346,7 @@ def harness_channels(L) -> dict[str, tuple[float, float, float, float, float, fl
 # --- this module's contribution to the machine --------------------------------------
 PRINT_UP = {"cell_plate": Y, "head_cap": NZ, "top_plate_nx": X, "cable_cover": NZ, "ds2_carrier": Y, "lead_clamp": Z}
 QTY = {}
-KIND = {"load_cell": "cell", "board": "pcb", "arm": "alu", "arm_bracket": "dark",     # bought black: its edge shows in the reveal beside the cable cover
+KIND = {"load_cell": "cell", "board": "pcb", "arm": "alu", "arm_bracket": "dark",     # painted black: its edge shows in the reveal beside the cable cover
         "cell_plate": "printed", "head_cap": "printed", "top_plate_nx": "printed", "cable_cover": "printed",
         "ds2_carrier": "printed", "lead_clamp": "printed"}
 

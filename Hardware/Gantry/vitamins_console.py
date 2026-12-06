@@ -54,15 +54,14 @@ def lbox(u0: float, u1: float, v0: float, v1: float, w0: float, w1: float) -> Pa
     return box(u0, u1, v0, v1, w0, w1)
 
 
-# --- FR: E-stop (Schneider XB5AS8445, 1 NO + 1 NC) on its bought yellow legend ---------
+# --- FR: E-stop (Fuji AR22V0R-01R, 1 NC, with an AR9B290 NO block) on its bought yellow legend ---
 def estop_local() -> Part:
-    """The red head after Schneider's XB5AS8445 sheet: a dia-40 mushroom, its top 39.5 in front
-    of what it is clamped on, here the legend. Its collar's diameter is not published
-    (ESTOP_COLLAR_D is drawn); the neck goes through the legend and the panel. Schneider
-    XB5AS8445 (1 NO + 1 NC), or an XB5AS8444 (2 NC) with one NC swapped for a ZBE-101 NO
-    block: the NC (direct opening) is in K1's coil chain, the NO feeds the firmware's E-stop
-    sense on J13, which rests open while the stop is released (an NC there would hold
-    FAULT_ESD_SWITCH for good)."""
+    """The red head after Fuji's AR22V0R-01R drawing: a dia-40 mushroom, its top 31 in front
+    of the panel face. Its collar's diameter is not published (ESTOP_COLLAR_D is drawn); the
+    neck goes through the legend and the panel. Fuji AR22V0R-01R (1 NC) with an AR9B290 NO
+    block beside the NC: the NC (positive opening) is in K1's coil chain, the NO feeds the
+    firmware's E-stop sense on J13, which rests open while the stop is released (an NC there
+    would hold FAULT_ESD_SWITCH for good)."""
     hd, top = P.ESTOP_HEAD
     t = P.ESTOP_LEGEND_T
     head = lcyl(P.ESTOP_COLLAR_D, t, top - 15.0) + lcyl(hd, top - 15.0, top)
@@ -74,19 +73,19 @@ def estop() -> Part:
     return on_bevel(P.ESTOP_X, estop_local())
 
 
-def xb5_block_local(behind: float = P.XB5_BEHIND, body: tuple[float, float] = P.XB5_BODY) -> Part:
-    """An XB5's fixing collar and contact blocks behind the panel, after Schneider's sheets:
-    `body` across (XB5_BODY), `behind` deep from the panel's rear face (one row of blocks: 43).
-    The E-stop's two blocks stand side by side on the collar, so 1 NO + 1 NC is no deeper than
+def button_block_local(behind: float, body: tuple[float, float]) -> Part:
+    """A 22 mm button's base and contact blocks behind the panel, after Fuji's drawings: `body`
+    across, `behind` deep from the panel's rear face (one tier of blocks: BUTTON_BEHIND). The
+    E-stop's two blocks stand side by side in the first tier, so 1 NO + 1 NC is no deeper than
     the RESET's one."""
     bu, bv = body
     return lbox(-bu / 2, bu / 2, -bv / 2, bv / 2, -WALL - behind, -WALL)
 
 
 def estop_block_local() -> Part:
-    """The E-stop's collar and contact blocks: a separate dark part, so the bay renders show
+    """The E-stop's base and contact blocks: a separate dark part, so the bay renders show
     the black blocks, not a red one."""
-    return xb5_block_local()
+    return button_block_local(P.BUTTON_BEHIND, P.ESTOP_BODY)
 
 
 def estop_block() -> Part:
@@ -94,8 +93,8 @@ def estop_block() -> Part:
 
 
 def estop_legend_local(t: float = P.ESTOP_LEGEND_T, bore_d: float = P.ESTOP_LEGEND_BORE) -> Part:
-    """Schneider ZBY9101, the unmarked yellow dia-60 legend for Harmony XB4/XB5 emergency
-    stops (bought): a flat disc on the outer bevel face, clamped under the head's collar. Its
+    """Schneider ZBY9101, the unmarked yellow dia-60 legend for 22 mm emergency stops
+    (bought): a flat disc on the outer bevel face, clamped under the head's collar. Its
     thickness and its bore are not published: it is drawn ESTOP_LEGEND_T thick with a plain
     bore, and takes any of ESTOP_LEGEND_T_RANGE and ESTOP_LEGEND_BORE_RANGE."""
     return lcyl(P.ESTOP_LEGEND_D, 0.0, t) - lcyl(bore_d, -1.0, t + 1.0)
@@ -105,11 +104,11 @@ def estop_legend() -> Part:
     return on_bevel(P.ESTOP_X, estop_legend_local())
 
 
-# --- FL: RESET (Schneider XB5AA61, blue flush) and the power rocker (E-Switch RA1113112R)
+# --- FL: RESET (Fuji AR22F0R-10SZA, blue flush) and the power rocker (E-Switch RA1113112R)
 def reset_local() -> Part:
-    """The blue flush head after Schneider's XB5AA61 sheet (head ZB5AA6): a dia-28.5 bezel, 9
-    in front of the panel, and the neck through the panel."""
-    return lcyl(P.XB5_BEZEL_D, 0.0, P.RESET_HEAD_H) + lcyl(P.RESET_CUT_D - 0.4, -WALL, 0.0)
+    """The blue flush head after Fuji's AR22F0R-10SZA drawing: a dia-32 bezel, 12 in front of
+    the panel, and the neck through the panel."""
+    return lcyl(P.RESET_BEZEL_D, 0.0, P.RESET_HEAD_H) + lcyl(P.RESET_CUT_D - 0.4, -WALL, 0.0)
 
 
 def reset_button() -> Part:
@@ -117,9 +116,9 @@ def reset_button() -> Part:
 
 
 def reset_block_local() -> Part:
-    """The RESET's collar and its one NO contact block: a separate dark part, like the
+    """The RESET's base and its one NO contact block: a separate dark part, like the
     E-stop's, so the bay shows a black block and only the head is blue."""
-    return xb5_block_local()
+    return button_block_local(P.BUTTON_BEHIND, P.RESET_BODY)
 
 
 def reset_block() -> Part:

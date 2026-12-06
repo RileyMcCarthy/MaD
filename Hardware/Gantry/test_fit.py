@@ -459,8 +459,8 @@ def test_the_fastener_table_counts_every_screw_once(L, statics, fasteners):
     assert all(f.length in HW.STOCK_LEN for f in fasteners + A.moving_fasteners(L.soft_hi))
     assert hc["tnut_m3"] == len(A.rail_fasteners())
     assert hc["tnut_m5_hammer"] + hc["tnut_m5_roll_in"] == sum(f.entry is not None and f.size == "M5" for f in fasteners)
-    # the switch brackets' four (their leads lie beside them), the trays' twelve frame screws and the frame bond (placed blind)
-    assert hc["tnut_m5_roll_in"] == 4 + 12 + 1 and P.ROLL_IN_TNUT[1] <= 12.0
+    # the roll-in nut under the switch brackets' four screws only (their leads lie beside it)
+    assert hc["tnut_m5_roll_in"] == 4 and P.ROLL_IN_TNUT[1] <= 12.0
     assert hc["nut_m6"] == 2 and hc["nut_m6_square_thin"] == 2        # each knob bolt: a hex nut on its tip, a square one in the wall
     assert hc["nut_m2"] == 8                                 # the four switch brackets' two clamp nuts each
     assert len(screws) == 14                                 # kinds of screw to order

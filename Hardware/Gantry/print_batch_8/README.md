@@ -1,6 +1,6 @@
 # Batch 8: the head, the encoder mount, two trays and a lid
 
-All ten pass the print check with nothing standing, and every nut, screw and tie on them has a clear way in. None waits on a measurement: the encoder mount takes your encoder and the drawings' version at any angle, and the front-left tray's button holes take any Schneider XB5. Every file is already turned to its print orientation. The STEP files are the same parts for CAD. `dist/bambu/batch_8.3mf` has them on plates, sliced for the P1S.
+All ten pass the print check with nothing standing, and every nut, screw and tie on them has a clear way in. None waits on a measurement: the encoder mount takes your encoder and the drawings' version at any angle, and the front-left tray's button holes take any 22 mm panel button. Every file is already turned to its print orientation. The STEP files are the same parts for CAD. `dist/bambu/batch_8.3mf` has them on plates, sliced for the P1S.
 
 | File | How many | Size (mm) | What it is for |
 |---|---|---|---|

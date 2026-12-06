@@ -129,7 +129,6 @@ a.mad-button, a.mad-button:hover { color: #1a1a1a; }
 .mad-bom tr[data-item] { scroll-margin-top: calc(var(--mad-pinned) + 8px); cursor: pointer; }
 .mad-bom tr[data-item] a { cursor: revert; }
 .mad-bom tr.mad-on > td, .mad-bom tr:target > td { background: var(--mad-target); }
-.mad-budget { color: var(--mad-muted); }
 @container (min-width: 1000px) {
   .mad-explorer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   .mad-explorer { --mad-canvas: clamp(300px, calc(100vh - 14em), 640px); }

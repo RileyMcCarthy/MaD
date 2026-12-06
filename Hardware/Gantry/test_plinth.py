@@ -214,16 +214,18 @@ def test_the_twelve_frame_screws_are_m5_x_16_into_the_cross(prints):
     assert {f.length for f in frame} == {16.0}
 
 
-def test_the_twelve_frame_screws_go_into_roll_in_t_nuts_set_before_the_skeleton_goes_in(prints):
-    """They are placed blind: once the skeleton is down no hand reaches the slots, so each nut
-    is the roll-in kind (80/20 13091) whose spring leaf holds it where the ruler set it.
+def test_the_twelve_frame_screws_go_into_hammer_nuts_set_before_the_skeleton_goes_in(prints):
+    """They are placed blind: once the skeleton is down no hand reaches the slots, so each
+    screw is fitted before the parts that cover it, into a hammer nut dropped in, turned under
+    the hooks and left at its mark (tools/accesscheck.py, check (e), proves each drops in and
+    turns).
 
     Requirement 20 (reach, in the order it is built)."""
     frame = [f for k, v in prints.items() if k.startswith("tray_") for f in v.fasteners
              if f.entry is not None and f.before == PL._later()]
     assert len(frame) == 12
-    assert {f.tnut for f in frame} == {P.ROLL_IN_TNUT}
-    assert {HW.tnut_record_id(f) for f in frame} == {"tnut_m5_roll_in"}
+    assert {HW.tnut_size(f) for f in frame} == {P.TNUT}
+    assert {HW.tnut_record_id(f) for f in frame} == {"tnut_m5_hammer"}
 
 
 def test_the_eight_column_foot_screws_stop_inside_the_slot_depth_the_photo_shows(skeleton):
@@ -1573,7 +1575,7 @@ def _room(section, part, where) -> float:
 
 
 def test_the_left_rear_lid_opens_at_the_minus_x_slot_only_as_wide_as_the_slot(prints, skeleton):
-    """Down the cut-out the eye meets the slot's own width and a black bracket, so it reads
+    """Down the cut-out the eye meets the slot's own width and a bracket painted black, so it reads
     as the slot going on into the plinth. It lets the switch cores turn down over the
     bracket's 6 mm leg through a 4 mm throat.
 
@@ -2147,7 +2149,7 @@ def test_the_ballast_is_two_cuts_of_one_blackened_flat_bolted_to_the_x_beam(prin
     assert VP.ballast_kg() == pytest.approx((a.volume + b.volume) * VP.STEEL, rel=0.01)
     assert (ly, t) == pytest.approx((1.5 * 25.4, 0.625 * 25.4))     # 5/8 x 1-1/2 in: the flat on sale in the US
     assert VP.ballast_kg() == pytest.approx(2.04, abs=0.01)
-    # blackened, and the brackets bought black: drawn dark, weighed as the metal they are
+    # blackened, and the brackets painted black: drawn dark, weighed as the metal they are
     assert {PL.KIND[k] for k in BALLAST} == {"dark"} and {PL.KIND[f"bracket_{p}"] for p in VP.BRACKETS} == {"dark"}
     assert [VP.DENSITY[k] for k in BALLAST] == pytest.approx([7.85, 7.85])
     assert [VP.DENSITY[f"bracket_{p}"] for p in VP.BRACKETS] == pytest.approx([2.70] * 4)

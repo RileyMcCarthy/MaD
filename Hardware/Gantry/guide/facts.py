@@ -6,8 +6,8 @@ writes OUT_DIR/facts.json and OUT_DIR/guide.glb. The frame release attaches both
 exactly the frame it documents, without the CAD model.
 
 facts.json holds the README's assembly order (its words); every sourcing record with the model's
-count, its one seller's order and its budget option; the buy list's order lists of the reference and
-the budget build, their totals and each shop's subtotal, and the optional workshop apart (viewer_export); every
+count and its one seller's order; the buy list's order list per shop, the machine's total and each
+shop's subtotal, and the optional workshop apart (viewer_export); every
 printed part with its batch and its plates (tools/release.py's plan); per step: the records,
 printed parts and model nodes it fits; and per node: the body it reaches the machine with and the way it
 goes on (guide/fit.py).
@@ -105,35 +105,14 @@ def _source(r: S.Record, s: S.Source | None, qty_buy: str, counts: Counter) -> d
 
 
 def _record(r: S.Record, counts: Counter) -> dict:
-    """A sourcing record: its definition, its one seller (a named exception's second seller too), its budget option
-    (one seller, cut from another record's pack, or nothing bought) and its checks."""
-    budget = None
-    if r.budget:
-        b = r.budget
-        budget = {"definition": b.definition, "gives_up": b.gives_up, "not_for": b.not_for, "listing": b.listing,
-                  "qty_buy": b.qty_buy, "keep": b.keep, "cut_from": b.cut_from, "checks": [_check(c) for c in b.checks],
-                  "seller": VE.budget_seller(r), "cost": VE.budget_cost(r, counts),
-                  "primary": _source(r, b.primary, b.qty_buy, counts)}
+    """A sourcing record: its definition, its one seller (a named exception's second seller too) and its checks."""
     return {"id": r.id, "group": r.group, "name": r.name, "defined_by": r.defined_by, "maker": r.maker,
             "maker_pn": r.maker_pn, "drawing": r.drawing, "drawing_read": r.drawing_read,
             "equivalents": [asdict(e) for e in r.equivalents], "qty_buy": r.qty_buy, "exception": r.exception,
             "not_this": list(r.not_this), "note": r.note,
             "checks": [_check(c) for c in r.checks], "count": counts.get(r.id, 0), "qty": VE.quantity_text(r.id, counts),
             "primary": _source(r, r.primary, r.qty_buy, counts),
-            "second_seller": _source(r, r.second_seller, r.qty_buy, counts), "budget": budget}
-
-
-def _plans(counts: Counter) -> dict[str, dict[str, list[dict]]]:
-    """{plan: {shop: [line]}}: viewer_export's order lists of the reference and the budget build, each line its record,
-    its seller's order, and whether it is a budget option's or the reference parts a budget option keeps."""
-    out = {}
-    for plan, budget in (("reference", False), ("budget", True)):
-        out[plan] = {shop: [{"record": r.id, "what": what,
-                             "budget": budget and r.budget is not None and s is not r.primary,
-                             "kept": budget and r.budget is not None and s is r.primary,
-                             "source": _source(r, s, q, counts)} for r, s, q, what in rows]
-                     for shop, rows in VE.shop_lists(counts, budget).items()}
-    return out
+            "second_seller": _source(r, r.second_seller, r.qty_buy, counts)}
 
 
 def _undrawn_count(r: S.Record) -> int:
@@ -353,7 +332,7 @@ def collect(L=None) -> tuple[dict, dict[str, Hardware]]:
         nodes.append(n | {"records": sorted(n["group"]), "group": dict(n["group"]),
                           "fitted": {rid: dict(at) for rid, at in n["fitted"].items()}, "body": B.root(n["owner"])})
 
-    reference, budget, unpriced = VE.build_costs(counts)
+    machine, unpriced = VE.build_costs(counts)
     workshop = [r.id for r in VE.workshop()]
     facts = {
         "commit": _commit(),
@@ -361,18 +340,17 @@ def collect(L=None) -> tuple[dict, dict[str, Hardware]]:
         "printing": _section("Printed parts", "### Batches"),
         "records": [_record(r, counts) for r in S.RECORDS],
         "groups": list(S.GROUPS),
-        "shops": [*S.PRIMARY, *S.BUDGET_SHOPS, VE.ELSEWHERE],
+        "shops": [*S.PRIMARY, *S.OTHER_SHOPS, VE.ELSEWHERE],
         "exceptions": list(S.EXCEPTIONS),
-        "plans": _plans(counts),
+        "orders": {shop: [r.id for r in rows] for shop, rows in VE.shop_lists().items()},
         "workshop": workshop,
         "printed": printed_rows,
         "nodes": nodes,
         "steps": {s: {"records": dict(per_step[s]), "printed": dict(per_step_printed[s]),
                       "nodes": [n["name"] for n in nodes if n["step"] == s]}
                   for s in [START] + B.step_ids()},
-        "totals": {"reference": reference, "budget": budget, "workshop": VE.workshop_cost(counts),
-                   "workshop_budget": VE.workshop_cost(counts, budget=True), "unpriced": unpriced,
-                   "shops": {"reference": VE.shop_totals(counts, False), "budget": VE.shop_totals(counts, True)}},
+        "totals": {"machine": machine, "workshop": VE.workshop_cost(counts), "unpriced": unpriced,
+                   "shops": VE.shop_totals(counts)},
         "harness": harness.table(L),
         "bench": {"step": B.BENCH_STEP, "parts": {k: list(v) for k, v in B.BENCH.items()}},
         "stages": {step: {k: list(v) for k, v in named.items()} for step, named in B.stages().items()},

@@ -1,7 +1,7 @@
 """Bought and cut parts of the Cross Plinth, placed in machine coordinates.
 
 The skeleton is a 4040 cross under the column: one 340 mm X beam and two 150 mm spokes,
-butted against the beam's front and back faces. Four black 80/20 40-4302 corner brackets tie
+butted against the beam's front and back faces. Four 80/20 40-4302 corner brackets, painted black, tie
 the column's foot to it, one on each face; the rear one's upright leg is cut down to let the
 signal cables out over it. Two cuts of one steel flat, blackened, one under the X beam and
 one on its top at the -X end, are the ballast; a 3M Bumpon pad is bonded under each printed
@@ -50,7 +50,7 @@ def spoke_r() -> Part:
 
 # --- corner brackets at the column's foot ----------------------------------------------
 # 80/20 40-4302: an extruded L, 40 x 40 legs, 36 wide, 6 thick, one 8.3 hole per leg 20 from
-# the heel, no gussets (the open sides let a key reach both screws). Bought black: the one on
+# the heel, no gussets (the open sides let a key reach both screws). Painted black: the one on
 # the column's -X face shows down the left-rear lid's slot cut-out. The one on the back face has
 # its upright leg cut to REAR_BRACKET's height: the signal cables leave the back slot over it.
 _POSE = {"px": 0, "py": 90, "nx": 180, "ny": 270}     # rotation about Z from the +X pose
@@ -244,7 +244,7 @@ MASS_KG = {
     "motor": 0.28, "driver": 0.20, "encoder": 0.12, "load_cell": 0.03,
     "mgn_carriage": 0.054,               # HIWIN MGN12H block: the one weight for it (loadtrain's carriage weight too)
     "edge_board": 0.08, "board": 0.01, "k1_relay": 0.04, "f1_fuse": 0.015, "f2_fuse": 0.015, "p2_module": 0.01,
-    "estop": 0.03, "estop_block": 0.06,                      # the XB5 is two solids: its head, and its base and blocks
+    "estop": 0.03, "estop_block": 0.06,                      # the E-stop is two solids: its head, and its base and blocks
 }
 UNMODELLED_KG = 0.7                      # screws, nuts, T-nuts, belt, cables, connectors: not in any solid
 # Parts drawn in a colour that is not their material's (g/cm3): the blackened flats are steel and

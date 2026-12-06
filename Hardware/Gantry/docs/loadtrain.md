@@ -146,7 +146,7 @@ Metal in the same loops:
 | grip tie screw (M3) | 40 | 640 | 200 N each at the clamp force |
 | knob bolt (M6) | 20 | 640 | 400 N |
 | arm bracket's leg, as a bare 6 mm plate | 9 | 240 | the arm's tie, 94 N at stall |
-| slot hooks under an M5 T-nut | 26 | 145 | preload and tie on 42 mm2 (2.65 mm of each hook) |
+| slot hooks under an M5 T-nut | 27 | 145 | preload and tie on 41 mm2 (2.65 mm of each hook) |
 
 ### Stiffness budget, jaw to jaw (requirement 45)
 
