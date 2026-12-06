@@ -5438,7 +5438,7 @@
   "priority": "P1",
   "kind": "edge",
   "given": "Profile: absolute X10 at 5 mm/s, then X0 at 5 mm/s (or the +8/-8 multi-set profile)",
-  "expected": "The commanded speed comes down to rest at 10 mm before the carriage turns; the trajectory itself goes no further than 10.000 mm. The carriage may overshoot the turn, but within the Settling Time after the command reached 10 mm (bench 1000 ms) it is back inside the In-Position Window of it (bench 1 um, 2 counts). The setpoint rests there for about 30 ms at most, because the switch to the next move is judged on the trajectory, not on the encoder. The move back arrives at 0 within the In-Position Window.",
+  "expected": "The commanded speed comes down to rest at 10 mm before the carriage turns; the trajectory itself goes no further than 10.000 mm, to one encoder count. The carriage may overshoot the turn, but within the Settling Time after the command reached 10 mm (bench 1000 ms) it is back inside the In-Position Window of it (bench 1 um, 2 counts). The setpoint rests there for about 30 ms at most, because the switch to the next move is judged on the trajectory, not on the encoder. The move back arrives at 0 within the In-Position Window.",
   "how": "Run the profile with button presses and download the CSV. Find the turning point. Measure how long setpoint_nm stays within 2 counts of 10 mm with |v| < 0.1 mm/s, and compare max(position) with 10 mm. Compare the total run time with the same profile's CSV from the HIL base run on hil-7de1132.",
   "scenario": "NEW:HIL-MAIN-MOTION",
   "source": "Firmware/MaDCore/src/DEV/dev_servo.c:1105-1137 (restsThere at 1116-1117), 1195-1219",

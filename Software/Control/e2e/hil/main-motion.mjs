@@ -371,7 +371,8 @@ function check37(r) {
         `after the command reached it (want within the Settling Time, ${(SETTLING_S * 1000).toFixed(0)} ms)`,
     );
   }
-  if (topSp - tgt > COUNT) bad.push(`the trajectory went ${um(topSp - tgt)} past 10 mm and came back before turning`);
+  // One count, as the recording gives it in whole nanometres.
+  if (topSp - tgt > COUNT + 1e-6) bad.push(`the trajectory went ${um(topSp - tgt)} past 10 mm and came back before turning`);
   // The encoder when the trajectory left: the switch did not wait for it.
   const pAtTurn = s.p[rest.j];
   const e = ending(s);
