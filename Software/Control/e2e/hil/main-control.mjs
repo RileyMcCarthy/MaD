@@ -2185,7 +2185,7 @@ async function absScenario(H) {
 /**
  * A recorded wave that starts at rest at `from`, timed by its setpoint (the carriage settling after the approach
  * is not wave): it starts at the last row of the setpoint's rest at `from` (unchanged for 50 ms or more, or since
- * the recording began) and ends
+ * the recording began, or else the last row on `from`) and ends
  * where the setpoint takes its final value; and its turning points.
  */
 function waveShape(s, from) {
@@ -2199,6 +2199,9 @@ function waveShape(s, from) {
       runFrom = i + 1;
     }
   }
+  // After a rest shorter than that, the wave starts where the setpoint last
+  // sat on `from` (to under one count) before leaving it.
+  if (iStart < 0 && iGoing > 0) iStart = s.sp.slice(0, iGoing).findLastIndex((x) => Math.abs(x - from) < 1e-4);
   let iEnd = s.n - 1;
   while (iEnd > Math.max(1, iStart) && s.sp[iEnd - 1] === s.sp[s.n - 1]) iEnd -= 1;
   const ex = extrema(s, s.p, 0.5, Math.max(0, iStart), iEnd);

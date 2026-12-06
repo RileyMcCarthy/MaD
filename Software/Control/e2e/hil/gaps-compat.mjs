@@ -1024,6 +1024,20 @@ async function matchingMotion(H) {
       const speed = Math.min(Number(machine?.['Homing Velocity (mm/s)']), Number(machine?.['Velocity Max (mm/s)']));
       assert(accel > 0 && speed > 0, `no Acceleration Max / Homing Velocity in the machine's profile (${JSON.stringify(machine)})`);
       const braking = (speed * speed) / (2 * accel);
+      // Every live sample from here on: the badge comes from the state poll,
+      // so where the gantry is when it shows says nothing about where the
+      // firmware began to brake. The samples do.
+      await page.evaluate(() => {
+        const rec = { rows: [], lastT: null };
+        rec.timer = setInterval(() => {
+          const x = globalThis.__madLive?.latest();
+          if (x && x.t !== rec.lastT) {
+            rec.lastT = x.t;
+            rec.rows.push([x.t, x.machinePosition]);
+          }
+        }, 2);
+        globalThis.__c08 = rec;
+      });
       await press(page.getByRole('button', { name: 'Disable motion', exact: true }));
       const atPress = await live();
       await page.getByText('Motion: disabled').waitFor({ timeout: DEVICE_WAIT_MS });
@@ -1032,17 +1046,33 @@ async function matchingMotion(H) {
       const p2 = await live();
       await waitPageTime(page, 500);
       const p3 = await live();
+      const rows = await page.evaluate(() => {
+        clearInterval(globalThis.__c08.timer);
+        return globalThis.__c08.rows;
+      });
       const shown = await pos();
+      // The last stretch between two samples still at 90 % of Home's speed or
+      // more: braking began no earlier than its start, so from its end the
+      // gantry has at most the braking distance left to go.
+      let iFast = -1;
+      for (let i = 1; i < rows.length; i += 1) {
+        const v = Math.abs(rows[i][1] - rows[i - 1][1]) / Math.max(1e-6, rows[i][0] - rows[i - 1][0]);
+        if (v >= 0.9 * speed) iFast = i;
+      }
+      assert(iFast > 0, `no live sample after the Disable press caught the gantry at Home's ${speed} mm/s (${rows.length} samples)`);
+      const fromFast = p2 - rows[iFast][1];
       // The firmware's own bound (servo.disable-brakes-then-turns-off): the braking distance, plus
       // one 1 ms control tick of travel and one micrometre.
       const bound = braking + speed * 0.001 + 0.001;
-      assert(Math.abs(p2 - p1) <= bound,
-        `the gantry moved ${f3(p2 - p1)} mm in the second after 'Motion: disabled', more than the ${f3(bound)} mm it takes to brake from ${speed} mm/s at ${accel} mm/s^2 (and a tick)`);
+      assert(Math.abs(fromFast) <= bound,
+        `the gantry moved ${f3(fromFast)} mm after it was last seen at ${speed} mm/s, more than the ${f3(bound)} mm it takes to brake ` +
+          `from ${speed} mm/s at ${accel} mm/s^2 (and a tick)`);
       assert(Math.abs(p3 - p2) <= 0.002, `the gantry was still moving 1 s after the Disable: ${f3(p3 - p2)} mm in the next 0.5 s`);
       return (
         `${f3(before)} → ${f3(moved)} → ${f3(still)} mm about 150 ms later, ` +
-        `${f3(atPress)} at the Disable press, ${f3(p1)} at 'Motion: disabled', ${f3(p2)} 1 s later, ${f3(p3)} 1.5 s later ` +
-        `(Δ ${f3(p2 - p1)} mm against ${f3(braking)} mm of braking; readout ${f3(shown)})`
+        `${f3(atPress)} at the Disable press, last at ${speed} mm/s at ${f3(rows[iFast][1])}, ${f3(p1)} at 'Motion: disabled', ` +
+        `${f3(p2)} 1 s later, ${f3(p3)} 1.5 s later ` +
+        `(Δ ${f3(fromFast)} mm from the last fast sample against ${f3(braking)} mm of braking; readout ${f3(shown)})`
       );
     });
     await c08.step('no refusal', async () => {
