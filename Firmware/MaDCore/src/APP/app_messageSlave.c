@@ -176,7 +176,10 @@ bool ProtoEmb_onRead_state(ProtoEmb_MachineState_t *out)
 {
     out->faultedReason = (ProtoEmb_FaultedReason_E)app_control_getFault();
     out->restrictedReason = (ProtoEmb_RestrictedReason_E)app_control_getRestriction();
-    out->testRunning = app_testManagement_isRunning();
+    /* A test counts from its accepted start to its end: a start waits for a
+     * jog to finish before its program is checked, and that wait is part of
+     * the test. */
+    out->testRunning = app_testManagement_isBusy();
     out->motionEnabled = app_control_motionEnabled();
     return true;
 }

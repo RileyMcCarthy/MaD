@@ -61,6 +61,23 @@ describe('telling the operator why a program was refused', () => {
 
   behaviour(
     {
+      id: 'program-refusal.comment-left-out',
+      covers: 'src/domain/programRefusal.ts#programRefusalReason',
+      given: "the machine's check naming a waveform line that ends in the author's comment",
+      expect: {
+        'gcode-only': 'the reason quotes the G-code on the line, without the comment',
+      },
+    },
+    () => {
+      const waves = ['G90', 'G1 X5 F5', 'G123 A3 F2 C1 W0 ; sine A=3mm f=2Hz x1 cycle(s)', 'G122'];
+      expect(programRefusalReason({ fault: 'waveform', record: 2 }, waves)).toBe(
+        'the machine refused its program: line 3 (G123 A3 F2 C1 W0) is a waveform too fast for the machine or the sample.',
+      );
+    },
+  );
+
+  behaviour(
+    {
       id: 'program-refusal.passed-check',
       covers: 'src/domain/programRefusal.ts#programRefusalReason',
       given: "the machine's check finding nothing wrong with the program",

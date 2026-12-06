@@ -9,7 +9,13 @@
    "HIL-LIMIT-14",
    "HIL-LIMIT-15",
    "HIL-LIMIT-22"
-  ]
+  ],
+  "resolution": {
+   "status": "resolved",
+   "as": "changed",
+   "decided": "2026-11-30",
+   "what": "While RESTRICTED every move is capped at Restricted Velocity, and 0 holds the machine still: the running move brakes to rest, queued moves wait, and all resume once the restriction clears (app_motion)."
+  }
  },
  {
   "id": "DQ-2",
@@ -19,7 +25,13 @@
   "risk": "A compression overload or a reversed load cell has no machine-level guard.",
   "behaviour_ids": [
    "HIL-LIMIT-23"
-  ]
+  ],
+  "resolution": {
+   "status": "resolved",
+   "as": "changed",
+   "decided": "2026-11-30",
+   "what": "Tensile Force Max bounds the force's size: compression past it restricts as tension does (app_control processRestrictions)."
+  }
  },
  {
   "id": "DQ-3",
@@ -29,7 +41,13 @@
   "risk": "A drive that is off or in alarm is reported healthy until the first move stalls.",
   "behaviour_ids": [
    "HIL-FAULT-13"
-  ]
+  ],
+  "resolution": {
+   "status": "resolved",
+   "as": "changed",
+   "decided": "2026-11-30",
+   "what": "The drive-ready input (P5) is a profile setting, Drive Ready Input: not wired, ready when high or ready when low. Wired, a drive powered for 2 s but not ready latches the fault SERVO_NOT_READY while motion is on (app_control; Settings)."
+  }
  },
  {
   "id": "DQ-4",
@@ -121,7 +139,13 @@
   "risk": "Only raw or third-party programs, but they move somewhere unexpected. Option: reset to G90 at test start.",
   "behaviour_ids": [
    "HIL-TEST-19"
-  ]
+  ],
+  "resolution": {
+   "status": "resolved",
+   "as": "changed",
+   "decided": "2026-11-30",
+   "what": "A test starts in absolute positioning (G90)."
+  }
  },
  {
   "id": "DQ-10",
@@ -131,7 +155,13 @@
   "risk": "Values such as Homing Velocity 0 or Encoder 0 lead straight into BUG-6 and BUG-12. Option: min/max in Config.tsx plus a firmware NACK.",
   "behaviour_ids": [
    "HIL-CFG-07"
-  ]
+  ],
+  "resolution": {
+   "status": "resolved",
+   "as": "changed",
+   "decided": "2026-11-30",
+   "what": "Each machine-configuration value has a range. Settings shows it under the field and settles a value outside it to the nearest one in range; the firmware NACKs a write with any value out of range (CONFIG_OUT_OF_RANGE) and names the field (machineConfigRange.ts; app_messageSlave.c)."
+  }
  },
  {
   "id": "DQ-11",
@@ -141,7 +171,13 @@
   "risk": "If such a save fails, dev_nvram latches ERROR for the rest of the boot and later saves are ACKed but lost (found in review, not tested).",
   "behaviour_ids": [
    "HIL-CFG-08"
-  ]
+  ],
+  "resolution": {
+   "status": "resolved",
+   "as": "changed",
+   "decided": "2026-11-30",
+   "what": "A machine-configuration write is NACKed BUSY while a test is starting, running or ending."
+  }
  },
  {
   "id": "DQ-12",
@@ -183,7 +219,13 @@
   "risk": "An operator may think the limits protect jogs before Run. Option: label the lines 'active at Run'.",
   "behaviour_ids": [
    "HIL-PROF-18"
-  ]
+  ],
+  "resolution": {
+   "status": "resolved",
+   "as": "changed",
+   "decided": "2026-11-30",
+   "what": "A sample profile's limits hold from the moment it is applied, in manual moves and in tests. Control's Sample limits panel shows the profile the machine holds and applies a saved one; a test applies its own at the start (SampleLimitsPanel.tsx; READ 4)."
+  }
  },
  {
   "id": "DQ-15",
@@ -210,6 +252,12 @@
   "behaviour_ids": [
    "HIL-TEST-14",
    "HIL-TEST-15"
-  ]
+  ],
+  "resolution": {
+   "status": "resolved",
+   "as": "changed",
+   "decided": "2026-11-30",
+   "what": "The machine checks the whole program before anything moves and refuses one that breaks a rule; the app names the line and the rule from the program check (READ 6; programRefusal.ts)."
+  }
  }
 ]

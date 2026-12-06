@@ -72,7 +72,7 @@ import {
   clearBenchStall,
   zeroAtOrigin,
 } from './safety-probe.mjs';
-import { writeProfile } from '../hil-profile.mjs';
+import { tensionPastRest, writeProfile } from '../hil-profile.mjs';
 
 const ARTIFACTS = join(dirname(fileURLToPath(import.meta.url)), '..', 'artifacts');
 const FORCE_MAX = 'Tensile Force Max (N)';
@@ -706,9 +706,8 @@ async function compressionCheck(H, page, limitN, rest) {
   }
   H.assert(
     restricted.length > 0 || forceRefusal.length > 0,
-    `DQ-2 (design question: no compressive machine limit): expected compression past |Tensile Force Max| to restrict ` +
-      `or stop motion; observed neither (MACHINE_TENSION compares the signed force, app_control.c ` +
-      `processRestrictions; the |force| sample limit acts only in a test): ${evidence}`,
+    `expected compression past |Tensile Force Max| to restrict ` +
+      `or stop motion; observed neither: ${evidence}`,
   );
   return evidence;
 }
@@ -770,7 +769,7 @@ async function machineLimitTestCheck(H, page, limitN, rest) {
   const travel = csv?.rows ? csv.maxMm - csv.startMm : NaN;
   const evidence =
     `Tensile Force Max ${limitN} N with the machine force at ${fmt(rest.mean, 2)} N (over it by ` +
-    `${fmt(rest.mean - limitN, 2)} N from boot; 'Restriction: MACHINE_TENSION' on Control before the start); sample Max ` +
+    `${fmt(Math.abs(rest.mean) - limitN, 2)} N from boot; 'Restriction: MACHINE_TENSION' on Control before the start); sample Max ` +
     `force 50 N; program G1 to +8 mm at 2 mm/s; Restricted Velocity 0 (bench). Test ${started.name}: ` +
     `${finished === true ? 'finished' : `not finished ${finished}`}, row '${status}', ` +
     `${during.length} state reads while running, all ${restrDuring.join('/') || '—'}; firmware notifications ` +
@@ -1450,7 +1449,7 @@ export default function scenarios(H) {
           }
 
           // ── LIMIT-22: a test with the machine force over Tensile Force Max ──
-          const tensionLimit = Math.floor(rest.min) - 2;
+          const tensionLimit = tensionPastRest(rest);
           page = await rebootInto(page, { ...bench, [FORCE_MAX]: tensionLimit });
           await b.check('HIL-LIMIT-22', () => machineLimitTestCheck(H, page, tensionLimit, rest));
         } catch (err) {

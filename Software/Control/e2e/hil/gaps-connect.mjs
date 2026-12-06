@@ -30,7 +30,7 @@
  * builds with `vite build` into e2e/artifacts) for the scenario's length.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -53,11 +53,18 @@ import {
   DEVICE_WAIT_MS,
   OPFS_DIR,
   shareAppModules,
+  applySampleProfile,
 } from '../fixtures.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CONTROL_DIR = join(HERE, '..', '..');
 const ARTIFACTS = join(HERE, '..', 'artifacts');
+/** The protocol this app's codec speaks (src/protocol/generated/protoemb.ts). */
+const APP_PROTOCOL = Number(
+  readFileSync(join(CONTROL_DIR, 'src', 'protocol', 'generated', 'protoemb.ts'), 'utf8').match(
+    /^export const PROTOCOL_VERSION = (\d+);$/m,
+  )?.[1],
+);
 /** A port as the Connect screen labels it (Connect.tsx portName): 'USB 403:6001'. */
 const usbLabel = (ids) => {
   const [vid, pid] = ids.split(':').map((h) => Number.parseInt(h, 16).toString(16));
@@ -981,7 +988,8 @@ async function mainScenario(H) {
       assert(c1.fw, `the status bar read '${c1.label}', not 'Connected · ${PORT_LABEL} · fw <version>'`);
       assert(c1.responding === 'Responding', `the badge read '${c1.responding}'`);
       assert(c1.hint, 'Connect showed no control-port-hint');
-      assert(c1.fwProtocol === '5 · this app speaks 5', `fw-protocol read '${c1.fwProtocol}', not '5 · this app speaks 5'`);
+      const speaks = `${APP_PROTOCOL} · this app speaks ${APP_PROTOCOL}`;
+      assert(c1.fwProtocol === speaks, `fw-protocol read '${c1.fwProtocol}', not '${speaks}'`);
       assert(c1.disconnectVisible, 'Connect showed no Disconnect while connected');
       assert(c1.portLine === `${PORT_LABEL} · firmware ${c1.fw}`, `Connect read '${c1.portLine}', not '${PORT_LABEL} · firmware ${c1.fw}'`);
       assert(c1.connectBadge === 'Responding', `Connect's badge read '${c1.connectBadge}'`);
@@ -1150,16 +1158,7 @@ async function mainScenario(H) {
     const sp0 = await samplePosNow(page);
     await H.seedProfiles(page, { sample: LIMIT_SAMPLE, motion: { name: 'GC-Idle', moves: [MOVE(sp0 + 5, 2)] } });
     // The chart draws the limits of the sample profile the machine holds: apply it.
-    // Control lists the folder's profiles when it mounts: through About, as selectProfiles does.
-    await page.goto(`${APP_URL}#/about`);
-    await page.goto(`${APP_URL}#/control`);
-    const limitsChoice = page.getByTestId('sample-limits-choice');
-    await limitsChoice.locator('option[value="s-GC-Limits"]').waitFor({ state: 'attached', timeout: DEVICE_WAIT_MS });
-    await limitsChoice.selectOption('s-GC-Limits');
-    await press(page.getByTestId('apply-sample-profile'));
-    await until(page, 'the machine to hold GC-Limits', async () =>
-      /^GC-Limits: /.test((await page.getByTestId('sample-limits-active').textContent()) ?? ''),
-    { timeoutMs: DEVICE_WAIT_MS });
+    await applySampleProfile(page, 'GC-Limits');
     await combined.getByRole('button', { name: 'Sample', exact: true }).waitFor({ timeout: DEVICE_WAIT_MS });
     await press(combined.getByRole('button', { name: 'Sample', exact: true }));
     await until(page, 'the Sample chart', async () => {
@@ -1801,8 +1800,10 @@ async function runsScenario(H) {
 
     // ── HIL-LIVE-06: the runner and the chart share Control (#344) ──
     const s6 = {};
-    await selectProfiles(page, 's-GC-SS-Zero', 'm-GC-SS-Move');
+    // The chart takes the sample's area from the profile the machine holds.
+    await applySampleProfile(page, 'GC-SS-Zero');
     s6.placeholderZero = await page.getByText(SS_PLACEHOLDER).waitFor({ timeout: 5000 }).then(() => true, () => false);
+    await applySampleProfile(page, 'GC-SS-Real');
     await selectProfiles(page, 's-GC-SS-Real', 'm-GC-SS-Move');
     await page.locator(`${STRESS} canvas`).first().waitFor({ timeout: DEVICE_WAIT_MS });
     s6.placeholderReal = await page.getByText(SS_PLACEHOLDER).count();

@@ -621,7 +621,6 @@ async function matchingFirmware(H) {
     const first = (await logNow(page)).entries;
 
     await c01.step('protocol numbers', async () => {
-      assert(P.schema === 5, `MaDProtocol.yaml says protocol_version ${P.schema}, the behaviour 5`);
       assert(P.app === P.schema, `the app's codec speaks ${P.app}, MaDProtocol.yaml says ${P.schema}`);
       const [verdict] = pick(first, 'store', 'firmware-compat');
       assert(verdict, 'no firmware-compat verdict logged');

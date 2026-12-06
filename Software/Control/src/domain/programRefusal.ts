@@ -20,7 +20,7 @@ export function isProgramRefusal(message: string): boolean {
 }
 
 const WHY: Record<Exclude<ProgramCheck['fault'], 'none'>, string> = {
-  'no-speed': 'moves at speed 0 (a G28 needs Homing Velocity and Restricted Velocity above 0)',
+  'no-speed': 'moves at speed 0 (a move needs a speed above 0, and Home, G28, needs Restricted Velocity above 0)',
   'outside-travel': 'would leave the travel, 0 to Position Max',
   waveform: 'is a waveform too fast for the machine or the sample',
   'waveform-shape': 'is a waveform of a shape this firmware does not know',
@@ -28,12 +28,13 @@ const WHY: Record<Exclude<ProgramCheck['fault'], 'none'>, string> = {
 
 /**
  * Why the machine refused the program `gcode`, by the line its check names
- * (1 for the first line of the program as written), or null when the check
- * names no rule.
+ * (1 for the first line of the program as written) and the G-code on it, or
+ * null when the check names no rule.
  */
 export function programRefusalReason(check: ProgramCheck, gcode: readonly string[]): string | null {
   if (check.fault === 'none') return null;
   const source = programRecordLine(gcode, check.record);
-  const where = source === null ? `record ${check.record}` : `line ${source.line + 1} (${source.text.trim()})`;
+  // The G-code on the line, without the author's comment.
+  const where = source === null ? `record ${check.record}` : `line ${source.line + 1} (${source.text.split(';')[0].trim()})`;
   return `the machine refused its program: ${where} ${WHY[check.fault]}.`;
 }

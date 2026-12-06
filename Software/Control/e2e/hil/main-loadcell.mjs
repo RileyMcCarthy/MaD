@@ -13,7 +13,7 @@
  *                             0, mass 0 / −1; HIL-CAL-20 and HIL-CAL-23 BLOCKED
  *                             (weights and a person)
  *   HIL-MAIN-LOADCELL-REFUSE  HIL-CAL-22 reads refused during a test, and with
- *                             Sensitivity 0 or Capacity 0 written (no restart)
+ *                             Capacity 0 written; Sensitivity 0 held from a Write
  *
  * Read from the source (main 2295820), not assumed:
  *   - loadCellReading.ts:26-31: a read refuses only if a test runs AT THE PRESS,
@@ -408,7 +408,18 @@ async function refuseScenario(H) {
     await motionOffQuiet(page);
     await freshSettings(page);
 
-    // Sensitivity 0, then Capacity 0, written. Until the machine restarts it
+    // Sensitivity 0 is held from a Write: force divides by it.
+    await typeConfig(page, SENS, 0);
+    const heldText = (await page.getByTestId('config-range-problem').count())
+      ? norm(await page.getByTestId('config-range-problem').textContent())
+      : null;
+    const writeHeld = await page.getByTestId('save-machine-config').isDisabled();
+    const wantHeld = 'Not written: Load Cell Sensitivity (mV/V) must not be 0.';
+    c.expect(heldText === wantHeld && writeHeld, `${SENS} 0: Write ${writeHeld ? 'held' : 'offered'} with '${heldText}' (want held with '${wantHeld}')`);
+    c.fact(`${SENS} 0: Write held with '${heldText}'`);
+    await typeConfig(page, SENS, bench[SENS]);
+
+    // Capacity 0 written. Until the machine restarts it
     // runs the load cell values it started with, and the panels compute from
     // those (Config.tsx, bootConfig): the reads stay offered. Once it has
     // restarted onto the written 0, all three are refused with the reason.
@@ -434,10 +445,7 @@ async function refuseScenario(H) {
       c.expect(zr2 && sr2, `${label}: the reason under Zero (${zr2}) and Sensitivity (${sr2}) (want '${LC_T.needsLoadCell.slice(0, 60)}…' in both)`);
       c.fact(`${label}: disabled ${JSON.stringify(dis)}, reason shown in both steps ${zr2 && sr2}`);
     };
-    for (const [field, value] of [
-      [SENS, 0],
-      [CAP, 0],
-    ]) {
+    for (const [field, value] of [[CAP, 0]]) {
       await typeConfig(page, field, value);
       dirty = true;
       const w = await pressWrite(page);

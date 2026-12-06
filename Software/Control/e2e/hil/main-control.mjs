@@ -9,8 +9,8 @@
  *   -FAULT      a fault shown and locking motion (CTRL-03): SERVO_STALL made
  *               by the drive-enable polarity (fault-inject.mjs), with the
  *               tension restriction held at the same time
- *   -RESTRICT   MACHINE_TENSION held by a Tensile Force Max below the force
- *               at rest (restrict.mjs) with Restricted Velocity 2 (CTRL-04 14)
+ *   -RESTRICT   MACHINE_TENSION held by a Tensile Force Max under the size of
+ *               the force at rest (restrict.mjs) with Restricted Velocity 2 (CTRL-04 14)
  *   -RUNS       a run from Control; its ending recorded on any page (05 06)
  *   -RUNS-2     a run shorter than the state poll; a reload mid-run (07 08)
  *   -LIMITS     the pre-run check and 'Run past the limits?' (10 11 13 35)
@@ -36,7 +36,7 @@ import { APP_URL, DEVICE_WAIT_MS, OPFS_DIR, newSilPage, connectToSil, press, ena
 import { recordToasts, selectProfiles, startRunNow, awaitRunnerMessage, rowOf } from './safety-probe.mjs';
 import { BenchFault } from './verdicts.mjs';
 import { bootInto, restoreBench } from './motion-lib.mjs';
-import { readProfile } from '../hil-profile.mjs';
+import { readProfile, tensionPastRest } from '../hil-profile.mjs';
 import { WAVE_REFUSED, WAVE_REFUSED_TEXT } from './new-motion-lib.mjs';
 import { breakWrites, restoreWrites } from './ui-workflows-lib.mjs';
 import {
@@ -138,8 +138,6 @@ async function restingForce(page, ms = 2500) {
   if (xs.length < 50) throw new Error(`only ${xs.length} force samples at rest`);
   return { mean: xs.reduce((a, b) => a + b, 0) / xs.length, min: Math.min(...xs), max: Math.max(...xs), n: xs.length };
 }
-/** Tensile Force Max whole newtons below the force at rest: MACHINE_TENSION held from boot. */
-const tensionTrick = (rest) => Math.floor(rest.min) - 1;
 
 /** The run the store follows: { name, phase, status } (status = the runner's run-status text), or null. */
 async function storeRun(page) {
@@ -665,7 +663,7 @@ async function faultScenario(H) {
     { 'HIL-CTRL-03': ['banner and hint', 'badge and motion button', 'locks', 'outranks a restriction', 'clears'] },
     async (page, L, s) => {
       const rest = await restingForce(page);
-      const trick = tensionTrick(rest);
+      const trick = tensionPastRest(rest);
       await onPatched(H, s, { 'Drive Enable Active Low': false, 'Tensile Force Max (N)': trick }, async () => {
         await gotoControl(page);
         await enableMotion(page);
@@ -736,7 +734,7 @@ async function restrictScenario(H) {
     },
     async (page, L, s) => {
       const rest = await restingForce(page);
-      const trick = tensionTrick(rest);
+      const trick = tensionPastRest(rest);
       const RVLINE = 'Motion profile speed of 5 mm/s exceeds restricted machine limit of 2 mm/s.';
       const rvLine = async () => {
         await selectProfiles(page, 's-CC-L5', mid(V5));
@@ -2180,24 +2178,24 @@ async function absScenario(H) {
 }
 
 /**
- * A recorded wave that starts at rest at `from`: where it leaves `from` and where it comes to rest, by 0.5 um
- * (a wave from rest leaves it as t², so a coarser threshold cuts tens of ms off each end), and its turning points.
+ * A recorded wave that starts at rest at `from`, timed by its setpoint (the carriage settling after the approach
+ * is not wave): it starts at the last row of the setpoint's rest at `from` (unchanged for 50 ms or more, or since
+ * the recording began) and ends
+ * where the setpoint takes its final value; and its turning points.
  */
 function waveShape(s, from) {
-  const TOL = 0.0005;
+  const REST_S = 0.05;
+  const iAt = s.sp.findIndex((x) => Math.abs(x - from) < 0.005);
+  const iGoing = iAt < 0 ? -1 : s.sp.findIndex((x, i) => i > iAt && Math.abs(x - from) > 0.5);
   let iStart = -1;
-  for (let i = 1; i < s.n; i += 1) {
-    if (Math.abs(s.p[i] - from) > TOL && Math.abs(s.p[i - 1] - from) <= TOL) iStart = i - 1;
-    if (iStart >= 0 && Math.abs(s.p[i] - from) > 0.5) break;
-  }
-  const end = s.p[s.n - 1];
-  let iEnd = s.n - 1;
-  for (let i = s.n - 1; i > iStart; i -= 1) {
-    if (Math.abs(s.p[i] - end) > TOL) {
-      iEnd = i + 1;
-      break;
+  for (let i = iAt, runFrom = iAt; iGoing > 0 && i < iGoing; i += 1) {
+    if (s.sp[i + 1] !== s.sp[i]) {
+      if (runFrom === 0 || s.t[i] - s.t[runFrom] >= REST_S) iStart = i;
+      runFrom = i + 1;
     }
   }
+  let iEnd = s.n - 1;
+  while (iEnd > Math.max(1, iStart) && s.sp[iEnd - 1] === s.sp[s.n - 1]) iEnd -= 1;
   const ex = extrema(s, s.p, 0.5, Math.max(0, iStart), iEnd);
   return { iStart, iEnd, ex, dur: iStart >= 0 ? s.t[iEnd] - s.t[iStart] : NaN };
 }
@@ -2571,8 +2569,10 @@ async function busyScenario(H) {
       const r = await startRun(page);
       if (!r.name) throw new Error(`the run did not start: '${r.said}'`);
       await until(page, 'Test: running', async () => (await machineState(page))?.testRunning, 5000, 100);
+      // The machine refuses a configuration write during a test (CFG-08), so the prompt is
+      // opened as a write accepted before Run leaves it: a reboot still needed.
       await openSettings(page);
-      await press(page.getByTestId('save-machine-config'));
+      await page.evaluate(async (store) => (await import(store)).useStore.setState({ rebootNeeded: true }), STORE);
       const text = await until(page, 'the Reboot needed prompt', () => promptText(page), 5000, 100).catch(() => null);
       const nowDis = await page.getByTestId('reboot-now').isDisabled().catch(() => null);
       await L.part('HIL-CTRL-17', 'prompt waits for the test', () => {

@@ -470,11 +470,12 @@ export default function scenarios(H) {
     const z = (n) => new Array(n).fill(0);
     const dl = (count) => [...asciiId('PRNONE', 16), 0, 0, 0, 0, count & 0xff, 0, 0, 0];
     const { UNKNOWN_COMMAND: UNK, BAD_SIZE: SIZE, SD_READ_FAILED: SDR } = NACK;
-    // Never WRITE 10 empty: that is the reboot. With a byte it is a wrong size.
+    // READ 0-7 and WRITE 0-11 are commands. Never WRITE 10 empty: that is the
+    // reboot; with a byte it is a wrong size. WRITE 11 erases the SD card: never sent.
     const cases = [
-      ...[6, 7, 9, 10, 0x55, 0xff].map((id) => ({ label: `READ ${id}`, bytes: readFrame(id), cmd: id, want: UNK })),
+      ...[8, 9, 10, 0x55, 0xff].map((id) => ({ label: `READ ${id}`, bytes: readFrame(id), cmd: id, want: UNK })),
       { label: 'WRITE 10 (reboot) 1 B', bytes: writeFrame(W.REBOOT, [0]), cmd: W.REBOOT, want: SIZE },
-      ...[11, 42, 0xff].map((id) => ({ label: `WRITE ${id}`, bytes: writeFrame(id, [0]), cmd: id, want: UNK })),
+      ...[12, 42, 0xff].map((id) => ({ label: `WRITE ${id}`, bytes: writeFrame(id, [0]), cmd: id, want: UNK })),
       { label: 'config 0 B', bytes: writeFrame(W.CONFIG, []), cmd: W.CONFIG, want: SIZE },
       // The machine's own profile, one byte short and one long: if a wrong size were taken, nothing would change.
       { label: `config ${cfgBytes.length - 1} B`, bytes: writeFrame(W.CONFIG, cfgBytes.slice(0, -1)), cmd: W.CONFIG, want: SIZE },
@@ -482,7 +483,7 @@ export default function scenarios(H) {
       ...[0, 7, 9, 16].map((n) => ({ label: `manual_move ${n} B`, bytes: writeFrame(W.MANUAL_MOVE, z(n)), cmd: W.MANUAL_MOVE, want: SIZE })),
       ...[19, 21].map((n) => ({ label: `sample_profile ${n} B`, bytes: writeFrame(W.SAMPLE_PROFILE, z(n)), cmd: W.SAMPLE_PROFILE, want: SIZE })),
       ...[13, 15].map((n) => ({ label: `test_run ${n} B`, bytes: writeFrame(W.TEST_RUN, z(n)), cmd: W.TEST_RUN, want: SIZE })),
-      // Protocol 5: a waveform is 25 B (its program position, then a 21-byte WaveformMove).
+      // A waveform is 25 B (its program position, then a 21-byte WaveformMove).
       ...[24, 26].map((n) => ({ label: `waveform ${n} B`, bytes: writeFrame(W.WAVEFORM, z(n)), cmd: W.WAVEFORM, want: SIZE })),
       { label: 'gauge_length 1 B', bytes: writeFrame(W.GAUGE_LENGTH, [0]), cmd: W.GAUGE_LENGTH, want: SIZE },
       { label: 'gauge_force 1 B', bytes: writeFrame(W.GAUGE_FORCE, [0]), cmd: W.GAUGE_FORCE, want: SIZE },
@@ -819,7 +820,8 @@ export default function scenarios(H) {
     if (notes.length !== 1) problems.push(`${notes.length} notifications: ${notes.map(noteText).join(', ')} (want the first test's "Test Complete!" only)`);
     if (Math.abs(pEnd - (ps + 8)) > 0.05) problems.push(`the first test ended at ${fmt(pEnd)} mm, not its +8 mm end ${fmt(ps + 8)} mm`);
     if (st.running) problems.push(`a test still runs (${stateText(st)})`);
-    if (gap.gap > 25) problems.push(`a ${ms(gap.gap)} gap in the samples around the second start (want none over ~20 ms)`);
+    // The live stream shows gaps of up to about 35 ms at idle on this bench: 50 ms is a stall.
+    if (gap.gap > 50) problems.push(`a ${ms(gap.gap)} gap in the samples around the second start (want none over 50 ms)`);
     const facts = `PLONG (G91 G1 X8 F2) started at ${fmt(ps)} mm; at ${fmt(pSwitch)} mm a raw test_run PDW0: ${replyText(second.reply)} in ${ms(second.reply.ms)}; ` +
       `largest sample gap from then to the end ${ms(gap.gap)} over ${gap.count} samples; the axis stopped at ${fmt(pEnd)} mm; ` +
       `notifications: ${notes.map(noteText).join(', ') || 'none'}; ${stateText(st)}`;

@@ -64,11 +64,10 @@ export {
 } from './flash-lib.mjs';
 
 /**
- * A second bench build of this tree's firmware stamped with another version
- * (`.hil/build-bench-fw.sh hil-fw02`: MAIN on P53/P55, protocol 4), for a
- * flash that must come back answering with a new version. (hil-e7aa37e.bin
- * beside it is NOT a bench build: its MAIN is on P30/P32, which the bench
- * FTDI does not reach, so it is silent on the control port.)
+ * A second build of this tree's firmware stamped hil-fw02, for a flash that
+ * must come back answering with a new version in this app's protocol. The HIL
+ * workflow builds it beside the image under test and passes it as
+ * E2E_HIL_NEW_IMAGE; by hand, build it the same way (docs/dev/hil-bench.md).
  */
 export const NEW_IMAGE = process.env.E2E_HIL_NEW_IMAGE || join(FW_DIR, 'hil-fw02.bin');
 

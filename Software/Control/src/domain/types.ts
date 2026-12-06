@@ -136,7 +136,7 @@ export interface SdCardEraseStatus {
  * The machine's check of a test program before the test moves: the rule the
  * first offending record breaks, or `none` when every record passed (or no
  * program has been checked since the machine started).
- *  - `no-speed`: a move at speed 0 (a G28 with Homing or Restricted Velocity 0).
+ *  - `no-speed`: a move at speed 0 (an F of 0, or a G28 with Restricted Velocity 0).
  *  - `outside-travel`: a move that would leave the travel, 0 to Position Max.
  *  - `waveform`: a waveform too fast for the machine or the sample.
  *  - `waveform-shape`: a waveform of a shape the firmware does not know.

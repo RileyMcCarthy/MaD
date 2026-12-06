@@ -327,13 +327,27 @@ void test_onRead_state_maps_app_control(void)
                "src/APP/app_messageSlave.c#ProtoEmb_onRead_state",
                "a known fault, a known restriction, a test running, and motion enabled");
     VIBES_EXPECT("all-four-returned", "reading the state back returns all four unchanged");
-    d_fault = 3; d_restriction = 2; d_isRunning = true; d_motionEnabled = true;
+    d_fault = 3; d_restriction = 2; d_isRunning = true; d_isBusy = true; d_motionEnabled = true;
     ProtoEmb_MachineState_t out;
     TEST_ASSERT_TRUE(ProtoEmb_onRead_state(&out));
     TEST_ASSERT_EQUAL_INT(3, out.faultedReason);
     TEST_ASSERT_EQUAL_INT(2, out.restrictedReason);
     TEST_ASSERT_TRUE(out.testRunning);
     TEST_ASSERT_TRUE(out.motionEnabled);
+}
+
+void test_onRead_state_counts_a_waiting_start_as_running(void)
+{
+    VIBES_TEST("bridge.state-test-running-from-accepted-start",
+               "src/APP/app_messageSlave.c#ProtoEmb_onRead_state",
+               "a test start the machine has accepted, waiting for a jog to finish before its program is checked");
+    VIBES_EXPECT_WHY("test-running",
+                     "the machine reports a test running",
+                     "the control app gives a started test a few seconds to show as running, and a start that waits for a jog can take longer");
+    d_isRunning = false; d_isBusy = true;
+    ProtoEmb_MachineState_t out;
+    TEST_ASSERT_TRUE(ProtoEmb_onRead_state(&out));
+    TEST_ASSERT_TRUE(out.testRunning);
 }
 
 void test_onRead_firmware_version_default(void)
@@ -1382,6 +1396,7 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_onRead_state_maps_app_control);
+    RUN_TEST(test_onRead_state_counts_a_waiting_start_as_running);
     RUN_TEST(test_onRead_firmware_version_default);
     RUN_TEST(test_onRead_device_info_reports_protocol);
     RUN_TEST(test_onRead_sample_profile_maps_monitor);

@@ -74,6 +74,7 @@ import {
   press,
   awaitResponding,
   waitPageTime,
+  applySampleProfile,
   installFakeSerial,
   installOpfsDataDir,
   chromium,
@@ -1096,12 +1097,12 @@ export default function scenarios(H) {
           for (const f of savedEmpty) await opfsRemove(page, `motionProfiles/${f}`);
         });
 
-        // ── HIL-PROF-18: a chosen sample's limit lines on Control ──
+        // ── HIL-PROF-18: the Sample-mode limit lines are the machine's sample profile ──
         await judge(book, 'HIL-PROF-18', async (p) => {
           const cfg = (await storeView(page)).config;
           const tensile = Number(cfg?.['Tensile Force Max (N)']);
           const posMax = Number(cfg?.['Position Max (mm)']);
-          // 50 N and 10 mm, as the behaviour says; the bench's 5 N Tensile Force Max is lower, so the force line is drawn at 5 N.
+          // 50 N and 10 mm; the bench's 5 N Tensile Force Max is lower, so the force line is drawn at 5 N.
           const LIM = { maxForce: 50, maxVelocity: 10, maxDisplacement: 10, sampleWidth: 4, sampleThickness: 1.5 };
           const want = { force: Math.min(LIM.maxForce, tensile), pos: Math.min(LIM.maxDisplacement, posMax) };
           await opfsWrite(page, 'sampleProfiles/HIL-LIM.json', JSON.stringify(sampleEntry('HIL-LIM', LIM)));
@@ -1111,21 +1112,15 @@ export default function scenarios(H) {
           const chart = page.getByTestId('live-combined-chart');
           await chart.waitFor({ timeout: DEVICE_WAIT_MS });
           const read = async (what) => until(page, `${what} limit lines drawn`, () => readRefLines(page, ['Max Force', 'Max Position']), { timeoutMs: 8000 });
-          const machine = await read('Machine mode');
-          await selectByText(runnerPanel(page).locator('select').nth(0), 'HIL-LIM');
-          await selectByText(runnerPanel(page).locator('select').nth(1), 'HIL-LIM-M');
-          await press(chart.locator('.toggle button', { hasText: /^Sample$/ }));
-          await sleepPage(page, 500);
-          const sample = await read('Sample mode');
           const near = (got, w, perPx) => Math.abs(got - w) <= Math.max(3 * perPx, 0.02 * Math.abs(w));
-          const sf = sample['Max Force'].right;
-          const sp = sample['Max Position'].left;
+          const machine = await read('Machine mode');
           p.expect(near(machine['Max Force'].right, tensile, machine['Max Force'].rightPerPx) && near(machine['Max Position'].left, posMax, machine['Max Position'].leftPerPx),
             `Machine mode: ${f2(machine['Max Force'].right)} N, ${f2(machine['Max Position'].left)} mm (the machine's ${tensile} N, ${posMax} mm)`,
             `Machine mode lines at ${f2(machine['Max Force'].right)} N, ${f2(machine['Max Position'].left)} mm; machine limits ${tensile} N, ${posMax} mm`);
-          p.expect(near(sf, want.force, sample['Max Force'].rightPerPx) && near(sp, want.pos, sample['Max Position'].leftPerPx),
-            `Sample mode on Control: ${f2(sf)} N and ${f2(sp)} mm lines for the selected ${LIM.maxForce} N / ${LIM.maxDisplacement} mm sample (force lowered to the machine's ${tensile} N)`,
-            `Sample mode lines at ${f2(sf)} N, ${f2(sp)} mm; the selected sample is ${LIM.maxForce} N / ${LIM.maxDisplacement} mm, the machine ${tensile} N / ${posMax} mm (want ${want.force} N, ${want.pos} mm)`);
+
+          // Chosen in New test: the runner warns, and nothing reaches the machine.
+          await selectByText(runnerPanel(page).locator('select').nth(0), 'HIL-LIM');
+          await selectByText(runnerPanel(page).locator('select').nth(1), 'HIL-LIM-M');
           const warnings = runnerPanel(page).getByTestId('limit-warnings');
           const warnText = (await warnings.count()) ? ((await warnings.innerText()) ?? '').replace(/\s+/g, ' ') : '';
           const wantWarn = `Sample profile force of ${LIM.maxForce} N exceeds machine limit of ${tensile} N.`;
@@ -1135,8 +1130,21 @@ export default function scenarios(H) {
             return deviceClient.readSampleProfile();
           });
           p.expect(onMachine && Number(onMachine.maxForce) !== LIM.maxForce && Number(onMachine.maxDisplacement) !== LIM.maxDisplacement,
-            `not on the machine yet (it holds ${onMachine?.maxForce} N / ${onMachine?.maxDisplacement} mm until Run)`,
-            `the machine already holds the selected limits: ${JSON.stringify(onMachine)}`);
+            `choosing it sends nothing (the machine holds ${onMachine?.maxForce} N / ${onMachine?.maxDisplacement} mm)`,
+            `choosing it put its limits on the machine: ${JSON.stringify(onMachine)}`);
+
+          // Applied: the Sample-mode lines move to its limits, lowered to the machine's.
+          await applySampleProfile(page, 'HIL-LIM');
+          await installCanvasCapture(page);
+          await chart.waitFor({ timeout: DEVICE_WAIT_MS });
+          await press(chart.locator('.toggle button', { hasText: /^Sample$/ }));
+          await sleepPage(page, 500);
+          const sample = await read('Sample mode');
+          const sf = sample['Max Force'].right;
+          const sp = sample['Max Position'].left;
+          p.expect(near(sf, want.force, sample['Max Force'].rightPerPx) && near(sp, want.pos, sample['Max Position'].leftPerPx),
+            `applied, Sample mode draws ${f2(sf)} N and ${f2(sp)} mm for the ${LIM.maxForce} N / ${LIM.maxDisplacement} mm sample (force lowered to the machine's ${tensile} N)`,
+            `applied, Sample mode lines at ${f2(sf)} N, ${f2(sp)} mm; the sample is ${LIM.maxForce} N / ${LIM.maxDisplacement} mm, the machine ${tensile} N / ${posMax} mm (want ${want.force} N, ${want.pos} mm)`);
         });
       } catch (err) {
         fatal = errText(err);

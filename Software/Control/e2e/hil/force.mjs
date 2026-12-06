@@ -39,8 +39,8 @@
  *
  * HIL-CAL-04, read from the source. dev_forceGauge computes
  * mN = (signal - zeroBalance)[nV/V] * capacity[mN] / sensitivity[nV/V]
- * with lib_utility_muldiv64_signed, which returns 0 for sensitivity 0
- * (lib_utility.c:87-128), from constants it reads once, at init. The bridge
+ * with lib_utility_muldiv64_signed (lib_utility.c), from constants it reads
+ * once, at init. The editor holds a sensitivity of 0 back from a Write. The bridge
  * signal at rest (about +57 uV/V here) is the known input: the reading under
  * the bench constants gives it, and each change of constants must move the
  * reading as the formula says, after a reboot and not before. Each change is
@@ -317,7 +317,7 @@ export default function scenarios(H) {
       // 0, each written, looked at before the reboot, then rebooted into;
       // the bench profile restored in the end.
       id: 'HIL-FORCE-CAL',
-      name: 'Force reading follows capacity, sensitivity and zero balance after a reboot (not before); sensitivity 0 reads 0 N',
+      name: 'Force reading follows capacity, sensitivity and zero balance after a reboot (not before); sensitivity 0 is not written',
       async run() {
         const scenario = 'HIL-FORCE-CAL';
         const v = verdictBook(H, scenario, ['HIL-CAL-04']);
@@ -412,21 +412,17 @@ export default function scenarios(H) {
               `zero balance ${zbNvv / 1e6} mV/V: ${fmtStats(c.before)} before the reboot, ${fmtStats(c.after)} after ` +
                 `(formula ${fmt(c.expectMn / 1000, 4)} N)`,
             );
-            // D: sensitivity 0 → a constant 0 N, and the firmware keeps answering.
-            const d = await step('sensitivity 0', { ...bench, [SENS]: 0 });
-            const nonZero = d.rows.filter((r) => r.mf !== 0 || r.sf !== 0).length;
-            need(nonZero === 0, `sensitivity 0: ${nonZero} of ${d.rows.length} live samples are not 0 N (${fmt(d.after.min, 0)}..${fmt(d.after.max, 0)} mN)`);
-            // The stream runs at about 45-62 Hz here (perf/stream): a stall is a gap, not a count.
-            const gapS = d.rows.slice(1).reduce((m, r, j) => Math.max(m, r.t - d.rows[j].t), 0);
-            need(d.rows.length >= 60 && gapS <= 0.5, `sensitivity 0: ${d.rows.length} live samples in 2.5 s, longest gap ${fmt(gapS, 2)} s (the stream stalled)`);
-            need(/Responding/.test(d.badges.responding) && !/Not/.test(d.badges.responding), `sensitivity 0: "${d.badges.responding}"`);
-            held.push(
-              `sensitivity 0: every one of ${d.rows.length} live samples over 2.5 s (longest gap ${fmt(gapS * 1000, 0)} ms) reads 0 N (machine and sample), ` +
-                `"${d.badges.fault}", "${d.badges.responding}"`,
+            // D: sensitivity 0 is held in the editor: force divides by it.
+            const held0 = await writeConfigUI(page, { ...bench, [SENS]: 0 }).then(
+              () => null,
+              (e) => String(e.message),
             );
-            const notices = [a, b, c, d].filter((x) => x.notice).length;
+            const want0 = 'the editor held the profile: Not written: Load Cell Sensitivity (mV/V) must not be 0.';
+            need(held0 === want0, `sensitivity 0: ${held0 === null ? 'it was written' : `"${held0}"`} (wanted "${want0}")`);
+            held.push(`sensitivity 0: Write held with "${held0?.replace('the editor held the profile: ', '')}"`);
+            const notices = [a, b, c].filter((x) => x.notice).length;
             held.push(`each change written through Settings, the reading checked with the Reboot needed prompt answered 'Do it later' ` +
-              `(the firmware's 'saved to SD card' seen ${notices} of 4 times), then 'Reboot now' (boot marker gone each time)`);
+              `(the firmware's 'saved to SD card' seen ${notices} of 3 times), then 'Reboot now' (boot marker gone each time)`);
 
             const verified = held.join('; ');
             if (misses.length) {

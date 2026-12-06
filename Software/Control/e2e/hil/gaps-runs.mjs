@@ -1227,7 +1227,7 @@ async function scenarioWaves(H) {
           "running→idle edge completed, runTracking.ts:46-48, and nothing reads the refusal)");
       const refusedRec = await runRecord(page, r.name);
       const why = refusedRec?.errorMessage ?? '';
-      p15.expect(/^the machine refused its program: line \d+ \(G123 [^)]*\) is a waveform too fast for the machine or the sample\.$/.test(why),
+      p15.expect(/^the machine refused its program: line \d+ \(G123 [^;)]*\) is a waveform too fast for the machine or the sample\.$/.test(why),
         `the row's reason names the G123 line: '${why}'`,
         `the refused run's reason reads '${why}' (want the G123 line the program check names)`);
       fwOk = true;
@@ -1320,14 +1320,15 @@ async function scenarioWaves(H) {
           `the wave took ${s3(waveS)} (N/f = ${N * T} s), at rest again ${s3(restAt)} after it left 5`,
           `the wave took ${s3(waveS)}, rest again after ${s3(restAt)} (want ${N * T} s + a short settle)`);
         // The wave starts from rest where the carriage settled, inside the In-Position Window
-        // of 5, and ends there.
+        // of its setpoint at 5 (which is 5 to the nearest whole count), and ends there.
         const waveStartUm = s.pos[before.i1];
+        const restSetUm = s.sp[before.i1];
         const tailRows = [];
         for (let i = after.i0; i <= after.i1; i++) tailRows.push(Math.abs(s.pos[i] - waveStartUm) / cnt);
-        const arrivedCounts = Math.abs(waveStartUm - startUm) / cnt;
+        const arrivedCounts = Math.abs(waveStartUm - restSetUm) / cnt;
         p14.expect(arrivedCounts <= B.window + 1 && median(tailRows) <= B.window && Math.max(...tailRows) <= B.window + 1,
-          `starts ${arrivedCounts.toFixed(0)} counts from 5 and ends at rest there: ${median(tailRows).toFixed(1)} counts (max ${Math.max(...tailRows).toFixed(0)}) from where it started`,
-          `started ${arrivedCounts.toFixed(1)} counts from 5; at the end: median ${median(tailRows).toFixed(1)} / max ${Math.max(...tailRows).toFixed(0)} counts from where it started (window ${B.window})`);
+          `starts ${arrivedCounts.toFixed(0)} counts from its setpoint at 5 and ends at rest there: ${median(tailRows).toFixed(1)} counts (max ${Math.max(...tailRows).toFixed(0)}) from where it started`,
+          `started ${arrivedCounts.toFixed(1)} counts from its setpoint at 5 (${f3(restSetUm / 1000)} mm); at the end: median ${median(tailRows).toFixed(1)} / max ${Math.max(...tailRows).toFixed(0)} counts from where it started (window ${B.window})`);
         if (firstUp && tr.down.at(-1)) {
           const fit = sineFit(s, 0.2, { key: 'pos', i0: indexAt(s, firstUp.start * 1e6), i1: indexAt(s, tr.down.at(-1).end * 1e6) });
           p14.expect(fit.r2 > 0.8 && fit.h3ratio < 0.06 && Math.abs(fit.mean - c) <= 20,

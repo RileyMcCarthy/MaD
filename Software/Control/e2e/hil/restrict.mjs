@@ -5,9 +5,9 @@
  * (#344's Control screen and run checks, two ports, protocol 4).
  *
  * The bench has no endstop, door or load, so the one restriction it can hold
- * is MACHINE_TENSION, by a profile trick: a Tensile Force Max below the load
- * cell's reading at rest (about -1.2 N on this bench). app_control compares
- * the untared machine force to it, signed, and reads the limit only at boot,
+ * is MACHINE_TENSION, by a profile trick: a Tensile Force Max under the size
+ * of the load cell's reading at rest (about -1.2 N on this bench). app_control
+ * compares the size of the untared machine force to it and reads the limit only at boot,
  * as app_motion reads Restricted Velocity (app_motion.c:665-666): so each
  * trick is written and the machine rebooted onto it with 'Reboot now' (the
  * control port has no reset line; motion-lib.mjs bootInto proves the restart
@@ -40,6 +40,7 @@ import {
   pageClock,
   DEVICE_WAIT_MS,
 } from '../fixtures.mjs';
+import { tensionPastRest } from '../hil-profile.mjs';
 import { CONTROL_URL, bootInto, restoreBench, motionOff, selectTest, runTest, banner, linear, sine } from './motion-lib.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -49,8 +50,6 @@ import { fileURLToPath } from 'node:url';
 const RESTRICTED_MM_S = 2;
 /** The cap as the behaviours state it: no more than 2.1 mm/s. */
 const CAP_LIMIT_MM_S = 2.1;
-/** How far below the force at rest the Tensile Force Max trick sits (N). */
-const TRICK_MARGIN_N = 3;
 
 const SAMPLE = {
   serial: 'Restrict-Sample', maxForce: 500, maxVelocity: 25, maxDisplacement: 100, sampleWidth: 4, sampleThickness: 1.5,
@@ -405,8 +404,6 @@ async function onTrickedMachine(H, patchFor, body) {
   return out;
 }
 
-/** The Tensile Force Max trick: whole newtons, TRICK_MARGIN_N below the lowest force read at rest. */
-const tensileBelow = (rest) => Math.floor(rest.min) - TRICK_MARGIN_N;
 
 // ── Scenarios ──
 
@@ -443,7 +440,7 @@ async function restricted(H) {
       'MACHINE_TENSION: see HIL-LIMIT-03.)');
   L.blocked('HIL-LIMIT-19', 'priority',
     'needs two restriction sources held at once; the bench has one (the Tensile Max trick). A person (or a relay) ' +
-      'holds P21 (door) high while Tensile Force Max is below the force at rest — expected "Restriction: ' +
+      'holds P21 (door) high while the force at rest is past Tensile Force Max — expected "Restriction: ' +
       'MACHINE_TENSION" (it outranks DOOR, app_control.c:196-233); with Tensile Max restored and rebooted, "DOOR"; ' +
       'door released, "NONE"; P19 + P21 together, "UPPER_ENDSTOP". The sample pair (SAMPLE_LENGTH over ' +
       'SAMPLE_TENSION) cannot be held: tripping either ends the test that cycle (app_testManagement.c:332-336), so ' +
@@ -461,7 +458,7 @@ async function restricted(H) {
   try {
     await onTrickedMachine(
       H,
-      (rest) => ({ 'Tensile Force Max (N)': tensileBelow(rest), 'Restricted Velocity (mm/s)': RESTRICTED_MM_S }),
+      (rest) => ({ 'Tensile Force Max (N)': tensionPastRest(rest), 'Restricted Velocity (mm/s)': RESTRICTED_MM_S }),
       async (page, { patch, rest }) => {
         const trick = `Tensile Force Max ${patch['Tensile Force Max (N)']} N against ${f3(rest.mean)} N at rest ` +
           `(${f3(rest.min)}..${f3(rest.max)}), Restricted Velocity ${RESTRICTED_MM_S}`;

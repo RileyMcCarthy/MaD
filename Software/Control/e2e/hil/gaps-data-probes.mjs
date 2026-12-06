@@ -348,6 +348,11 @@ export function formDiff(form, profile, tol = {}) {
       if (got !== (want ? 'low' : 'high')) off.push(`Drive enable ${JSON.stringify(got)} (wanted ${want ? 'low' : 'high'})`);
       continue;
     }
+    if (key === 'Drive Ready Input') {
+      const got = form?.[key]?.value;
+      if (got !== String(want)) off.push(`Drive Ready Input ${JSON.stringify(got)} (wanted ${want})`);
+      continue;
+    }
     const got = form?.[key];
     if (typeof want === 'number') {
       const t = tol[key] ?? Math.max(1e-6, Math.abs(want) * 1e-6);
