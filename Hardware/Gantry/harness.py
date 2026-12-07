@@ -1840,6 +1840,7 @@ MICROFIT_NAMED = {"microfit_female_20_24": "Molex 43030-0007 (20-24 AWG)",
 # cores over the four so that no colour's length runs out (colour_lengths).
 COLOURS = ("black", "green", "red", "white")
 COLOURED = "0.25 mm2 hook-up wire"
+BOND = "green/yellow"            # the frame bond's core: the protective bonding conductor's colour (IEC 60204-1, NFPA 79)
 FERRULE = {0.25: "ferrule_025", 0.34: "ferrule_034", 0.75: "ferrule_075"}    # DIN 46228-4, by the core's copper (mm2)
 FITTINGS = ("ferrule", "quick_connect", "butt_splice", "ring_terminal")      # what a core end is fitted with
 
@@ -1878,7 +1879,7 @@ class Run:
     housings its cores are crimped into, and what the rest of its core ends are fitted with. A
     soldered end, a Wago lever and a device's own plug take neither. `colours` is each core's
     colour, in the order `dst` names the cores' terminals, for a run cut from the four-colour
-    hook-up wire."""
+    hook-up wire, and the frame bond's BOND."""
     id: str
     name: str
     src: str
@@ -2114,7 +2115,7 @@ RUNS: tuple[Run, ...] = (
         ("RL-S2", "RL-S1", "RR-J2", "RR-J1", "WAG-1", "WAG-2"), _w13, "logic",
         "from the saddle beside the lug east along the rear-left bay's wall, low, through the saddle between J9 and "
         "J19, " + _TO_X1,
-        fits=(Fit("ring_terminal", 1),)),
+        fits=(Fit("ring_terminal", 1),), colours=(BOND,)),
     Run("W14a", "24 V lead (outside)", "the 24 V jack, in the jack_block's fin in the rear-right bay", "the brick",
         "the brick's 5.5 x 2.1 mm barrel plug", "brick", ("RR-M1",), _w14("24v", "brick"), "outside",
         "the brick's own lead, as it comes: plugged in along the rear wall inside the rear-right bay, a turn toward the "
@@ -2259,7 +2260,7 @@ def colour_lengths(L) -> dict[str, float]:
     every core it has in that colour."""
     out = dict.fromkeys(COLOURS, 0.0)
     for r in RUNS:
-        for colour in r.colours:
+        for colour in r.colours if BUY.get(r.wire) == COLOURED else ():
             out[colour] += cut_length(L, r.id) / 1000.0
     return {k: round(v, 2) for k, v in out.items()}
 

@@ -343,13 +343,18 @@ def test_the_wire_to_buy_is_summed_from_the_cut_lengths(L):
 
 
 def test_every_core_of_the_four_colour_wire_has_its_colour_and_a_runs_pairs_are_told_apart(L):
-    """Requirement 63, the colour plan: every run cut from the 0.25 mm2 hook-up wire, and no other,
-    names one of the wire's four colours for each of its cores, and the table carries them. A
-    pair has two colours, and the pairs twisted into one run each have a pairing of their own.
-    The colours' lengths are the wire's whole cut."""
+    """Requirement 63, the colour plan: every run cut from the 0.25 mm2 hook-up wire names one of
+    the wire's four colours for each of its cores, the frame bond (W13) its one core's
+    green/yellow, no other run a colour, and the table carries them. A pair has two colours, and
+    the pairs twisted into one run each have a pairing of their own. The colours' lengths are the
+    four-colour wire's whole cut."""
     for r in H.RUNS:
         n = H.STOCK[r.wire].n if H.BUY.get(r.wire) == H.COLOURED else 0
-        assert len(r.colours) == n and set(r.colours) <= set(H.COLOURS), r.id
+        if r.id == "W13":
+            assert r.colours == (H.BOND,) == ("green/yellow",) and H.STOCK[r.wire].n == 1 and n == 0
+            n = 1
+        else:
+            assert len(r.colours) == n and set(r.colours) <= set(H.COLOURS), r.id
         pairs = [frozenset(r.colours[i:i + 2]) for i in range(0, n - n % 2, 2)]
         assert all(len(p) == 2 for p in pairs) and len(set(pairs)) == len(pairs), r.id
         (wire,) = [row[5] for row in H.rows(L) if row[0] == r.id]
@@ -359,6 +364,8 @@ def test_every_core_of_the_four_colour_wire_has_its_colour_and_a_runs_pairs_are_
     assert sum(by_colour.values()) == pytest.approx(H.wire_lengths(L)[H.COLOURED], abs=0.03)
     assert by_colour == {c: pytest.approx(sum(CUT[r.id] * r.colours.count(c) for r in H.RUNS) / 1000.0, abs=0.006)
                          for c in H.COLOURS}
+    (row,) = [row for row in H.rows(L) if row[0] == "W13"]
+    assert row[5].endswith("colours, in the To column's order: green/yellow") and "0.75 mm2" in row[5]
 
 
 def test_docs_harness_md_is_the_table_the_model_writes(L):

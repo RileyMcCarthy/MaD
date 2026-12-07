@@ -136,7 +136,7 @@ def button_outline_r() -> float:
 
 
 def _button_hole(x: float) -> Part:
-    """A 22 mm button's dia-22.5 hole (bevel_bore) with Fuji's anti-rotation key notch, 3.2 wide to
+    """A 22 mm button's dia-22.5 hole (bevel_bore) with the 22 mm cut-out's anti-rotation key notch, 3.2 wide to
     24.1 from the hole's far side, right through the wall: the head's lug then fits whatever
     its length. The notch points DOWN the slant, so the head goes in with its lug down. Up
     the slant it would part the roof's lip in two, each half held at one end only; down it

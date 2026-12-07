@@ -322,7 +322,7 @@ tr.pick { cursor: pointer; } tr.pick:hover td { background: color-mix(in srgb, v
     } else {
       let group = null;
       s.innerHTML = `<h2>Buy list</h2>
-        <p class="note">One row per bought part, from sourcing.py; quantities are the model's. Each is bought from McMaster-Carr or Digi-Key, the two panel buttons from AutomationDirect and the coupler from RobotShop; the motor, the encoder, the two project boards and the PETG are the named exceptions, each with a second seller. docs/where_to_buy.md has every seller, the checks and the look-alikes. Nothing is tapped and there are no inserts.</p>
+        <p class="note">One row per bought part, from sourcing.py; quantities are the model's. Each is bought from McMaster-Carr or Digi-Key, the coupler from RobotShop and the rail from Zyltech; the motor, the encoder, the two project boards and the PETG are the named exceptions, each with a second seller. docs/where_to_buy.md has every seller, the checks and the look-alikes. Nothing is tapped and there are no inserts.</p>
         <table><thead><tr><th>Part</th><th class="n">Qty</th><th>Buy from</th><th>Note</th></tr></thead><tbody>
         ${data.buy.map((r) => `${r.group !== group ? `<tr><td colspan="4"><h3>${(group = r.group)}</h3></td></tr>` : ""}
           <tr><td>${r.what}<br><span class="note">${r.defined}</span></td><td class="n">${r.qty}</td><td class="note">${r.from}</td><td class="note">${r.note}</td></tr>`).join("")}

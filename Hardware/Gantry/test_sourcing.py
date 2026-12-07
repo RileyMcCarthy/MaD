@@ -96,7 +96,7 @@ def test_the_buy_plan_keeps_to_mcmaster_digikey_and_at_most_three_other_shops_ea
     assert set(S.OTHER_SHOPS) <= machine                                          # no shop named for nothing
     assert S.record("coupler").primary.company == S.record("encoder").primary.company == "RobotShop"
     assert S.record("rail_mgn12").primary.company == "Zyltech"
-    assert {S.record(rid).primary.company for rid in ("estop", "reset_button")} == {"AutomationDirect"}
+    assert {S.record(rid).primary.company for rid in ("estop", "reset_button", "estop_legend")} <= set(S.PRIMARY)
     for r in S.RECORDS:
         for s in r.sources:
             assert not any(k in (s.seller + s.url).lower() for k in ("8020.net", "kb-3d", "belmetric", "zoro")), (r.id, s)
@@ -120,26 +120,36 @@ def test_no_part_is_bought_from_a_marketplace_but_as_a_named_exceptions_second_s
 
 
 def test_the_e_stop_and_reset_state_their_listing_and_are_proved_after_assembly():
-    """The two buttons in the motor-power safety chain state a UL listing, carry the UL mark as
-    an arrival check, and are proved after assembly not to defeat K1's latch. The E-stop's NC is
-    positive opening, it takes the bevel's cut and key as Fuji draws them, and its NO block must
-    sit in the first tier.
+    """The two buttons in the motor-power safety chain state a UL recognition and their standards,
+    carry the UL Recognized Component (or Listing) mark as an arrival check, and are proved after
+    assembly not to defeat K1's latch. The RESET, whose page names no maker, is traced on arrival
+    to its maker's UL file.
+    The E-stop's NC is positive opening to IEC 60947-5-5, both take the bevel's cut and key, and
+    the E-stop's two blocks must sit in the first tier. Each states the figures the model draws
+    from its drawing, and the drawn body holds the drawing's.
 
     Requirements 35 (bought parts) and 71 (one seller per part)."""
     e, reset = S.record("estop"), S.record("reset_button")
     for r in (e, reset):
-        assert "UL Listed E44592" in r.defined_by and re.search(r"\bUL 508\b", r.defined_by), r.id
-        assert any(c.accepted == frozenset({"UL"}) and c.when == "on arrival" for c in r.checks), r.id
-    assert "positive opening" in e.defined_by
+        assert "UL Recognized Component" in r.defined_by and re.search(r"\bUL 508\b", r.defined_by), r.id
+        assert "60947-5-5" in r.defined_by and "CSA certified" in r.defined_by, r.id
+        assert any(c.accepted == frozenset({"UR", "UL"}) and c.when == "on arrival" and "Recognized Component mark" in c.what
+                   for c in r.checks), r.id
+        assert r.drawing == r.primary.url and r.drawing_read == r.primary.last_read == S.BUTTON_READ, r.id
+        assert any(c.what.startswith("its anti-rotation lug") and c.when == "on arrival" for c in r.checks), r.id
+        assert "7/8 in (22 mm) cut-out" in r.defined_by and "panel up to 1/4 in (6.35)" in r.defined_by, r.id
+        assert f"{P.BUTTON_DEPTH:g} deep" in r.defined_by and f"{P.BUTTON_BEHIND:g}" in r.defined_by, r.id
+        assert "body 30.2 x 42.9" in r.defined_by and P.BUTTON_BODY[0] >= 30.2 and P.BUTTON_BODY[1] >= 42.9, r.id
+    assert "positive opening" in e.defined_by and "UL file E14840" in e.defined_by and e.maker
+    assert not reset.maker and any(c.accepted == frozenset({"traced"}) and "UL Product iQ" in c.what
+                                   and c.when == "on arrival" for c in reset.checks)
     assert any("K1's latch" in c.what and c.when == "after assembly" for c in reset.checks)
     assert any("until RESET" in c.what and c.when == "after assembly" for c in e.checks)
     assert any("first tier" in c.what and c.when == "on arrival" for c in e.checks)
     assert (f"{P.ESTOP_KEY_W:g} key notch {P.ESTOP_KEY_FLAT:g} across" in e.defined_by
-            and f"{P.ESTOP_CUT_D:g} cut" in e.defined_by and f"panel {P.BUTTON_PANEL[0]:g}-{P.BUTTON_PANEL[1]:g}" in e.defined_by)
-    assert f"{P.ESTOP_HEAD[0]:g} mm red mushroom" in e.defined_by and f"head {P.ESTOP_HEAD[1]:g} proud" in e.defined_by
-    assert f"body {P.ESTOP_BODY[0]:g} x {P.ESTOP_BODY[1]:g}" in e.defined_by and f"{P.BUTTON_BEHIND:g} deep" in e.defined_by
-    assert f"body {P.RESET_BODY[0]:g} x {P.RESET_BODY[1]:g}" in reset.defined_by and f"{P.BUTTON_BEHIND:g} deep" in reset.defined_by
-    assert f"reads {P.RESET_BEZEL_D:.1f}" in reset.defined_by and f"head {P.RESET_HEAD_H:g} proud" in reset.defined_by
+            and f"{P.ESTOP_CUT_D:g} cut" in e.defined_by and P.BUTTON_PANEL_MAX == 6.35)
+    assert f"({P.ESTOP_HEAD[0]:g} mm) red mushroom" in e.defined_by and f"head {P.ESTOP_HEAD[1]:g} proud" in e.defined_by
+    assert f"bezel 1.17 in ({P.RESET_BEZEL_D:g})" in reset.defined_by and f"head {P.RESET_HEAD_H:g} proud" in reset.defined_by
 
 
 def test_the_model_counts_the_hammer_nuts_and_the_four_roll_in_nuts_under_the_switch_brackets(L, counts):
@@ -186,9 +196,10 @@ def test_the_heat_shrink_covers_every_size_the_harness_takes():
 def test_the_wire_orders_cover_the_cut_lengths(L, counts):
     """The four 25 ft lengths of 24 AWG the build orders, one of each colour, cover what the harness
     cuts of each colour (harness.colour_lengths, from the colours the table gives each run) with
-    the spare the buy list adds. The 22 and 18 AWG are a red and a black spool each, and one spool
-    is longer than all the harness cuts of that gauge, so neither colour runs out. The 22 AWG is a
-    pair: one unit is one spool of each part number, at both prices.
+    the spare the buy list adds. The 22 AWG is a red and a black spool and the 18 AWG a red, a
+    black and a green/yellow, and one spool is longer than all the harness cuts of that gauge, so
+    no colour runs out; the green/yellow is the frame bond's (harness.BOND). The 22 AWG is a pair:
+    one unit is one spool of each part number, at both prices.
 
     Requirements 63 (the harness is part of the model) and 71 (one seller per part)."""
     import harness as H
@@ -200,11 +211,14 @@ def test_the_wire_orders_cover_the_cut_lengths(L, counts):
     assert sum(by_colour.values()) == pytest.approx(counts["wire_24awg"], abs=0.03)
     for colour, metres in by_colour.items():
         assert metres * VE.WIRE_SPARE <= spool, colour
-    for rid in ("wire_18awg", "wire_22awg"):
+    for rid, colours in (("wire_18awg", "one red, one black and one green/yellow"), ("wire_22awg", "one red and one black")):
         r = S.record(rid)
-        assert "25 ft" in r.primary.unit and "one red and one black" in r.qty_buy, rid
+        assert "25 ft" in r.primary.unit and colours in r.qty_buy, rid
         spools = int(r.qty_buy[0]) * len(r.primary.seller_pn.split(" + "))
-        assert spools == 2 and counts[rid] * VE.WIRE_SPARE <= spool, rid
+        assert spools == colours.count("one") and counts[rid] * VE.WIRE_SPARE <= spool, rid
+    bond = H.cut_length(L, "W13") / 1000 * VE.WIRE_SPARE                       # the frame bond, alone on its spool
+    assert H.BOND in S.record("wire_18awg").note and "W13" in S.record("wire_18awg").note and bond <= spool
+    assert {r.id for r in H.RUNS if H.BOND in r.colours} == {"W13"}
     pair = S.record("wire_22awg")
     assert len(pair.maker_pn.split(" + ")) == 2 and VE.line_cost(pair, pair.primary, pair.qty_buy, counts) == pytest.approx(2 * 2.95)
 
@@ -343,9 +357,10 @@ def test_each_arrival_band_is_the_range_the_printed_parts_are_built_for(L):
         ("motor", "MOTOR_LEAD_D"): (None, P.MOTOR_LEAD_MOST),
         ("estop", "BUTTON_BEHIND"): (None, P.BUTTON_BEHIND_MAX),
         ("reset_button", "BUTTON_BEHIND"): (None, P.BUTTON_BEHIND_MAX),
-        ("estop", "ESTOP_BODY[1]"): (None, P.ESTOP_BODY[1]),
-        ("reset_button", "RESET_BODY[0]"): (None, P.RESET_BODY[0]),
-        ("reset_button", "RESET_BODY[1]"): (None, P.RESET_BODY[1]),
+        ("estop", "BUTTON_BODY[0]"): (None, P.BUTTON_BODY[0]),
+        ("estop", "BUTTON_BODY[1]"): (None, P.BUTTON_BODY[1]),
+        ("reset_button", "BUTTON_BODY[0]"): (None, P.BUTTON_BODY[0]),
+        ("reset_button", "BUTTON_BODY[1]"): (None, P.BUTTON_BODY[1]),
         ("estop_legend", "ESTOP_LEGEND_T"): P.ESTOP_LEGEND_T_RANGE,
         ("estop_legend", "ESTOP_LEGEND_BORE"): P.ESTOP_LEGEND_BORE_RANGE,
         ("edge_board", "EDGE_PCB_T"): P.EDGE_PCB_T_RANGE,
@@ -712,7 +727,7 @@ def test_each_micro_fit_contact_takes_the_gauge_of_the_cores_crimped_into_it():
 def test_the_lines_are_priced_at_the_price_break_and_parts_sold_together(counts):
     """where_to_buy.md's totals price each line at the price break its order reaches (the force
     cable's 5 ft at the 5-ft price, the hook-up contacts' 40 at the 25 price) and add parts sold
-    together (the rail and its block, the E-stop and its NO block); the machine's total is its
+    together (the rail and its block); the machine's total is its
     priced lines together, shop by shop.
 
     Requirement 71 (one seller per part)."""
@@ -724,10 +739,10 @@ def test_the_lines_are_priced_at_the_price_break_and_parts_sold_together(counts)
     assert VE.line_cost(contacts, contacts.primary, "100", counts) == 14.56
     assert line("microfit_female_20_24") == pytest.approx(40 * 0.1608, abs=0.005)
     assert line("microfit_female_26_30") == pytest.approx(15 * 0.171, abs=0.005)
-    assert line("estop") == 33.75                                                 # the button and its NO block
+    assert line("estop") == 53.15 and line("reset_button") == 28.20
     assert line("tnut_m5_hammer") == pytest.approx(13 * 3.43) and line("tnut_m5_roll_in") == pytest.approx(5 * 2.79)
     assert line("rail_mgn12") == 62.45
-    wires = {"wire_24awg": 4 * 25 * 0.39, "wire_22awg": 2 * 2.95, "wire_18awg": 2 * 6.24}
+    wires = {"wire_24awg": 4 * 25 * 0.39, "wire_22awg": 2 * 2.95, "wire_18awg": 3 * 6.24}
     for rid, cost in wires.items():
         assert line(rid) == pytest.approx(cost), rid
     assert line("petg_charcoal") == pytest.approx(3 * 23.99)
@@ -735,7 +750,7 @@ def test_the_lines_are_priced_at_the_price_break_and_parts_sold_together(counts)
     assert unpriced == [S.record("edge_board").name, S.record("ds2_addon").name]   # the project boards only
     priced = [r for r in S.RECORDS if r.group != S.WORKSHOP and r.name not in unpriced]
     assert total == pytest.approx(sum(line(r.id) for r in priced))
-    assert total == pytest.approx(sum(VE.shop_totals(counts).values())) == pytest.approx(1085.99)
+    assert total == pytest.approx(sum(VE.shop_totals(counts).values())) == pytest.approx(1127.33)
     assert VE._money(total) in VE.totals_markdown(counts)
 
 

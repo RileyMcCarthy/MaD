@@ -1,6 +1,6 @@
 # Where to buy the parts
 
-Written by `viewer_export.py --readme` from `sourcing.py`, one record per bought part, with the quantity the model uses (requirement 71). Every part is defined by a published standard, a maker's part number or a catalogue number with its drawing, and is bought from one seller: McMaster-Carr, Digi-Key, AutomationDirect, RobotShop or Zyltech. The named exceptions say why, and name a second seller. **Order** is the seller's units for the model's count. **Last read** is the date a seller's page was read; re-read every source before ordering (README, 'Check sources'). 'Order lists', at the end, groups the lines by shop and gives the totals. The workshop group is the filament, tools and supplies a builder may already own. It is optional: buy only what you do not already have. It is priced on its own, in no machine total and in no order list.
+Written by `viewer_export.py --readme` from `sourcing.py`, one record per bought part, with the quantity the model uses (requirement 71). Every part is defined by a published standard, a maker's part number or a catalogue number with its drawing, and is bought from one seller: McMaster-Carr, Digi-Key, RobotShop or Zyltech. The named exceptions say why, and name a second seller. **Order** is the seller's units for the model's count. **Last read** is the date a seller's page was read; re-read every source before ordering (README, 'Check sources'). 'Order lists', at the end, groups the lines by shop and gives the totals. The workshop group is the filament, tools and supplies a builder may already own. It is optional: buy only what you do not already have. It is priced on its own, in no machine total and in no order list.
 
 ## Frame
 
@@ -412,21 +412,24 @@ Not this: GST60A24-P1JR (right-angled plug).
 Check:
 - behind the flange to the lug tips (the rear-right bay's clearance) (15 to 16; modelled as DC_JACK_BEHIND[2]): on arrival. Calipers. Outside it: Longer lugs: bend each tip down 2 mm before soldering.
 
-### Fuji AR22V0R-01R E-stop, 40 mm red, twist to release, 1 NC, with AR9B290 1 NO block
+### Emergency stop, 22 mm, 40 mm red mushroom, turn to release, 1 NO + 1 NC (McMaster-Carr 8382K265)
 
-- **Defined by:** Fuji Electric AR22V0R-01R (22 mm emergency stop, twist to release, 40 mm red mushroom, 1 NC, plastic base and bezel) with a Fuji AR9B290 1 NO contact block snapped on beside the NC in the first tier. Fuji's drawing: fixing hole 22.3 with a 3.2 key notch 24.1 across (the bevel's 22.5 cut, 3.2 key and 24.1 flat), panel 1-6, body 30 x 44 behind the panel, 40 deep with one tier of blocks (60 with two), head 31 proud of the panel. UL Listed E44592, CSA LR20479; UL 508, CSA C22.2 No 14, EN 60947-5-1; every NC contact positive opening; AC-15 24 V 6 A, DC-13 24 V 1 A (AutomationDirect's Fuji 22 mm E-stop sheet) (Fuji Electric AR22V0R-01R + AR9B290)
+- **Defined by:** Sprecher + Schuh D7M-MT44MX11, sold as McMaster-Carr 8382K265 (22 mm metal emergency stop, turn to release, 1-9/16 in (39.7 mm) red mushroom, 1 NO + 1 NC contact blocks side by side, terminals 1-2 and 3-4). McMaster-Carr's drawing: fits the 7/8 in (22 mm) cut-out (the bevel's 22.5 cut, 3.2 key notch 24.1 across), panel up to 1/4 in (6.35), body 30.2 x 42.9 behind the panel, 46.05 deep behind the face it bears on (43.05 behind the 3 mm wall), head 44.5 proud. UL Recognized Component, UL file E14840; CSA certified, file 206918; UL 508, EN 418, EN / IEC 60947-5-5; positive-force contacts, the NC positive opening; 6 A at 120 V AC, 2.5 A at 24 V DC (McMaster-Carr's page) (Sprecher + Schuh D7M-MT44MX11)
+- **Drawing:** https://www.mcmaster.com/8382K265 (read 2026-12-06)
 - **Quantity:** 1
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| seller | [AutomationDirect](https://www.automationdirect.com/pn/AR22V0R-01R) | AR22V0R-01R + AR9B290 | each |  | 2026-12-01 | $26.00 + $7.75 | backordered, earliest 12/11/2026 | the block: https://www.automationdirect.com/pn/AR9B290; both UL Listed E44592 |
+| seller | [McMaster-Carr](https://www.mcmaster.com/8382K265) | 8382K265 | each |  | 2026-12-06 | $53.15 each | in stock |  |
 
 Check:
-- depth behind the panel's rear face, contact blocks on (at most 55; modelled as BUTTON_BEHIND): on arrival. Calipers. Outside it: Deeper (two tiers of blocks stand 60): move the NO block beside the NC in the first tier.
-- the NO block sits beside the NC block in the first tier (one of one tier): on arrival. Snap the AR9B290 on beside the AR22V0R's own NC block. Outside it: It only fits behind the NC: return both.
-- body behind the panel, along its terminal row (Fuji's drawing: 44) (at most 44; modelled as ESTOP_BODY[1]): on arrival. Calipers. Outside it: Longer: it meets the bay's floor; return it.
-- the yellow ZBY9101 legend lies under the locking nut in front of the panel, clamped all round (one of clamped): on arrival. Fit the E-stop with the legend through the bevel. Outside it: The nut does not cover its bore: use Fuji's own legend plate, AutomationDirect AR9P719-5A (yellow, 'EMERGENCY STOP', $10.50; its diameter is not published: hold it to the legend's checks).
-- the UL mark on the body and on the contact block (one of UL): on arrival. Look. Outside it: No mark: return it.
+- depth behind the panel's rear face, contact blocks on (at most 55; modelled as BUTTON_BEHIND): on arrival. Calipers. Outside it: Deeper: it does not fit the bay; return it.
+- the NC block (1-2) and the NO block (3-4) sit side by side in the first tier (one of one tier): on arrival. Look behind the base. Outside it: One block behind the other: move it beside the first, or return the unit.
+- body behind the panel, across its terminal screws (McMaster-Carr's drawing: 30.2) (at most 32; modelled as BUTTON_BODY[0]): on arrival. Calipers. Outside it: Wider: it meets the bay's wall; return it.
+- body behind the panel, along its terminal row (McMaster-Carr's drawing: 42.9) (at most 44; modelled as BUTTON_BODY[1]): on arrival. Calipers. Outside it: Longer: it meets the bay's floor; return it.
+- its anti-rotation lug, if it has one, enters the bevel's notch (3.2 wide, 24.1 across) (one of enters): on arrival. Offer the unit to the hole, lug down the slant. Outside it: It does not enter: return it.
+- the yellow ZBY9101 legend lies under the head's collar in front of the panel, clamped all round (one of clamped): on arrival. Fit the E-stop with the legend through the bevel. Outside it: The collar does not cover its bore: use McMaster-Carr's 6741K72 yellow 'Emergency Stop' label (2-3/8 in, adhesive backed) round the collar in its place.
+- the UL Recognized Component mark (a backward 'RU') or the UL Listing mark on the body or on the contact blocks (one of UL, UR): on arrival. Look. Outside it: No mark: return it.
 - pressed, the motor's power drops and the E-stop sense (J13) reads pressed; released, the motor stays unpowered until RESET (one of latches): after assembly. Press the E-stop with the motor holding; read J13 in the app; twist to release; try to jog; press RESET; jog again. Outside it: The motor runs before RESET, or J13 does not change: switch off at the rocker and check the blocks' wiring against the relay chain.
 
 ### Schneider ZBY9101 yellow 60 mm legend
@@ -439,24 +442,27 @@ Check:
 | seller | [Digi-Key](https://www.digikey.com/en/products/result?keywords=4008-ZBY9101-ND) | 4008-ZBY9101-ND | each |  | 2026-11-29 | $3.00 each | 2 | listed as a blank yellow legend |
 
 Check:
-- thickness (the E-stop clamps it with the 3 mm wall, 6 in all at the most) (0.5 to 3; modelled as ESTOP_LEGEND_T): on arrival. Calipers. Outside it: Thicker: the E-stop's nut has no thread left; use Fuji's own legend plate, AutomationDirect AR9P719-5A, held to these checks.
+- thickness (the E-stop clamps it with the 3 mm wall, 1/4 in in all at the most) (0.5 to 3; modelled as ESTOP_LEGEND_T): on arrival. Calipers. Outside it: Thicker: the E-stop's collar has no thread left; use McMaster-Carr's 6741K72 yellow 'Emergency Stop' label (2-3/8 in, adhesive backed) round the collar in its place.
 - bore (it hangs on the E-stop's thread under the collar) (22 to 26; modelled as ESTOP_LEGEND_BORE): on arrival. Calipers. Outside it: Smaller: ream it to 22.5; larger: it still hangs under the collar, centre it by eye.
 
-### Fuji AR22F0R-10SZA blue flush push button, 1 NO (RESET)
+### Push button, 22 mm, blue, flush, momentary, 1 NO (RESET; McMaster-Carr 8382K21)
 
-- **Defined by:** Fuji Electric AR22F0R-10SZA (22 mm flush momentary push button, 1 NO, blue, metal bezel: AutomationDirect titles it '30mm head' and its drawing reads 32.0; fixing hole 22.3 +0.4/0, panel 1-6 mm, body 32 x 44 behind the panel, 40 deep, head 12 proud of the panel). UL Listed E44592, CSA LR20479; UL 508, CSA C22.2 No 14, EN 60947-5-1 (AutomationDirect's Fuji sheet) (Fuji Electric AR22F0R-10SZA)
+- **Defined by:** McMaster-Carr 8382K21, actuator colour blue (22 mm metal push button, flush, momentary, 1 NO, terminals 3-4). McMaster-Carr's drawing: fits the 7/8 in (22 mm) cut-out, panel up to 1/4 in (6.35), bezel 1.17 in (29.7), head 9.9 proud, body 30.2 x 42.9 behind the panel, 46.05 deep behind the panel face (43.05 behind the 3 mm wall). UL Recognized Component, CSA certified; UL 508, EN 60947-1, EN 60947-5-1, EN 60947-5-5; 6 A at 120 V AC, 2.5 A at 24 V DC (McMaster-Carr's page; it names no maker)
+- **Drawing:** https://www.mcmaster.com/8382K21 (read 2026-12-06)
 - **Quantity:** 1
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| seller | [AutomationDirect](https://www.automationdirect.com/adc/shopping/catalog/pushbuttons_-z-_switches_-z-_indicators/pushbuttons/ar22f0r-10sza) | AR22F0R-10SZA | each |  | 2026-11-30 | $12.50 each | backordered | made in Japan; UL Listed E44592, CSA LR20479 |
+| seller | [McMaster-Carr](https://www.mcmaster.com/8382K21) | 8382K21 | each |  | 2026-12-06 | $28.20 each | in stock | choose the actuator colour blue on the page |
 
 Check:
 - depth behind the panel's rear face, contact block on (at most 55; modelled as BUTTON_BEHIND): on arrival. Calipers. Outside it: Deeper: it does not fit the bay; return it.
 - bezel diameter on the panel (the re-arm label begins 16.25 from the button's axis) (27.5 to 32; modelled as RESET_BEZEL_D): on arrival. Calipers. Outside it: Smaller: the hole's flat roof corners show, print a trim ring; larger: it covers the debossed re-arm label, return it.
-- body behind the panel, across its terminal screws (Fuji's drawing: 32) (at most 32; modelled as RESET_BODY[0]): on arrival. Calipers. Outside it: Wider: it meets the bay's wall; return it.
-- body behind the panel, along its terminal row (Fuji's drawing: 44) (at most 44; modelled as RESET_BODY[1]): on arrival. Calipers. Outside it: Longer: it meets the bay's floor; return it.
-- the UL mark on the body or the contact block (one of UL): on arrival. Look. Outside it: No mark: return it.
+- body behind the panel, across its terminal screws (McMaster-Carr's drawing: 30.2) (at most 32; modelled as BUTTON_BODY[0]): on arrival. Calipers. Outside it: Wider: it meets the bay's wall; return it.
+- body behind the panel, along its terminal row (McMaster-Carr's drawing: 42.9) (at most 44; modelled as BUTTON_BODY[1]): on arrival. Calipers. Outside it: Longer: it meets the bay's floor; return it.
+- its anti-rotation lug, if it has one, enters the bevel's notch (3.2 wide, 24.1 across) (one of enters): on arrival. Offer the unit to the hole, lug down the slant. Outside it: It does not enter: return it.
+- the UL Recognized Component mark (a backward 'RU') or the UL Listing mark on the body or the contact block (one of UL, UR): on arrival. Look. Outside it: No mark: return it.
+- the maker's name on the body or the contact block, and a UL file under that maker for the unit on UL Product iQ (McMaster-Carr's page names neither) (one of traced): on arrival. Read the name; search UL Product iQ for the maker and the series. Outside it: No maker's name or no UL file found: return it.
 - after the E-stop is pressed and released, the motor stays unpowered until RESET is pressed (a RESET stuck closed would defeat K1's latch) (one of stays off): after assembly. Press and release the E-stop; try to jog; press RESET; jog again. Outside it: The motor runs before RESET: switch off at the rocker and replace the button.
 
 ### E-Switch RA1113112R rocker switch (power)
@@ -676,15 +682,15 @@ Not this: UL 1007 24 AWG (1.5 mm over the insulation); silicone wire.
 Check:
 - insulation diameter (at most 1.6; modelled as HOOKUP_D[0.34]): before ordering. The listing. Outside it: Buy the part by another listing.
 
-### Hook-up wire UL1007 18 AWG stranded, red and black
+### Hook-up wire UL1007 18 AWG stranded, red, black and green/yellow
 
 - **Defined by:** UL style 1007 18 AWG
-- **Quantity:** 3.5 m (2.5 m cut); 2 x 25 ft spools, one red and one black
-- **Note:** The frame bond (W13) is black, told by its ID flag.
+- **Quantity:** 3.5 m (2.5 m cut); 3 x 25 ft spools, one red, one black and one green/yellow
+- **Note:** The frame bond (W13) is green/yellow, the protective bonding conductor's colour (IEC 60204-1, NFPA 79).
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
-| seller | [McMaster-Carr](https://www.mcmaster.com/8054T15) | 8054T15 | 25 ft spool |  | 2026-11-30 | $6.24 per 25 ft spool | not confirmed | 16/30, AWM 1007/1569, 0.08 in OD; choose the colour on the page |
+| seller | [McMaster-Carr](https://www.mcmaster.com/8054T15) | 8054T15 | 25 ft spool |  | 2026-12-06 | $6.24 per 25 ft spool | in stock | 16/30, AWM 1007/1569, 0.08 in OD; choose the colour and the 25 ft length on the page: red 8054T289, black 8054T245, green/yellow 8054T273 |
 
 Check:
 - insulation diameter (at most 2.3; modelled as HOOKUP_D[0.75]): before ordering. The listing. Outside it: Buy the part by another listing.
@@ -1314,7 +1320,7 @@ Not this: charge-only Micro-B cable.
 
 Grouped by shop. The workshop is in none of the lists.
 
-### McMaster-Carr: 34 lines, $396.83 priced
+### McMaster-Carr: 36 lines, $484.42 priced
 
 | What | Seller | Part number | Order | Line |
 |---|---|---|---|---|
@@ -1323,8 +1329,10 @@ Grouped by shop. The workshop is in none of the lists.
 | T-slot cover strip, black, push-in, for the 40 mm 8 mm slot | McMaster-Carr | 5537T25 | 2 x 6 ft strip | $7.60 |
 | GT2 (2GT) open belt, 2 mm pitch, 6 mm wide, fibreglass cord, 2,000 mm | McMaster-Carr | 3682N1 | 1 x 2,000 mm length | $15.08 |
 | 5 mm ground shaft, slip fit in a 625 bearing, 50 mm, cut to 43 mm | McMaster-Carr | 1327K509 | 1 | $4.72 |
+| Emergency stop, 22 mm, 40 mm red mushroom, turn to release, 1 NO + 1 NC (McMaster-Carr 8382K265) | McMaster-Carr | 8382K265 | 1 | $53.15 |
+| Push button, 22 mm, blue, flush, momentary, 1 NO (RESET; McMaster-Carr 8382K21) | McMaster-Carr | 8382K21 | 1 | $28.20 |
 | Hook-up wire 24 AWG 7/32 stranded, thin insulation, at most 1.30 mm over the insulation, four colours | McMaster-Carr | 6450T23 | 4 x 25 ft length | $39.00 |
-| Hook-up wire UL1007 18 AWG stranded, red and black | McMaster-Carr | 8054T15 | 2 x 25 ft spool | $12.48 |
+| Hook-up wire UL1007 18 AWG stranded, red, black and green/yellow | McMaster-Carr | 8054T15 | 3 x 25 ft spool | $18.72 |
 | Heat-shrink 2:1 polyolefin, white, 3/16 in (labels) | McMaster-Carr | 7856K142 | 1 x 4 ft length | $4.19 |
 | Cable tie nylon, 4 in (102 mm) x 0.10 in (2.5 mm), 18 lbf, black | McMaster-Carr | 7130K52 | 1 x pack of 100 | $3.59 |
 | M2 x 16 socket head, 12.9 black | McMaster-Carr | 91290A047 | 1 x pack of 100 | $14.20 |
@@ -1407,13 +1415,6 @@ Grouped by shop. The workshop is in none of the lists.
 | Ring terminal #10 / M5, 22-18 AWG, red | Digi-Key | 298-10080-ND | 1 | $0.79 |
 | Cable tie nylon 6.6, 290 x 3.6 mm | Digi-Key | 298-1052-ND | 2 | $1.32 |
 
-### AutomationDirect: 2 lines, $46.25 priced
-
-| What | Seller | Part number | Order | Line |
-|---|---|---|---|---|
-| Fuji AR22V0R-01R E-stop, 40 mm red, twist to release, 1 NC, with AR9B290 1 NO block | AutomationDirect | AR22V0R-01R + AR9B290 | 1 | $33.75 |
-| Fuji AR22F0R-10SZA blue flush push button, 1 NO (RESET) | AutomationDirect | AR22F0R-10SZA | 1 | $12.50 |
-
 ### RobotShop: 2 lines, $27.63 priced
 
 | What | Seller | Part number | Order | Line |
@@ -1437,7 +1438,7 @@ Grouped by shop. The workshop is in none of the lists.
 
 ## Totals
 
-- **The machine, the priced lines:** $1,085.99
+- **The machine, the priced lines:** $1,127.33
 - **Workshop, optional, not in it:** $279.55 if every line is bought
 
 That is not the whole cost of a machine. Not in it: shipping and tax, the workshop (the filament, tools and supplies a builder may already own: buy only what you do not already have), and the lines with no price to add (MaD Edge v0.3 board; DS2 Addon board: the project boards are quoted by the PCB house that builds them).

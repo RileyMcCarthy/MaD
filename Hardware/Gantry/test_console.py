@@ -2023,9 +2023,8 @@ def test_the_estop_legend_fits_its_slant_clear_of_the_edges_whatever_its_thickne
     t0, t1 = P.ESTOP_LEGEND_T_RANGE
     b0, b1 = P.ESTOP_LEGEND_BORE_RANGE
     assert t0 <= P.ESTOP_LEGEND_T <= t1 and b0 <= P.ESTOP_LEGEND_BORE <= b1
-    lo, hi = P.BUTTON_PANEL
     for t in (t0, P.ESTOP_LEGEND_T, t1):
-        assert lo <= P.WALL_PANEL + t <= hi, t                           # Fuji's 1 to 6
+        assert P.WALL_PANEL + t <= P.BUTTON_PANEL_MAX, t                 # what the E-stop clamps: 1/4 in
         for bore_d in (b0, P.ESTOP_LEGEND_BORE, b1):
             legend = VC.estop_legend_local(t, bore_d)
             assert legend.volume == pytest.approx(math.pi / 4 * (P.ESTOP_LEGEND_D ** 2 - bore_d ** 2) * t, rel=1e-3)
@@ -2048,7 +2047,7 @@ def test_the_estop_is_1_no_1_nc_and_only_its_head_is_red():
     J13's input expects). The red part is the head; the contact blocks behind the panel are dark.
 
     Requirements 7 (E-stop), 8 (motor power), 10 (firmware sense) and 33 (colour)."""
-    assert all(x in VC.estop_local.__doc__ for x in ("AR22V0R-01R", "AR9B290", "(1 NC)", "NO\n    block beside the NC"))
+    assert all(x in VC.estop_local.__doc__ for x in ("8382K265", "1 NO + 1 NC", "the NC (positive\n    opening)"))
     assert C.KIND["estop"] == "red" and C.KIND["estop_block"] == "dark"
     assert [k for k, v in parts.KIND.items() if v == "red" and k in C.KIND] == ["estop"]
     behind = VC.on_bevel(P.ESTOP_X, VC.lbox(-60, 60, -60, 60, -80.0, -P.WALL_PANEL - 0.01))
@@ -2072,19 +2071,25 @@ def test_only_the_resets_head_is_blue():
 
 
 def test_the_controls_are_drawn_from_their_makers_sheets_and_their_saddles_follow():
-    """Fuji AR22V0R-01R / AR22F0R-10SZA (Fuji's drawings): 43 mm behind the panel face, the
-    E-stop's body 30 x 44 and the RESET's 32 x 44, the mushroom's top 31 in front of the panel,
-    the RESET's 32 mm bezel 12. E-Switch RA1113112R
+    """McMaster-Carr 8382K265 / 8382K21 (McMaster-Carr's drawings): 46.05 behind the face each
+    bezel bears on, the body 30.2 x 42.9 drawn as 32 x 44, the mushroom's 1-9/16 in top 1-3/4 in
+    in front of the legend, the RESET's 1.17 in bezel 0.39 in. E-Switch RA1113112R
     (Wurth 471001264143 the second maker): bezel 21 x 15 x 2 over the 19.4 x 13.1 cut-out, body
     18.5 x 12.9 x 19.5, its cores leaving the receptacles on its tabs ROCKER_LEADS behind the
-    face. The contact blocks' floor saddles stand TIE_BESIDE behind where the blocks' leads leave
-    (BUTTON_LEADS), 3 mm past the blocks' ends.
+    face. The floor saddles stand TIE_BESIDE behind BUTTON_LEADS, 0.05 short of the blocks' end
+    and inside the end of the body: 7.95 past the blocks' end, the room the cores of W6a, W6b
+    and W7 are formed in from the blocks (test_harness holds them to requirement 66 there).
 
     Requirement 35 (bought parts)."""
-    assert P.ESTOP_BEHIND == P.RESET_BEHIND == 43.0 and (P.ESTOP_BODY, P.RESET_BODY) == ((30.0, 44.0), (32.0, 44.0))
-    assert P.ESTOP_HEAD == (40.0, 31.0) and (P.RESET_BEZEL_D, P.RESET_HEAD_H) == (32.0, 12.0)
-    assert VC.estop_block_local().bounding_box().size.Z == VC.reset_block_local().bounding_box().size.Z == P.BUTTON_BEHIND
-    assert P.BUTTON_LEADS[1] - P.ESTOP_BEHIND == 3.0 and P.BUTTON_LEADS[0] <= min(P.ESTOP_BODY[1], P.RESET_BODY[1]) / 2
+    assert P.ESTOP_BEHIND == P.RESET_BEHIND == 46.05 and P.BUTTON_BODY == (32.0, 44.0)
+    assert P.ESTOP_HEAD == (39.7, 44.5) and (P.RESET_BEZEL_D, P.RESET_HEAD_H) == (29.7, 9.9)
+    assert VC.estop_block_local().bounding_box().size.Z == pytest.approx(P.BUTTON_BEHIND)
+    assert VC.reset_block_local().bounding_box().size.Z == pytest.approx(P.BUTTON_BEHIND)
+    top = VC.estop_local().bounding_box().max.Z
+    assert top == pytest.approx(P.ESTOP_LEGEND_T + P.ESTOP_HEAD[1])                 # proud of the legend it bears on
+    assert P.BUTTON_LEADS == (21.5, 46.0) and P.BUTTON_LEADS[0] < P.BUTTON_BODY[1] / 2
+    assert P.ESTOP_BEHIND - P.BUTTON_LEADS[1] == pytest.approx(0.05)
+    assert P.BUTTON_LEADS[1] + P.TIE_BESIDE - P.ESTOP_BEHIND == pytest.approx(7.95)
     assert (P.ROCKER_BEZEL, P.ROCKER_BODY, P.ROCKER_LEADS) == ((21.0, 15.0, 2.0), (18.5, 12.9, 19.5), 30.0)
     assert P.ROCKER_BEZEL[0] > P.ROCKER_CUT[0] and P.ROCKER_BEZEL[1] > P.ROCKER_CUT[1] > P.ROCKER_BODY[1]
     for name in ("FR-F1", "FL-F1"):
@@ -2183,8 +2188,8 @@ def test_a_roofed_button_hole_with_its_notch_up_the_slant_would_hang():
     assert [f for f in stands if f["kind"] == "layer" and f["severity"] == "fail"] != []
 
 
-def test_each_button_hole_is_fujis_cut_out_with_its_notch_through_the_wall_down_the_slant(trays):
-    """Fuji's panel cut-out: a 22.3 +0.4 hole (cut 22.5) and an anti-rotation notch 3.2 wide, right
+def test_each_button_hole_is_the_22_mm_cut_out_with_its_notch_through_the_wall_down_the_slant(trays):
+    """The 22 mm panel cut-out: a 22.3 +0.4 hole (cut 22.5) and an anti-rotation notch 3.2 wide, right
     through the panel, its bottom 24.1 from the hole's far side. The lug's own length is not
     published and does not matter: the notch is open from the bevel face to the bay. It
     points down the slant (the head goes in lug down), where its sides are upright and its
@@ -2200,7 +2205,7 @@ def test_each_button_hole_is_fujis_cut_out_with_its_notch_through_the_wall_down_
         notch = VC.on_bevel(x, VC.lbox(-hw + 0.02, hw - 0.02, -key_r + 0.02, -P.ESTOP_CUT_D / 2 + 0.5, -P.WALL_PANEL - 0.3, 0.3))
         assert (t & notch).volume < 1e-6, name                                   # open all the way through
         for w in (-P.WALL_PANEL + 0.05, -P.WALL_PANEL / 2, -C.BEVEL_EASE - 0.05):
-            assert _at(t, x, 0.0, -key_r - 0.05, w), (name, w)                   # its end, Fuji's 24.1
+            assert _at(t, x, 0.0, -key_r - 0.05, w), (name, w)                   # its end, 24.1 across
             for su in (-1, 1):                                                   # ... and its sides, 3.2 apart
                 assert _at(t, x, su * (hw + 0.05), -key_r + 0.3, w) and not _at(t, x, su * (hw - 0.05), -key_r + 0.3, w), (name, w)
         assert not _at(t, x, 0.0, -key_r - C.BEVEL_EASE + 0.1, -0.05) and _at(t, x, 0.0, -key_r - C.BEVEL_EASE - 0.1, -0.05), name
@@ -2210,7 +2215,7 @@ def test_each_button_hole_is_fujis_cut_out_with_its_notch_through_the_wall_down_
 
 def test_each_button_hole_reads_round_under_what_is_clamped_on_it():
     """A hole's flat roof and its notch reach button_outline_r from its centre on the bevel face.
-    The RESET's bezel is Fuji's 32: it covers that with a seat to spare, and so does the smallest
+    The RESET's bezel is McMaster-Carr's 1.17 in (29.7): it covers that with a seat to spare, and so does the smallest
     bezel its arrival check accepts. The E-stop's collar is not published and nothing rests on
     it: the dia-60 legend is clamped under the collar, so the collar covers the legend's bore
     whatever that is, and the legend covers the hole's corners and its notch from that bore out.
@@ -2219,7 +2224,7 @@ def test_each_button_hole_reads_round_under_what_is_clamped_on_it():
     reach = C.button_outline_r()
     assert reach == pytest.approx(13.57, abs=0.01)
     (bezel,) = [c for c in sourcing.record("reset_button").checks if c.param == "RESET_BEZEL_D"]
-    assert P.RESET_BEZEL_D == 32.0 and bezel.accepted[0] / 2 - reach >= 0.1 and P.RESET_BEZEL_D / 2 - reach >= 0.6
+    assert P.RESET_BEZEL_D == 29.7 and bezel.accepted[0] / 2 - reach >= 0.1 and P.RESET_BEZEL_D / 2 - reach >= 0.6
     assert P.ESTOP_LEGEND_D / 2 - reach >= 15.0
     grow = (P.ESTOP_CUT_D / 2 + C.BEVEL_EASE) / (P.ESTOP_CUT_D / 2)
     mouth = extrude(Plane.XY.offset(0.0) * Polygon(*[(grow * u, grow * v) for u, v in _roof_outline(P.ESTOP_CUT_D)], align=None),
@@ -2232,50 +2237,49 @@ def test_each_button_hole_reads_round_under_what_is_clamped_on_it():
 
 
 def test_the_reset_buttons_bezel_leaves_the_re_arm_label_uncovered():
-    """The RESET (Fuji AR22F0R-10SZA) is sold as a 30 mm head and drawn with 32.0. Its check passes
-    a bezel up to 32: a 32 bezel on the bevel face covers no part of the debossed re-arm label,
+    """The RESET (McMaster-Carr 8382K21) is drawn with a 1.17 in (29.7) bezel. Its check passes a
+    bezel up to 32: a 32 bezel on the bevel face covers no part of the debossed re-arm label,
     which begins RESET_LABEL_R (16.25) from the button's axis; a larger one would.
 
     Requirements 9 (reset) and 35 (bought parts)."""
     (bezel,) = [c for c in sourcing.record("reset_button").checks if c.param == "RESET_BEZEL_D"]
     lo, hi = bezel.accepted
-    assert hi == P.RESET_BEZEL_D == 32.0 and P.RESET_LABEL_R - hi / 2 == pytest.approx(0.25)
+    assert lo <= P.RESET_BEZEL_D <= hi == 32.0 and P.RESET_LABEL_R - hi / 2 == pytest.approx(0.25)
     label = C._label_reset(P.RESET_LABEL_R + P.LABEL_CAP_H / 2)
     assert (label & VC.lcyl(hi, -1.0, 1.0)).volume < 1e-9
     assert (label & VC.lcyl(2 * P.RESET_LABEL_R + 0.2, -1.0, 1.0)).volume > 1e-3
 
 
-BLOCK_TIER = 20.0        # a second tier of Fuji contact blocks stands this much deeper (40 with one tier, 60 with two)
+TOO_DEEP = 5.0          # a unit this much deeper than the bay takes (60 behind the panel's rear face)
 
 
-def test_each_front_bay_takes_its_button_from_one_tier_of_blocks_to_the_deepest_22_mm_unit(trays, vit):
-    """Fuji's drawings: 40 behind the panel's rear face with one tier of contact blocks, the
-    E-stop's body 30 x 44 and the RESET's 32 x 44. The records' checks pass a body up to that
-    size; each bay takes its button's body either way round, from one tier deep to
+def test_each_front_bay_takes_its_button_from_its_drawing_to_the_deepest_22_mm_unit(trays, vit):
+    """McMaster-Carr's drawings: each button reaches 46.05 behind the face its bezel bears on,
+    43.05 behind the panel's rear face, its body 30.2 x 42.9, drawn as the 32 x 44 the records'
+    checks pass. Each bay takes that body either way round, from the drawing's depth to
     BUTTON_BEHIND_MAX, clear of the floor: built at both ends against the tray, its lid and
-    everything else in the bay. (A second tier of blocks, 60 deep, comes within 5 mm of the floor:
-    it does not fit.)
+    everything else in the bay. (A unit TOO_DEEP past that, 60 deep, comes within 5 mm of the
+    floor: it does not fit.)
 
     Requirement 35 (bought parts)."""
-    assert P.BUTTON_BEHIND == 40.0 and P.BUTTON_BEHIND_MAX >= P.BUTTON_BEHIND + 10.0
-    assert P.ESTOP_BEHIND == P.RESET_BEHIND == P.WALL_PANEL + P.BUTTON_BEHIND
-    assert P.BUTTON_BEHIND + BLOCK_TIER > P.BUTTON_BEHIND_MAX
-    for q, x, rid, drawn, own in (("fl", P.RESET_X, "reset_button", P.RESET_BODY, ("reset_block", "reset_button")),
-                                  ("fr", P.ESTOP_X, "estop", P.ESTOP_BODY, ("estop_block", "estop", "estop_legend"))):
+    assert P.BUTTON_DEPTH == 46.05 and P.BUTTON_BEHIND == pytest.approx(43.05)
+    assert P.BUTTON_BEHIND_MAX >= P.BUTTON_BEHIND + 10.0
+    assert P.ESTOP_BEHIND == P.RESET_BEHIND == P.WALL_PANEL + P.BUTTON_BEHIND == P.BUTTON_DEPTH
+    for q, x, rid, own in (("fl", P.RESET_X, "reset_button", ("reset_block", "reset_button")),
+                           ("fr", P.ESTOP_X, "estop", ("estop_block", "estop", "estop_legend"))):
         checks = sourcing.record(rid).checks
         (depth,) = [c.accepted[1] for c in checks if c.param == "BUTTON_BEHIND"]
         (along,) = [c.accepted[1] for c in checks if c.what.startswith("body behind the panel, along")]
-        assert depth == P.BUTTON_BEHIND_MAX and along == drawn[1], q
+        (across,) = [c.accepted[1] for c in checks if c.what.startswith("body behind the panel, across")]
+        assert depth == P.BUTTON_BEHIND_MAX and (across, along) == P.BUTTON_BODY, q
         world = {f"tray_{q}": trays[f"tray_{q}"], f"lid_{q}": PL.lid(*PL.QUADS[q])} | {k: v for k, v in vit.items() if k not in own}
-        for body in (drawn, drawn[::-1]):
+        for body in (P.BUTTON_BODY, P.BUTTON_BODY[::-1]):
             for behind in (P.BUTTON_BEHIND, P.BUTTON_BEHIND_MAX):
                 block = VC.on_bevel(x, VC.button_block_local(behind, body))
                 assert block.bounding_box().min.Z >= FLOOR_TOP + 5.0, (q, body, behind)   # its cores turn off its end above the floor
                 assert A.clashes({"block": block}, world) == [], (q, body, behind)
-        second = VC.on_bevel(x, VC.button_block_local(P.BUTTON_BEHIND + BLOCK_TIER, drawn))
-        assert second.bounding_box().min.Z < FLOOR_TOP + 5.0, q                # no room left to turn its cores off its end
-    (across,) = [c.accepted[1] for c in sourcing.record("reset_button").checks if c.what.startswith("body behind the panel, across")]
-    assert across == P.RESET_BODY[0]
+        deeper = VC.on_bevel(x, VC.button_block_local(P.BUTTON_BEHIND_MAX + TOO_DEEP, P.BUTTON_BODY))
+        assert deeper.bounding_box().min.Z < FLOOR_TOP + 5.0, q                # no room left to turn its cores off its end
 
 
 def test_the_reset_arrows_head_is_cut_into_the_bevel_face(trays):

@@ -279,12 +279,12 @@ Per quadrant:
 
 FL:
 - Rocker E-Switch RA1113112R: 19.4 (along X) x 13.1 (along the slant) cut-out at x -140 on the bevel axis. The bevel is thinned to 1.6 in a 25 x 19 x 1.4 pocket from inside so the snap latches grip.
-- RESET Schneider XB5AA61: Schneider's cut-out, Ø22.5 plus a 3.2 wide notch to 24.1 across the flat, cut right through the wall and pointing down the slant, at x -70; any lug fits it. The bay takes a unit from 43 (one row of blocks) to 55 behind the panel.
+- RESET McMaster-Carr 8382K21 (blue, flush): the 22 mm cut-out, Ø22.5 plus a 3.2 wide notch to 24.1 across the flat, cut right through the wall and pointing down the slant, at x -70; any lug fits it. The bay takes a unit from 43 (one row of blocks) to 55 behind the panel's rear face.
 - IEC labels debossed 0.4 above each: power I/O on the rocker side, a reset glyph at RESET.
 
 FR:
-- E-stop: the same through-notch cut-out at x 140, under the Ø60 ZBY9101 legend (taken 0.5 to 3.0 thick, bore 22 to 26); panel plus legend inside Schneider's 1-6 mm range. The bay takes a body from 43 to 55 behind the panel.
-- E-stop to load line is 140 mm. The mushroom top sits at about (140, -180, 50), proud of the front face for an easy palm strike.
+- E-stop: the same through-notch cut-out at x 140, under the Ø60 ZBY9101 legend (taken 0.5 to 3.0 thick, bore 22 to 26); panel plus legend inside the 1/4 in the E-stop (McMaster-Carr 8382K265) clamps. The bay takes a body from 43 to 55 behind the panel's rear face.
+- E-stop to load line is 140 mm. The mushroom top sits at about (140, -185, 55), proud of the front face for an easy palm strike.
 
 RL (MaD Edge):
 - Board placement: Pos(-246.96, 27.905, -34) * Rot(0, 0, 90) applied to models/mad_edge_v03/mad_edge.step. Equivalently, from KiCad coordinates measured from the board's min corner: X = -128.85 + ky, Y = 26 + kx, components up.
@@ -400,12 +400,12 @@ Real models:
 - MaD Edge: models/mad_edge_v03/mad_edge.step (in the repo; it includes the card-edge socket but not the P2 module). Pose as in RL.
 - TB6600: models/tb6600/tb6600.step, at TB6600_BOX.
 - NEMA17 and the other existing parts: unchanged.
-- Schneider XB5AS8444 E-stop (Ø40, 2 NC): https://download.se.com/files?p_Doc_Ref=XB5AS8444_3D-CAD (zip). FR bevel at x 140.
-- Schneider XB5AA61 blue flush momentary (1 NO): https://download.se.com/files?p_Doc_Ref=XB5AA61_3D-CAD (same URL pattern; not yet checked). FL bevel at x -70.
 - Adafruit 4056 panel USB-C to micro-B: https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/main/4056%20USBC-to-microB-cable/4056-USB-C-to-micro-B.step
 - Mean Well GST120A24-R7B (outside the machine, renders only): https://www.meanwell.com/upload/pdf/GST120A/GST120A-3D.zip
 
 Envelopes:
+- McMaster-Carr 8382K265 E-stop (Sprecher + Schuh D7M-MT44MX11, 1 NO + 1 NC): mushroom Ø39.7, 44.5 proud of the legend; body 30.2 x 42.9, 46.05 behind the face it bears on (https://www.mcmaster.com/8382K265). FR bevel at x 140.
+- McMaster-Carr 8382K21 blue flush momentary RESET (1 NO): bezel Ø29.7, 9.9 proud; body 30.2 x 42.9, 46.05 behind the panel face (https://www.mcmaster.com/8382K21). FL bevel at x -70.
 - E-Switch RA1113112R rocker: bezel 21 x 14.3 x 2.5, body 19 x 13 x 22 (https://www.e-switch.com/wp-content/uploads/2022/06/RA1.pdf).
 - Finder 38.52.7.024.0050: 14 x 91.1 x 71.4 on a 7.5 rail (https://cdn.findernet.com/app/uploads/S38EN.pdf).
 - 5x20 DIN fuse terminal (for example Phoenix UT 4-HESI): 6.2 x 70 x 62.
@@ -591,8 +591,8 @@ Net prints go from 22 to 26, and part designs from 19 to 18.
 **Removed fasteners:** 25 M5 and their T-nuts (base plates 14, feet 4, cradle 4, top_plate_px 3).
 
 **Added electrical parts**
-- Schneider XB5AS8444 E-stop (Ø40, 2 NC)
-- Schneider XB5AA61 blue flush RESET (1 NO)
+- McMaster-Carr 8382K265 E-stop (Sprecher + Schuh D7M-MT44MX11, 1 NO + 1 NC)
+- McMaster-Carr 8382K21 blue flush RESET (1 NO)
 - E-Switch RA1113112R rocker
 - Finder 38.52.7.024.0050 relay (2 CO, 24 VDC coil, DC1 8 A at 24 V)
 - TS35 x 7.5 DIN rail, 46 mm
@@ -612,12 +612,10 @@ Net prints go from 22 to 26, and part designs from 19 to 18.
 **Unchanged and reused:** TB6600 (moved into the RR bay), MaD Edge board, DS2 Addon (moved under the head cap), KW12 switches, NEMA17, encoder, rail, belt, load cell.
 
 **Models to download into models/**
-- estop: XB5AS8444 zip
-- reset: XB5AA61 zip
 - usb_panel: Adafruit 4056 STEP
 - psu: GST120A 3D zip, for renders only
 
-Rocker, relay, fuse terminal, inlet, brackets, feet and end caps stay as datasheet envelopes until vendor STEPs are fetched.
+The two buttons, rocker, relay, fuse terminal, inlet, brackets, feet and end caps stay as datasheet envelopes until vendor STEPs are fetched.
 ```
 
 ## Open questions at the time
