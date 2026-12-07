@@ -2,31 +2,17 @@
 
 Requirement 71: every bought part is defined by a published standard, a maker's part number, or a
 distributor's own catalogue number with its drawing, never by a marketplace listing. It is bought
-from one seller, McMaster-Carr or Digi-Key (`primary`). The named exceptions (EXCEPTIONS) are bought
-elsewhere, say why, and keep a second seller (`second_seller`) from another company. The README's
-buy table and docs/where_to_buy.md are generated from these records; the quantities in them come
-from the model (vitamins, fastener table, harness cut list) by record id, never from here. A source
-says what the seller sells in (`pack`, `unit`), so the number of the seller's units to order follows
-from the model's count (order()).
+from one seller (`primary`): McMaster-Carr, Digi-Key or one of at most three other named shops with
+their own storefront (OTHER_SHOPS), each of them selling a machine line, never a marketplace. The
+named exceptions (EXCEPTIONS) are bought elsewhere, say why, and keep a second seller
+(`second_seller`) from another company. The README's buy table and docs/where_to_buy.md are
+generated from these records; the quantities in them come from the model (vitamins, fastener table,
+harness cut list) by record id, never from here. A source says what the seller sells in (`pack`,
+`unit`), so the number of the seller's units to order follows from the model's count (order()).
 
 The workshop (group WORKSHOP) holds the filament, tools and supplies a builder may already own. It is
 optional: a builder buys only what they do not already have. Its records are listed on their own, are
-priced apart from both builds and are in no shop's order list; a budget option on one of them is a
-cheaper choice within the workshop.
-
-A budget option (Record.budget) is an addition to a record, optional to buy, for a builder who does
-not need what the reference part gives: it never replaces the reference part, and says what it
-gives up and who should not use it. It is defined like a record (a standard, a maker's part
-number, or a catalogue's dimensions), and it is bought from one seller: McMaster-Carr, Digi-Key or
-one of at most three other shops for the whole budget list (BUDGET_SHOPS), established shops with
-their own storefront, never a marketplace. Paying a little more to stay with a shop already in the
-set beats adding a shop; a budget option that would need a fourth shop is not offered. A budget
-option with no seller (`primary` None) buys nothing: it makes the part from what another record
-buys (`cut_from`, a longer screw from that pack) or does without it, as its definition says. Where
-the budget part cannot go everywhere the reference part does, the budget build still orders `keep`
-of the reference part. A budget part is held to the record's checks and to its own
-(Budget.checks), each with a pass band the printed parts take, as the record's are. A safety-path
-part (SAFETY) carries a budget option only if it keeps a stated listing or rating (Budget.listing).
+priced apart, and are in no machine total and in no shop's order list.
 
 Pure data and small functions: nothing here draws or reads the model. A check names the params.py
 value it guards (`param`, or '' when the property is not modelled), so a test can hold the
@@ -40,7 +26,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import quote_plus
 
-SELLER_KINDS = ("authorised_distributor", "distributor_marketplace", "maker_shop", "named_shop", "marketplace")
+SELLER_KINDS = ("authorised_distributor", "maker_shop", "named_shop", "marketplace")
 DEFINED_BY_KINDS = ("standard", "maker_pn", "catalogue", "project")
 WHENS = ("before ordering", "on arrival", "on arrival, before wiring", "on arrival, after the cut", "after assembly")
 VERIFIED = ("maker's page", "datasheet", "distributor page", "search result", "measured", "")
@@ -48,27 +34,21 @@ WORKSHOP = "Workshop"
 GROUPS = ("Frame", "Motion", "Force", "Electronics", "Power", "Controls", "Host link", "Wiring", "Fasteners",
           "Nuts and washers", WORKSHOP)
 
-PRIMARY = ("McMaster-Carr", "Digi-Key")       # the two places the buy plan uses
+PRIMARY = ("McMaster-Carr", "Digi-Key")       # the two places the buy plan uses first
+# The other shops a part may be bought from: three at the most (OTHER_SHOPS_MAX), each one selling a machine line.
+OTHER_SHOPS = ("AutomationDirect", "RobotShop", "Zyltech")
+OTHER_SHOPS_MAX = 3
 # The parts bought elsewhere, each with its reason (Record.exception): two the project designs, two whose
 # replacement would move a design margin, and the filament.
 EXCEPTIONS = ("motor", "encoder", "edge_board", "ds2_addon", "petg_charcoal", "petg_light")
 READ = "2026-11-29"                           # the day the McMaster / Digi-Key findings were read
-REREAD = "2026-11-30"                         # the day the first budget options and the re-read sources were read
-BUDGET_READ = "2026-12-01"                    # the day the budget plan's swaps were read
-WORKSHOP_READ = "2026-12-02"                  # the day the workshop's ferrule crimper was read
-# The shops a budget option may be bought from besides McMaster-Carr and Digi-Key: three at the most
-# (BUDGET_SHOPS_MAX), each one used.
-BUDGET_SHOPS = ("Zyltech", "AutomationDirect", "RobotShop")
-BUDGET_SHOPS_MAX = 3
+REREAD = "2026-11-30"                         # the day the re-read sources were read
+THIRD_READ = "2026-12-01"                     # the day the 80/20 roll-in, Fuji, ServoCity, Qualtek, Adafruit, 6000N212,
+                                              # crimper and Zyltech rail pages were read
+SIGNAL_READ = "2026-12-04"                    # the day the 24 AWG signal wire, its ferrule and contacts, and the
+                                              # ferrule crimper were read
 MARKETPLACES = ("Amazon", "AliExpress", "eBay")
-# The parts in the motor-power safety chain and on mains: a budget option keeps a stated listing or rating.
-SAFETY = ("estop", "reset_button", "relay_k1", "limit_switch", "rocker", "brick_24v", "mains_cord", "fuse_terminal",
-          "fuse_f1", "fuse_f2")
-# The roll-in T-nut sites a hammer nut takes (tools/accesscheck.py, check (e); test_access): the trays' twelve
-# frame screws and the frame bond. Under each of the four switch brackets a turned hammer nut lies across a switch
-# lead in the slot at some setting of the bracket, so they keep the roll-in nut.
-HAMMER_AT_ROLL_IN = 13
-ROLL_IN_KEPT = ("endstop_esd_lo", "endstop_soft_lo", "endstop_soft_hi", "endstop_esd_hi")
+ZYLTECH_RAIL = "https://www.zyltech.com/zyltech-mgn12-h-type-linear-rail-with-single-or-double-carriage-block/"
 
 
 @dataclass(frozen=True)
@@ -104,21 +84,6 @@ class Equivalent:
 
 
 @dataclass(frozen=True)
-class Budget:
-    """A cheaper part a builder may buy in place of the record's, held to the record's checks and its own."""
-    definition: str
-    defined_by_kind: str          # one of DEFINED_BY_KINDS
-    primary: Source | None        # McMaster-Carr, Digi-Key or one of BUDGET_SHOPS; None: nothing is bought
-    gives_up: str                 # what the reference part gives that this does not
-    not_for: str = ""             # who should buy the reference part instead
-    listing: str = ""             # the listing or rating a safety-path part keeps
-    qty_buy: str = ""             # what to order when the model's count is not the seller's unit
-    keep: int = 0                 # how many of the reference part the budget build still orders
-    cut_from: str = ""            # the record whose pack the part is cut from
-    checks: tuple[Check, ...] = ()
-
-
-@dataclass(frozen=True)
 class Record:
     id: str
     group: str
@@ -134,21 +99,15 @@ class Record:
     used_by: tuple[str, ...] = ()
     primary: Source | None = None
     second_seller: Source | None = None   # a named exception's other seller, another company
-    exception: str = ""           # why a named exception is not bought from McMaster or Digi-Key
+    exception: str = ""           # why a named exception is bought elsewhere
     checks: tuple[Check, ...] = ()
     not_this: tuple[str, ...] = ()
     verified: str = ""
     note: str = ""
-    budget: Budget | None = None
 
     @property
     def sources(self) -> tuple[Source, ...]:
         return tuple(s for s in (self.primary, self.second_seller) if s is not None)
-
-    @property
-    def budget_checks(self) -> tuple[Check, ...]:
-        """Every check a budget part is held to: the record's, then its own."""
-        return self.checks + (self.budget.checks if self.budget else ())
 
 
 # --- sellers ---------------------------------------------------------------------------
@@ -159,12 +118,11 @@ def mcmaster(pn: str, price: str = "", pack: int = 1, unit: str = "each", stock:
 
 
 def digikey(pn: str, url: str = "", price: str = "", stock: str = "not confirmed", pack: int = 1, unit: str = "each",
-            read: str = READ, marketplace: str = "", notes: str = "") -> Source:
-    """A Digi-Key listing; `marketplace` names the third party that ships a Digi-Key Marketplace item."""
-    kind = "distributor_marketplace" if marketplace else "authorised_distributor"
-    note = "; ".join(x for x in (f"Digi-Key Marketplace, ships from {marketplace}" if marketplace else "", notes) if x)
-    return Source("Digi-Key", kind, "Digi-Key", pn, url or f"https://www.digikey.com/en/products/result?keywords={quote_plus(pn)}",
-                  read, price, stock, pack, unit, notes=note)
+            read: str = READ, notes: str = "") -> Source:
+    """A Digi-Key listing, sold and shipped by Digi-Key."""
+    return Source("Digi-Key", "authorised_distributor", "Digi-Key", pn,
+                  url or f"https://www.digikey.com/en/products/result?keywords={quote_plus(pn)}",
+                  read, price, stock, pack, unit, notes=notes)
 
 
 def amazon_search(phrase: str) -> Source:
@@ -180,9 +138,10 @@ def shop(seller: str, pn: str, url: str, price: str = "", stock: str = "not conf
     return Source(seller, kind, seller, pn, url, read, price, stock, pack, unit, notes=notes)
 
 
-def zyltech(pn: str, url: str, price: str, stock: str = "not confirmed", unit: str = "each", notes: str = "") -> Source:
+def zyltech(pn: str, url: str, price: str, stock: str = "not confirmed", unit: str = "each", read: str = THIRD_READ,
+            notes: str = "") -> Source:
     """ZYLtech Engineering (Texas): a maker's shop for its own rails, filament and motion parts."""
-    return shop("Zyltech", pn, url, price, stock, unit=unit, kind="maker_shop", notes=notes)
+    return shop("Zyltech", pn, url, price, stock, unit=unit, read=read, kind="maker_shop", notes=notes)
 
 
 def automationdirect(pn: str, url: str, price: str, stock: str = "not confirmed", pack: int = 1, unit: str = "each",
@@ -201,12 +160,12 @@ def order(source: Source, count: int) -> str:
 
 # --- the common makes ------------------------------------------------------------------
 def _iso_screw(rid: str, size: str, length: int, pn: str, price: str, pack: int = 100, notes: str = "",
-               checks: tuple[Check, ...] = (), note: str = "", budget: Budget | None = None) -> Record:
+               checks: tuple[Check, ...] = (), note: str = "") -> Record:
     """An ISO 4762 socket head cap screw, 12.9 black oxide, from McMaster-Carr."""
     return Record(rid, "Fasteners", f"{size} x {length} socket head, 12.9 black", "standard", f"ISO 4762 {size} x {length}",
                   used_by=("HEAD_D", "HEAD_H", "CLR"),
                   primary=mcmaster(pn, price, pack, f"pack of {pack}", notes=notes),
-                  checks=checks, note=note, verified="distributor page", budget=budget)
+                  checks=checks, note=note, verified="distributor page")
 
 
 def _nut(rid: str, size: str, name: str, defined_by: str, pn: str, price: str, pack: int = 100,
@@ -261,62 +220,40 @@ RECORDS: tuple[Record, ...] = (
         note="The printed parts are drawn for the section measured (docs/extrusion.md); 80/20's light 40 passes its bands. "
              "Saw the bars square and deburr the ends."),
     Record(
-        "tnut_m5_hammer", "Frame", "T-nut, slot 8, 40 series, M5, hammer-head, 3 mm boss", "maker_pn",
-        "80/20 13116 (16.0 x 7.9 head, 4.7 under the lip, 3.0 boss, 7.7 overall)", maker="80/20", maker_pn="13116",
-        drawing="https://8020.net/13116.html", drawing_read="2026-11-21",
-        qty_buy="40", used_by=("TNUT", "TNUT_ENGAGE", "hardware.tnut_size"),
-        primary=digikey("4876-13116-ND", "https://www.digikey.com/en/products/detail/80-20-llc/13116/27389642", "$1.28 each",
-                        "not stocked; maker lead time 4 weeks"),
-        checks=(Check("boss height 3 mm (not the 30-series 13115, 1.5 mm)", "", frozenset({3.0}), "before ordering",
-                      "read the listing's drawing",
-                      "buy the part by another listing"),
-                Check("across the slot, turned", "TNUT[1]", (None, 16.0), "on arrival",
+        "tnut_m5_hammer", "Frame", "T-nut, slot 8, 40 series, M5, drop-in hammer nut, 3 mm boss, serrated", "catalogue",
+        "McMaster-Carr 6000N212 drop-in hammer nut, M5, for 40 mm rail (16 x 7.7 head, 4.5 under the lip, 3.0 boss, "
+        "7.5 overall; serrated, zinc-plated steel)", drawing="https://www.mcmaster.com/6000N212", drawing_read="2026-12-01",
+        qty_buy="52", used_by=("TNUT", "TNUT_ENGAGE", "hardware.tnut_size"),
+        primary=mcmaster("6000N212", "$3.43 per pack of 4", 4, "pack of 4", "delivers tomorrow", read=THIRD_READ,
+                         notes="drop-in hammer nut for 1.5 in and 40 mm rail, M5, 0.295 in thick, serrated, zinc-plated steel"),
+        checks=(Check("across the slot, turned", "TNUT[1]", (None, 16.0), "on arrival",
                       "fit one in the slot: the head must turn without touching the webs",
-                      "file the head's two long corners until it turns")),
-        not_this=("80/20 13115 (30 series, 1.5 mm boss)",), verified="maker's page",
-        note="Fit one in the slot before buying the rest.",
-        budget=Budget(
-            "McMaster-Carr 6000N212 drop-in hammer nut, M5, for 40 mm rail (its drawing: 16 x 7.7 head, 4.5 under it, a 3 mm "
-            "boss, 7.5 overall; serrated)", "catalogue",
-            mcmaster("6000N212", "$3.43 per pack of 4", 4, "pack of 4", "delivers tomorrow", read=BUDGET_READ,
-                     notes="drop-in hammer nut for 1.5 in and 40 mm rail, M5, 0.295 in thick, serrated, zinc-plated steel"),
-            "80/20's own nut: the serrations bite the slot's lip, and the 0.2 thinner head leaves a little more thread "
-            "in the slot than the model counts",
-            "a builder who wants every nut the model is drawn round",
-            qty_buy="36",
-            checks=(Check("one turns under the hooks of a scrap of the profile and pulls up tight on an M5 x 16", "",
-                          frozenset({"turns and pulls up"}), "on arrival", "fit one before using the rest",
-                          "it will not turn or rides up on a hook: use the 80/20 13116"),))),
+                      "file the head's two long corners until it turns"),
+                Check("one turns under the hooks of a scrap of the profile and pulls up tight on an M5 x 16", "",
+                      frozenset({"turns and pulls up"}), "on arrival", "fit one before using the rest",
+                      "it will not turn: file the head's two long corners; it rides up on a hook: return the pack"),
+                Check("under one tray, before the rest: dropped in, turned under the hooks and left at its mark, it is "
+                      "still there when the tray goes on and its screw catches", "", frozenset({"stays at its mark"}),
+                      "on arrival", "fit-test one at a front tray's beam screw",
+                      "it slides off its mark: hold each at its mark with a strip of masking tape across the slot mouth "
+                      "until its screw catches")),
+        verified="distributor page",
+        note="Fit one in the slot before using the rest."),
     Record(
         "tnut_m5_roll_in", "Frame", "T-nut, slot 8, M5, short roll-in with spring leaf", "maker_pn",
         "80/20 13091 (16.0 x 11.8, body 4.8, 9.3 with the leaf)", maker="80/20", maker_pn="13091",
-        drawing="https://8020.net/13091.html", drawing_read="2026-11-21", qty_buy="19",
+        drawing="https://8020.net/13091.html", drawing_read="2026-11-21", qty_buy="5",
         used_by=("ROLL_IN_TNUT", "hardware.Fastener.tnut"),
         primary=digikey("4876-13091-ND", "https://www.digikey.com/en/products/detail/80-20-llc/13091/27388968", "$2.79 each",
-                        "not stocked; maker lead time 4 weeks", read=BUDGET_READ),
+                        "not stocked; maker lead time 4 weeks", read=THIRD_READ),
         checks=(Check("length along the slot", "ROLL_IN_TNUT[0]", (None, 16.0), "on arrival", "calipers",
-                      "use the 80/20 13091"),
+                      "return it"),
                 Check("width across the slot", "ROLL_IN_TNUT[1]", (None, 12.0), "on arrival", "calipers",
-                      "use the 80/20 13091"),
+                      "return it"),
                 Check("thickness under the lip", "ROLL_IN_TNUT[2]", (None, 4.8), "on arrival", "calipers",
-                      "use the 80/20 13091")),
+                      "return it")),
         not_this=("tall spring-ball T-nut",), verified="maker's page",
-        note="13 placed blind, 4 under the limit-switch brackets.",
-        budget=Budget(
-            "McMaster-Carr 6000N212 drop-in hammer nut (the hammer nut's budget part) at the thirteen roll-in sites a "
-            "hammer nut drops into and turns in (tools/accesscheck.py, check (e)): the trays' twelve frame screws and the "
-            "frame bond. The four switch brackets (lower ESD, lower soft, upper soft, upper ESD) keep the 80/20 13091: "
-            "turned, a hammer nut there lies across a switch lead in the slot at a height the bracket can be set to", "catalogue",
-            mcmaster("6000N212", "$3.43 per pack of 4", 4, "pack of 4", "delivers tomorrow", read=BUDGET_READ,
-                     notes="drop-in hammer nut for 1.5 in and 40 mm rail, M5, 0.295 in thick, serrated, zinc-plated steel"),
-            "the spring leaf that holds a roll-in nut where the ruler set it until its screw catches, at the thirteen blind "
-            "tray and frame-bond sites",
-            "a builder who has not fit-tested one under a tray",
-            qty_buy="16", keep=5,
-            checks=(Check("under one tray, before the rest: dropped in, turned under the hooks and left at its mark, it is "
-                          "still there when the tray goes on and its screw catches", "", frozenset({"stays at its mark"}),
-                          "on arrival", "fit-test one at a front tray's beam screw",
-                          "it slides off its mark: use the 80/20 13091 at the tray and frame-bond sites"),))),
+        note="Under the four limit-switch brackets: a turned hammer nut there would lie across a switch lead."),
     Record(
         "tnut_m3", "Frame", "Drop-in T-nut, slot 8, 15 and 40 series, M3, die-cast zinc", "maker_pn",
         "80/20 13179 (20.0 long, 8.0 neck, 5.7 under the shoulder, 8.7 overall; lies along the slot, its neck in the mouth)",
@@ -331,32 +268,28 @@ RECORDS: tuple[Record, ...] = (
                   "spring-ball T-nut (McMaster-Carr's M3 one, 5278N42, is sized for 20 mm rail)"),
         verified="maker's page"),
     Record(
-        "corner_bracket", "Frame", "Inside corner bracket, 40 series, 2 hole, black", "maker_pn",
-        "80/20 40-4302-BLACK (40 x 40 legs, 36 wide, 6.0 thick, 8.3 holes at 20 from the heel)", maker="80/20",
-        maker_pn="40-4302-BLACK",
+        "corner_bracket", "Frame", "Inside corner bracket, 40 series, 2 hole", "maker_pn",
+        "80/20 40-4302 (40 x 40 legs, 36 wide, 6.0 thick, 8.3 holes at 20 from the heel)", maker="80/20",
+        maker_pn="40-4302",
         equivalents=(Equivalent("McMaster-Carr 5537T233", "black powder coat, 40 legs, 36 wide, hole 20 from the heel; its "
                                 "M8 hole is larger (about 8.5-9), which the flanged M5 head still spans; leg about 6.1"),),
         used_by=("BRACKET_LEG", "BRACKET_W", "BRACKET_T", "BRACKET_HOLE", "REAR_BRACKET", "vitamins_plinth.corner_bracket",
                  "parts.top.arm_bracket"),
-        primary=digikey("4876-40-4302-BLACK-ND", "https://www.digikey.com/en/products/result?keywords=40-4302-BLACK",
-                        "$8.69 each", "not stocked; maker lead time 4 weeks"),
+        primary=digikey("4876-40-4302-ND", "https://www.digikey.com/en/products/detail/80-20-llc/40-4302/27383220", "$5.73 each",
+                        "not stocked; maker lead time 4 weeks", read=REREAD),
         checks=(Check("leg thickness (a 4-5 mm cast bracket needs a washer and another screw length)", "BRACKET_T", (6.0, 6.0),
                       "on arrival", "calipers",
                       "a thinner leg: an M5 washer under each head, and check the screw still takes 5 mm of thread in its "
-                      "T-nut"),),
+                      "T-nut"),
+                Check("every bracket that shows is black: down the lids' cut-outs at the column's foot, and the arm's "
+                      "beside the cable cover", "", frozenset({"black"}), "after assembly",
+                      "look down the lids' cut-outs and along the cable cover",
+                      "a bright one shows: take it off, degrease it and spray it with the matte black enamel "
+                      "(paint_black)")),
         verified="distributor page",
-        note="Four at the column's foot, one under the arm. Cut one leg of the foot's rear one to 26 mm from the heel "
-             "(hacksaw, then file the cut square and break its edges): the force and encoder cables pass over it.",
-        budget=Budget(
-            "80/20 40-4302, the standard finish: the same drawing as 40-4302-BLACK", "maker_pn",
-            digikey("4876-40-4302-ND", "https://www.digikey.com/en/products/detail/80-20-llc/40-4302/27383220", "$5.73 each",
-                    "not stocked; maker lead time 4 weeks", read=REREAD),
-            "the black finish on the two brackets that show down the lids' cut-outs",
-            "a builder who will not paint the two brackets that show",
-            checks=(Check("the two brackets that show down the lids' cut-outs are black", "",
-                          frozenset({"black"}), "after assembly", "look down the lids' cut-outs",
-                          "a bright one shows: take it off, degrease it and spray it with the matte black enamel "
-                          "(paint_black)"),))),
+        note="Four at the column's foot, one under the arm. Degrease all five and spray them matte black with the "
+             "ballast. Cut one leg of the foot's rear one to 26 mm from the heel (hacksaw, then file the cut square and "
+             "break its edges) before painting: the force and encoder cables pass over it."),
     Record(
         "ballast_bar", "Frame", "1018 cold-finished steel flat 5/8 x 1-1/2 in, 2 ft", "standard",
         "ASTM A108 1018 CF flat 15.875 x 38.1 mm", qty_buy="1 bar of 2 ft, cut 330 + 100",
@@ -408,67 +341,56 @@ RECORDS: tuple[Record, ...] = (
 
     # --- Motion --------------------------------------------------------------------------
     Record(
-        "rail_mgn12", "Motion", "MGN12 rail with one MGN12H long block, preload Z1, rail 635 cut to 600",
-        "maker_pn", "HIWIN MGN12H block (27 x 13 x 45.4, 4 x M3 on 20 x 20) + MGNR12 rail (M3 on a 25 pitch, "
-        "counterbore 6 x 4.5)", maker="HIWIN", maker_pn="MGN-12-H-Z1-HM + MGN-R12-R635-HM",
-        qty_buy="1 block, 1 rail of 635 mm",
+        "rail_mgn12", "Motion", "MGN12 rail with one MGN12H long block, rail 1000 cut to 600", "catalogue",
+        "Zyltech HW-MGN12: MGN12 rail and one MGN12H long block built to HIWIN's MGN12 catalogue dimensions (rail 12 x 8, "
+        "M3 on a 25 pitch, counterbore 6 x 4.5; block 27 wide, 13 high, 4 x M3 on 20 x 20, 45 long as Zyltech states "
+        "it, within the record's 44.0 to 52.0); Zyltech's page states the pitch, the block's 27 x 45, its 20 x 20 holes "
+        "and its height to +/- 0.04, and gives no drawing: the arrival checks hold the rest",
+        drawing=ZYLTECH_RAIL, drawing_read=THIRD_READ,
+        qty_buy="1 rail of 1000 mm with one block",
         used_by=("RAIL_W", "RAIL_H", "RAIL_LEN", "RAIL_LENGTHS", "RAIL_PITCH", "RAIL_CBORE", "RAIL_CBORE_MIN", "CAR_W", "CAR_L",
-                 "CAR_H", "vitamins.rail", "vitamins.mgn_carriage"),
-        primary=digikey("4433-MGN-12-H-Z1-HM-ND + 4433-MGN-R12-R635-HM-ND",
-                        "https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-12-H-Z1-HM/16622980",
-                        "$59.00 block + $265 rail", "block 96; about 20 days", unit="block and 635 mm rail",
-                        marketplace="Midwest Machine Tool Supply",
-                        notes="read once; a re-read was refused (403). Rail: "
-                              "https://www.digikey.com/en/products/detail/midwest-machine-tool-supply/MGN-R12-R635-HM/16623239"),
-        checks=(Check("hole pitch (HIWIN's MGNR12: 25)", "RAIL_PITCH", frozenset({25.0}), "on arrival",
+                 "CAR_H", "CAR_ROCK_MAX", "vitamins.rail", "vitamins.mgn_carriage"),
+        primary=zyltech("HW-MGN12", ZYLTECH_RAIL, "$62.45 for 1000 mm and one block", "7",
+                        unit="1000 mm rail and one MGN12H block",
+                        notes="'grade C', H and N +/- 40 microns, hole spacing 25, block '27x45mm', M3 on 20 x 20"),
+        checks=(Check("hole pitch (Zyltech states 25)", "RAIL_PITCH", frozenset({25.0}), "on arrival",
                       "tape along ten holes",
                       "another pitch does not meet the rail jig's holes: return it"),
-                Check("rail length as cut, its end holes the same distance from each end", "RAIL_LEN",
-                      frozenset({595.0, 600.0}), "on arrival, after the cut",
-                      "measure the 635 rail's end holes first (HIWIN's MG catalogue, table 2-4-15: MGNR12 pitch 25, "
-                      "standard end 10; 635 is not a standard length); keep 24 holes and mark each cut 12.5 past the "
-                      "last hole kept at that end (17.5 ends: 5 off one end, 30 off the other; 5 ends: 17.5 off "
-                      "each); cut with an abrasive disc, the block off and the rail cooled, and stone the cut ends",
-                      "a factory 10 end (the rail cut from longer stock): keep that end and cut the other 10 past its "
-                      "24th hole, to 595 with 10 at each end"),
+                Check("rail width (no seller states it; the rail jig's channel is 12.05)", "RAIL_W", (11.95, 12.05),
+                      "on arrival", "calipers at three places along the rail",
+                      "narrower it rattles in the jig, wider it binds: return it"),
+                Check("rail height (no seller states it; the rail jig's channel is 8.5 deep)", "RAIL_H", (None, 8.5),
+                      "on arrival", "calipers from the rail's back to its top",
+                      "taller: the jig does not seat over it: return it"),
+                Check("block height, the rail's back to the block's top face (Zyltech states 13 +/- 0.04)", "CAR_H",
+                      (12.96, 13.04), "on arrival", "calipers, the block on the rail",
+                      "outside: the block is not to its seller's figure: return it"),
+                Check("rail length as cut from the 1000 mm rail, its end holes the same distance from each end",
+                      "RAIL_LEN", frozenset({595.0, 600.0}), "on arrival, after the cut",
+                      "keep 24 holes and mark each cut 12.5 past the last hole kept at that end; cut with an abrasive "
+                      "disc, the block off and the rail cooled, and stone the cut ends",
+                      "a cut off its mark: cut again at 10 past the end holes, to 595"),
                 Check("rail counterbore depth, at least RAIL_CBORE_MIN (else M3 x 14 on the rail)", "RAIL_CBORE[1]", (4.0, None),
                       "on arrival", "depth gauge",
                       "shallower: use M3 x 14 on the rail (the M3 x 12 row's check says the same)"),
-                Check("block length over its end seals (HIWIN draws 45.4; generic MGN12H blocks are sold as 45)", "CAR_L",
+                Check("block length over its end seals (Zyltech states 45)", "CAR_L",
                       (44.0, 52.0), "on arrival", "calipers; 4 x M3 on 20 x 20",
                       "a shorter block (MGN12C, 34.7) does not carry the plate's lip land: return it"),
-                Check("rock on a dial indicator", "", (None, 0.010), "on arrival", "dial indicator on the block",
-                      "more rock: return it, or fit the next size of balls; the alignment figures assume this"),
+                Check("the block's steel body between its plastic end caps (the plate's 30 mm lip land bears on it, "
+                      "1 mm in from each end)", "", (32.0, None), "on arrival", "calipers along the block's side",
+                      "shorter: the land meets an end cap, not steel: return it"),
+                Check("block rock on a dial indicator", "CAR_ROCK_MAX", (None, 0.010), "on arrival",
+                      "the block on the rail, the indicator on its top face near one end, then near one side, then on "
+                      "its side face near one end; at each, rock the block by hand both ways and read the whole swing",
+                      "more rock: return it; the joint table and the alignment figures assume this"),
                 Check("an M3 x 8 through the plate does not bottom in the block", "", frozenset({"clears"}),
                       "on arrival", "try one",
-                      "it bottoms: put an M3 washer under each of the four heads")),
-        verified="datasheet",
-        note="Set the rail's top end 725 mm above the column's foot, whichever length it is.",
-        budget=Budget(
-            "MGN12 rail and one MGN12H long block built to HIWIN's MGN12 catalogue dimensions (rail 12 x 8, M3 on a 25 "
-            "pitch, counterbore 6 x 4.5; block 27 wide, 13 high, 4 x M3 on 20 x 20, 45 long as Zyltech states it, "
-            "within the record's 44.0 to 52.0); no maker's drawing", "catalogue",
-            zyltech("HW-MGN12", "https://www.zyltech.com/zyltech-mgn12-h-type-linear-rail-with-single-or-double-carriage-"
-                    "block/", "$62.45 for 1000 mm and one block", "7", unit="1000 mm rail and one MGN12H block",
-                    notes="'grade C', H and N +/- 40 microns, hole spacing 25, block '27x45mm', M3 on 20 x 20"),
-            "the preload and accuracy class, published load and life ratings, a maker's traceable drawing, and blocks "
-            "that rock alike: a generic block can fail the 0.010 rock check",
-            "a builder who wants the stated alignment and stiffness without sorting parts, or who has no dial indicator",
-            qty_buy="1 rail of 1000 mm with one block",
-            checks=(Check("rail width (no seller states it; the rail jig's channel is 12.05)", "RAIL_W", (11.95, 12.05),
-                          "on arrival", "calipers at three places along the rail",
-                          "narrower it rattles in the jig, wider it binds: return it"),
-                    Check("rail length as cut from the 1000 mm rail, its end holes the same distance from each end",
-                          "RAIL_LEN", frozenset({595.0, 600.0}), "on arrival, after the cut",
-                          "keep 24 holes and mark each cut 12.5 past the last hole kept at that end (not the 635 rail's "
-                          "marks); cut with an abrasive disc, the block off and the rail cooled, and stone the cut ends",
-                          "a cut off its mark: cut again at 10 past the end holes, to 595"),
-                    Check("the block's steel body between its plastic end caps (the plate's 30 mm lip land bears on it, "
-                          "1 mm in from each end)", "", (32.0, None), "on arrival", "calipers along the block's side",
-                          "shorter: the land meets an end cap, not steel: return it"),
-                    Check("the block runs the whole rail by hand with no gritty spot, and no ball falls out", "",
-                          frozenset({"smooth"}), "on arrival", "slide it end to end; keep it on the rail",
-                          "gritty or losing balls: return it")))),
+                      "it bottoms: put an M3 washer under each of the four heads"),
+                Check("the block runs the whole rail by hand with no gritty spot, and no ball falls out", "",
+                      frozenset({"smooth"}), "on arrival", "slide it end to end; keep it on the rail",
+                      "gritty or losing balls: return it")),
+        verified="maker's page",
+        note="Set the rail's top end 725 mm above the column's foot, whichever length it is."),
     Record(
         "motor", "Motion", "NEMA 17 stepper LDO-42STH40-1684AC (1.8 deg, 40 mm, 1.68 A, 0.45 N.m, 5 mm shaft)", "maker_pn",
         "LDO Motors LDO-42STH40-1684AC (drawing Rev A, 8/10/20)", maker="LDO Motors", maker_pn="LDO-42STH40-1684AC",
@@ -499,13 +421,14 @@ RECORDS: tuple[Record, ...] = (
                       "buy the part by another listing"),
                 Check("each lead's diameter over its insulation", "MOTOR_LEAD_D", (None, 1.6), "on arrival", "calipers",
                       "a fatter lead: open the grommet's slit with a knife"),
-                Check("each lead's gauge, printed on its insulation: 26 AWG takes the 0.14 mm2 ferrules at the driver, "
-                      "22 AWG the 0.34 (four of each are on the buy list)", "", frozenset({"26 AWG", "22 AWG"}),
+                Check("each lead's gauge, printed on its insulation: 24 AWG takes the 0.25 mm2 ferrules at the driver, "
+                      "22 AWG the 0.34 (four of each are on the buy list)", "", frozenset({"24 AWG", "22 AWG"}),
                       "on arrival", "read the print on a lead",
-                      "another gauge: buy four DIN 46228-4 ferrules of its cross-section (0.25 mm2 for 24 AWG) for the "
-                      "driver's terminals"),
+                      "another gauge: solder a 22 AWG hook-up tail to each lead under heat-shrink in the rear-right bay "
+                      "and put the 0.34 mm2 ferrules on the tails"),
                 Check("the leads' length as they come", "", (380.0, None), "on arrival", "tape measure",
-                      "shorter: butt-splice 22 AWG hook-up wire to each lead inside the rear-right bay (the splices are on the buy list)")),
+                      "shorter: solder a 22 AWG hook-up extension to each lead under heat-shrink in the rear-right bay "
+                      "and put the 0.34 mm2 ferrules on the extensions")),
         not_this=("LDO-42STH40-1684AC (RSS9T) pinion version",), verified="datasheet",
         note="Fit socket down; leads leave one side at the rear."),
     Record(
@@ -556,31 +479,27 @@ RECORDS: tuple[Record, ...] = (
                       "polish the shaft with fine paper in a drill until it slides")),
         verified="distributor page", note="Oil it: plain carbon steel."),
     Record(
-        "coupler", "Motion", "Aluminium beam coupling 5 x 6 mm, set screws, 16-26 mm diameter, 20-28 mm long", "catalogue",
-        "McMaster-Carr 4147N156 spiral-cut beam coupling, 6 x 5 mm, 19.1 x 25.4", drawing="https://www.mcmaster.com/4147N156",
-        drawing_read=READ,
+        "coupler", "Motion", "Flexible clamping shaft coupler 5 x 6 mm, aluminium, 16-26 mm diameter, 20-28 mm long",
+        "maker_pn",
+        "ServoCity (goBILDA) 4002-0005-0006 flexible clamping shaft coupler, 5 mm to 6 mm bores, clamp screws and a set "
+        "screw; its diameter and length are not published and are held by the arrival checks", maker="ServoCity",
+        maker_pn="4002-0005-0006",
         equivalents=(Equivalent("Ruland PSMR19-6-5-A", "four-beam, 19.1 x 22.9: grips 6.4 of the shortest encoder shaft"),
                      Equivalent("McMaster-Carr 2463K4", "clamp-on, 20 x 28")),
         used_by=("COUPLER_D", "COUPLER_L"),
-        primary=mcmaster("4147N156", "$61.47 each"),
+        primary=shop("RobotShop", "RB-Sct-1161", "https://www.robotshop.com/products/servocity-flexible-clamping-shaft-coupler-5mm-6mm",
+                     "$6.99 each", "in stock", read=THIRD_READ,
+                     notes="ServoCity 4002-0005-0006; RobotShop sells the encoder too"),
         checks=(Check("diameter", "COUPLER_D", (None, 26.0), "on arrival", "calipers",
-                      "a fatter coupling touches the pod: use the listed one"),
+                      "a fatter coupling touches the pod: return it"),
                 Check("length", "COUPLER_L", (20.0, 28.0), "on arrival", "calipers",
                       "shorter or longer: it must still grip 6 mm of each shaft between the plate and the bracket; else"
-                      " use the listed one")),
+                      " return it"),
+                Check("each clamp grips 6 mm or more of its shaft, the shafts' ends clear of each other", "",
+                      (6.0, None), "on arrival", "slide it onto both shafts on the bench and look through its slot",
+                      "less: return it")),
         not_this=("jaw coupling", "5 x 6.35 mm coupling"), verified="distributor page",
-        note="Centre it between the shaft ends.",
-        budget=Budget(
-            "ServoCity / goBILDA 4002-0005-0006 flexible clamping shaft coupler, 5 mm to 6 mm bores, clear anodised "
-            "aluminium, clamp screws and a set screw (no seller states its diameter or length)", "maker_pn",
-            shop("RobotShop", "RB-Sct-1161", "https://www.robotshop.com/products/servocity-flexible-clamping-shaft-coupler-5mm-6mm",
-                 "$6.99 each", "in stock", read=BUDGET_READ,
-                 notes="ServoCity 4002-0005-0006 (ServoCity's own page: $6.99, in stock); RobotShop sells the encoder too"),
-            "a published diameter and length: the record's two arrival checks are the only proof it fits the pod",
-            "a builder who cannot return a part that fails its arrival checks",
-            checks=(Check("each clamp grips 6 mm or more of its shaft, the shafts' ends clear of each other", "",
-                          (6.0, None), "on arrival", "slide it onto both shafts on the bench and look through its slot",
-                          "less: use the McMaster-Carr 4147N156"),))),
+        note="Centre it between the shaft ends."),
     Record(
         "encoder", "Motion", "38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V", "maker_pn",
         "trade model E38S6G5-600B-G24N; catalogue part RobotShop RB-Smh-06 (ShangHai Mujie)", maker="ShangHai Mujie",
@@ -612,6 +531,11 @@ RECORDS: tuple[Record, ...] = (
                 Check("cord diameter (the cord runs uncut to the Edge board)", "ENC_LEAD_D_MAX", (None, 7.0),
                       "on arrival", "calipers",
                       "a fatter cord does not lie under the cable cover and the slot strip: return it"),
+                Check("each core's gauge: 26 to 30 AWG takes the Molex 43030-0010 contacts at J20", "",
+                      frozenset({"26 AWG", "28 AWG", "30 AWG"}), "on arrival",
+                      "read the print on the cord's jacket; with none, calipers across a stripped core's twisted "
+                      "strands (26 AWG is about 0.5 mm, 24 AWG about 0.6)",
+                      "24 to 20 AWG: crimp its four cores at J20 in Molex 43030-0007, of which the order has spares"),
                 Check("the gland's tip above the body's side", "ENC_OUTLET_H", (3.0, 15.0), "on arrival",
                       "calipers from the body's side to the end of the gland",
                       "longer: the cord's turn presses the pod's corner; run without the pod, or set ENC_OUTLET_H_RANGE"
@@ -752,47 +676,40 @@ RECORDS: tuple[Record, ...] = (
                       "longer lugs: bend each tip down 2 mm before soldering"),),
         verified="datasheet", note="Hold the lugs while tightening the nut."),
     Record(
-        "estop", "Power", "Schneider XB5AS8445 E-stop, 40 mm red, turn to release, 1 NO + 1 NC", "maker_pn",
-        "Schneider Electric XB5AS8445", maker="Schneider Electric", maker_pn="XB5AS8445",
-        used_by=("ESTOP_BEHIND", "ESTOP_HEAD", "ESTOP_CUT_D", "ESTOP_KEY_W", "ESTOP_KEY_FLAT", "XB5_BEHIND",
-                 "XB5_BEHIND_MAX", "XB5_BODY", "XB5_PANEL"),
-        primary=digikey("4008-XB5AS8445-ND", "https://www.digikey.com/en/products/detail/schneider-electric/XB5AS8445/16614258",
-                        "$121.28 each", "25", notes="read once, not re-read"),
-        checks=(Check("depth behind the panel's rear face, contact blocks on", "XB5_BEHIND", (None, 55.0), "on arrival",
+        "estop", "Power", "Fuji AR22V0R-01R E-stop, 40 mm red, twist to release, 1 NC, with AR9B290 1 NO block", "maker_pn",
+        "Fuji Electric AR22V0R-01R (22 mm emergency stop, twist to release, 40 mm red mushroom, 1 NC, plastic base "
+        "and bezel) with a Fuji AR9B290 1 NO contact block snapped on beside the NC in the first tier. Fuji's drawing: "
+        "fixing hole 22.3 with a 3.2 key notch 24.1 across (the bevel's 22.5 cut, 3.2 key and 24.1 flat), panel 1-6, "
+        "body 30 x 44 behind the panel, 40 deep with one tier of blocks (60 with two), head 31 proud of the panel. "
+        "UL Listed E44592, CSA LR20479; UL 508, CSA C22.2 No 14, EN 60947-5-1; every NC contact positive opening; "
+        "AC-15 24 V 6 A, DC-13 24 V 1 A (AutomationDirect's Fuji 22 mm E-stop sheet)",
+        maker="Fuji Electric", maker_pn="AR22V0R-01R + AR9B290",
+        used_by=("ESTOP_BEHIND", "ESTOP_HEAD", "ESTOP_CUT_D", "ESTOP_KEY_W", "ESTOP_KEY_FLAT", "ESTOP_BODY", "BUTTON_BEHIND",
+                 "BUTTON_BEHIND_MAX", "BUTTON_PANEL"),
+        primary=automationdirect("AR22V0R-01R + AR9B290", "https://www.automationdirect.com/pn/AR22V0R-01R",
+                                 "$26.00 + $7.75", "backordered, earliest 12/11/2026", read=THIRD_READ,
+                                 notes="the block: https://www.automationdirect.com/pn/AR9B290; both UL Listed E44592"),
+        checks=(Check("depth behind the panel's rear face, contact blocks on", "BUTTON_BEHIND", (None, 55.0), "on arrival",
                       "calipers",
-                      "deeper (a second contact row is 66.6): it does not fit the bay; use one row of blocks"),),
-        verified="datasheet",
-        budget=Budget(
-            "Fuji Electric AR22V0R-01R (22 mm emergency stop, twist to release, 40 mm red mushroom, 1 NC, plastic base "
-            "and bezel) with a Fuji AR9B290 1 NO contact block snapped on beside the NC in the first tier. Fuji's drawing: "
-            "fixing hole 22.3 with a 3.2 key notch 24.1 across (the bevel's 22.5 cut, 3.2 key and 24.1 flat), panel 1-6, "
-            "body 30 x 44 behind the panel, 40 deep with one tier of blocks (60 with two), head 31 proud of the panel",
-            "maker_pn",
-            automationdirect("AR22V0R-01R + AR9B290", "https://www.automationdirect.com/pn/AR22V0R-01R",
-                             "$26.00 + $7.75", "backordered, earliest 12/11/2026", read=BUDGET_READ,
-                             notes="the block: https://www.automationdirect.com/pn/AR9B290; both UL Listed E44592"),
-            "Schneider's metal XB5 build and look; the head stands 31 proud of the panel, not 39.5",
-            "a builder whose machine must carry the named Schneider device, or who cannot wait for the backorder",
-            listing="UL Listed E44592, CSA LR20479; UL 508, CSA C22.2 No 14, EN 60947-5-1; every NC contact positive "
-                    "opening; AC-15 24 V 6 A, DC-13 24 V 1 A (AutomationDirect's Fuji 22 mm E-stop sheet)",
-            checks=(Check("the NO block sits beside the NC block in the first tier (two tiers stand 60 behind the panel)", "",
-                          frozenset({"one tier"}), "on arrival", "snap the AR9B290 on beside the AR22V0R's own NC block",
-                          "it only fits behind the NC: return the block; the E-stop's NO is the firmware's sense, so "
-                          "order the Schneider XB5AS8445"),
-                    Check("body behind the panel, along its terminal row (Fuji's drawing: 44)", "", (None, 44.0),
-                          "on arrival", "calipers", "longer: it meets the bay's floor; return it, or use the XB5AS8445"),
-                    Check("the yellow ZBY9101 legend lies under the locking nut in front of the panel, clamped all round",
-                          "", frozenset({"clamped"}), "on arrival", "fit the E-stop with the legend through the bevel",
-                          "the nut does not cover its bore: use Fuji's own legend plate, AutomationDirect AR9P719-5A "
-                          "(yellow, 'EMERGENCY STOP', $10.50; its diameter is not published: hold it to the legend's checks)"),
-                    Check("the UL mark on the body and on the contact block", "", frozenset({"UL"}), "on arrival", "look",
-                          "no mark: return it"),
-                    Check("pressed, the motor's power drops and the E-stop sense (J13) reads pressed; released, the motor "
-                          "stays unpowered until RESET", "", frozenset({"latches"}), "after assembly",
-                          "press the E-stop with the motor holding; read J13 in the app; twist to release; try to jog; "
-                          "press RESET; jog again",
-                          "the motor runs before RESET, or J13 does not change: switch off at the rocker and check the "
-                          "blocks' wiring against the relay chain")))),
+                      "deeper (two tiers of blocks stand 60): move the NO block beside the NC in the first tier"),
+                Check("the NO block sits beside the NC block in the first tier", "",
+                      frozenset({"one tier"}), "on arrival", "snap the AR9B290 on beside the AR22V0R's own NC block",
+                      "it only fits behind the NC: return both"),
+                Check("body behind the panel, along its terminal row (Fuji's drawing: 44)", "ESTOP_BODY[1]", (None, 44.0),
+                      "on arrival", "calipers", "longer: it meets the bay's floor; return it"),
+                Check("the yellow ZBY9101 legend lies under the locking nut in front of the panel, clamped all round",
+                      "", frozenset({"clamped"}), "on arrival", "fit the E-stop with the legend through the bevel",
+                      "the nut does not cover its bore: use Fuji's own legend plate, AutomationDirect AR9P719-5A "
+                      "(yellow, 'EMERGENCY STOP', $10.50; its diameter is not published: hold it to the legend's checks)"),
+                Check("the UL mark on the body and on the contact block", "", frozenset({"UL"}), "on arrival", "look",
+                      "no mark: return it"),
+                Check("pressed, the motor's power drops and the E-stop sense (J13) reads pressed; released, the motor "
+                      "stays unpowered until RESET", "", frozenset({"latches"}), "after assembly",
+                      "press the E-stop with the motor holding; read J13 in the app; twist to release; try to jog; "
+                      "press RESET; jog again",
+                      "the motor runs before RESET, or J13 does not change: switch off at the rocker and check the "
+                      "blocks' wiring against the relay chain")),
+        verified="distributor page"),
     Record(
         "estop_legend", "Power", "Schneider ZBY9101 yellow 60 mm legend", "maker_pn", "Schneider Electric ZBY9101",
         maker="Schneider Electric", maker_pn="ZBY9101",
@@ -800,48 +717,42 @@ RECORDS: tuple[Record, ...] = (
         primary=digikey("4008-ZBY9101-ND", "", "$3.00 each", "2", notes="listed as a blank yellow legend"),
         checks=(Check("thickness (the E-stop clamps it with the 3 mm wall, 6 in all at the most)", "ESTOP_LEGEND_T", (0.5, 3.0),
                       "on arrival", "calipers",
-                      "thicker: the E-stop's nut has no thread left; leave the legend off and print the disc in yellow at 1 mm"),
+                      "thicker: the E-stop's nut has no thread left; use Fuji's own legend plate, AutomationDirect "
+                      "AR9P719-5A, held to these checks"),
                 Check("bore (it hangs on the E-stop's thread under the collar)", "ESTOP_LEGEND_BORE", (22.0, 26.0), "on arrival",
                       "calipers",
                       "smaller: ream it to 22.5; larger: it still hangs under the collar, centre it by eye")),
-        verified="distributor page", note="Without one: print the disc in yellow."),
+        verified="distributor page"),
     Record(
-        "reset_button", "Power", "Schneider XB5AA61 blue push button, 1 NO (RESET)", "maker_pn", "Schneider Electric XB5AA61",
-        maker="Schneider Electric", maker_pn="XB5AA61",
-        used_by=("RESET_BEHIND", "RESET_CUT_D", "RESET_HEAD_H", "XB5_BEZEL_D", "XB5_BEHIND", "XB5_BEHIND_MAX"),
-        primary=digikey("4008-XB5AA61-ND", "https://www.digikey.com/en/products/detail/schneider-electric/XB5AA61/16612475",
-                        "$28.30 each", "4"),
-        checks=(Check("depth behind the panel's rear face, contact block on", "XB5_BEHIND", (None, 55.0), "on arrival",
+        "reset_button", "Power", "Fuji AR22F0R-10SZA blue flush push button, 1 NO (RESET)", "maker_pn",
+        "Fuji Electric AR22F0R-10SZA (22 mm flush momentary push button, 1 NO, blue, metal bezel: AutomationDirect "
+        "titles it '30mm head' and its drawing reads 32.0; fixing hole 22.3 +0.4/0, panel 1-6 mm, body 32 x 44 behind "
+        "the panel, 40 deep, head 12 proud of the panel). UL Listed E44592, CSA LR20479; UL 508, CSA C22.2 No 14, "
+        "EN 60947-5-1 (AutomationDirect's Fuji sheet)",
+        maker="Fuji Electric", maker_pn="AR22F0R-10SZA",
+        used_by=("RESET_BEHIND", "RESET_CUT_D", "RESET_HEAD_H", "RESET_BEZEL_D", "RESET_BODY", "RESET_LABEL_R",
+                 "BUTTON_BEHIND", "BUTTON_BEHIND_MAX"),
+        primary=automationdirect("AR22F0R-10SZA", "https://www.automationdirect.com/adc/shopping/catalog/pushbuttons_-z-_"
+                                 "switches_-z-_indicators/pushbuttons/ar22f0r-10sza", "$12.50 each", "backordered",
+                                 notes="made in Japan; UL Listed E44592, CSA LR20479"),
+        checks=(Check("depth behind the panel's rear face, contact block on", "BUTTON_BEHIND", (None, 55.0), "on arrival",
                       "calipers",
-                      "deeper: it does not fit the bay; use one contact block"),
-                Check("bezel diameter on the panel (Schneider's sheet: 28.5)", "XB5_BEZEL_D", (27.5, None), "on arrival",
-                      "calipers",
-                      "smaller: the hole's flat roof corners show; print a trim ring")),
-        verified="datasheet",
-        budget=Budget(
-            "Fuji Electric AR22F0R-10SZA (22 mm flush momentary push button, 1 NO, blue, metal bezel: AutomationDirect "
-            "titles it '30mm head' and its drawing reads 32.0; fixing hole 22.3 +0.4/0, panel 1-6 mm)",
-            "maker_pn",
-            automationdirect("AR22F0R-10SZA", "https://www.automationdirect.com/adc/shopping/catalog/pushbuttons_-z-_"
-                             "switches_-z-_indicators/pushbuttons/ar22f0r-10sza", "$12.50 each", "backordered",
-                             notes="made in Japan; UL Listed E44592, CSA LR20479"),
-            "Schneider's XB5 build and look beside the E-stop; the Fuji's blue is lighter, and its head stands 12 "
-            "proud of the panel (the XB5's 9)",
-            "a builder wiring RESET into a certified safety-relay reset circuit that names its device",
-            listing="UL Listed E44592, CSA LR20479; UL 508, CSA C22.2 No 14, EN 60947-5-1 (AutomationDirect's Fuji sheet)",
-            checks=(Check("bezel diameter on the panel (the re-arm label begins 16.25 from the button's axis)", "",
-                          (None, 32.0), "on arrival", "calipers",
-                          "larger: it covers the debossed re-arm label; return it, or use the XB5AA61"),
-                    Check("body behind the panel, across its terminal screws (Fuji's drawing: 32)", "", (None, 32.0),
-                          "on arrival", "calipers", "wider: it meets the bay's wall; return it, or use the XB5AA61"),
-                    Check("body behind the panel, along its terminal row (Fuji's drawing: 44)", "", (None, 44.0),
-                          "on arrival", "calipers", "longer: it meets the bay's floor; return it, or use the XB5AA61"),
-                    Check("the UL mark on the body or the contact block", "", frozenset({"UL"}), "on arrival", "look",
-                          "no mark: return it"),
-                    Check("after the E-stop is pressed and released, the motor stays unpowered until RESET is pressed (a "
-                          "RESET stuck closed would defeat K1's latch)", "", frozenset({"stays off"}), "after assembly",
-                          "press and release the E-stop; try to jog; press RESET; jog again",
-                          "the motor runs before RESET: switch off at the rocker and replace the button")))),
+                      "deeper: it does not fit the bay; return it"),
+                Check("bezel diameter on the panel (the re-arm label begins 16.25 from the button's axis)", "RESET_BEZEL_D",
+                      (27.5, 32.0), "on arrival", "calipers",
+                      "smaller: the hole's flat roof corners show, print a trim ring; larger: it covers the debossed "
+                      "re-arm label, return it"),
+                Check("body behind the panel, across its terminal screws (Fuji's drawing: 32)", "RESET_BODY[0]", (None, 32.0),
+                      "on arrival", "calipers", "wider: it meets the bay's wall; return it"),
+                Check("body behind the panel, along its terminal row (Fuji's drawing: 44)", "RESET_BODY[1]", (None, 44.0),
+                      "on arrival", "calipers", "longer: it meets the bay's floor; return it"),
+                Check("the UL mark on the body or the contact block", "", frozenset({"UL"}), "on arrival", "look",
+                      "no mark: return it"),
+                Check("after the E-stop is pressed and released, the motor stays unpowered until RESET is pressed (a "
+                      "RESET stuck closed would defeat K1's latch)", "", frozenset({"stays off"}), "after assembly",
+                      "press and release the E-stop; try to jog; press RESET; jog again",
+                      "the motor runs before RESET: switch off at the rocker and replace the button")),
+        verified="distributor page"),
     Record(
         "rocker", "Power", "E-Switch RA1113112R rocker switch (power)", "maker_pn", "E-Switch RA1113112R",
         maker="E-Switch", maker_pn="RA1113112R",
@@ -1001,54 +912,43 @@ RECORDS: tuple[Record, ...] = (
                       "buy the part by another listing"),),
         verified="datasheet"),
     Record(
-        "wire_26awg", "Wiring", "Hook-up wire UL1007 26 AWG 7/34 stranded, six colours or more", "standard",
-        "UL style 1007 26 AWG", used_by=("HOOKUP_D",),
-        qty_buy="6 x 25 ft spools, one of each of six colours (7.6 m of a colour at the most)",
-        primary=mcmaster("8054T11", "$3.22 per 25 ft spool", unit="25 ft spool", read=REREAD,
-                         notes="7/34, AWM 1007/1569, 0.05 in OD; choose the colour on the page"),
-        checks=(Check("insulation diameter", "HOOKUP_D[0.14]", (None, 1.30), "before ordering", "the datasheet",
+        "wire_24awg", "Wiring",
+        "Hook-up wire 24 AWG 7/32 stranded, thin insulation, at most 1.30 mm over the insulation, four colours",
+        "maker_pn", "Alpha Wire 6712 (EcoWire: 24 AWG 7/32 tinned copper, mPPE insulation, 0.043 +/- 0.002 in over it, 600 V)",
+        maker="Alpha Wire", maker_pn="6712",
+        drawing="https://www.alphawire.com/products/wire/ecogen/ecowire/6712", drawing_read=SIGNAL_READ,
+        used_by=("HOOKUP_D",),
+        qty_buy="4 x 25 ft lengths, one each of black, green, red and white",
+        primary=mcmaster("6450T23", "$9.75 per 25 ft length ($0.39 per ft)", unit="25 ft length", read=SIGNAL_READ,
+                         notes="thin-insulation lead wire, Alpha Wire 6712, 7/32, 0.04 in OD; choose the colour and "
+                               "the 25 ft length on the page"),
+        checks=(Check("insulation diameter", "HOOKUP_D[0.25]", (None, 1.30), "before ordering", "the maker's page",
                       "buy the part by another listing"),),
-        not_this=("silicone wire",), verified="distributor page",
-        budget=Budget(
-            "the same wire in four colours, not six", "standard",
-            mcmaster("8054T11", "$3.22 per 25 ft spool", unit="25 ft spool", read=REREAD,
-                     notes="7/34, AWM 1007/1569, 0.05 in OD; choose the colour on the page"),
-            "a colour for every core of the 5- and 6-core runs (W10, W11h): there two cores share a colour and are told "
-            "apart by their housing positions, read off the harness table",
-            "a builder who will rework the harness and wants each core told apart by colour alone",
-            qty_buy="4 x 25 ft spools, one of each of four colours")),
+        not_this=("UL 1007 24 AWG (1.5 mm over the insulation)", "silicone wire"), verified="maker's page",
+        note="Each run's cores take the colours the harness table gives them, spread so that no colour's 7.6 m runs "
+             "out. In the 5- and 6-core runs (W10, W11h) two cores share a colour and are told apart by their housing "
+             "positions."),
     Record(
-        "wire_22awg", "Wiring", "Hook-up wire UL1007 22 AWG stranded, red and black", "standard", "UL style 1007 22 AWG",
-        used_by=("HOOKUP_D",), qty_buy="2 x 25 ft spools, one red and one black",
-        primary=mcmaster("8054T13", "$3.91 per 25 ft spool", unit="25 ft spool", read=REREAD,
-                         notes="7/30, AWM 1007/1569, 0.06 in OD; choose the colour on the page"),
+        "wire_22awg", "Wiring", "Hook-up wire UL1007 22 AWG stranded, red and black", "maker_pn",
+        "Adafruit 3068 (red) and 2976 (black) 22 AWG stranded hook-up wire, 25 ft spools: UL AWM 1007, 300 V, 80 C, "
+        "1.6 OD (Adafruit's page)", maker="Adafruit", maker_pn="3068 + 2976",
+        used_by=("HOOKUP_D",), qty_buy="1 pair of 25 ft spools, one red and one black",
+        primary=digikey("1528-3068-ND + 1528-1753-ND", "https://www.digikey.com/en/products/result?keywords=1528-3068-ND",
+                        "$2.95 red + $2.95 black", "red 4, black 47",
+                        unit="pair of 25 ft spools, one red and one black", read=THIRD_READ,
+                        notes="the black: https://www.digikey.com/en/products/result?keywords=1528-1753-ND; "
+                              "red: 18-week lead time past the stock"),
         checks=(Check("insulation diameter", "HOOKUP_D[0.34]", (None, 1.6), "before ordering", "the listing",
                       "buy the part by another listing"),),
-        verified="distributor page",
-        budget=Budget(
-            "Adafruit 3068 (red) and 2976 (black) 22 AWG stranded hook-up wire, 25 ft spools: UL AWM 1007, 300 V, 80 C, "
-            "1.6 OD (Adafruit's page)", "maker_pn",
-            digikey("1528-3068-ND + 1528-1753-ND", "", "$2.95 red + $2.95 black", "red 4, black 47",
-                    unit="pair of 25 ft spools, one red and one black",
-                    read=BUDGET_READ, notes="red: 18-week lead time past the stock"),
-            "McMaster's next-day stock: Digi-Key holds four red spools",
-            "a builder who cannot wait 18 weeks if the red is gone",
-            qty_buy="1 pair of 25 ft spools, one red and one black")),
+        verified="distributor page"),
     Record(
-        "wire_18awg", "Wiring", "Hook-up wire UL1007 18 AWG stranded, red, black, green", "standard", "UL style 1007 18 AWG",
-        used_by=("HOOKUP_D",), qty_buy="3 x 25 ft spools, one each of red, black and green",
+        "wire_18awg", "Wiring", "Hook-up wire UL1007 18 AWG stranded, red and black", "standard", "UL style 1007 18 AWG",
+        used_by=("HOOKUP_D",), qty_buy="2 x 25 ft spools, one red and one black",
         primary=mcmaster("8054T15", "$6.24 per 25 ft spool", unit="25 ft spool", read=REREAD,
                          notes="16/30, AWM 1007/1569, 0.08 in OD; choose the colour on the page"),
         checks=(Check("insulation diameter", "HOOKUP_D[0.75]", (None, 2.3), "before ordering", "the listing",
                       "buy the part by another listing"),),
-        verified="distributor page", note="Green-yellow is not required.",
-        budget=Budget(
-            "the same wire in red and black only: the frame bond (W13) in black, marked by its ID flag", "standard",
-            mcmaster("8054T15", "$6.24 per 25 ft spool", unit="25 ft spool", read=REREAD,
-                     notes="16/30, AWM 1007/1569, 0.08 in OD; choose the colour on the page"),
-            "the green that marks the frame bond apart from the 0 V cores",
-            "a builder who wants the bond told apart by colour",
-            qty_buy="2 x 25 ft spools, one red and one black")),
+        verified="distributor page", note="The frame bond (W13) is black, told by its ID flag."),
     Record(
         "microfit_4", "Wiring", "Molex Micro-Fit 3.0 receptacle housing, 2 x 2, 43025-0400", "maker_pn", "Molex 43025-0400",
         maker="Molex", maker_pn="43025-0400",
@@ -1070,10 +970,20 @@ RECORDS: tuple[Record, ...] = (
         primary=digikey("WM1846-ND", "", "$0.42 each", "154,532"),
         verified="distributor page"),
     Record(
-        "microfit_female", "Wiring", "Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG", "maker_pn", "Molex 43030-0010",
-        maker="Molex", maker_pn="43030-0010", qty_buy="50",
-        primary=digikey("WM1838-ND", "", "$0.20 at 1, $0.153 at 50, $0.1456 at 100", "173,260", read=BUDGET_READ),
-        not_this=("43030-0001 / 43030-0007 (20-24 AWG)",), verified="distributor page"),
+        "microfit_female_20_24", "Wiring", "Molex Micro-Fit 3.0 female crimp terminal, 20-24 AWG", "maker_pn",
+        "Molex 43030-0007", maker="Molex", maker_pn="43030-0007", qty_buy="40",
+        primary=digikey("WM1837-ND", "", "$0.20 at 1, $0.171 at 10, $0.1608 at 25, $0.153 at 50, $0.1456 at 100",
+                        "983,889", read=SIGNAL_READ),
+        not_this=("43030-0010 (26-30 AWG)",), verified="distributor page",
+        note="On every hook-up core (24 AWG) in a Micro-Fit housing."),
+    Record(
+        "microfit_female_26_30", "Wiring", "Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG", "maker_pn",
+        "Molex 43030-0010", maker="Molex", maker_pn="43030-0010", qty_buy="15",
+        primary=digikey("WM1838-ND", "", "$0.20 at 1, $0.171 at 10, $0.1608 at 25, $0.153 at 50, $0.1456 at 100",
+                        "172,185", read=SIGNAL_READ),
+        not_this=("43030-0007 (20-24 AWG)",), verified="distributor page",
+        note="On a cable's own cores: the force cable's 28 AWG at J9, the encoder cord's at J20 (its arrival check "
+             "reads their gauge)."),
     Record(
         "sl_housing", "Wiring", "Molex SL housing 50-57-9402 (Edge J2)", "maker_pn", "Molex 50-57-9402", maker="Molex",
         maker_pn="50-57-9402",
@@ -1082,7 +992,7 @@ RECORDS: tuple[Record, ...] = (
     Record(
         "sl_contact", "Wiring", "Molex SL crimp contact 16-02-0103 (Edge J2)", "maker_pn", "Molex 16-02-0103", maker="Molex",
         maker_pn="16-02-0103", qty_buy="5",
-        primary=digikey("WM2512-ND", "", "$0.25 at 1, $0.212 at 10", "225,890", read=BUDGET_READ),
+        primary=digikey("WM2512-ND", "", "$0.25 at 1, $0.212 at 10", "225,890", read=THIRD_READ),
         verified="distributor page"),
     Record(
         "dupont_1x3", "Wiring", "2.54 mm crimp housing 1 x 3", "maker_pn", "Harwin M20-1060300", maker="Harwin",
@@ -1116,13 +1026,12 @@ RECORDS: tuple[Record, ...] = (
                         "$1.31 at 1, $1.115 at 10", "24,209"),
         verified="distributor page"),
     Record(
-        "ferrule_014", "Wiring", "Ferrule DIN 46228-4, 0.14 mm2, grey", "standard", "DIN 46228-4 insulated, 0.14 mm2",
-        maker="Phoenix Contact", maker_pn="3203011",
-        primary=digikey("277-7433-ND", "https://www.digikey.com/en/products/detail/phoenix-contact/3203011/3596771",
-                        "$0.38 each", "26,459"),
-        verified="distributor page", note="Pull-test every 0.14."),
+        "ferrule_025", "Wiring", "Ferrule DIN 46228-4, 0.25 mm2 (24 AWG), yellow", "standard",
+        "DIN 46228-4 insulated, 0.25 mm2", maker="Phoenix Contact", maker_pn="3203037",
+        primary=digikey("277-2183-ND", "", "$0.32 each", "77,897", read=SIGNAL_READ),
+        verified="distributor page", note="Pull-test every 0.25."),
     Record(
-        "ferrule_034", "Wiring", "Ferrule DIN 46228-4, 0.34 mm2", "standard", "DIN 46228-4 insulated, 0.34 mm2",
+        "ferrule_034", "Wiring", "Ferrule DIN 46228-4, 0.34 mm2 (22 AWG)", "standard", "DIN 46228-4 insulated, 0.34 mm2",
         maker="Phoenix Contact", maker_pn="3203066",
         primary=digikey("277-2160-ND", "", "$0.32 each", "122,706"),
         verified="distributor page"),
@@ -1133,20 +1042,16 @@ RECORDS: tuple[Record, ...] = (
                         "$0.18 each", "74,657"),
         verified="distributor page"),
     Record(
-        "heat_shrink_kit", "Wiring", "Heat-shrink 2:1 polyolefin assortment 1.5-6.5 mm", "standard", "UL 224 polyolefin 2:1",
-        qty_buy="1", primary=mcmaster("7496K21", "$43.36 each", unit="45-piece assortment", notes="black, 1.3-19 mm before shrinking"),
-        verified="distributor page",
-        budget=Budget(
-            "Qualtek Q2-F 2:1 flexible polyolefin, black, five single-size refill packs of 6 in pieces: 3/64 x 40, "
-            "1/16 x 36, 3/32 x 32, 3/16 x 24 and 1/4 x 20 (Q2-F-RK1-...-01-6IN): from the sleeve over a 28 AWG core "
-            "to the one over a butt splice", "maker_pn",
-            digikey("Q2F2-KIT-ND + Q2F3-KIT-ND + Q2F4-KIT-ND + Q2F6-KIT-ND + Q2F7-KIT-ND",
-                    "https://www.digikey.com/en/products/detail/qualtek/Q2-F-RK1-3-64-01-6IN-40/1692266",
-                    "$1.80 + $1.73 + $2.06 + $1.98 + $1.61", "181, 164, 71, 66, 134", unit="set of five refill packs",
-                    read=BUDGET_READ),
-            "the sizes over 1/4 in, which nothing in the harness takes, and a stated UL listing (the pages give none)",
-            "a builder who wants the larger sizes for other work",
-            qty_buy="1")),
+        "heat_shrink_kit", "Wiring", "Heat-shrink 2:1 polyolefin, black, 3/64 to 1/4 in, five sizes", "maker_pn",
+        "Qualtek Q2-F 2:1 flexible polyolefin, black, five single-size refill packs of 6 in pieces: 3/64 x 40, "
+        "1/16 x 36, 3/32 x 32, 3/16 x 24 and 1/4 x 20 (Q2-F-RK1-...-01-6IN): from the sleeve over a 28 AWG core "
+        "to the one over a butt splice", maker="Qualtek", maker_pn="Q2-F-RK1 (3/64, 1/16, 3/32, 3/16, 1/4 in)",
+        qty_buy="1",
+        primary=digikey("Q2F2-KIT-ND + Q2F3-KIT-ND + Q2F4-KIT-ND + Q2F6-KIT-ND + Q2F7-KIT-ND",
+                        "https://www.digikey.com/en/products/detail/qualtek/Q2-F-RK1-3-64-01-6IN-40/1692266",
+                        "$1.80 + $1.73 + $2.06 + $1.98 + $1.61", "181, 164, 71, 66, 134", unit="set of five refill packs",
+                        read=THIRD_READ),
+        verified="distributor page"),
     Record(
         "heat_shrink_white", "Wiring", "Heat-shrink 2:1 polyolefin, white, 3/16 in (labels)", "standard",
         "SAE AMS-DTL-23053/5 class 1 polyolefin 2:1, 3/16 in, white", qty_buy="1 x 4 ft",
@@ -1177,16 +1082,7 @@ RECORDS: tuple[Record, ...] = (
 
     # --- Fasteners -----------------------------------------------------------------------
     _iso_screw("m2x16", "M2", 16, "91290A047", "$14.20 per pack of 100"),
-    _iso_screw("m3x6", "M3", 6, "91290A111", "$11.59 per pack of 100",
-               budget=Budget(
-                   "ISO 4762 M3 x 6 made from an M3 x 8 out of the pack this build buys anyway, cut to 6 (it is "
-                   "fully threaded, so the cut leaves thread to the head)", "standard", None,
-                   "a factory tip: the cut tip is bright and needs chasing",
-                   "a builder without a hacksaw, a file and a spare nut", cut_from="m3x8",
-                   checks=(Check("length after the cut, under the head", "", (5.8, 6.0), "on arrival",
-                                 "run a nut on past the mark, saw, file the end square, break its edge and run the nut "
-                                 "off to chase the thread; calipers",
-                                 "shorter: cut another"),))),
+    _iso_screw("m3x6", "M3", 6, "91290A111", "$11.59 per pack of 100"),
     _iso_screw("m3x8", "M3", 8, "91290A400", "$6.48 per pack of 100",
                notes="fully threaded: ISO 4762 M3 runs 18 of thread, more than its length"),
     _iso_screw("m3x10", "M3", 10, "91290A115", "$13.23 per pack of 100"),
@@ -1223,19 +1119,10 @@ RECORDS: tuple[Record, ...] = (
     Record(
         "m5x16_csk", "Fasteners", "M5 x 16 countersunk, 10.9 black", "standard", "ISO 10642 M5 x 16", used_by=("CSK_D",),
         primary=mcmaster("91294A212", "$10.56 per pack of 100", 100, "pack of 100", notes="head 10 x 2.8"),
-        verified="distributor page",
-        budget=Budget(
-            "ISO 10642 M5 x 16 made from an M5 x 25 countersunk out of the pack this build buys anyway, cut to 16 "
-            "(it is fully threaded, so the cut leaves thread to the head)", "standard", None,
-            "a factory tip: the cut tip is bright and needs chasing",
-            "a builder without a hacksaw, a file and a spare nut", cut_from="m5x25_csk",
-            checks=(Check("length after the cut, from the top of the head", "", (15.8, 16.0), "on arrival",
-                          "run a nut on past the mark, saw, file the end square, break its edge and run the nut "
-                          "off to chase the thread; calipers",
-                          "shorter: cut another"),))),
+        verified="distributor page"),
     Record(
         "m5x25_csk", "Fasteners", "M5 x 25 countersunk, 10.9 black", "standard", "ISO 10642 M5 x 25", used_by=("CSK_D",),
-        primary=mcmaster("91294A216", "$12.47 per pack of 100", 100, "pack of 100", "delivers tomorrow", read=BUDGET_READ,
+        primary=mcmaster("91294A216", "$12.47 per pack of 100", 100, "pack of 100", "delivers tomorrow", read=THIRD_READ,
                          notes="head 10 x 2.8; fully threaded (McMaster's page)"),
         verified="distributor page"),
     Record(
@@ -1299,20 +1186,7 @@ RECORDS: tuple[Record, ...] = (
         exception="McMaster sells no grey PETG (static-dissipative black 3667N11, carbon-filled 3462N1 and clear); "
                   "Digi-Key's Fabru PUREFIL anthracite (4301-100899-ND) shows 0 stock and takes no backorders "
                   "(2026-11-29). The builder prints the parts: any charcoal PETG will do, no model dimension depends on it.",
-        note="One order: shades differ between batches.",
-        budget=Budget(
-            "PETG 1.75 mm, 1 kg spools, grey, all three from one maker, colour and order: Zyltech High Speed High Flow "
-            "PETG, Gray", "standard",
-            zyltech("FMT-PETG-HF-GRY", "https://www.zyltech.com/high-speed-high-flow-petg-3d-printer-filament-1-75mm-1-kg-"
-                    "2-2-lbs/", "$16.95 each, $16.41 each for 3", "in stock", unit="1 kg spool",
-                    notes="choose Gray; Zyltech does not say how dark its grey is"),
-            "the charcoal of the reference print (Zyltech's grey is not stated as dark) and Prusament's published "
-            "tolerances and batch traceability",
-            "a builder reprinting single parts to match a frame printed in Prusament Anthracite Grey",
-            qty_buy="3 x 1 kg in one order",
-            checks=(Check("the rail jig printed first, against its drawn sizes", "", (-0.2, 0.2), "on arrival",
-                          "dry the spool, print the rail jig and measure its channel with calipers",
-                          "out by more: recalibrate flow and shrinkage for this filament and print the jig again"),))),
+        note="One order: shades differ between batches."),
     Record(
         "petg_light", WORKSHOP, "PETG 1.75 mm, light grey", "standard", "PETG 1.75 mm filament",
         maker="Prusa Research", maker_pn="Prusament PETG Urban Grey", qty_buy="1 x 1 kg", used_by=("COL_ACCENT",),
@@ -1322,16 +1196,7 @@ RECORDS: tuple[Record, ...] = (
                        notes="US shipping; preparation 4-7 business days"),
         second_seller=amazon_search("Prusament PETG Urban Grey 1kg"),
         exception="McMaster sells no grey PETG; Digi-Key's Fabru PUREFIL light grey (4301-102025-ND) shows 0 stock and "
-                  "takes no backorders (2026-11-29). Any light grey PETG will do.",
-        budget=Budget(
-            "no light grey: the two knobs and the drip tray are printed in charcoal, from the charcoal spools", "standard",
-            None,
-            "requirement 33's second colour: the knobs and the drip tray no longer stand out from the body",
-            "a builder who wants the machine to look as the renders do",
-            checks=(Check("the charcoal order covers the light grey parts as well (about 2.4 kg of prints in all)", "",
-                          frozenset({"covers"}), "before ordering", "the print list's grams (viewer data) against the spools",
-                          "buy one more spool of the charcoal in the same order"),))),
-
+                  "takes no backorders (2026-11-29). Any light grey PETG will do."),
     Record(
         "threadlocker", WORKSHOP, "Medium threadlocker, Loctite 243, 10 ml", "maker_pn", "Henkel Loctite 243, item 1329837",
         maker="Henkel", maker_pn="1329837",
@@ -1354,24 +1219,24 @@ RECORDS: tuple[Record, ...] = (
     Record(
         "crimper_contacts", WORKSHOP, "Hand crimper for open-barrel contacts, 20-32 AWG (Engineer PA-09)", "maker_pn",
         "Engineer PA-09, sold as Adafruit 350", maker="Engineer", maker_pn="PA-09",
-        qty_buy="1", primary=digikey("1528-350-ND", "", "$62.44 each", "201", read=BUDGET_READ,
+        qty_buy="1", primary=digikey("1528-350-ND", "", "$62.44 each", "201", read=THIRD_READ,
                                      notes="Adafruit 350: 'TOOL HAND CRIMPER 20-32AWG', no ratchet"),
         verified="distributor page",
         note="The Micro-Fit, SL and 2.54 mm contacts: the wire barrel first, then the insulation barrel."),
     Record(
         "crimper_terminals", WORKSHOP, "Crimper for insulated terminals and butt splices, 22-10 AWG, with wire cutter",
         "catalogue", "McMaster-Carr 7289K1 terminal and splice crimper, 22-10 AWG insulated and noninsulated, 9-1/2 in",
-        drawing="https://www.mcmaster.com/7289K1", drawing_read=BUDGET_READ,
-        qty_buy="1", primary=mcmaster("7289K1", "$30.73 each", read=BUDGET_READ),
+        drawing="https://www.mcmaster.com/7289K1", drawing_read=THIRD_READ,
+        qty_buy="1", primary=mcmaster("7289K1", "$30.73 each", read=THIRD_READ),
         verified="distributor page", note="The quick-connects, the butt splices and the frame bond's ring terminal."),
     Record(
-        "crimper_ferrule", WORKSHOP, "Crimper for wire ferrules, 26-8 AWG", "maker_pn",
-        "Phoenix Contact 1031721", maker="Phoenix Contact", maker_pn="1031721",
-        qty_buy="1", primary=digikey("277-17730-ND", "https://www.digikey.com/en/products/detail/phoenix-contact/1031721/9467394",
-                                     "$167.04 each", "87", read=WORKSHOP_READ,
-                                     notes="'TOOL HAND CRIMPER 8-26AWG', CrimpFox series, for ferrules, no ratchet"),
+        "crimper_ferrule", WORKSHOP, "Crimper for wire ferrules, 24-14 AWG", "catalogue",
+        "McMaster-Carr 5378N11 wire ferrule crimper, 24-14 AWG insulated and noninsulated ferrules on stranded wire, "
+        "trapezoid crimp, fixed slots, no ratchet, 5-3/4 in",
+        drawing="https://www.mcmaster.com/5378N11", drawing_read=SIGNAL_READ,
+        qty_buy="1", primary=mcmaster("5378N11", "$43.24 each", read=SIGNAL_READ),
         verified="distributor page",
-        note="The smallest ferrule is 0.14 mm2 (26 AWG): a crimper whose range stops at 24 AWG is not specified for it."),
+        note="The smallest ferrule is 0.25 mm2 (24 AWG), the bottom of its range: pull-test each."),
     Record(
         "mains_cord", WORKSHOP, "IEC C13 to NEMA 5-15P mains cord, 18 AWG, UL", "standard",
         "IEC 60320 C13 / NEMA 5-15P cord set, 18 AWG", maker="Qualtek", maker_pn="312007-01",
@@ -1427,39 +1292,19 @@ def problems(r: Record) -> list[str]:
         if r.second_seller is None or r.second_seller.company == r.primary.company:
             out.append("an exception without a second seller from another company")
     else:
-        if r.primary.company not in PRIMARY:
-            out.append("seller not McMaster-Carr or Digi-Key")
+        s = r.primary
+        if s.company not in PRIMARY + OTHER_SHOPS:
+            out.append("seller not McMaster-Carr, Digi-Key or a named shop")
+        if s.seller_kind == "marketplace" or any(m.lower() in (s.seller + s.company + s.url).lower() for m in MARKETPLACES):
+            out.append(f"{s.seller}: a marketplace sells the part")
         if r.second_seller is not None:
-            out.append("a second seller for a part McMaster-Carr or Digi-Key sells")
+            out.append("a second seller for a part that is not a named exception")
     for s in r.sources:
         out += _source_problems(s)
     out += _check_problems(r.checks)
     if r.verified not in VERIFIED:
         out.append(f"verified {r.verified!r}")
-    if r.budget is not None:
-        out += budget_problems(r)
     return out
-
-
-def budget_problems(r: Record) -> list[str]:
-    """What keeps a record's budget option from the rules for one (the module's docstring)."""
-    b, out = r.budget, []
-    if b.defined_by_kind not in DEFINED_BY_KINDS or not b.definition:
-        out.append("budget definition")
-    if not b.gives_up:
-        out.append("a budget option that does not say what it gives up")
-    if b.cut_from and (b.primary is not None or b.cut_from not in BY_ID):
-        out.append("a part cut from another record's pack that is bought, or from no record")
-    if b.primary is not None:
-        s = b.primary
-        if s.company not in PRIMARY + BUDGET_SHOPS:
-            out.append("budget seller not McMaster-Carr, Digi-Key or a budget shop")
-        if s.seller_kind == "marketplace" or any(m.lower() in (s.seller + s.company + s.url).lower() for m in MARKETPLACES):
-            out.append(f"{s.seller}: a marketplace sells a budget option")
-        out += _source_problems(s)
-    if r.id in SAFETY and not b.listing:
-        out.append("a safety part's budget option without the listing it keeps")
-    return out + _check_problems(b.checks)
 
 
 def _source_problems(s: Source) -> list[str]:

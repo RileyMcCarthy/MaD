@@ -164,6 +164,11 @@ def test_every_joint_from_the_column_to_each_grip_has_a_datum_in_x_and_in_y(chai
     rail = by["rail on the column"]
     assert rail.x.measured == pytest.approx((0.1, 0.1, 0.025, 0.025), abs=0.006) and rail.x.play <= 0.13
     assert rail.y.play == 0.0
+    # the block on the rail: its ball tracks, with the rock its arrival check accepts carried out
+    # to the lower jaw: 0.005 a side over half the block's width, times the 83 mm to the jaw
+    guide = by["guide block on the rail"]
+    assert P.CAR_ROCK_MAX == 0.010 and guide.x.kind == "guide"
+    assert guide.x.play == guide.y.play == LT.guide_play() == pytest.approx(0.031, abs=0.001)
     # the plate on the block: the lip and the block's top face, both touching
     plate = by["carriage plate on the guide block"]
     assert (plate.x.kind, plate.x.play, plate.y.play) == ("lip", 0.0, 0.0)
@@ -258,7 +263,7 @@ def test_one_joint_is_adjustable_and_its_range_covers_every_other_joints_play(ch
     rx, ry = LT.saddle_range(chain)
     assert rx == pytest.approx(P.SADDLE_CLEAR, abs=0.006) and 0.5 <= rx <= 0.6
     assert ry == pytest.approx(P.SADDLE_Y_STOP, abs=0.006) and ry >= 0.5
-    assert LT.datum_stack(chain, "x") == pytest.approx(0.225, abs=0.01) and LT.datum_stack(chain, "x") <= rx / 2
+    assert LT.datum_stack(chain, "x") == pytest.approx(0.256, abs=0.01) and LT.datum_stack(chain, "x") <= rx / 2
     assert LT.datum_stack(chain, "y") <= ry / 2
 
 

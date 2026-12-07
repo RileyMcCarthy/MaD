@@ -4,8 +4,9 @@ machine.
 tools/accesscheck.py holds that order as data (BUILD_ORDER: each part under the README step that
 puts it on) and checks every fastener and every tie station against it: a nut reaches its trap
 past its own part and the parts already on; a driver reaches every head; a T-nut drops into a
-mouth that is still open; a hammer nut can stand in for a roll-in one where nothing lies beside
-it at every height its bracket can be set to; a tie threads through its saddle. Here the whole
+mouth that is still open; a hammer nut drops in and turns at every site where it is placed blind,
+and lies across a switch lead under each switch bracket, which takes the roll-in nut; a tie
+threads through its saddle. Here the whole
 machine is run through it once, the order is held to the README and to every screw's own
 `before`, and the one named rule (KEY_NOT_HEAD) is held to the screws it passes.
 """
@@ -154,20 +155,22 @@ def test_every_tnut_drops_into_an_open_mouth(access):
     assert len(access["tnuts"]) >= 75
 
 
-def test_a_hammer_nut_goes_in_at_every_roll_in_site_but_under_a_switch_bracket(access):
-    """Each of the 17 sites drawn with a roll-in nut, with a hammer nut (params.TNUT) put in
-    instead when the build reaches it: dropped into the face lengthwise and turned under the lip.
-    At the trays' twelve frame screws and the frame bond it drops into an open mouth and turns
-    clear of its cavity, every part on then and every T-nut. Under the four switch brackets it
-    goes in and turns too, but turned it lies across a switch lead in the slot beside it: at the
-    lower three as they are drawn, and at the upper ESD bracket once it is set lower than drawn,
-    at the middle and the bottom of its range. There the roll-in nut stays.
+def test_a_hammer_nut_goes_in_at_every_blind_site_and_fouls_a_lead_under_each_switch_bracket(access):
+    """At the trays' twelve frame screws and the frame bond, where the nut is set before the
+    skeleton goes in, the hammer nut (params.TNUT) the site is drawn with drops into an open mouth
+    lengthwise and turns under the lip clear of its cavity, every part on then and every T-nut.
+    Under the four switch brackets a hammer nut goes in and turns too, but turned it lies across a
+    switch lead in the slot beside it: at the lower three as they are drawn, and at the upper ESD
+    bracket once it is set lower than drawn, at the middle and the bottom of its range. Those
+    four are drawn with the roll-in nut.
 
     Requirements 20 (reach, in the order it is built) and 69 (adjustable switches keep their wiring)."""
     rows = access["hammer"]
     assert len(rows) == 17
     takes = sorted(r["part"] for r in rows if not r["fail"])
     assert takes == sorted(["tray_rl"] + [f"tray_{q}" for q in ("fl", "fr", "rl", "rr") for _ in range(3)])
+    assert {r["drawn"] for r in rows if not r["fail"]} == {"tnut_m5_hammer"}
+    assert {r["drawn"] for r in rows if r["fail"]} == {"tnut_m5_roll_in"}
     for r in rows:
         assert r["drop_covered_by_mm3"] == {} and r["turn_hits_mm3"] == {}, r["part"]
         assert r["turn_past_extrusion_mm"] == [] and r["tnuts_hit_mm3"] == {}, r["part"]

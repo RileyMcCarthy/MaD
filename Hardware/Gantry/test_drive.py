@@ -236,12 +236,12 @@ def test_nothing_printed_comes_near_the_motors_socket_wherever_it_stands_in_the_
 
 
 def test_the_rail_is_placed_by_its_top_end_and_either_length_takes_its_screws():
-    """Requirement 71: the two sellers stock 595 and 600 mm rails. Its top end is fixed at
+    """Requirement 71: the bought rail is cut to 595 or 600 mm. Its top end is fixed at
     RAIL_TOP_Z; at either length its holes stand symmetric about its middle, at least
     RAIL_END_MIN from each end, and both lengths have the same count (24). The counterbore
-    is HIWIN's.
+    is the MGN12 catalogue's.
 
-    Requirements 2 (travel) and 71 (bought from McMaster-Carr or Digi-Key)."""
+    Requirements 2 (travel) and 71 (one seller per part)."""
     for length in P.RAIL_LENGTHS:
         holes = int((length - 2 * P.RAIL_END_MIN) // P.RAIL_PITCH) + 1
         end = (length - (holes - 1) * P.RAIL_PITCH) / 2
@@ -266,30 +266,24 @@ def _cut_rail(ends: tuple[float, float], holes: int, lost: tuple[int, int], keep
     return (holes - 1) * P.RAIL_PITCH + sum(keep), holes
 
 
-def test_the_bought_635_rail_cuts_to_a_length_the_frame_takes_whatever_its_end_holes():
-    """The rail is bought 635 mm long (HIWIN MGN-R12-R635, Digi-Key; HIWIN's MG catalogue, table
-    2-4-15: MGNR12 pitch 25, standard end 10, and an end no longer than half a pitch). 635 is not
-    a standard length, so its ends are one of: HIWIN's symmetric 17.5 (25 holes) or 5 (26 holes),
-    or a seller's cut from a long rail, with a factory 10 at one end and 25 at the cut end. With
-    17.5 or 5 at both ends, one cut cannot leave 12.5 at both: the builder cuts each end, 12.5
-    past its last hole kept (17.5 ends: 5 off one end and 30 off the other; 5 ends: 17.5 off
-    each), and has 600 with 24 holes. With a factory 10 at one end, that end stays and the other
-    is cut 10 past its last hole: 595 with 24 holes and 10 at each end. Both are lengths the
-    frame takes (RAIL_LENGTHS); one 35 mm cut, leaving 17.5 and 7.5, is not.
+def test_the_bought_1000_rail_cuts_to_a_length_the_frame_takes_whatever_its_end_holes():
+    """The rail is bought 1000 mm long (Zyltech HW-MGN12), holes on 25 mm. Zyltech does not state
+    its ends: with each end under a pitch they add to 25, so it has 40 holes, its ends even (12.5)
+    or not (10 and 15, 5 and 20). Whatever they are, the builder keeps 24 holes and cuts each end
+    12.5 past its last hole kept, and has 600 with 24 holes; a cut off its mark is cut again 10
+    past the end holes, to 595 with 24 holes. Both are lengths the frame takes (RAIL_LENGTHS); one
+    cut at 7.5 past a hole is not.
 
-    Requirement 71 (bought from McMaster-Carr or Digi-Key)."""
+    Requirement 71 (one seller per part)."""
     assert P.RAIL_PITCH == 25.0 and P.RAIL_END == 12.5 == P.RAIL_PITCH / 2 and P.RAIL_LENGTHS == (595.0, 600.0)
-    layouts = {"HIWIN 17.5": ((17.5, 17.5), 25), "HIWIN 5": ((5.0, 5.0), 26), "factory 10": ((10.0, 25.0), 25)}
-    for ends, holes in layouts.values():
-        assert (holes - 1) * P.RAIL_PITCH + sum(ends) == 635.0
+    layouts = {"even": (12.5, 12.5), "10 and 15": (10.0, 15.0), "5 and 20": (5.0, 20.0)}
+    for ends in layouts.values():
+        assert 39 * P.RAIL_PITCH + sum(ends) == 1000.0
     end = (P.RAIL_END, P.RAIL_END)
-    assert _cut_rail(*layouts["HIWIN 17.5"], (0, 1), end) == (P.RAIL_LEN, P.RAIL_HOLES) == (600.0, 24)
-    assert _cut_rail(*layouts["HIWIN 5"], (1, 1), end) == (600.0, 24)
-    assert {17.5 - 5.0, 17.5 + P.RAIL_PITCH - 30.0, 5.0 + P.RAIL_PITCH - 17.5} == {P.RAIL_END}   # the README's cuts
-    assert _cut_rail(*layouts["factory 10"], (0, 1), (10.0, P.RAIL_END_MIN)) == (595.0, 24)
-    with pytest.raises(AssertionError):                                                  # a factory 10 cannot become 12.5
-        _cut_rail(*layouts["factory 10"], (0, 1), end)
-    length, _ = _cut_rail(*layouts["HIWIN 17.5"], (0, 1), (17.5, 7.5))                   # one 35 mm cut
+    for ends in layouts.values():
+        assert _cut_rail(ends, 40, (8, 8), end) == (P.RAIL_LEN, P.RAIL_HOLES) == (600.0, 24)
+        assert _cut_rail(ends, 40, (8, 8), (P.RAIL_END_MIN, P.RAIL_END_MIN)) == (595.0, 24)
+    length, _ = _cut_rail(layouts["even"], 40, (8, 8), (17.5, 7.5))                     # a cut 7.5 past its hole
     assert length == 600.0 and 7.5 < P.RAIL_END_MIN
 
 

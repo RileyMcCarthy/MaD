@@ -313,8 +313,8 @@ def _frame_screws(qx: int, qy: int) -> tuple[Part, Part, list[F]]:
     a register pad of the same outline fills the gap to the aluminium: the screw clamps wall
     and pad solid onto the cross's face (on its flats, either side of the slot mouth), so the
     three pads place the tray and every seam face stands its drawn distance off the cross.
-    Each nut is a roll-in one (ROLL_IN_TNUT): it is set in its slot before the skeleton goes
-    in, where no hand reaches it again, and its spring leaf holds it where the ruler put it.
+    Each nut is a hammer nut dropped into its slot, turned under the hooks and left at its
+    mark before the skeleton goes in, where no hand reaches it again.
     Both pads have a 45 degree keel under them (_frame_pad)."""
     add, cut, fs = [], [], []
     head = IN_SEAM + PAD_T + WASHER_T
@@ -327,11 +327,9 @@ def _frame_screws(qx: int, qy: int) -> tuple[Part, Part, list[F]]:
         add.append(_frame_pad(axis, c, q * seam, q * H))                               # the register pad
         cut.append(bore(axis, q * (H - 0.1), q * (IN_SEAM + PAD_T + 0.1), c, SLOT_Z, P.CLR["M5"], Z))
         if axis == "y":
-            fs.append(F("M5", (c, q * head, SLOT_Z), (0, -q, 0), n, entry=(c, q * H, SLOT_Z), slot="x", before=later,
-                        tnut=P.ROLL_IN_TNUT))
+            fs.append(F("M5", (c, q * head, SLOT_Z), (0, -q, 0), n, entry=(c, q * H, SLOT_Z), slot="x", before=later))
         else:
-            fs.append(F("M5", (q * head, c, SLOT_Z), (-q, 0, 0), n, entry=(q * H, c, SLOT_Z), slot="y", before=later,
-                        tnut=P.ROLL_IN_TNUT))
+            fs.append(F("M5", (q * head, c, SLOT_Z), (-q, 0, 0), n, entry=(q * H, c, SLOT_Z), slot="y", before=later))
     return add, cut, fs
 
 

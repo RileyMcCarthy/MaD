@@ -485,18 +485,15 @@ def _parse(path: Path) -> _Links:
 
 
 def test_each_line_is_bought_from_its_records_one_seller(facts):
-    """The reference build orders each record from its seller; the budget build from its budget option's seller,
-    plus the reference parts a budget option keeps. Only a named exception has a second seller."""
+    """Every record is in the order list of its seller's shop, once, but the workshop's, which are in none. Only a
+    named exception has a second seller."""
     records = {r["id"]: r for r in facts["records"]}
-    for plan in ("reference", "budget"):
-        for shop, lines in facts["plans"][plan].items():
-            for x in lines:
-                r = records[x["record"]]
-                own = r["budget"]["primary"] if x["budget"] else r["primary"]
-                assert x["source"]["seller_pn"] == own["seller_pn"] and x["source"]["shop"] == shop, (plan, r["id"])
-    assert {r["id"] for r in facts["records"] if r["second_seller"]} == set(facts["exceptions"])
+    for shop, ids in facts["orders"].items():
+        assert all(records[k]["primary"]["shop"] == shop for k in ids), shop
+    ordered = [k for ids in facts["orders"].values() for k in ids]
     workshop = set(facts["workshop"])
-    assert workshop and not workshop & {x["record"] for p in facts["plans"].values() for ls in p.values() for x in ls}
+    assert workshop and sorted(ordered) == sorted(set(records) - workshop)
+    assert {r["id"] for r in facts["records"] if r["second_seller"]} == set(facts["exceptions"])
 
 
 def test_the_bom_lists_every_bought_part_with_the_models_quantity(site, facts):
@@ -512,10 +509,10 @@ def test_the_bom_lists_every_bought_part_with_the_models_quantity(site, facts):
         assert by_label[labels[p["name"]]] == str(p["qty"]), p["name"]
 
 
-def _plan_units(facts, budget, shop):
+def _order_units(facts, shop):
     want = Counter()
-    for _, x in GB.plan(facts, budget)[shop]:
-        want.update({pn: x["source"]["units"] for pn in GB.part_numbers(x["source"])})
+    for r in GB.orders(facts)[shop]:
+        want.update({pn: r["primary"]["units"] for pn in GB.part_numbers(r["primary"])})
     return want
 
 
@@ -525,78 +522,52 @@ def _fastadd_units(fields: dict[str, str]) -> Counter:
     return Counter({fields[f"part{i}"]: int(fields[f"qty{i}"]) for i in range(1, n + 1)})
 
 
-@pytest.mark.parametrize("which", ["reference", "budget"])
-def test_the_digikey_order_carries_every_line_in_digikeys_units(site, facts, which):
+def test_the_digikey_order_carries_every_line_in_digikeys_units(site, facts):
     """One button (a form) and, as its fallback, links in order and a CSV: each carries every line, once."""
-    want = _plan_units(facts, which == "budget", GB.DIGIKEY)
+    want = _order_units(facts, GB.DIGIKEY)
     assert all(isinstance(n, int) and n > 0 for n in want.values())
-    rows = list(csv.DictReader((site / "assets" / "buy" / f"digikey-{which}.csv").open()))
+    rows = list(csv.DictReader((site / "assets" / "buy" / "digikey.csv").open()))
     assert Counter({r["Digi-Key Part Number"]: int(r["Quantity"]) for r in rows}) == want
     assert len(rows) == len(want)
     page = _parse(site / "buy.html")
-    plan = {"reference": 0, "budget": 1}[which]
-    form = page.forms[plan]
+    (form,) = page.forms
     assert form["action"] == f"{GB.FASTADD}?newcart=true" and form["method"] == "post"
     assert _fastadd_units(form["fields"]) == want
     links = [u for u in page.links if u.startswith(GB.FASTADD)]
-    runs, run = [], []
-    for u in links:
-        if "newcart=true" in u:
-            run = []
-            runs.append(run)
-        run.append(u)
+    assert [u for u in links if "newcart=true" in u] == links[:1]
     got = Counter()
-    for u in runs[plan]:
+    for u in links:
         assert len(u) <= GB.FASTADD_MAX
         got += _fastadd_units({k: v[0] for k, v in parse_qs(urlparse(u).query).items() if k != "newcart"})
-    assert got == want and len(runs) == 2
+    assert got == want
     text = (site / "buy.html").read_text()
-    lines = len(GB.plan(facts, which == "budget")[GB.DIGIKEY])
+    lines = len(GB.orders(facts)[GB.DIGIKEY])
     numbers = len(want)
     assert f"Add all {numbers} part numbers to a new Digi-Key cart" in text
     assert re.search(rf"Digi-Key: {lines} lines \({numbers} part numbers\)" if numbers != lines else
-                     rf"Digi-Key: {lines} lines,", text), (which, lines, numbers)
+                     rf"Digi-Key: {lines} lines,", text), (lines, numbers)
 
 
 def test_the_buy_pages_totals_are_the_buy_lists(site, L):
-    """Both builds' totals and every shop's subtotal are viewer_export's (the README's), and the workshop is a page
-    of its own with its two subtotals (every line, and with its budget options), optional and in neither build."""
+    """The machine's total and every shop's subtotal are viewer_export's (the README's), and the workshop is a page
+    of its own with its subtotal, optional and in no machine total."""
     counts = VE.bought_counts(L)
-    reference, budget, _ = VE.build_costs(counts)
+    total, _ = VE.build_costs(counts)
     buy = (site / "buy.html").read_text()
-    for x in (reference, budget):
-        assert GB.money(x) in buy
-    plans = dict(zip((False, True), re.split(r"<h2[^>]*>Budget build</h2>", buy)))
-    for is_budget, part in plans.items():
-        for shop, total in VE.shop_totals(counts, is_budget).items():
-            if total:
-                assert re.search(rf"{re.escape(shop)}: \d+ lines?[^,]*, {re.escape(GB.money(total))} priced", part), (is_budget, shop)
+    assert f"The machine, priced lines: <strong>{GB.money(total)}</strong>" in buy
+    subtotals = VE.shop_totals(counts)
+    assert sum(subtotals.values()) == pytest.approx(total)
+    for shop, subtotal in subtotals.items():
+        if subtotal:
+            assert re.search(rf"{re.escape(shop)}: \d+ lines?[^,]*, {re.escape(GB.money(subtotal))} priced", buy), shop
     workshop = (site / "workshop.html").read_text()
-    every, cheaper = (GB.money(VE.workshop_cost(counts, budget=b)) for b in (False, True))
-    assert (f"Workshop subtotal, every line: <strong>{every}</strong>; with its budget options taken: "
-            f"<strong>{cheaper}</strong>") in workshop
-    assert every in buy and cheaper in buy
+    every = GB.money(VE.workshop_cost(counts))
+    assert f"Workshop subtotal, every line: <strong>{every}</strong>." in workshop
+    assert every in buy
     assert "buy only what you do not already have" in workshop and "buy only what you do not already have" in buy
     for r in VE.workshop():
         assert f"Parts/{r.id}.html" in workshop, r.id
-        if r.budget:
-            assert VE.budget_seller(r).split(",")[0] in re.sub(r"<[^>]+>", "", workshop), r.id
-    for is_budget in plans:
-        assert all(r.group != S.WORKSHOP for shop in VE.shop_lists(counts, is_budget).values() for r, *_ in shop)
-
-
-def test_a_budget_option_that_buys_nothing_says_so(site, facts):
-    """A screw cut from a longer one's pack names that pack; a part printed in the other colour buys nothing. Each
-    says so on its sheet and on the page that lists it: the buy page, or the workshop page for a workshop line."""
-    labels = GB.Guide(facts, None).labels
-    none = [r for r in facts["records"] if r["budget"] and r["budget"]["primary"] is None]
-    assert {bool(r["budget"]["cut_from"]) for r in none} == {True, False}
-    assert {r["id"] in facts["workshop"] for r in none} == {True, False}
-    for r in none:
-        page = (site / ("workshop.html" if r["id"] in facts["workshop"] else "buy.html")).read_text()
-        text = f"cut from the {labels[r['budget']['cut_from']]} pack" if r["budget"]["cut_from"] else "nothing bought"
-        assert text in re.sub(r"<[^>]+>", "", page), r["id"]
-        assert text in re.sub(r"<[^>]+>", "", (site / "Parts" / f"{r['id']}.html").read_text()), r["id"]
+    assert all(r.group != S.WORKSHOP for rows in VE.shop_lists().values() for r in rows)
 
 
 def test_a_project_boards_sheet_links_its_own_files_of_the_pinned_release(facts):
@@ -620,7 +591,7 @@ def test_a_frame_release_waits_for_the_tests():
 def test_the_mcmaster_paste_blocks_carry_every_line(site, facts):
     blocks = [b for b in _parse(site / "buy.html").pre if b.strip()]
     got = [Counter({pn: int(n) for pn, n in (line.split(", ") for line in b.strip().splitlines())}) for b in blocks]
-    assert got == [_plan_units(facts, False, GB.MCMASTER), _plan_units(facts, True, GB.MCMASTER)]
+    assert got == [_order_units(facts, GB.MCMASTER)]
 
 
 def test_amazon_is_only_ever_a_search(site):
@@ -708,8 +679,8 @@ def _rows(path: Path) -> _Rows:
 
 def test_the_first_page_lists_every_part_with_its_step_and_where_to_get_it(site, facts, model):
     """One row per bought part and per printed part: the quantity the bill of materials has, a link to each step
-    that fits it (or to Before you start), its seller's page (a printed part's STL and STEP), its budget option,
-    and its sheet."""
+    that fits it (or to Before you start), its seller's page (a printed part's STL and STEP; a seller with no page,
+    the boards' PCB house, as plain text) and its sheet."""
     rows = _rows(site / "index.html").rows
     labels = GB.Guide(facts, None).labels
     bom = {r["Name in documentation"]: r["Qty"] for r in csv.DictReader((site / "index_BOM.csv").open(), delimiter="\t")}
@@ -729,13 +700,9 @@ def test_the_first_page_lists_every_part_with_its_step_and_where_to_get_it(site,
     assert start_only
     for r in facts["records"]:
         row = rows[GB.record_key(r["id"])]
-        _, url = GB.source_link(r["primary"], r)
-        assert url in row["links"], r["id"]
-        if r["budget"] and r["budget"]["primary"]:
-            assert GB.source_link(r["budget"]["primary"], r)[1] in row["links"], r["id"]
-        elif r["budget"]:
-            cut = r["budget"]["cut_from"]
-            assert (f"budget: cut from the {labels[cut]} pack" if cut else "budget: nothing bought") in row["cells"][3], r["id"]
+        label, url = GB.source_link(r["primary"], r)
+        sellers = [u for u in row["links"][:-1] if not re.match(r"(step\d+|start)\.html", u)]
+        assert sellers == ([url] if url else []) and label in row["cells"][3], r["id"]
     for p in facts["printed"]:
         links = rows[GB.printed_key(p["name"])]["links"]
         assert [e for e in ("stl", "step") if any(urlparse(u).path.endswith(f"/{p['name']}.{e}") for u in links)] == ["stl", "step"]

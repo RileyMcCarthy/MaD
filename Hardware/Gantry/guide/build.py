@@ -164,19 +164,18 @@ def anchors(text: str) -> set[str]:
     return {url[1:] for _, _, url in _MD_LINK.findall(text) if url.startswith("#")}
 
 
-# --- the buy plans -------------------------------------------------------------------------------
+# --- the order lists -----------------------------------------------------------------------------
 def is_board(r: dict) -> bool:
     return r["id"] in BOARD_FILES
 
 
-def plan(facts: dict, budget: bool) -> dict[str, list[tuple[dict, dict]]]:
-    """{shop: [(record, line)]}: the order lists of the reference build, or of the budget build with every budget
-    option taken (viewer_export's, in facts.json). A line is its record's seller's order ("source"), marked as a
-    budget option's or as the reference parts a budget option keeps. The project boards are their own step."""
+def orders(facts: dict) -> dict[str, list[dict]]:
+    """{shop: its records}: the order lists (viewer_export's, in facts.json). A record's order is its seller's
+    ("primary"). The project boards are their own step."""
     records = {r["id"]: r for r in facts["records"]}
-    out: dict[str, list] = {}
-    for shop, lines in facts["plans"]["budget" if budget else "reference"].items():
-        mine = [(records[x["record"]], x) for x in lines if not is_board(records[x["record"]])]
+    out: dict[str, list[dict]] = {}
+    for shop, ids in facts["orders"].items():
+        mine = [records[k] for k in ids if not is_board(records[k])]
         if mine:
             out[shop] = mine
     return out
@@ -187,13 +186,13 @@ def part_numbers(s: dict) -> list[str]:
     return [p.strip() for p in s["seller_pn"].split(" + ")]
 
 
-def order_lines(lines: list[tuple[dict, dict]]) -> list[tuple[str, int]]:
+def order_lines(lines: list[dict]) -> list[tuple[str, int]]:
     """(part number, quantity in the seller's units) for every part number the lines order, in their order: a part
-    number two lines order (a budget part for two records) once, with both quantities."""
+    number two lines order once, with both quantities."""
     out: dict[str, int] = {}
-    for _, x in lines:
-        for pn in part_numbers(x["source"]):
-            out[pn] = out.get(pn, 0) + x["source"]["units"]
+    for r in lines:
+        for pn in part_numbers(r["primary"]):
+            out[pn] = out.get(pn, 0) + r["primary"]["units"]
     return list(out.items())
 
 
@@ -235,7 +234,7 @@ def digikey_csv(lines: list[tuple[str, int]]) -> str:
     return buf.getvalue()
 
 
-def mcmaster_paste(lines: list[tuple[dict, dict]]) -> str:
+def mcmaster_paste(lines: list[dict]) -> str:
     """McMaster-Carr's order pad: one 'part number, quantity' per part number."""
     return "\n".join(f"{pn}, {n}" for pn, n in order_lines(lines))
 
@@ -328,10 +327,9 @@ class Guide:
             "## The steps", "", steps, "",
             "## Buying", "",
             f"The [Buy](buy.md) page orders everything, one step per seller; the same list as a plain page and CSV "
-            f"is the [bill of materials]{{BOM}}. The priced lines come to {money(t['reference'])} for the reference "
-            f"build and {money(t['budget'])} with every budget option taken; shipping, tax, the boards and the optional "
-            f"[workshop](workshop.md) (the filament, tools and supplies you may already own: {self.workshop_totals()}) "
-            "are not in either.",
+            f"is the [bill of materials]{{BOM}}. The priced lines come to {money(t['machine'])}; "
+            f"shipping, tax, the boards and the optional [workshop](workshop.md) (the filament, tools and supplies you "
+            f"may already own: {self.workshop_total()}) are not in it.",
             "", "The harness: [cut list](harness.md).", "",
             "## Versions", "", "\n".join(rows), "",
             readme_md(self.f["order"]["after"], self.links), ""])
@@ -340,27 +338,23 @@ class Guide:
     def item_index(self) -> dict[str, dict]:
         """{key: item}: every sourcing record ("r-<id>") and printed part ("p-<name>") with its quantity over all
         steps, the steps that fit it, its nodes in the 3D model, its sheet and where it comes from: a record's
-        seller and its budget option, a printed part's files."""
+        seller, a printed part's files."""
         total: Counter = Counter()
         for s in self.f["steps"].values():
             total.update(s["records"])
         out = {}
         for k, r in self.records.items():
             label, url = source_link(r["primary"], r)
-            budget = None
-            if r["budget"]:
-                b = r["budget"]["primary"]
-                budget = dict(zip(("label", "url"), source_link(b, r))) if b else {"text": self.budget_text(r, plain=True)}
             out[record_key(k)] = {
                 "title": self.labels[k], "group": r["group"], "sheet": f"Parts/{k}.html", "qty": qty_text(total[k]),
                 "steps": sorted(self.used_at("records", k), key=self.rank.get),
                 "nodes": [n["name"] for n in self.f["nodes"] if k in n["records"]],
-                "buy": {"label": label, "url": url}, "budget": budget, "files": None}
+                "buy": {"label": label, "url": url}, "files": None}
         for k, p in self.printed.items():
             out[printed_key(k)] = {
                 "title": self.labels[k], "group": PRINTED, "sheet": f"Printed/{k}.html", "qty": str(p["qty"]),
                 "steps": sorted(self.used_at("printed", k), key=self.rank.get), "nodes": p["nodes"],
-                "buy": None, "budget": None,
+                "buy": None,
                 "files": {ext: self.links.printed_file(p, ext)[1] for ext in ("stl", "step")}}
         return out
 
@@ -382,10 +376,8 @@ class Guide:
             if it["files"]:
                 source = " · ".join(link(ext.upper(), url, True) for ext, url in it["files"].items())
             else:
-                source = link(it["buy"]["label"], it["buy"]["url"], True)
-                if it["budget"]:
-                    b = it["budget"]
-                    source += f'<br><span class="mad-budget">budget: {link(b["label"], b["url"], True) if "url" in b else escape(b["text"])}</span>'
+                buy = it["buy"]
+                source = link(buy["label"], buy["url"], True) if buy["url"] else escape(buy["label"])
             return (f'<tr id="bom-{key}" data-item="{key}"><td>{escape(it["qty"])}</td><td>{escape(it["title"])}{show}</td>'
                     f'<td>{steps}</td><td>{source}</td><td>{link("Sheet", it["sheet"])}</td></tr>')
 
@@ -620,26 +612,20 @@ class Guide:
         t = self.f["totals"]
         out = [f"[{self.labels[k]}]:Parts.yaml#{k}" for k in self.records] + [
                "", "# Buy the parts", "", self.version_note(), "",
-               "Two plans. The **reference build** buys every part as the model is drawn and checked. The **budget "
-               "build** swaps in the cheaper options where a part has one; each says what it gives up on its own "
-               "sheet. Each plan is one order per seller. Prices are what each seller's page showed on the date its "
-               "sheet gives: read them again before ordering.", "",
-               f"- Reference build, priced lines: **{money(t['reference'])}**",
-               f"- Budget build, priced lines: **{money(t['budget'])}**",
-               f"- Not in either: shipping, tax, the boards ({', '.join(t['unpriced'])}: the PCB house quotes them), and the "
+               "One order per seller. Prices are what each seller's page showed on the date its sheet gives: read "
+               "them again before ordering.", "",
+               f"- The machine, priced lines: **{money(t['machine'])}**",
+               f"- Not in it: shipping, tax, the boards ({', '.join(t['unpriced'])}: the PCB house quotes them), and the "
                "[workshop](workshop.md): the filament, tools and supplies you may already own. It is optional: buy "
-               f"only what you do not already have ({self.workshop_totals()}).", "",
+               f"only what you do not already have ({self.workshop_total()}).", "",
                readme_md(self.check_sources(), self.links), "",
                "When the parts come, check each against the "
                f"[arrival checks]({self.links.local['arrival-checks']}).", ""]
-        for budget in (False, True):
-            out += [f"## {'Budget' if budget else 'Reference'} build", ""]
-            out += self.plan_steps(plan(self.f, budget), "budget" if budget else "reference")
-        return "\n".join(out)
+        return "\n".join(out + self.order_steps(orders(self.f)))
 
-    def plan_steps(self, shops: dict[str, list], which: str) -> list[str]:
+    def order_steps(self, shops: dict[str, list]) -> list[str]:
         out, n = [], 0
-        subtotals = self.f["totals"]["shops"][which]
+        subtotals = self.f["totals"]["shops"]
         for shop in self.f["shops"]:
             lines = shops.get(shop)
             if not lines:
@@ -647,10 +633,10 @@ class Guide:
             n += 1
             numbers = len(order_lines(lines))
             count = counted(len(lines), "line") + (f" ({numbers} part numbers)" if numbers != len(lines) else "")
-            out += [f"### {n}. {shop}: {count}, {money(subtotals[shop])} priced", ""]
+            out += [f"## {n}. {shop}: {count}, {money(subtotals[shop])} priced", ""]
             if shop == DIGIKEY:
                 dk = order_lines(lines)
-                name = f"digikey-{which}.csv"
+                name = "digikey.csv"
                 (self.out / "assets" / "buy").mkdir(parents=True, exist_ok=True)
                 (self.out / "assets" / "buy" / name).write_text(digikey_csv(dk))
                 links = "".join(f'<li><a href="{escape(u)}" target="_blank" rel="noopener">Part numbers {a} to {b}</a></li>'
@@ -669,24 +655,21 @@ class Guide:
                         '<button type="button">Copy</button></div>', ""]
             else:
                 out += ["Order each from its seller's page:", ""]
-            second = any(r["second_seller"] for r, _ in lines)
+            second = any(r["second_seller"] for r in lines)
             out += ["| Part | Seller | Part number | Order | Line |" + (" Or |" if second else ""),
                     "|---|---|---|---|---|" + ("---|" if second else "")]
-            for r, x in lines:
-                s = x["source"]
+            for r in lines:
+                s = r["primary"]
                 seller, url = source_link(s, r)
-                mark = " (budget)" if x["budget"] else " (kept where the budget part cannot go)" if x["kept"] else ""
-                row = (f"| [{self.labels[r['id']]}]{mark} | {f'[{seller}]({url})' if url else seller} | "
+                row = (f"| [{self.labels[r['id']]}] | {f'[{seller}]({url})' if url else seller} | "
                        f"{cell(s['seller_pn'] or s['search'])} | {cell(s['order'])} | {money(s['cost'])} |")
                 if second:
                     row += f" {self.seller_md(r['second_seller'], r)} |"
                 out.append(row)
             out.append("")
-        if which == "budget":
-            out += self.budget_without_line()
         n += 1
         out += self.boards_step(n) + self.prints_step(n + 1) + [
-            f"### {n + 2}. The harness", "", "Wire, housings, contacts and ties are in the lists above. Cut the runs "
+            f"## {n + 2}. The harness", "", "Wire, housings, contacts and ties are in the lists above. Cut the runs "
             "from the [cut list](harness.md).", ""]
         return out
 
@@ -699,13 +682,6 @@ class Guide:
             label = f"{label} {s['seller_pn']}"
         return f"[{label}]({url})" if url else label
 
-    def budget_link(self, r: dict) -> str:
-        """budget_text for a part sheet: the record it is cut from as a link to its sheet."""
-        b = r["budget"]
-        if b["cut_from"]:
-            return f"cut from the [{self.labels[b['cut_from']]}](../Parts/{b['cut_from']}.html) pack"
-        return "nothing bought"
-
     def board_files(self, r: dict, up: str = "") -> list[str]:
         """A project board's files: the pinned boards release's, else the boards releases."""
         files = [f"[{k}]({v})" for k, v in sorted(self.links.assets("boards").items()) if k.startswith(BOARD_FILES[r["id"]])]
@@ -714,68 +690,34 @@ class Guide:
         return [f"**Its files:** the {BOARD_FILES[r['id']]} Gerber, BOM and placement files in the "
                 f"[boards release]({self.links.releases('boards')})."]
 
-    def budget_text(self, r: dict, plain: bool = False) -> str:
-        """A budget option with no order of its own: what it is cut from (a link to it, or `plain`), or that it
-        buys nothing."""
-        b = r["budget"]
-        if b["cut_from"]:
-            name = self.labels[b["cut_from"]]
-            return f"cut from the {name if plain else f'[{name}]'} pack"
-        return "nothing bought"
-
-    def budget_without_line(self) -> list[str]:
-        """The budget build's options that buy nothing of their own: a screw cut from a longer one's pack."""
-        rows = [r for r in self.f["records"]
-                if r["budget"] and r["budget"]["primary"] is None and r["id"] not in self.f["workshop"]]
-        if not rows:
-            return []
-        return ["The budget options with no line of their own:", "",
-                *[f"- [{self.labels[r['id']]}]: {self.budget_text(r)}. {sentence(r['budget']['definition'])}" for r in rows],
-                ""]
-
-    def workshop_totals(self) -> str:
-        """The workshop's two subtotals in a sentence: every line, and with its budget options."""
-        t = self.f["totals"]
-        return f"{money(t['workshop'])} for every line, {money(t['workshop_budget'])} with its budget options taken"
-
-    def workshop_budget(self, r: dict) -> str:
-        """A workshop record's budget option as its row shows it: its seller's order and cost, or that it buys
-        nothing."""
-        b = r["budget"]
-        if b is None:
-            return ""
-        s = b["primary"]
-        if s is None:
-            return f"{self.budget_text(r)}. {cell(sentence(b['definition']))}"
-        seller, url = source_link(s, r)
-        return f"[{seller}]({url}) {cell(s['seller_pn'])}, {cell(s['order'])}, {money(b['cost'])}"
+    def workshop_total(self) -> str:
+        """The workshop's subtotal in a phrase."""
+        return f"{money(self.f['totals']['workshop'])} for every line"
 
     def workshop_page(self) -> str:
-        """The filament, tools and supplies a builder may already own: optional, in neither build's total, with
-        their own subtotals."""
+        """The filament, tools and supplies a builder may already own: optional, in no machine total, with their
+        own subtotal."""
         rows = [self.records[k] for k in self.f["workshop"]]
         t = self.f["totals"]
         out = [*[f"[{self.labels[r['id']]}]:Parts.yaml#{r['id']}" for r in rows], "",
                "# Workshop and things you may own", "",
                "The filament, tools and supplies the build needs that you may already have. This list is optional: "
-               "buy only what you do not already have. It is in neither the reference nor the budget build's total "
-               "and in no seller's order list. Where a line has a budget option, its sheet says what that gives up.", "",
-               "| Part | Qty | Seller | Part number | Order | Line | Budget option | Used at |",
-               "|---|---|---|---|---|---|---|---|"]
+               "buy only what you do not already have. It is in no machine total and in no seller's order list.", "",
+               "| Part | Qty | Seller | Part number | Order | Line | Used at |",
+               "|---|---|---|---|---|---|---|"]
         for r in rows:
             s = r["primary"]
             seller, url = source_link(s, r)
             used = sorted(self.used_at("records", r["id"]), key=self.rank.get)
             out.append(f"| [{self.labels[r['id']]}] | {cell(r['qty'] or r['qty_buy'])} | [{seller}]({url}) | "
-                       f"{cell(s['seller_pn'])} | {cell(s['order'])} | {money(s['cost'])} | {self.workshop_budget(r)} | "
+                       f"{cell(s['seller_pn'])} | {cell(s['order'])} | {money(s['cost'])} | "
                        f"{', '.join(self.step_link(x, md=True) for x in used)} |")
-        return "\n".join(out + ["", f"Workshop subtotal, every line: **{money(t['workshop'])}**; with its budget "
-                                    f"options taken: **{money(t['workshop_budget'])}**.", ""])
+        return "\n".join(out + ["", f"Workshop subtotal, every line: **{money(t['workshop'])}**.", ""])
 
     def boards_step(self, n: int) -> list[str]:
         boards = [r for r in self.f["records"] if is_board(r)]
         projects = self.links.manifest.get("pcb_projects", {})
-        out = [f"### {n}. The boards: {', '.join(self.labels[r['id']] for r in boards)}", "",
+        out = [f"## {n}. The boards: {', '.join(self.labels[r['id']] for r in boards)}", "",
                "Each board is made from this project's files by a PCB house that builds and assembles boards "
                "(PCBWay or JLCPCB): upload its Gerber zip, its BOM and its placement file, and order the "
                "assembled board. The house's smallest panel is the order (usually 5).", ""]
@@ -791,7 +733,7 @@ class Guide:
         zips = [f"[{k}]({v})" for k, v in sorted(assets.items()) if k.endswith(".zip")]
         mw = self.links.manifest.get("makerworld", "")
         petg = [r for r in self.f["records"] if r["id"].startswith("petg_")]
-        out = [f"### {n}. The printed parts", "",
+        out = [f"## {n}. The printed parts", "",
                f"Print them yourself (filament: {', '.join(self.labels[r['id']] for r in petg)}, in the optional "
                "[workshop](workshop.md) list), or have a print service print the files. Every part and its file: "
                "[Before you start](start.md).", ""]
@@ -836,12 +778,12 @@ class Guide:
             out += [f"Drawing: {r['drawing']}" + (f" (read {r['drawing_read']})" if r["drawing_read"] else ""), ""]
         for e in r["equivalents"]:
             out += [f"**Also accepted:** {e['pn']}: {sentence(e['differs'])}", ""]
-        for label, text in (("Bought elsewhere", r["exception"]), ("Note", r["note"])):
+        for label, text in (("Named exception", r["exception"]), ("Note", r["note"])):
             if text:
                 out += [f"**{label}.** {text}", ""]
         if r["id"] in self.f["workshop"]:
-            out += ["**In the workshop list:** optional, for a builder who does not already have it; in neither "
-                    "build's total ([the workshop](../workshop.html)).", ""]
+            out += ["**In the workshop list:** optional, for a builder who does not already have it; in no machine "
+                    "total ([the workshop](../workshop.html)).", ""]
         used = sorted(self.used_at("records", r["id"]), key=self.rank.get)
         if used:
             out += [("**Used at:** " if r["id"] in self.f["workshop"] else "**Fitted at:** ") +
@@ -851,10 +793,7 @@ class Guide:
             out += self.board_files(r, "../") + [""]
         out += ["**Where to buy**", "", "| | Seller | Part number | Unit | Order | Price seen | Stock seen | Read |",
                 "|---|---|---|---|---|---|---|---|"]
-        roles = [("Seller", r["primary"]), ("Second seller", r["second_seller"])]
-        if r["budget"]:
-            roles += [("Budget", r["budget"]["primary"])]
-        for role, s in roles:
+        for role, s in (("Seller", r["primary"]), ("Second seller", r["second_seller"])):
             if s is None:
                 continue
             label, url = source_link(s, r)
@@ -862,17 +801,9 @@ class Guide:
                        f"{cell(s['unit'])} | {cell(s['order'])} | {cell(s['price_seen'])} | {cell(s['stock_seen'])} | "
                        f"{cell(s['last_read'] if s['company'] != AMAZON else 'a search')} |")
         out.append("")
-        if r["budget"]:
-            b = r["budget"]
-            bought = "" if b["primary"] else f" With the option taken it is {self.budget_link(r)}."
-            kept = f" The budget build still orders {b['keep']} of this part, where the budget one cannot go." if b["keep"] else ""
-            out += [f"**Budget option.** {sentence(b['definition'])}{bought}{kept} Gives up: {sentence(b['gives_up'])}" +
-                    (f" Not for: {sentence(b['not_for'])}" if b["not_for"] else "") +
-                    (f" Keeps: {sentence(b['listing'])}" if b["listing"] else ""), ""]
-        checks = r["checks"] + (r["budget"]["checks"] if r["budget"] else [])
-        if checks:
+        if r["checks"]:
             out += ["**Checks**", ""] + [f"- {sentence(c['what'])} ({c['accepted']}), {c['when']}: {sentence(c['how'])} "
-                                         f"Outside it: {sentence(c['outside'])}" for c in checks] + [""]
+                                         f"Outside it: {sentence(c['outside'])}" for c in r["checks"]] + [""]
         if r["not_this"]:
             out += ["**Not this:** " + "; ".join(r["not_this"]) + ".", ""]
         return "\n".join(out)

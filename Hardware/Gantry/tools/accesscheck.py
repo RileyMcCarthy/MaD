@@ -27,18 +27,21 @@ For every fastener of every part (assembly.static_parts + the carriage, and thei
     slot x across it) from the face out TNUT_OUT mm must be clear of every part that is on the
     machine when the nut goes in: when its screw's part goes on, or earlier where the README
     loads a whole extrusion's slots at one step (SLOTS_LOADED).
-(e) HAMMER NUT AT A ROLL-IN SITE. At each site drawn with a roll-in nut (params.ROLL_IN_TNUT), the
-    hammer nut (params.TNUT) put in instead: dropped into the slot face lengthwise (its plan, TNUT[1]
-    along the slot x TNUT[0] across it, from the face out TNUT_OUT mm, clear of every part on the
-    machine when it goes in, as (c)) and turned a quarter turn under the lip. Its two turning corners
-    are rounded to its width, so it sweeps a disc TNUT[1] across, TNUT[2] deep under the lip: that
-    disc must stay inside its extrusion's cavity and length and clear of every part and T-nut on
-    the machine then. Turned, it lies TNUT[1] across the slot: that must be clear of every other
-    T-nut and of every harness cable of the finished machine (a lead laid beside it). A switch
+(e) HAMMER NUT, PLACED BLIND OR BESIDE A LEAD. At the trays' M5 screws into the skeleton (the twelve
+    frame screws and the frame bond: each nut is set in its slot before the skeleton goes in and is
+    not reached again) and at each site drawn with the roll-in nut (params.ROLL_IN_TNUT, the four
+    switch brackets), a hammer nut (params.TNUT): dropped into the slot face lengthwise (its plan,
+    TNUT[1] along the slot x TNUT[0] across it, from the face out TNUT_OUT mm, clear of every part on
+    the machine when it goes in, as (c)) and turned a quarter turn under the lip. Its two turning
+    corners are rounded to its width, so it sweeps a disc TNUT[1] across, TNUT[2] deep under the
+    lip: that disc must stay inside its extrusion's cavity and length and clear of every part and
+    T-nut on the machine then. Turned, it lies TNUT[1] across the slot: that must be clear of every
+    other T-nut and of every harness cable of the finished machine (a lead laid beside it). A switch
     bracket slides in its slot, so at a bracket's site the turned nut must also clear every switch
     lead with that bracket at the lowest, the middle and the highest roller height it can be set
     to (parts.endstops.bracket_range, the brackets it pushes moved with it, the leads laid for
-    that setting).
+    that setting). Each row names the nut its site is drawn with: the trays' sites take the hammer
+    nut they are drawn with, and a site that takes none is drawn with the roll-in nut.
 (d) TIE. Every tie station (harness.stations: tie saddles, windows, arches) is probed in its own
     frame (a = along the cable, o = toward the cable, b = a x o): the anchor's thickness along o
     and width along b, the free gap behind it along -o, the free length along a in that gap, and
@@ -125,6 +128,7 @@ BUILD_ORDER: tuple[tuple[str, tuple[str, ...]], ...] = (
 # An extrusion whose slots are all loaded with their T-nuts at one step, before the part named goes on (README
 # step 7.1: the saddle's ring closes the arm's front end, so every nut of the arm goes in first).
 SLOTS_LOADED = {"arm": "cell_plate"}
+TRAYS = "tray_"         # the parts whose M5 T-nuts are placed blind (check (e)): the plinth's four trays, by name
 
 
 def arrival() -> dict[str, int]:
@@ -524,7 +528,7 @@ def check_tnuts(stat, mov, stat_fs, mov_fs, own, log):
 
 
 def check_hammer(L, stat, mov, stat_fs, mov_fs, own, log):
-    """(e): every roll-in site, with a hammer nut put in instead."""
+    """(e): a hammer nut at the trays' M5 screws into the skeleton and at every site drawn with the roll-in nut."""
     rows = []
     allp = stat | mov
     sc = Scene(allp)
@@ -532,9 +536,9 @@ def check_hammer(L, stat, mov, stat_fs, mov_fs, own, log):
     fs = [f for f in stat_fs + mov_fs if f.entry is not None]
     cables = Scene(dict(Hn.cable_parts(L)))
     for f in fs:
-        if f.tnut != P.ROLL_IN_TNUT:
-            continue
         o = own.get(id(f), "?")
+        if not (f.size == "M5" and o.startswith(TRAYS)) and f.tnut != P.ROLL_IN_TNUT:
+            continue
         ext = _extrusion_of(f, allp)
         when = o
         if ext in SLOTS_LOADED and on_before(SLOTS_LOADED[ext], o, order):
@@ -556,12 +560,12 @@ def check_hammer(L, stat, mov, stat_fs, mov_fs, own, log):
         switch = {E.name(k): k for k in E.ORDER}.get(o)
         ranged = {s: hit for s, hit in hammer_over_range(L, switch).items() if hit} if switch else {}
         rows.append({"part": o, "entry": [round(v, 2) for v in f.entry], "dir": list(f.dir), "slot": f.slot,
-                     "extrusion": ext, "goes_in_before": when, "drop_covered_by_mm3": drop, "turn_hits_mm3": turn,
+                     "drawn": HW.tnut_record_id(f), "extrusion": ext, "goes_in_before": when, "drop_covered_by_mm3": drop, "turn_hits_mm3": turn,
                      "turn_past_extrusion_mm": out_of_ext, "tnuts_hit_mm3": nuts_on, "cables_hit_mm3": leads,
                      "range_leads_hit_mm3": ranged,
                      "fail": bool(out_of_ext) or bool(ranged) or any(v > FLAG_MM3 or v < 0
                                                                      for v in (drop | turn | nuts_on | leads).values())})
-    print(f"hammer: {len(rows)} roll-in sites, {sum(r['fail'] for r in rows)} take no hammer nut", file=log, flush=True)
+    print(f"hammer: {len(rows)} sites, {sum(r['fail'] for r in rows)} take no hammer nut", file=log, flush=True)
     return rows
 
 

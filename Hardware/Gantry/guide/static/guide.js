@@ -64,8 +64,7 @@ function addPickProxy(mesh) {
 function itemLine(data, key, count) {
   const it = data.items[key];
   const li = tag("li", {}, count > 1 ? `${count} × ` : "", link(it.title, root + it.sheet));
-  if (it.buy) li.append(" · ", outLink(it.buy.label, it.buy.url));
-  if (it.budget) li.append(" · budget: ", it.budget.url ? outLink(it.budget.label, it.budget.url) : it.budget.text);
+  if (it.buy) li.append(" · ", it.buy.url ? outLink(it.buy.label, it.buy.url) : it.buy.label);
   if (it.files) li.append(" · ", outLink("STL", it.files.stl), " · ", outLink("STEP", it.files.step));
   it.steps.forEach(([label, href]) => li.append(" · ", link(label, root + href)));
   return li;
