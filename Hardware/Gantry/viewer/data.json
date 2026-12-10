@@ -1129,7 +1129,7 @@
    "name": "estop",
    "kind": "red",
    "title": "E-stop",
-   "what": "Fuji AR22V0R-01R, 1 NC, with an AR9B290 NO block (envelope of the head). NC in the relay chain, NO to the Edge's J13.",
+   "what": "McMaster-Carr 8382K265 (Sprecher + Schuh D7M-MT44MX11), 1 NO + 1 NC (envelope of the head). NC in the relay chain, NO to the Edge's J13.",
    "fasteners": "",
    "moving": false,
    "source": "",
@@ -1144,7 +1144,7 @@
    "name": "estop_block",
    "kind": "dark",
    "title": "E-stop body",
-   "what": "The Fuji's base and its two contact blocks side by side, 30 x 44 and 40 deep behind the bevel (envelope).",
+   "what": "Its base and its two contact blocks side by side, 32 x 44 and 43 deep behind the bevel (envelope).",
    "fasteners": "",
    "moving": false,
    "source": "",
@@ -1174,7 +1174,7 @@
    "name": "reset_button",
    "kind": "blue",
    "title": "RESET",
-   "what": "Fuji AR22F0R-10SZA, blue, flush. Re-arms motor power after an E-stop or ESD trip.",
+   "what": "McMaster-Carr 8382K21, blue, flush. Re-arms motor power after an E-stop or ESD trip.",
    "fasteners": "",
    "moving": false,
    "source": "",
@@ -1189,7 +1189,7 @@
    "name": "reset_block",
    "kind": "dark",
    "title": "RESET body",
-   "what": "The Fuji's base and its one NO contact block, 32 x 44 and 40 deep behind the bevel (envelope).",
+   "what": "Its base and its one NO contact block, 32 x 44 and 43 deep behind the bevel (envelope).",
    "fasteners": "",
    "moving": false,
    "source": "",
@@ -2838,10 +2838,10 @@
   },
   {
    "group": "Power",
-   "what": "Fuji AR22V0R-01R E-stop, 40 mm red, twist to release, 1 NC, with AR9B290 1 NO block",
+   "what": "Emergency stop, 22 mm, 40 mm red mushroom, turn to release, 1 NO + 1 NC (McMaster-Carr 8382K265)",
    "qty": "1",
-   "defined": "Fuji Electric AR22V0R-01R (22 mm emergency stop, twist to release, 40 mm red mushroom, 1 NC, plastic base and bezel) with a Fuji AR9B290 1 NO contact block snapped on beside the NC in the first tier. Fuji's drawing: fixing hole 22.3 with a 3.2 key notch 24.1 across (the bevel's 22.5 cut, 3.2 key and 24.1 flat), panel 1-6, body 30 x 44 behind the panel, 40 deep with one tier of blocks (60 with two), head 31 proud of the panel. UL Listed E44592, CSA LR20479; UL 508, CSA C22.2 No 14, EN 60947-5-1; every NC contact positive opening; AC-15 24 V 6 A, DC-13 24 V 1 A (AutomationDirect's Fuji 22 mm E-stop sheet)",
-   "from": "AutomationDirect AR22V0R-01R + AR9B290",
+   "defined": "Sprecher + Schuh D7M-MT44MX11, sold as McMaster-Carr 8382K265 (22 mm metal emergency stop, turn to release, 1-9/16 in (39.7 mm) red mushroom, 1 NO + 1 NC contact blocks side by side, terminals 1-2 and 3-4). McMaster-Carr's drawing: fits the 7/8 in (22 mm) cut-out (the bevel's 22.5 cut, 3.2 key notch 24.1 across), panel up to 1/4 in (6.35), body 30.2 x 42.9 behind the panel, 46.05 deep behind the face it bears on (43.05 behind the 3 mm wall), head 44.5 proud. UL Recognized Component, UL file E14840; CSA certified, file 206918; UL 508, EN 418, EN / IEC 60947-5-5; positive-force contacts, the NC positive opening; 6 A at 120 V AC, 2.5 A at 24 V DC (McMaster-Carr's page)",
+   "from": "McMaster-Carr 8382K265",
    "note": ""
   },
   {
@@ -2854,10 +2854,10 @@
   },
   {
    "group": "Power",
-   "what": "Fuji AR22F0R-10SZA blue flush push button, 1 NO (RESET)",
+   "what": "Push button, 22 mm, blue, flush, momentary, 1 NO (RESET; McMaster-Carr 8382K21)",
    "qty": "1",
-   "defined": "Fuji Electric AR22F0R-10SZA (22 mm flush momentary push button, 1 NO, blue, metal bezel: AutomationDirect titles it '30mm head' and its drawing reads 32.0; fixing hole 22.3 +0.4/0, panel 1-6 mm, body 32 x 44 behind the panel, 40 deep, head 12 proud of the panel). UL Listed E44592, CSA LR20479; UL 508, CSA C22.2 No 14, EN 60947-5-1 (AutomationDirect's Fuji sheet)",
-   "from": "AutomationDirect AR22F0R-10SZA",
+   "defined": "McMaster-Carr 8382K21, actuator colour blue (22 mm metal push button, flush, momentary, 1 NO, terminals 3-4). McMaster-Carr's drawing: fits the 7/8 in (22 mm) cut-out, panel up to 1/4 in (6.35), bezel 1.17 in (29.7), head 9.9 proud, body 30.2 x 42.9 behind the panel, 46.05 deep behind the panel face (43.05 behind the 3 mm wall). UL Recognized Component, CSA certified; UL 508, EN 60947-1, EN 60947-5-1, EN 60947-5-5; 6 A at 120 V AC, 2.5 A at 24 V DC (McMaster-Carr's page; it names no maker)",
+   "from": "McMaster-Carr 8382K21",
    "note": ""
   },
   {
@@ -2990,11 +2990,11 @@
   },
   {
    "group": "Wiring",
-   "what": "Hook-up wire UL1007 18 AWG stranded, red and black",
-   "qty": "3.5 m (2.5 m cut); 2 x 25 ft spools, one red and one black",
+   "what": "Hook-up wire UL1007 18 AWG stranded, red, black and green/yellow",
+   "qty": "3.5 m (2.5 m cut); 3 x 25 ft spools, one red, one black and one green/yellow",
    "defined": "UL style 1007 18 AWG",
    "from": "McMaster-Carr 8054T15",
-   "note": "The frame bond (W13) is black, told by its ID flag."
+   "note": "The frame bond (W13) is green/yellow, the protective bonding conductor's colour (IEC 60204-1, NFPA 79)."
   },
   {
    "group": "Wiring",

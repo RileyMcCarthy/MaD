@@ -36,17 +36,18 @@ GROUPS = ("Frame", "Motion", "Force", "Electronics", "Power", "Controls", "Host 
 
 PRIMARY = ("McMaster-Carr", "Digi-Key")       # the two places the buy plan uses first
 # The other shops a part may be bought from: three at the most (OTHER_SHOPS_MAX), each one selling a machine line.
-OTHER_SHOPS = ("AutomationDirect", "RobotShop", "Zyltech")
+OTHER_SHOPS = ("RobotShop", "Zyltech")
 OTHER_SHOPS_MAX = 3
 # The parts bought elsewhere, each with its reason (Record.exception): two the project designs, two whose
 # replacement would move a design margin, and the filament.
 EXCEPTIONS = ("motor", "encoder", "edge_board", "ds2_addon", "petg_charcoal", "petg_light")
 READ = "2026-11-29"                           # the day the McMaster / Digi-Key findings were read
 REREAD = "2026-11-30"                         # the day the re-read sources were read
-THIRD_READ = "2026-12-01"                     # the day the 80/20 roll-in, Fuji, ServoCity, Qualtek, Adafruit, 6000N212,
+THIRD_READ = "2026-12-01"                     # the day the 80/20 roll-in, ServoCity, Qualtek, Adafruit, 6000N212,
                                               # crimper and Zyltech rail pages were read
 SIGNAL_READ = "2026-12-04"                    # the day the 24 AWG signal wire, its ferrule and contacts, and the
                                               # ferrule crimper were read
+BUTTON_READ = "2026-12-06"                    # the day the E-stop, RESET, legend label and 18 AWG wire pages were read
 MARKETPLACES = ("Amazon", "AliExpress", "eBay")
 ZYLTECH_RAIL = "https://www.zyltech.com/zyltech-mgn12-h-type-linear-rail-with-single-or-double-carriage-block/"
 
@@ -142,12 +143,6 @@ def zyltech(pn: str, url: str, price: str, stock: str = "not confirmed", unit: s
             notes: str = "") -> Source:
     """ZYLtech Engineering (Texas): a maker's shop for its own rails, filament and motion parts."""
     return shop("Zyltech", pn, url, price, stock, unit=unit, read=read, kind="maker_shop", notes=notes)
-
-
-def automationdirect(pn: str, url: str, price: str, stock: str = "not confirmed", pack: int = 1, unit: str = "each",
-                     read: str = REREAD, notes: str = "") -> Source:
-    """AutomationDirect (Georgia): an authorised distributor for the makers it lists (Fuji among them)."""
-    return shop("AutomationDirect", pn, url, price, stock, pack, unit, read, kind="authorised_distributor", notes=notes)
 
 
 def order(source: Source, count: int) -> str:
@@ -676,32 +671,39 @@ RECORDS: tuple[Record, ...] = (
                       "longer lugs: bend each tip down 2 mm before soldering"),),
         verified="datasheet", note="Hold the lugs while tightening the nut."),
     Record(
-        "estop", "Power", "Fuji AR22V0R-01R E-stop, 40 mm red, twist to release, 1 NC, with AR9B290 1 NO block", "maker_pn",
-        "Fuji Electric AR22V0R-01R (22 mm emergency stop, twist to release, 40 mm red mushroom, 1 NC, plastic base "
-        "and bezel) with a Fuji AR9B290 1 NO contact block snapped on beside the NC in the first tier. Fuji's drawing: "
-        "fixing hole 22.3 with a 3.2 key notch 24.1 across (the bevel's 22.5 cut, 3.2 key and 24.1 flat), panel 1-6, "
-        "body 30 x 44 behind the panel, 40 deep with one tier of blocks (60 with two), head 31 proud of the panel. "
-        "UL Listed E44592, CSA LR20479; UL 508, CSA C22.2 No 14, EN 60947-5-1; every NC contact positive opening; "
-        "AC-15 24 V 6 A, DC-13 24 V 1 A (AutomationDirect's Fuji 22 mm E-stop sheet)",
-        maker="Fuji Electric", maker_pn="AR22V0R-01R + AR9B290",
-        used_by=("ESTOP_BEHIND", "ESTOP_HEAD", "ESTOP_CUT_D", "ESTOP_KEY_W", "ESTOP_KEY_FLAT", "ESTOP_BODY", "BUTTON_BEHIND",
-                 "BUTTON_BEHIND_MAX", "BUTTON_PANEL"),
-        primary=automationdirect("AR22V0R-01R + AR9B290", "https://www.automationdirect.com/pn/AR22V0R-01R",
-                                 "$26.00 + $7.75", "backordered, earliest 12/11/2026", read=THIRD_READ,
-                                 notes="the block: https://www.automationdirect.com/pn/AR9B290; both UL Listed E44592"),
+        "estop", "Power", "Emergency stop, 22 mm, 40 mm red mushroom, turn to release, 1 NO + 1 NC (McMaster-Carr 8382K265)",
+        "maker_pn",
+        "Sprecher + Schuh D7M-MT44MX11, sold as McMaster-Carr 8382K265 (22 mm metal emergency stop, turn to release, "
+        "1-9/16 in (39.7 mm) red mushroom, 1 NO + 1 NC contact blocks side by side, terminals 1-2 and 3-4). "
+        "McMaster-Carr's drawing: fits the 7/8 in (22 mm) cut-out (the bevel's 22.5 cut, 3.2 key notch 24.1 across), "
+        "panel up to 1/4 in (6.35), body 30.2 x 42.9 behind the panel, 46.05 deep behind the face it bears on (43.05 "
+        "behind the 3 mm wall), head 44.5 proud. UL Recognized Component, UL file E14840; CSA certified, file 206918; "
+        "UL 508, EN 418, EN / IEC 60947-5-5; positive-force contacts, the NC positive opening; 6 A at 120 V AC, "
+        "2.5 A at 24 V DC (McMaster-Carr's page)",
+        maker="Sprecher + Schuh", maker_pn="D7M-MT44MX11",
+        drawing="https://www.mcmaster.com/8382K265", drawing_read=BUTTON_READ,
+        used_by=("ESTOP_BEHIND", "ESTOP_HEAD", "ESTOP_CUT_D", "ESTOP_KEY_W", "ESTOP_KEY_FLAT", "BUTTON_BODY", "BUTTON_DEPTH",
+                 "BUTTON_BEHIND", "BUTTON_BEHIND_MAX", "BUTTON_PANEL_MAX"),
+        primary=mcmaster("8382K265", "$53.15 each", stock="in stock", read=BUTTON_READ),
         checks=(Check("depth behind the panel's rear face, contact blocks on", "BUTTON_BEHIND", (None, 55.0), "on arrival",
                       "calipers",
-                      "deeper (two tiers of blocks stand 60): move the NO block beside the NC in the first tier"),
-                Check("the NO block sits beside the NC block in the first tier", "",
-                      frozenset({"one tier"}), "on arrival", "snap the AR9B290 on beside the AR22V0R's own NC block",
-                      "it only fits behind the NC: return both"),
-                Check("body behind the panel, along its terminal row (Fuji's drawing: 44)", "ESTOP_BODY[1]", (None, 44.0),
-                      "on arrival", "calipers", "longer: it meets the bay's floor; return it"),
-                Check("the yellow ZBY9101 legend lies under the locking nut in front of the panel, clamped all round",
+                      "deeper: it does not fit the bay; return it"),
+                Check("the NC block (1-2) and the NO block (3-4) sit side by side in the first tier", "",
+                      frozenset({"one tier"}), "on arrival", "look behind the base",
+                      "one block behind the other: move it beside the first, or return the unit"),
+                Check("body behind the panel, across its terminal screws (McMaster-Carr's drawing: 30.2)", "BUTTON_BODY[0]",
+                      (None, 32.0), "on arrival", "calipers", "wider: it meets the bay's wall; return it"),
+                Check("body behind the panel, along its terminal row (McMaster-Carr's drawing: 42.9)", "BUTTON_BODY[1]",
+                      (None, 44.0), "on arrival", "calipers", "longer: it meets the bay's floor; return it"),
+                Check("its anti-rotation lug, if it has one, enters the bevel's notch (3.2 wide, 24.1 across)", "",
+                      frozenset({"enters"}), "on arrival", "offer the unit to the hole, lug down the slant",
+                      "it does not enter: return it"),
+                Check("the yellow ZBY9101 legend lies under the head's collar in front of the panel, clamped all round",
                       "", frozenset({"clamped"}), "on arrival", "fit the E-stop with the legend through the bevel",
-                      "the nut does not cover its bore: use Fuji's own legend plate, AutomationDirect AR9P719-5A "
-                      "(yellow, 'EMERGENCY STOP', $10.50; its diameter is not published: hold it to the legend's checks)"),
-                Check("the UL mark on the body and on the contact block", "", frozenset({"UL"}), "on arrival", "look",
+                      "the collar does not cover its bore: use McMaster-Carr's 6741K72 yellow 'Emergency Stop' label "
+                      "(2-3/8 in, adhesive backed) round the collar in its place"),
+                Check("the UL Recognized Component mark (a backward 'RU') or the UL Listing mark on the body or on the "
+                      "contact blocks", "", frozenset({"UR", "UL"}), "on arrival", "look",
                       "no mark: return it"),
                 Check("pressed, the motor's power drops and the E-stop sense (J13) reads pressed; released, the motor "
                       "stays unpowered until RESET", "", frozenset({"latches"}), "after assembly",
@@ -715,26 +717,27 @@ RECORDS: tuple[Record, ...] = (
         maker="Schneider Electric", maker_pn="ZBY9101",
         used_by=("ESTOP_LEGEND_D", "ESTOP_LEGEND_T", "ESTOP_LEGEND_T_RANGE", "ESTOP_LEGEND_BORE", "ESTOP_LEGEND_BORE_RANGE"),
         primary=digikey("4008-ZBY9101-ND", "", "$3.00 each", "2", notes="listed as a blank yellow legend"),
-        checks=(Check("thickness (the E-stop clamps it with the 3 mm wall, 6 in all at the most)", "ESTOP_LEGEND_T", (0.5, 3.0),
-                      "on arrival", "calipers",
-                      "thicker: the E-stop's nut has no thread left; use Fuji's own legend plate, AutomationDirect "
-                      "AR9P719-5A, held to these checks"),
+        checks=(Check("thickness (the E-stop clamps it with the 3 mm wall, 1/4 in in all at the most)", "ESTOP_LEGEND_T",
+                      (0.5, 3.0), "on arrival", "calipers",
+                      "thicker: the E-stop's collar has no thread left; use McMaster-Carr's 6741K72 yellow "
+                      "'Emergency Stop' label (2-3/8 in, adhesive backed) round the collar in its place"),
                 Check("bore (it hangs on the E-stop's thread under the collar)", "ESTOP_LEGEND_BORE", (22.0, 26.0), "on arrival",
                       "calipers",
                       "smaller: ream it to 22.5; larger: it still hangs under the collar, centre it by eye")),
         verified="distributor page"),
     Record(
-        "reset_button", "Power", "Fuji AR22F0R-10SZA blue flush push button, 1 NO (RESET)", "maker_pn",
-        "Fuji Electric AR22F0R-10SZA (22 mm flush momentary push button, 1 NO, blue, metal bezel: AutomationDirect "
-        "titles it '30mm head' and its drawing reads 32.0; fixing hole 22.3 +0.4/0, panel 1-6 mm, body 32 x 44 behind "
-        "the panel, 40 deep, head 12 proud of the panel). UL Listed E44592, CSA LR20479; UL 508, CSA C22.2 No 14, "
-        "EN 60947-5-1 (AutomationDirect's Fuji sheet)",
-        maker="Fuji Electric", maker_pn="AR22F0R-10SZA",
-        used_by=("RESET_BEHIND", "RESET_CUT_D", "RESET_HEAD_H", "RESET_BEZEL_D", "RESET_BODY", "RESET_LABEL_R",
-                 "BUTTON_BEHIND", "BUTTON_BEHIND_MAX"),
-        primary=automationdirect("AR22F0R-10SZA", "https://www.automationdirect.com/adc/shopping/catalog/pushbuttons_-z-_"
-                                 "switches_-z-_indicators/pushbuttons/ar22f0r-10sza", "$12.50 each", "backordered",
-                                 notes="made in Japan; UL Listed E44592, CSA LR20479"),
+        "reset_button", "Power", "Push button, 22 mm, blue, flush, momentary, 1 NO (RESET; McMaster-Carr 8382K21)",
+        "catalogue",
+        "McMaster-Carr 8382K21, actuator colour blue (22 mm metal push button, flush, momentary, 1 NO, terminals 3-4). "
+        "McMaster-Carr's drawing: fits the 7/8 in (22 mm) cut-out, panel up to 1/4 in (6.35), bezel 1.17 in (29.7), "
+        "head 9.9 proud, body 30.2 x 42.9 behind the panel, 46.05 deep behind the panel face (43.05 behind the 3 mm "
+        "wall). UL Recognized Component, CSA certified; UL 508, EN 60947-1, EN 60947-5-1, EN 60947-5-5; 6 A at "
+        "120 V AC, 2.5 A at 24 V DC (McMaster-Carr's page; it names no maker)",
+        drawing="https://www.mcmaster.com/8382K21", drawing_read=BUTTON_READ,
+        used_by=("RESET_BEHIND", "RESET_CUT_D", "RESET_HEAD_H", "RESET_BEZEL_D", "RESET_LABEL_R", "BUTTON_BODY",
+                 "BUTTON_DEPTH", "BUTTON_BEHIND", "BUTTON_BEHIND_MAX", "BUTTON_PANEL_MAX"),
+        primary=mcmaster("8382K21", "$28.20 each", stock="in stock", read=BUTTON_READ,
+                         notes="choose the actuator colour blue on the page"),
         checks=(Check("depth behind the panel's rear face, contact block on", "BUTTON_BEHIND", (None, 55.0), "on arrival",
                       "calipers",
                       "deeper: it does not fit the bay; return it"),
@@ -742,12 +745,20 @@ RECORDS: tuple[Record, ...] = (
                       (27.5, 32.0), "on arrival", "calipers",
                       "smaller: the hole's flat roof corners show, print a trim ring; larger: it covers the debossed "
                       "re-arm label, return it"),
-                Check("body behind the panel, across its terminal screws (Fuji's drawing: 32)", "RESET_BODY[0]", (None, 32.0),
-                      "on arrival", "calipers", "wider: it meets the bay's wall; return it"),
-                Check("body behind the panel, along its terminal row (Fuji's drawing: 44)", "RESET_BODY[1]", (None, 44.0),
-                      "on arrival", "calipers", "longer: it meets the bay's floor; return it"),
-                Check("the UL mark on the body or the contact block", "", frozenset({"UL"}), "on arrival", "look",
+                Check("body behind the panel, across its terminal screws (McMaster-Carr's drawing: 30.2)", "BUTTON_BODY[0]",
+                      (None, 32.0), "on arrival", "calipers", "wider: it meets the bay's wall; return it"),
+                Check("body behind the panel, along its terminal row (McMaster-Carr's drawing: 42.9)", "BUTTON_BODY[1]",
+                      (None, 44.0), "on arrival", "calipers", "longer: it meets the bay's floor; return it"),
+                Check("its anti-rotation lug, if it has one, enters the bevel's notch (3.2 wide, 24.1 across)", "",
+                      frozenset({"enters"}), "on arrival", "offer the unit to the hole, lug down the slant",
+                      "it does not enter: return it"),
+                Check("the UL Recognized Component mark (a backward 'RU') or the UL Listing mark on the body or the "
+                      "contact block", "", frozenset({"UR", "UL"}), "on arrival", "look",
                       "no mark: return it"),
+                Check("the maker's name on the body or the contact block, and a UL file under that maker for the unit "
+                      "on UL Product iQ (McMaster-Carr's page names neither)", "", frozenset({"traced"}), "on arrival",
+                      "read the name; search UL Product iQ for the maker and the series",
+                      "no maker's name or no UL file found: return it"),
                 Check("after the E-stop is pressed and released, the motor stays unpowered until RESET is pressed (a "
                       "RESET stuck closed would defeat K1's latch)", "", frozenset({"stays off"}), "after assembly",
                       "press and release the E-stop; try to jog; press RESET; jog again",
@@ -942,13 +953,16 @@ RECORDS: tuple[Record, ...] = (
                       "buy the part by another listing"),),
         verified="distributor page"),
     Record(
-        "wire_18awg", "Wiring", "Hook-up wire UL1007 18 AWG stranded, red and black", "standard", "UL style 1007 18 AWG",
-        used_by=("HOOKUP_D",), qty_buy="2 x 25 ft spools, one red and one black",
-        primary=mcmaster("8054T15", "$6.24 per 25 ft spool", unit="25 ft spool", read=REREAD,
-                         notes="16/30, AWM 1007/1569, 0.08 in OD; choose the colour on the page"),
+        "wire_18awg", "Wiring", "Hook-up wire UL1007 18 AWG stranded, red, black and green/yellow", "standard",
+        "UL style 1007 18 AWG",
+        used_by=("HOOKUP_D",), qty_buy="3 x 25 ft spools, one red, one black and one green/yellow",
+        primary=mcmaster("8054T15", "$6.24 per 25 ft spool", unit="25 ft spool", stock="in stock", read=BUTTON_READ,
+                         notes="16/30, AWM 1007/1569, 0.08 in OD; choose the colour and the 25 ft length on the page: "
+                               "red 8054T289, black 8054T245, green/yellow 8054T273"),
         checks=(Check("insulation diameter", "HOOKUP_D[0.75]", (None, 2.3), "before ordering", "the listing",
                       "buy the part by another listing"),),
-        verified="distributor page", note="The frame bond (W13) is black, told by its ID flag."),
+        verified="distributor page",
+        note="The frame bond (W13) is green/yellow, the protective bonding conductor's colour (IEC 60204-1, NFPA 79)."),
     Record(
         "microfit_4", "Wiring", "Molex Micro-Fit 3.0 receptacle housing, 2 x 2, 43025-0400", "maker_pn", "Molex 43025-0400",
         maker="Molex", maker_pn="43025-0400",

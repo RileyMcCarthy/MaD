@@ -6,11 +6,11 @@
 # those, and attaches the guide to the machine release; the site serves it at /MaD/build/<version>/.
 # Sections keep releasing on their own tags; a new section release reaches builders when a machine
 # release pins it. See docs/build-your-own/index.md and CLAUDE.md (CI/CD & Releases).
-version: v0.1
+version: v0.2
 
 sections:
   boards: hardware-v0.2        # boards-v* (releases from before the rename are hardware-v*)
-  frame: frame-v0.1
+  frame: frame-v0.2
   firmware: firmware-v0.15
   madcontrol: madcontrol-v0.4.3
 

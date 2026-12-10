@@ -624,35 +624,39 @@ FOOT_STRIP_STOP = DECK_Z + 7.6     # the back strip's foot: the foot hood's roof
 # --- CONSOLE ---------------------------------------------------------------------------
 # Controls on the front bevels and the electronics in the rear bays. Bevel frame: u = +X, v = up the slant, w = out of the outer
 # bevel face (w 0 outer surface, w -WALL_PANEL inner face), centred at (x, CTRL_YZ).
-# The two 22 mm buttons, from Fuji's drawings on AutomationDirect's sheets (AR22V0R-01R, the E-stop, with an AR9B290
-# NO block beside its NC; AR22F0R-10SZA, the RESET). The panel cut-out: a fixing hole of 22.3 +0.4 and an anti-rotation
-# key notch 3.2 wide, cut right THROUGH the panel, its bottom 24.1 from the far side of the hole. The lug's own size
-# is not published, and with a through notch it does not matter. Behind the panel's rear face a unit with one tier of
-# contact blocks is 40 deep (two tiers stand 60); the E-stop's body is 30 x 44 and the RESET's 32 x 44. Each clamps a
-# panel of 1 to 6.
+# The two 22 mm buttons, from McMaster-Carr's drawings: 8382K265, the E-stop (Sprecher + Schuh D7M-MT44MX11), and 8382K21
+# in blue, the RESET. Each fits the 7/8 in (22 mm) panel cut-out: a fixing hole of 22.3 +0.4 and an anti-rotation key
+# notch 3.2 wide, cut right THROUGH the panel, its bottom 24.1 from the far side of the hole. Neither page shows a lug,
+# and with a through notch a unit fits with the standard lug or with none. Each reaches 1.813 in (46.05) behind the
+# face its bezel bears on, its body 1.188 x 1.688 in (30.2 x 42.9) seen from behind, and clamps a panel up to 1/4 in.
 ESTOP_X, ESTOP_CUT_D, ESTOP_KEY_W, ESTOP_KEY_FLAT = 140.0, 22.5, 3.2, 24.1
 RESET_X, RESET_CUT_D = -70.0, 22.5   # the RESET button: x on the bevel, its cut-out
-BUTTON_BEHIND = 40.0                 # one tier of contact blocks, from the panel's rear face
+BUTTON_DEPTH = 46.05                 # the contact blocks' end behind the face a button's bezel bears on
+BUTTON_BEHIND = BUTTON_DEPTH - WALL_PANEL   # ... behind the panel's rear face (the E-stop, on its legend, stands 1 less
+                                     # deep; it is drawn as deep as the RESET)
 BUTTON_BEHIND_MAX = 55.0             # ... and the deepest 22 mm unit each front bay takes there (test_console builds it)
-ESTOP_BODY = (30.0, 44.0)            # the E-stop's body behind the panel, u x v
-RESET_BODY = (32.0, 44.0)            # ... and the RESET's
-BUTTON_PANEL = (1.0, 6.0)            # what a unit clamps: the bevel's wall, and under the E-stop the legend with it
-ESTOP_BEHIND = RESET_BEHIND = WALL_PANEL + BUTTON_BEHIND   # 43: the contact blocks' end behind the OUTER panel face
+BUTTON_BODY = (32.0, 44.0)           # each button's body behind the panel, u x v: the envelope round the drawings' 30.2 x 42.9
+BUTTON_PANEL_MAX = 6.35              # the thickest panel a unit clamps (1/4 in): the bevel's wall, and under the E-stop the
+                                     # legend with it
+ESTOP_BEHIND = RESET_BEHIND = WALL_PANEL + BUTTON_BEHIND   # the contact blocks' end behind the OUTER panel face
 BUTTON_LEADS = (21.5, 46.0)          # where the first floor saddle of each front bay stands from: v up the slant from
-                                     # the button's axis (0.5 inside the end of a 44 body), depth behind the outer
-                                     # panel face (3 past the blocks' terminals)
-RESET_BEZEL_D = 32.0                 # the RESET's bezel on the panel face
-RESET_HEAD_H = 12.0                  # its flush head in front of the panel face
-RESET_LABEL_R = 16.25                # the re-arm label's near edge from the button's axis, 0.25 outside the bezel
-# The E-stop's collar on the panel is not dimensioned on its sheet. Nothing printed waits for it: Schneider's ZBY9101,
+                                     # the button's axis (0.5 inside the end of the body), depth behind the outer panel
+                                     # face, 0.05 short of the blocks' end. The saddle stands TIE_BESIDE behind it, 7.95
+                                     # past the blocks' end: the room the button runs' cores (W6a, W6b, W7) are formed
+                                     # in from the blocks to it, held to requirement 66 by test_harness
+RESET_BEZEL_D = 29.7                 # the RESET's bezel on the panel face (1.17 in)
+RESET_HEAD_H = 9.9                   # its flush head in front of the panel face (0.39 in)
+RESET_LABEL_R = 16.25                # the re-arm label's near edge from the button's axis, 0.25 outside the largest bezel
+                                     # the RESET's arrival check passes (32)
+# The E-stop's collar on the panel is not dimensioned on its drawing. Nothing printed waits for it: Schneider's ZBY9101,
 # the bought yellow dia-60 legend, is clamped under that collar, so the collar covers the legend's bore and the legend
 # covers the panel out to 60. Its thickness and its bore are not published either: it is drawn 1 thick with a plain
 # bore, and the model holds for the whole of the two ranges below.
 ESTOP_LEGEND_D, ESTOP_LEGEND_T, ESTOP_LEGEND_BORE = 60.0, 1.0, 22.6
-ESTOP_LEGEND_T_RANGE = (0.5, BUTTON_PANEL[1] - WALL_PANEL)   # ... to what the clamp still takes on top of the wall
+ESTOP_LEGEND_T_RANGE = (0.5, 3.0)    # ... with the 3 mm wall, inside what the E-stop clamps
 ESTOP_LEGEND_BORE_RANGE = (22.0, 26.0)                    # from the head's own thread to well past any 22 mm cut-out
 ESTOP_COLLAR_D = 30.0                # drawn only
-ESTOP_HEAD = (40.0, 31.0)            # mushroom dia, top above the panel face (Fuji's 31)
+ESTOP_HEAD = (39.7, 44.5)            # mushroom dia (1-9/16 in), its top in front of the face it bears on, the legend's (1-3/4 in)
 ROCKER_X, ROCKER_CUT, ROCKER_WALL = -140.0, (19.4, 13.1), 1.6   # the power rocker: x, its cut-out u x v, the wall it clips in
 ROCKER_POCKET = (25.0, 19.0)         # u x v, thinning the bevel to ROCKER_WALL from inside
 ROCKER_BEZEL, ROCKER_BODY = (21.0, 15.0, 2.0), (18.5, 12.9, 19.5)   # E-Switch RA1113112R drawing (Wurth 471001264143
@@ -774,7 +778,7 @@ TIE_ARCH_GAP = 1.5                   # arch to the TB6600's face: room for the s
 DIN_RAIL = (126.0, 171.0, 107.5)     # x0, x1, y centre: a 45 mm cut, 1 mm off the outer wall; K1's rear end stands
                                      # clear of the bundle on the fuses' saddle behind it
 DIN_RAIL_SCREW_X = (135.0, 160.0)    # each 5.5 mm into one of the rail's slots
-DIN_RAIL_SLOT = (6.3, 18.0, 25.0)    # a slotted TS35's web slots: width, length, pitch (AutomationDirect DN-R35S)
+DIN_RAIL_SLOT = (6.3, 18.0, 25.0)    # a slotted TS35's web slots: width, length, pitch (the din_rail record's arrival check)
 DIN_NUT_SKIN = FLOOR_T - NUT_H["M3"] - CLOSURE_RIB[0]   # 0.8: the floor skin over a floor nut's pocket (entered from
                                      # the floor's underside), with the keeper ridges' width under the seated nut
 FLOOR_SCREW_L = 6.0                  # M3 x 6 for the DIN rail and the Wago holder: with its head DIN_SCREW_STACK or

@@ -54,17 +54,17 @@ def lbox(u0: float, u1: float, v0: float, v1: float, w0: float, w1: float) -> Pa
     return box(u0, u1, v0, v1, w0, w1)
 
 
-# --- FR: E-stop (Fuji AR22V0R-01R, 1 NC, with an AR9B290 NO block) on its bought yellow legend ---
+# --- FR: E-stop (McMaster-Carr 8382K265, 1 NO + 1 NC) on its bought yellow legend ---
 def estop_local() -> Part:
-    """The red head after Fuji's AR22V0R-01R drawing: a dia-40 mushroom, its top 31 in front
-    of the panel face. Its collar's diameter is not published (ESTOP_COLLAR_D is drawn); the
-    neck goes through the legend and the panel. Fuji AR22V0R-01R (1 NC) with an AR9B290 NO
-    block beside the NC: the NC (positive opening) is in K1's coil chain, the NO feeds the
-    firmware's E-stop sense on J13, which rests open while the stop is released (an NC there
-    would hold FAULT_ESD_SWITCH for good)."""
+    """The red head after McMaster-Carr's 8382K265 drawing (Sprecher + Schuh D7M-MT44MX11): a
+    1-9/16 in mushroom, its top 1-3/4 in in front of the face it bears on, the legend's. Its
+    collar's diameter is not published (ESTOP_COLLAR_D is drawn); the neck goes through the
+    legend and the panel. It comes with a 1 NO + 1 NC pair of contact blocks: the NC (positive
+    opening) is in K1's coil chain, the NO feeds the firmware's E-stop sense on J13, which rests
+    open while the stop is released (an NC there would hold FAULT_ESD_SWITCH for good)."""
     hd, top = P.ESTOP_HEAD
     t = P.ESTOP_LEGEND_T
-    head = lcyl(P.ESTOP_COLLAR_D, t, top - 15.0) + lcyl(hd, top - 15.0, top)
+    head = lcyl(P.ESTOP_COLLAR_D, t, t + top - 15.0) + lcyl(hd, t + top - 15.0, t + top)
     neck = lcyl(P.ESTOP_CUT_D - 0.4, -WALL, t)                  # through the panel and the legend
     return head + neck
 
@@ -74,10 +74,9 @@ def estop() -> Part:
 
 
 def button_block_local(behind: float, body: tuple[float, float]) -> Part:
-    """A 22 mm button's base and contact blocks behind the panel, after Fuji's drawings: `body`
-    across, `behind` deep from the panel's rear face (one tier of blocks: BUTTON_BEHIND). The
-    E-stop's two blocks stand side by side in the first tier, so 1 NO + 1 NC is no deeper than
-    the RESET's one."""
+    """A 22 mm button's base and contact blocks behind the panel: `body` across, `behind` deep
+    from the panel's rear face (BUTTON_BEHIND). The E-stop's two blocks stand side by side, so
+    1 NO + 1 NC is no deeper than the RESET's one."""
     bu, bv = body
     return lbox(-bu / 2, bu / 2, -bv / 2, bv / 2, -WALL - behind, -WALL)
 
@@ -85,7 +84,7 @@ def button_block_local(behind: float, body: tuple[float, float]) -> Part:
 def estop_block_local() -> Part:
     """The E-stop's base and contact blocks: a separate dark part, so the bay renders show
     the black blocks, not a red one."""
-    return button_block_local(P.BUTTON_BEHIND, P.ESTOP_BODY)
+    return button_block_local(P.BUTTON_BEHIND, P.BUTTON_BODY)
 
 
 def estop_block() -> Part:
@@ -104,10 +103,10 @@ def estop_legend() -> Part:
     return on_bevel(P.ESTOP_X, estop_legend_local())
 
 
-# --- FL: RESET (Fuji AR22F0R-10SZA, blue flush) and the power rocker (E-Switch RA1113112R)
+# --- FL: RESET (McMaster-Carr 8382K21, blue flush) and the power rocker (E-Switch RA1113112R)
 def reset_local() -> Part:
-    """The blue flush head after Fuji's AR22F0R-10SZA drawing: a dia-32 bezel, 12 in front of
-    the panel, and the neck through the panel."""
+    """The blue flush head after McMaster-Carr's 8382K21 drawing: a 1.17 in bezel, 0.39 in in
+    front of the panel, and the neck through the panel."""
     return lcyl(P.RESET_BEZEL_D, 0.0, P.RESET_HEAD_H) + lcyl(P.RESET_CUT_D - 0.4, -WALL, 0.0)
 
 
@@ -118,7 +117,7 @@ def reset_button() -> Part:
 def reset_block_local() -> Part:
     """The RESET's base and its one NO contact block: a separate dark part, like the
     E-stop's, so the bay shows a black block and only the head is blue."""
-    return button_block_local(P.BUTTON_BEHIND, P.RESET_BODY)
+    return button_block_local(P.BUTTON_BEHIND, P.BUTTON_BODY)
 
 
 def reset_block() -> Part:
