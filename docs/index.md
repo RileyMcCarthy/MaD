@@ -6,7 +6,7 @@ hide:
 
 # MaD — Open-Source Tensile Testing Machine
 
-**MaD** is a relatively low-cost (**< $4,000**), portable, spray-resistant,
+**MaD** is a relatively low-cost, portable, spray-resistant,
 user-modifiable, open-source **uniaxial tensile testing machine** designed for
 low-modulus elastomeric and biologic materials.
 
