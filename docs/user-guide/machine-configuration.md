@@ -90,8 +90,8 @@ These are *machine* limits. The per-test limits are in the
 ## In position and settling
 
 A move has arrived, or is **in position**, once its commanded trajectory has
-reached the target and the encoder reads within the **In-Position Window** of
-it. A dwell, a waveform, homing and the end of a test all wait for the move
+reached the target and the encoder has read within the **In-Position Window** of
+it for 20 ms. A dwell, a waveform, homing and the end of a test all wait for the move
 before them to be in position. Moves that run into each other without
 stopping are not judged at the junction, only at the end.
 

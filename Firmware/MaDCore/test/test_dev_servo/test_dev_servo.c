@@ -459,18 +459,28 @@ void test_dev_servo_stagingAfterAnythingButAClosedLoopMoveIsRefused(void)
     TEST_ASSERT_FALSE(dev_servo_data.channel[CH].req.nextValid);
 }
 
+/* `ms` control ticks with the encoder where it is. */
+static void hold_ticks(int ms)
+{
+    for (int i = 0; i < ms; i++) { tick(); }
+}
+
+/* Control ticks for a carriage held inside the window to be in position: the
+ * 20 ms it must stay there, and the tick that starts counting. */
+#define ARRIVAL_TICKS 21
+
 void test_dev_servo_atTargetWhenEncoderSettledOnTarget(void)
 {
     VIBES_TEST("servo.arrived-when-already-on-target",
                "src/DEV/dev_servo.c#dev_servo_run",
-               "an enabled motor drive commanded to the position the encoder already reads, then one control tick");
+               "an enabled motor drive commanded to the position the encoder already reads, then held there for 21 ms");
     VIBES_EXPECT("arrival-reported", "the drive reports arrival");
     VIBES_EXPECT("zero-speed", "the drive commands zero speed");
     servo_init();
     d_encoderValue = 0;
     dev_servo_enable(CH, true);
     dev_servo_moveTo(CH, 0, 10000);
-    tick();
+    hold_ticks(ARRIVAL_TICKS);
     TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
     TEST_ASSERT_EQUAL_INT32(0, dev_servo_getVelocity(CH));
 }
@@ -1106,7 +1116,7 @@ static void park_at_origin_scaled(int32_t encoderPerMm)
     servo_init_scaled(SHIPPED_MAX_VEL_COUNTS, SHIPPED_MAX_ACCEL_COUNTS, encoderPerMm, 0);
     dev_servo_enable(CH, true);
     dev_servo_moveTo(CH, 0, AT_FULL_SPEED);
-    tick();
+    hold_ticks(ARRIVAL_TICKS);
     TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
 }
 
@@ -1115,7 +1125,7 @@ static void park_at_origin(void)
     servo_init();
     dev_servo_enable(CH, true);
     dev_servo_moveTo(CH, 0, AT_FULL_SPEED);
-    tick();
+    hold_ticks(ARRIVAL_TICKS);
     TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
 }
 
@@ -4148,12 +4158,6 @@ static int32_t settle_move(int32_t lag, int32_t overshoot)
     return target;
 }
 
-/* `ms` control ticks with the encoder where it is. */
-static void hold_ticks(int ms)
-{
-    for (int i = 0; i < ms; i++) { tick(); }
-}
-
 void test_an_overshoot_back_inside_within_the_settling_time_is_in_position(void)
 {
     VIBES_TEST("servo.overshoot-within-settling-time",
@@ -4170,6 +4174,55 @@ void test_an_overshoot_back_inside_within_the_settling_time_is_in_position(void)
     TEST_ASSERT_FALSE(dev_servo_isSettlingTimedOut(CH));
     TEST_ASSERT_FALSE(dev_servo_isStalled(CH));
     TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
+}
+
+void test_crossing_the_window_is_not_arrival(void)
+{
+    VIBES_TEST("servo.crossing-window-is-not-arrival",
+               "src/DEV/dev_servo.c#dev_servo_private_inPosition",
+               "a carriage that is still moving when its trajectory stops: it crosses a 0.001 mm in-position window in 3 ms, overshoots by 20 counts (2.4 um) and comes back inside 50 ms later");
+    VIBES_EXPECT_WHY("not-while-crossing",
+                     "the drive does not report arrival while the carriage crosses the window or overshoots",
+                     "the end of a test, a dwell and homing all start on arrival, and would start with the carriage still moving");
+    VIBES_EXPECT("arrives-after-dwell", "the drive reports arrival once the carriage has stayed inside the window for 20 ms");
+    const int32_t target = settle_move(0, 0);
+    for (int ms = 0; ms < 3; ms++)
+    {
+        d_encoderValue = target + (ms * 3);
+        tick();
+        TEST_ASSERT_FALSE(dev_servo_atTarget(CH));
+    }
+    d_encoderValue = target + 20;
+    for (int ms = 0; ms < 50; ms++)
+    {
+        tick();
+        TEST_ASSERT_FALSE(dev_servo_atTarget(CH));
+    }
+    d_encoderValue = target + 3;
+    hold_ticks(19);
+    TEST_ASSERT_FALSE(dev_servo_atTarget(CH));
+    hold_ticks(2);
+    TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
+}
+
+void test_a_carriage_that_keeps_crossing_the_window_times_out(void)
+{
+    VIBES_TEST("servo.hunting-across-window-times-out",
+               "src/DEV/dev_servo.c#dev_servo_private_settlingGuard",
+               "a carriage that swings 20 counts either side of its target after a move, inside the 0.001 mm window for 2 ms of every 12 ms, with a 100 ms settling time");
+    VIBES_EXPECT("no-arrival", "the drive never reports arrival");
+    VIBES_EXPECT_WHY("times-out", "a settling timeout is raised",
+                     "a move that neither arrives nor faults would hold the test up for ever");
+    const int32_t target = settle_move(0, 20);
+    for (int swing = 0; swing < 15; swing++)
+    {
+        d_encoderValue = target + (((swing % 2) == 0) ? 20 : -20);
+        hold_ticks(10);
+        d_encoderValue = target;
+        hold_ticks(2);
+        TEST_ASSERT_FALSE(dev_servo_atTarget(CH));
+    }
+    TEST_ASSERT_TRUE(dev_servo_isSettlingTimedOut(CH));
 }
 
 void test_staying_outside_past_the_settling_time_times_out(void)
@@ -4202,17 +4255,17 @@ void test_the_settling_clock_restarts_each_time_the_axis_is_back_inside(void)
 {
     VIBES_TEST("servo.settling-clock-restarts-inside",
                "src/DEV/dev_servo.c#dev_servo_private_settlingGuard",
-               "a carriage in position with a 0.001 mm window and a 100 ms settling time, pushed 20 counts off its target for 80 ms, back inside for one tick, then off again for 80 ms");
+               "a carriage in position with a 0.001 mm window and a 100 ms settling time, pushed 20 counts off its target for 80 ms, back in position for 21 ms, then off again for 80 ms");
     VIBES_EXPECT_WHY("no-timeout",
                      "no settling timeout is raised",
                      "the settling time bounds each excursion, so separate disturbances that each settle in time are normal");
     const int32_t target = settle_move(0, 0);
-    hold_ticks(5);
+    hold_ticks(ARRIVAL_TICKS);
     TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
     d_encoderValue = target + 20;
     hold_ticks(80);
     d_encoderValue = target;
-    hold_ticks(1);
+    hold_ticks(ARRIVAL_TICKS);
     d_encoderValue = target - 20;
     hold_ticks(80);
     TEST_ASSERT_FALSE(dev_servo_isSettlingTimedOut(CH));
@@ -4228,7 +4281,7 @@ void test_lag_while_the_trajectory_moves_is_not_judged_on_settling(void)
                      "the settling time runs from when the trajectory reaches its target; following error while it moves is the stall guard's to judge");
     VIBES_EXPECT("arrives", "the drive reports arrival");
     const int32_t target = settle_move(20, 0);
-    hold_ticks(5);
+    hold_ticks(ARRIVAL_TICKS);
     TEST_ASSERT_FALSE(dev_servo_isSettlingTimedOut(CH));
     TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
     (void)target;
@@ -4273,7 +4326,7 @@ void test_the_in_position_window_and_settling_time_come_from_the_profile(void)
     dev_servo_enable(CH, true);
     TEST_ASSERT_TRUE(dev_servo_moveTo(CH, 0, 2400));
     d_encoderValue = 10;
-    hold_ticks(2);
+    hold_ticks(ARRIVAL_TICKS);
     TEST_ASSERT_TRUE(dev_servo_atTarget(CH));
 
     d_encoderValue = 13;
@@ -4657,6 +4710,8 @@ int main(void)
     RUN_TEST(test_the_default_in_position_window_is_a_micron_of_any_encoder_scale);
     RUN_TEST(test_a_crawl_of_one_count_a_second_holds_its_speed);
     RUN_TEST(test_an_overshoot_back_inside_within_the_settling_time_is_in_position);
+    RUN_TEST(test_crossing_the_window_is_not_arrival);
+    RUN_TEST(test_a_carriage_that_keeps_crossing_the_window_times_out);
     RUN_TEST(test_staying_outside_past_the_settling_time_times_out);
     RUN_TEST(test_the_settling_clock_restarts_each_time_the_axis_is_back_inside);
     RUN_TEST(test_lag_while_the_trajectory_moves_is_not_judged_on_settling);

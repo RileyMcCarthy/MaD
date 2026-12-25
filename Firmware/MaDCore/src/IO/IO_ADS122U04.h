@@ -36,6 +36,8 @@ void IO_ADS122U04_stop(IO_ADS122U04_channel_E channel);
  * (VREF = AVDD = bridge excitation), so gain, resolution, and reference are
  * fully abstracted from callers — swapping the ADC or its gain changes nothing
  * upstream. */
+/* Reads one conversion. False when the reply did not arrive whole within the
+ * timeout; *signal_nVV is then left as it was. */
 bool IO_ADS122U04_receiveConversion(IO_ADS122U04_channel_E channel, int32_t *signal_nVV, uint32_t timeout_ms);
 
 /**********************************************************************
