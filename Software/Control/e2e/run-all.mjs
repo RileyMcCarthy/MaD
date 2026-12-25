@@ -232,7 +232,7 @@ const MOVES = new Set([
   ...MATRIX.M10_waveform.map((wf) => wf.id), 'TC4-dwell', 'TC6-disable-stops', 'TC11-velocity',
   'VT-linear', 'TC14-jog', ...MATRIX.M8_jog.map((cell) => cell.id), 'M11-mid-test-drop',
   'D2-settled-jog', 'D3+SR-slack', ...MATRIX.M9_force_slack.map((cell) => cell.id),
-  'P1-precision', 'BB-back-to-back', 'TM-busy-restart', 'TM-manual-gate', 'SERVO-stall', 'CAL1',
+  'P1-precision', 'BB-back-to-back', 'TM-busy-restart', 'TM-manual-gate', 'TM-run-during-jog', 'SERVO-stall', 'CAL1',
   'COMPAT-ok-motion',
 ]);
 
@@ -3136,6 +3136,38 @@ const scenarios = [
         assert(new Set(names.slice(0, 2)).size === 2, `two distinct runs recorded (${names.slice(0, 2).join(', ')})`);
         const completed = await page.locator('tbody .badge.completed').count();
         assert(completed >= 2, `both runs completed (got ${completed})`);
+        assert(errors.length === 0, `page errors: ${errors.join('; ')}`);
+      } finally { await browser.close(); }
+    },
+  },
+  {
+    // The machine holds the test until the jog is done. The app follows the
+    // run all that time, over several state polls, and files it as completed.
+    id: 'TM-run-during-jog',
+    name: 'Run pressed while a jog moves: the test waits for the jog, runs and completes',
+    async run() {
+      const { browser, page, errors } = await newSilPage();
+      try {
+        await connectToSil(page);
+        await chooseDataFolder(page);
+        await awaitResponding(page);
+        await zeroLength(page);
+        await seedProfiles(page, {
+          sample: { serial: 'RJ-Sample', maxForce: 500, maxVelocity: 25, maxDisplacement: 100, sampleWidth: 4, sampleThickness: 1.5 },
+          motion: { name: 'RJ', moves: [
+            { moveType: 'linear', moveParameters: { position: 2, velocity: 10, time: 0 } },
+          ] },
+        });
+        await selectSeeded(page);
+        await page.locator('label.field', { hasText: 'Speed (mm/s)' }).locator('input').fill('2');
+        await page.locator('label.field', { hasText: 'Jog (mm)' }).locator('input').fill('10');
+        await press(page.getByRole('button', { name: '+ Jog up' }));
+        await waitPageTime(page, 500);
+        await startRun(page);
+        await awaitRunFinished(page);
+        await openHistory(page);
+        const row = await page.locator('tbody tr').first().innerText();
+        assert(/completed/i.test(row), `the run is filed as completed: ${row}`);
         assert(errors.length === 0, `page errors: ${errors.join('; ')}`);
       } finally { await browser.close(); }
     },
