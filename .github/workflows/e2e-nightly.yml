@@ -105,7 +105,7 @@ jobs:
           submodules: recursive
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: Software/Control/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
