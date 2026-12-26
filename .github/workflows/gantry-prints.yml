@@ -1,8 +1,9 @@
 name: Gantry prints
 
 # The frame's files, built from Hardware/Gantry (and the DS2 Addon's KiCad board, which its model draws):
-#   tests    the fast tests of the guide, the release tool and the buy list (test_guide.py, test_release.py,
-#            test_sourcing.py); the whole suite takes about 40 minutes and is run before a merge, not here
+#   tests    the tests of the build's steps, the guide, the release tool and the buy list (test_buildorder.py,
+#            test_guide.py, test_release.py, test_sourcing.py); the whole suite takes about 40 minutes and is run
+#            before a merge, not here
 #   prints   every printed part as STL and STEP, and Bambu Studio projects (one for the whole kit, one per released
 #            batch), by tools/release.py
 #   guide    the build guide's inputs (guide/facts.py: facts.json, guide.glb), the order files (guide/orders.py) and
@@ -57,8 +58,8 @@ jobs:
       - name: Install the CAD model's and the guide's dependencies
         run: pip install -r requirements.txt -r guide/requirements.txt
 
-      - name: Test the guide, the release tool and the buy list
-        run: python -m pytest test_guide.py test_release.py test_sourcing.py -q
+      - name: Test the build's steps, the guide, the release tool and the buy list
+        run: python -m pytest test_buildorder.py test_guide.py test_release.py test_sourcing.py -q
 
   prints:
     runs-on: ubuntu-24.04

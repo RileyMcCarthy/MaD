@@ -14,8 +14,8 @@ For every fastener of every part (assembly.static_parts + the carriage, and thei
     the best corridor with the part the trap is in (its host: found, because a screw's nut may
     lie in another part than the one that lists the screw), and with every other part. A nut
     goes in when its host goes on, so what blocks it is the host itself and the parts that are
-    already on the machine then (BUILD_ORDER). A part that goes on later may cover the way:
-    that is listed, and the README has to say the nut goes in first. Bench nuts go in before
+    already on the machine then (buildorder.machine_order). A part that goes on later may cover
+    the way: that is listed, and the nut's step has to come before that part's. Bench nuts go in before
     the part is mounted, so only the host counts for them.
 (b) DRIVER. A shaft of the head's diameter (socket/button/countersunk head; the hex head's across
     corners) on the screw's axis, from the head's bearing face DRIVER_L mm out. Overlap with every
@@ -25,8 +25,8 @@ For every fastener of every part (assembly.static_parts + the carriage, and thei
     Where that shaft is blocked, one named rule may still pass the screw: KEY_NOT_HEAD (below).
 (c) T-NUT. A T-nut enters its slot through the mouth at f.entry: the box of its plan (along the
     slot x across it) from the face out TNUT_OUT mm must be clear of every part that is on the
-    machine when the nut goes in: when its screw's part goes on, or earlier where the README
-    loads a whole extrusion's slots at one step (SLOTS_LOADED).
+    machine when the nut goes in: when its screw's part goes on, or earlier where the build
+    loads a whole extrusion's slots before the part that closes them (SLOTS_LOADED).
 (e) HAMMER NUT, PLACED BLIND OR BESIDE A LEAD. At the trays' M5 screws into the skeleton (the twelve
     frame screws and the frame bond: each nut is set in its slot before the skeleton goes in and is
     not reached again) and at each site drawn with the roll-in nut (params.ROLL_IN_TNUT, the four
@@ -49,8 +49,9 @@ For every fastener of every part (assembly.static_parts + the carriage, and thei
     tie (TIE_W x TIE_T strap) needs gap >= TIE_T + TIE_PLAY, free length >= TIE_W + TIE_PLAY, and
     the edges clear. A tie arch holds a part, not a cable: its bar is the arch's bridge.
 
-BUILD_ORDER is the README's "Assembly order" as data: every part of the machine under the step
-that puts it on, in order. test_access holds it to the README and to every screw's f.before.
+The order the parts reach the machine in is buildorder's (the steps the README's "Assembly order"
+and the build guide are written from): buildorder.machine_order(). test_access holds it to every
+screw's f.before.
 
 Usage (from Hardware/Gantry):
     .venv/bin/python tools/accesscheck.py --out access.json     # the whole machine
@@ -75,6 +76,7 @@ HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
 
 import assembly as A    # noqa: E402
+import buildorder       # noqa: E402
 import geom             # noqa: E402
 import hardware as HW   # noqa: E402
 import harness as Hn    # noqa: E402
@@ -90,55 +92,20 @@ TIE_W, TIE_T, TIE_PLAY = 2.5, 1.0, 0.3
 FLAG_MM3 = 0.05         # an overlap above this is reported as a failure (below: numerical contact)
 KEY_SHAFT = 2.0         # a hex key's shaft, over the key's across-flats: a ball driver or a bit, not a handle
 
-# The README's "Assembly order": (step, the parts that step puts on the machine, in order). A part made up on
-# the bench (step 1) is listed where it reaches the machine, with the part that carries it.
-BUILD_ORDER: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("2", ("xbeam", "ballast", "spoke_f", "spoke_r", "column", "bracket_px", "bracket_nx", "bracket_ny", "bracket_py",
-           "arm", "top_plate_nx", "arm_bracket")),
-    ("3", ("tray_fl", "foot_fl", "foot_pad_fl", "tray_fr", "foot_fr", "foot_pad_fr", "tray_rl", "foot_rl", "foot_pad_rl",
-           "tray_rr", "foot_rr", "foot_pad_rr", "ballast_top", "end_closure_px", "end_closure_py", "end_closure_nx",
-           "end_closure_ny")),
-    ("4", ("rail", "mgn_carriage", "carriage_plate")),
-    ("5.1", ("motor_bracket",)),
-    ("5.2", ("idler_bracket", "bearings")),
-    ("5.3", ("idler_pulley", "idler_shaft")),
-    ("5.4", ("coupler", "encoder_plate", "encoder_ring", "encoder")),
-    ("5.5", ("idler_guard",)),
-    ("5.8", ("motor_plate", "motor", "drive_pulley", "motor_lead_arm")),
-    ("5.9", ("belt_clamp",)),
-    ("6", ("lower_pins", "lower_jaw", "lower_washers", "lower_knob")),
-    ("7.2", ("cell_plate", "load_cell", "lead_clamp", "upper_grip", "upper_pins", "upper_jaw", "upper_washers", "upper_knob")),
-    ("7.3", ("ds2_carrier", "board")),
-    ("7.6", ("cable_cover",)),
-    ("8", ("endstop_esd_lo", "switch_esd_lo", "endstop_soft_lo", "switch_soft_lo", "endstop_soft_hi", "switch_soft_hi",
-           "endstop_esd_hi", "switch_esd_hi")),
-    ("9", ("edge_board", "p2_module", "rl_carrier", "dcdc_5v", "usb_block", "usb_plate", "ctrl_adapter",
-           "prop_plug", "driver", "din_rail", "din_washers", "k1_relay", "f1_fuse", "f2_fuse", "r_inrush", "wago_holder",
-           "wagos", "jack_block", "dc_inlet", "estop", "estop_block",
-           "estop_legend", "rocker", "reset_button", "reset_block")),
-    ("11.1", ("slot_covers",)),
-    ("11.2", ("encoder_cover",)),
-    ("11.3", ("head_cap",)),
-    ("11.4", ("drip_tray",)),
-    ("11.5", ("lid_fr", "lid_fl", "lid_rl", "lid_rr")),
-    ("11.6", ("foot_hood",)),
-    ("11.7", ("lead_grommet",)),
-    ("11.8", ("motor_cover",)),
-)
-# An extrusion whose slots are all loaded with their T-nuts at one step, before the part named goes on (README
-# step 7.1: the saddle's ring closes the arm's front end, so every nut of the arm goes in first).
+# An extrusion whose slots are all loaded with their T-nuts before the part named goes on: the saddle's ring closes
+# the arm's front end, so every nut of the arm goes in first.
 SLOTS_LOADED = {"arm": "cell_plate"}
 TRAYS = "tray_"         # the parts whose M5 T-nuts are placed blind (check (e)): the plinth's four trays, by name
 
 
 def arrival() -> dict[str, int]:
-    """Part name -> its place in BUILD_ORDER."""
-    return {n: i for i, n in enumerate(n for _, names in BUILD_ORDER for n in names)}
+    """Part name -> its place in the order the parts reach the machine (buildorder.machine_order)."""
+    return {n: i for i, n in enumerate(buildorder.machine_order())}
 
 
 def step_of(name: str) -> str:
-    """The README step that puts `name` on the machine."""
-    return next(step for step, names in BUILD_ORDER if name in names)
+    """The key of the step that puts `name` on the machine."""
+    return buildorder.mounted_at(name).key
 
 
 def on_before(name: str, other: str, order: dict[str, int] | None = None) -> bool:

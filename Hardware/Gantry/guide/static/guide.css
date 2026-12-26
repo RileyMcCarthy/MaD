@@ -18,6 +18,7 @@
   --mad-old-line: #f0c48a;
   --mad-target: #fff1c2;
   --mad-canvas: clamp(260px, 56vh, 520px);
+  --mad-above: 0px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -79,33 +80,96 @@ pre, code, .codehilite { background: var(--mad-sunken); color: var(--mad-text); 
 .mad-canvas:focus-visible { outline: 2px solid var(--mad-accent); outline-offset: -2px; }
 .mad-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 52px; box-sizing: border-box; padding: 6px;
   background: var(--mad-panel); border-bottom: 1px solid var(--mad-line); font-size: 0.9em; }
-.mad-bar button, .mad-show-button, .mad-stage-button, .mad-paste button, .mad-order-form button {
+.mad-bar button, .mad-show-button, .mad-paste button, .mad-order-form button {
   font: inherit; font-size: 0.9em; border: 1px solid var(--mad-line); border-radius: 4px;
   background: var(--mad-panel); color: var(--mad-text); cursor: pointer; }
 .mad-bar button { min-height: 40px; padding: 0 14px; white-space: nowrap; }
-.mad-bar [hidden] { display: none; }
 .mad-reset { margin-left: auto; }
 .mad-scrub { display: flex; align-items: center; gap: 6px; flex: 1 1 200px; min-height: 40px; color: var(--mad-muted); }
 .mad-scrub input { flex: 1; min-width: 80px; accent-color: var(--mad-accent); }
-.mad-check { display: flex; align-items: center; gap: 6px; min-height: 40px; }
+.mad-bar .mad-check { display: flex; align-items: center; gap: 6px; min-height: 40px; }
 .mad-stages { display: flex; align-items: center; gap: 6px; }
 .mad-scope { font-weight: bold; min-width: 7em; text-align: center; }
 .mad-bar button:disabled { opacity: 0.4; cursor: default; }
+.mad-bar input:disabled { opacity: 0.4; }
+.mad-bar [hidden] { display: none; }
 .mad-info { box-sizing: border-box; min-height: 6.5em; max-height: 12em; overflow: auto; padding: 6px 10px; font-size: 0.9em; color: var(--mad-muted);
   background: var(--mad-panel); border-top: 1px solid var(--mad-line); }
 .mad-info p, .mad-info ul { margin: 0 0 2px; }
 .mad-info strong { color: var(--mad-text); }
-.mad-show-button, .mad-stage-button { padding: 2px 10px; margin: 0 4px; vertical-align: 1px; }
-.mad-stage-button[aria-pressed="true"] { border-color: var(--mad-accent); box-shadow: inset 0 0 0 1px var(--mad-accent); }
-li:has(> .mad-stage-button) { cursor: pointer; }
-li:has(> .mad-stage-button) a { cursor: revert; }
+.mad-show-button { padding: 2px 10px; margin: 0 4px; vertical-align: 1px; }
 .pagebom .mad-show-button { padding-block: 0; }
 
-/* A step's page: the way to the steps either side, and its parts list no taller than a few rows */
-.mad-steps-nav { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; margin: 0.5em 0; font-size: 0.95em; }
+/* A chapter's page is the view and the cards: the site's header is one short line, the way to the chapters either
+   side one row, and the chapter's kit list (its parts, tools and checks) one line until it is opened. The view is
+   pinned while the cards scroll: across the top of the window, 40 % of its height, or on a wide screen in a column
+   of its own on the left, from the top of the page down, as tall as the window leaves under what is above the
+   chapter (--mad-above, which the guide's script measures). --mad-pinned is how far below the window's top a card is
+   scrolled to */
+body:has(.mad-cards) .site-header { min-height: 0; }
+body:has(.mad-cards) .site-header .header-wrapper { padding-block: 4px; }
+body:has(.mad-cards) .site-title { font-size: 18px; line-height: 28px; letter-spacing: 0; margin: 0; }
+body:has(.mad-cards) .site-header .author { display: none; }
+body:has(.mad-cards) .page-content { padding-top: 4px; }
+.wrapper:has(> .mad-cards) > h1 { font-size: 20pt; margin: 0 0 4px; }
+.mad-steps-nav { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; margin: 0 0 6px; font-size: 0.95em; }
 .mad-steps-nav a { min-height: 40px; display: inline-flex; align-items: center; }
 .mad-steps-nav span { color: var(--mad-muted); }
-.pagebom { max-height: 16em; overflow: auto; }
+.mad-kit { margin: 0 0 8px; border: 1px solid var(--mad-line); border-radius: 6px; background: var(--mad-panel); }
+.mad-kit > summary { min-height: 40px; box-sizing: border-box; padding: 9px 12px; font-size: 1em; font-weight: bold; cursor: pointer; }
+.mad-kit > :not(summary) { margin-inline: 12px; }
+.mad-kit .pagebom { max-height: 16em; overflow: auto; }
+.wrapper:has(> .mad-cards) { --mad-pinned: calc(max(40vh, 260px) + 8px); }
+.wrapper:has(> .mad-cards) > .mad-view { position: sticky; top: 0; z-index: 2; display: flex; flex-direction: column;
+  height: max(40vh, 260px); box-sizing: border-box; }
+.wrapper:has(> .mad-cards) .mad-canvas { flex: 1 1 0; min-height: 0; height: auto; }
+.wrapper:has(> .mad-cards) .mad-info { flex: none; min-height: 0; height: 3.4em; }
+.wrapper:has(> .mad-cards) .mad-bar { flex: none; min-height: 0; }
+@media (min-width: 1200px) {
+  .page-content > .wrapper:has(> .mad-cards) { max-width: 1320px; --mad-pinned: 12px;
+    display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); column-gap: 22px; align-content: start; }
+  .wrapper:has(> .mad-cards) > * { grid-column: 2; }
+  .wrapper:has(> .mad-cards) > .mad-view { grid-area: 1 / 1 / span 60 / 2; align-self: start; top: 12px; margin: 0;
+    height: calc(100vh - var(--mad-above) - 12px); }
+  .wrapper:has(> .mad-cards) .mad-info { height: 6.5em; }
+}
+
+/* A step's card: its tick, its number and what to do, then what it takes and what to watch for. The active card,
+   the one the view shows, is marked down its left edge */
+.wrapper ol.mad-cards { list-style: none; margin: 1em 0; padding: 0 0 50vh; }
+.mad-card { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 6px 10px; align-items: start;
+  margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--mad-line); border-left-width: 4px; border-radius: 6px;
+  background: var(--mad-panel); scroll-margin-top: var(--mad-pinned); cursor: pointer; }
+.mad-card a, .mad-card input { cursor: revert; }
+.mad-card[aria-current] { border-color: var(--mad-accent); }
+.mad-card:has(> .mad-tick:checked):not([aria-current]) { background: var(--mad-sunken); }
+.mad-card:has(> .mad-tick:checked) > .mad-do { color: var(--mad-muted); }
+.mad-card > * { grid-column: 2 / -1; margin: 0; }
+.mad-card > .mad-tick { grid-column: 1; width: 24px; height: 24px; margin: 2px 0 0; accent-color: var(--mad-accent); cursor: pointer; }
+.mad-card > .mad-num { grid-column: 2; font-weight: bold; line-height: 28px; color: var(--mad-muted); text-decoration: none; }
+.mad-card > .mad-do { grid-column: 3; font-size: 1.08em; line-height: 1.4; padding-top: 2px; }
+.mad-card p { margin: 0; }
+.mad-need { display: flex; flex-wrap: wrap; gap: 6px; }
+.mad-chip, .mad-tool { display: inline-flex; align-items: center; gap: 0.35em; min-height: 28px; padding: 0 10px; border-radius: 14px;
+  font-size: 0.9em; border: 1px solid var(--mad-line); }
+a.mad-chip, a.mad-chip:hover { background: var(--mad-sunken); color: var(--mad-text); text-decoration: none; cursor: pointer; }
+a.mad-chip.mad-on { border-color: var(--mad-accent); box-shadow: inset 0 0 0 1px var(--mad-accent); }
+.mad-n { font-weight: bold; white-space: nowrap; }
+.mad-tool, a.mad-tool, a.mad-tool:hover { border-style: dashed; color: var(--mad-muted); text-decoration: none; }
+a.mad-tool { cursor: pointer; }
+.mad-label { font-weight: bold; }
+.mad-marks, .mad-cut, .mad-done, .mad-see, .mad-card .mad-check { font-size: 0.92em; }
+.mad-cut, .mad-card .mad-check { padding: 6px 10px; border-radius: 4px; background: var(--mad-sunken); }
+.mad-cut p + p, .mad-card .mad-check p + p, .mad-warn p + p { margin-top: 4px; }
+.mad-warn { padding: 6px 10px; border-left: 3px solid var(--mad-old-line); border-radius: 4px; background: var(--mad-old); font-size: 0.95em; }
+.mad-see { color: var(--mad-muted); }
+
+/* Before you start: the list of what to do first, each with its tick */
+.wrapper ol.mad-todo { list-style: none; margin: 1em 0; padding: 0; }
+.mad-todo li { padding: 8px 0; border-top: 1px solid var(--mad-line); }
+.mad-todo label { font-weight: bold; cursor: pointer; }
+.mad-todo .mad-tick { width: 20px; height: 20px; margin: 0 8px 0 0; vertical-align: -4px; accent-color: var(--mad-accent); }
+.mad-progress { color: var(--mad-muted); font-size: 0.9em; }
 
 /* The first page: the whole machine beside the list of every part, the content column as wide as both need */
 .page-content > .wrapper:has(.mad-explorer) { max-width: 1180px; container-type: inline-size; }
@@ -113,6 +177,7 @@ li:has(> .mad-stage-button) a { cursor: revert; }
 .mad-button { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 4px;
   background: var(--mad-accent); color: #1a1a1a; font-weight: bold; text-decoration: none; }
 a.mad-button, a.mad-button:hover { color: #1a1a1a; }
+.mad-button[hidden] { display: none; }
 /* In one column the view stays at the top of the window while the list scrolls under it: it is kept short, and
    --mad-pinned (its whole height: bar, canvas, panel, borders) is how far below the top a row is scrolled to */
 .mad-explorer { --mad-canvas: clamp(180px, 28vh, 420px); --mad-pinned: calc(53px + var(--mad-canvas) + 6rem + 2px);
@@ -143,6 +208,24 @@ a.mad-button, a.mad-button:hover { color: #1a1a1a; }
   .mad-bom tr[data-item] { display: block; padding: 6px 8px; border-top: 1px solid var(--mad-line); }
   .mad-bom tr[data-item] > td { display: inline; padding: 0 6px 0 0; border: 0; }
   .mad-bom tr[data-item] > td:first-child::after { content: " ×"; }
+  /* a chapter's page gives its width to the view and the cards; the way to the chapters either side names no
+     chapter; the view keeps to its 40 % with two short rows of controls (play, the steps and the reset; the slider
+     without its words, and the ghosting) and two lines of what was clicked */
+  .page-content > .wrapper:has(> .mad-cards) { padding: 4px 6px; }
+  .mad-steps-nav { flex-wrap: nowrap; gap: 4px 14px; white-space: nowrap; }
+  .mad-where { display: none; }
+  .wrapper:has(> .mad-cards) .mad-bar { gap: 4px 6px; padding: 4px; }
+  .wrapper:has(> .mad-cards) .mad-bar button { min-height: 34px; padding: 0 8px; }
+  .wrapper:has(> .mad-cards) .mad-bar label { min-height: 34px; }
+  .wrapper:has(> .mad-cards) .mad-restart { display: none; }
+  .wrapper:has(> .mad-cards) .mad-stages { order: 1; gap: 4px; }
+  .wrapper:has(> .mad-cards) .mad-reset { order: 2; }
+  .wrapper:has(> .mad-cards) .mad-scrub { order: 3; flex: 1 1 80px; font-size: 0; gap: 0; }
+  .wrapper:has(> .mad-cards) .mad-scrub input { width: 0; min-width: 60px; }
+  .wrapper:has(> .mad-cards) .mad-bar .mad-check { order: 4; }
+  .wrapper:has(> .mad-cards) .mad-scope { min-width: 0; font-size: 0.9em; }
+  .wrapper:has(> .mad-cards) .mad-info { height: 2.9em; padding: 3px 8px; font-size: 0.85em; }
+  .mad-card { padding: 8px; }
 }
 
 /* The buy page */
@@ -158,3 +241,22 @@ a.mad-button, a.mad-button:hover { color: #1a1a1a; }
 .mad-version { padding: 6px 14px; font-size: 0.9em; background: var(--mad-note); border-bottom: 1px solid var(--mad-note-line); }
 .mad-version.old { background: var(--mad-old); border-bottom-color: var(--mad-old-line); }
 .mad-version select { margin-left: 8px; }
+
+/* On paper: a chapter is its cards as a tick list, without the view, the menu or the links round the page */
+@media print {
+  .mad-view, .wrapper:has(> .mad-cards) > .mad-view, .mad-steps-nav, .mad-version, .mad-show-button, .site-header, .site-footer, .page-content > :not(.wrapper),
+  .wrapper:has(> .mad-cards) > hr, .wrapper:has(> .mad-cards) > hr ~ p { display: none; }
+  .page-content > .wrapper:has(> .mad-cards) { display: block; max-width: none; width: auto; padding: 0; }
+  .mad-kit .pagebom { max-height: none; overflow: visible; }
+  .wrapper ol.mad-cards { padding: 0; }
+  .mad-card, .mad-card[aria-current] { break-inside: avoid; margin: 0; padding: 6px 0; border: 0; border-bottom: 1px solid #999;
+    border-radius: 0; background: none; }
+  .mad-card > .mad-tick { appearance: none; border: 1.5px solid #000; border-radius: 2px; }
+  a.mad-chip, .mad-tool, .mad-cut, .mad-card .mad-check, .mad-warn { background: none; }
+}
+
+/* Under a chapter's last card: the chapter that follows, by name. */
+.mad-onward {
+  margin: 1.5rem 0 3rem;
+  font-weight: 600;
+}

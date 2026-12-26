@@ -173,7 +173,7 @@ Workshop subtotal, every line: $279.55.
 
 ### Fasteners
 
-Every screw, nut and washer in the model, counted by `viewer_export.py` from each part's fasteners: 14 kinds of screw. Tools: hex keys 1.5, 2.5, 3 and 4 mm; the 4 mm key needs a long arm (30 mm) for the idler bracket; a 2.5 mm hex driver with a blade of 80 mm or more for the guide block's four screws (a long-arm key works, in half turns); a hacksaw and a file for the rear corner bracket's leg; side cutters for the saddle's gate post. The M6 knob bolts are hex-head bolts pressed into their knobs and take no key.
+Every screw, nut and washer in the model, counted by `viewer_export.py` from each part's fasteners: 14 kinds of screw. The M6 knob bolts are hex-head bolts pressed into their knobs and take no key.
 
 <!-- fasteners:begin -->
 | Part | Defined by | Qty | Where | Buy from |
@@ -207,6 +207,47 @@ Every screw, nut and washer in the model, counted by `viewer_export.py` from eac
 Black oxide: every socket head screw (they are drawn so; the tie screws, the belt clamp's and the guide block's show), the four tie-screw nuts and their eight washers, the four M3 nuts in the idler bracket's arms (they show through the slot along the encoder pod's floor), and the eight M2 nuts of the switch brackets (they show from behind). The two square knob nuts are sold zinc-plated: blacken them (cold blue or matte black paint). Zinc for the rest.
 <!-- fasteners:end -->
 
+**Tools.** Every tool a step of the [assembly order](#assembly-order) names or a screw's head calls for, with the steps that use it. The 4 mm key with a long arm (30 mm) is for the idler bracket; the long 2.5 mm driver is for the guide block's four screws, 80 mm down the lower grip's channel, and for the belt's tension screw (a long-arm key works, in half turns).
+
+<!-- tools:begin -->
+| Tool | Steps | Where to get it |
+|---|---|---|
+| 1.5 mm hex key | 5.11, 6.2, 11.3 |  |
+| 2.5 mm hex key | 4.3, 4.4, 4.5, 4.6, 4.7, 4.10, 5.15, 5.17, 5.20, 6.1, 6.9, 6.11, 7.7, 8.5, 8.15, 9.2, 12.10, 12.16, 12.19, 12.20, 13.5, 13.10, 13.19, 19.9, 19.12, 19.13, 19.16, 19.19, 19.24 |  |
+| 3 mm hex key | 2.1, 2.5, 2.6, 2.7, 2.8, 2.10, 2.13, 2.14, 2.15, 3.2, 3.14, 6.8, 6.14, 8.3, 8.8, 10.11 |  |
+| 4 mm hex key | 3.5, 3.10, 3.12, 5.2, 5.8, 9.8, 9.9, 9.13, 11.1, 11.8, 11.9, 11.10, 11.11, 18.24, 19.10 |  |
+| 4 mm hex key, long arm (30 mm) | 5.8 |  |
+| 2.5 mm hex driver, straight, with a blade of 80 mm or more | 4.10, 6.9, 6.13 |  |
+| Steel ruler, 300 mm | 1.2, 2.1, 2.12, 3.5, 3.6, 3.7, 3.8, 3.13, 4.2, 5.1, 5.7, 9.3, 9.4, 9.5, 9.6 |  |
+| Engineer's square | 2.9 |  |
+| Calipers | 1.10, 1.12, 19.1 |  |
+| Dial indicator on a stand | 4.8, 20.3, 20.5 |  |
+| Hacksaw | 1.6, 1.10, 1.12 |  |
+| Flat file | 1.11, 1.12, 1.13, 1.19, 1.20, 1.21, 1.22 |  |
+| Sharpening stone | 1.4 |  |
+| Rotary tool with an abrasive cut-off disc | 1.3 |  |
+| Drill with a 5.5 mm bit | 1.7, 1.8 |  |
+| 90° countersink | 1.9 |  |
+| 3.1 mm drill bit, turned by hand | 1.18 | [Workshop](#workshop-and-things-you-may-own): 3.1 mm HSS jobber drill |
+| Side cutters | 8.1, 16.15 |  |
+| Small adjustable spanner | 7.3, 8.11, 13.14 |  |
+| Craft knife | 19.2, 19.3 |  |
+| Masking tape | 1.1, 2.12, 3.5, 4.2, 5.1, 5.7 |  |
+| Wire strippers | 3.11, 10.2, 10.3, 11.4, 12.2, 12.6, 13.12, 13.16, 13.17, 14.1, 14.2, 14.3, 14.4, 14.6, 14.7, 14.8, 14.9, 15.4, 15.5, 16.15, 17.21 |  |
+| Small screwdriver, for screw terminals | 16.4, 17.1, 17.3, 17.4, 17.5, 17.6, 17.8, 17.10, 17.12, 17.21, 18.4 |  |
+| Soldering iron and solder | 11.5, 12.3, 12.4, 12.6, 13.16, 13.18, 14.4, 15.10 |  |
+| Heat gun, for heat-shrink | 10.4, 11.4, 11.5, 12.2, 12.3, 12.4, 12.6, 13.16, 13.18, 14.1, 14.2, 14.3, 14.5, 14.6, 14.7, 14.8, 14.9, 15.10, 17.2 |  |
+| Crimper for open-barrel contacts | 10.2, 10.5, 14.9, 15.4, 15.6, 15.8, 15.11, 15.13, 16.7, 16.8, 16.9, 16.10, 16.13, 16.15 | [Workshop](#workshop-and-things-you-may-own): Hand crimper for open-barrel contacts |
+| Crimper for insulated terminals and butt splices | 3.11, 13.17, 17.2 | [Workshop](#workshop-and-things-you-may-own): Crimper for insulated terminals and butt splices |
+| Crimper for wire ferrules | 13.12, 13.16, 13.17, 14.1, 14.2, 14.3, 14.7, 14.8, 17.21 | [Workshop](#workshop-and-things-you-may-own): Crimper for wire ferrules |
+| Multimeter | 12.1, 18.3 |  |
+| Phone with a tuner app | 6.13 |  |
+| Thermometer, contact or infrared | 20.1 |  |
+| Spring scale or force gauge that reads 5 N | 20.3 |  |
+| Rail jig | 4.4, 4.5, 4.6 | [Printed](#printed-parts): Rail jig |
+| Alignment gauge | 1.19, 9.10, 9.11, 9.12, 9.14 | [Printed](#printed-parts): Alignment gauge |
+<!-- tools:end -->
+
 ## Arrival checks
 
 Each bought part's checks on arrival, from its record in [sourcing.py](sourcing.py): the band the printed parts already take, how to check it, and what to do with a part outside it. None of them holds up a print.
@@ -220,8 +261,8 @@ Each bought part's checks on arrival, from its record in [sourcing.py](sourcing.
 - **40 x 40 slot-8 light profile, one centred slot per face, 80/20 40-4040-LITE**: corner chamber across (at least 6.2; modelled as CORNER_CAVITY). Calipers on the cut end. Outside it: Smaller: pare the closures' pegs on their two inward faces until they enter.
 - **40 x 40 slot-8 light profile, one centred slot per face, 80/20 40-4040-LITE**: mass per metre (the tipping force is modelled at the light end: a heavier bar tips later) (at least 1.35; modelled as EXT_KG_PER_M). Weigh a measured piece. Outside it: Lighter: the tipping margin is smaller than the README's; weigh the built machine and rework the Tipping section's figure.
 - **T-nut, slot 8, 40 series, M5, drop-in hammer nut, 3 mm boss, serrated**: across the slot, turned (at most 16; modelled as TNUT[1]). Fit one in the slot: the head must turn without touching the webs. Outside it: File the head's two long corners until it turns.
-- **T-nut, slot 8, 40 series, M5, drop-in hammer nut, 3 mm boss, serrated**: one turns under the hooks of a scrap of the profile and pulls up tight on an M5 x 16 (one of turns and pulls up). Fit one before using the rest. Outside it: It will not turn: file the head's two long corners; it rides up on a hook: return the pack.
-- **T-nut, slot 8, 40 series, M5, drop-in hammer nut, 3 mm boss, serrated**: under one tray, before the rest: dropped in, turned under the hooks and left at its mark, it is still there when the tray goes on and its screw catches (one of stays at its mark). Fit-test one at a front tray's beam screw. Outside it: It slides off its mark: hold each at its mark with a strip of masking tape across the slot mouth until its screw catches.
+- **T-nut, slot 8, 40 series, M5, drop-in hammer nut, 3 mm boss, serrated**: one turns under the hooks of a scrap of the profile and pulls up tight on an M5 x 16 (turns and pulls up). Fit one before using the rest. Outside it: It will not turn: file the head's two long corners; it rides up on a hook: return the pack.
+- **T-nut, slot 8, 40 series, M5, drop-in hammer nut, 3 mm boss, serrated**: under one tray, before the rest: dropped in, turned under the hooks and left at its mark, it is still there when the tray goes on and its screw catches (stays at its mark). Fit-test one at a front tray's beam screw. Outside it: It slides off its mark: hold each at its mark with a strip of masking tape across the slot mouth until its screw catches.
 - **T-nut, slot 8, M5, short roll-in with spring leaf**: length along the slot (at most 16; modelled as ROLL_IN_TNUT[0]). Calipers. Outside it: Return it.
 - **T-nut, slot 8, M5, short roll-in with spring leaf**: width across the slot (at most 12; modelled as ROLL_IN_TNUT[1]). Calipers. Outside it: Return it.
 - **T-nut, slot 8, M5, short roll-in with spring leaf**: thickness under the lip (at most 4.8; modelled as ROLL_IN_TNUT[2]). Calipers. Outside it: Return it.
@@ -230,74 +271,74 @@ Each bought part's checks on arrival, from its record in [sourcing.py](sourcing.
 - **Bumper pad, 3M Bumpon SJ5744 black, 19.05 x 4.1 mm (on the printed feet)**: pad height (3.6 to 4.6; modelled as FOOT_PAD[1]). Calipers. Outside it: A lower pad leaves the trays nearer the bench, a higher one further: either works on a flat bench; use four of one height.
 - **T-slot cover strip, black, push-in, for the 40 mm 8 mm slot**: how deep the strip reaches into the slot mouth: 5537T25's drawing scales to about 3.3 (at most 2.9; modelled as SLOT_COVER_IN_MAX). Calipers on a fitted piece. Outside it: Deeper: trim both legs of every piece back to 2.9 with a knife along a straightedge.
 - **T-slot cover strip, black, push-in, for the 40 mm 8 mm slot**: how deep the back piece and the lower -X piece reach into the slot mouth (cables turn out of the mouth just under each: the encoder's cord, 7 mm at the most, under the back piece; the switch leads under the -X piece): 5537T25's drawing scales to about 3.3 (at most 1.8; modelled as SLOT_COVER_IN_CABLE). Calipers on a fitted piece. Outside it: Deeper: trim both legs of those two pieces back to 1.8 along their whole length with a knife along a straightedge, then press each in and see that it still holds.
-- **MGN12 rail with one MGN12H long block, rail 1000 cut to 600**: hole pitch (Zyltech states 25) (one of 25). Tape along ten holes. Outside it: Another pitch does not meet the rail jig's holes: return it.
+- **MGN12 rail with one MGN12H long block, rail 1000 cut to 600**: hole pitch (Zyltech states 25) (25). Tape along ten holes. Outside it: Another pitch does not meet the rail jig's holes: return it.
 - **MGN12 rail with one MGN12H long block, rail 1000 cut to 600**: rail width (no seller states it; the rail jig's channel is 12.05) (11.95 to 12.05; modelled as RAIL_W). Calipers at three places along the rail. Outside it: Narrower it rattles in the jig, wider it binds: return it.
 - **MGN12 rail with one MGN12H long block, rail 1000 cut to 600**: rail height (no seller states it; the rail jig's channel is 8.5 deep) (at most 8.5; modelled as RAIL_H). Calipers from the rail's back to its top. Outside it: Taller: the jig does not seat over it: return it.
 - **MGN12 rail with one MGN12H long block, rail 1000 cut to 600**: block height, the rail's back to the block's top face (Zyltech states 13 +/- 0.04) (12.96 to 13.04; modelled as CAR_H). Calipers, the block on the rail. Outside it: Outside: the block is not to its seller's figure: return it.
-- **MGN12 rail with one MGN12H long block, rail 1000 cut to 600**: rail length as cut from the 1000 mm rail, its end holes the same distance from each end (one of 595, 600). Keep 24 holes and mark each cut 12.5 past the last hole kept at that end; cut with an abrasive disc, the block off and the rail cooled, and stone the cut ends. Outside it: A cut off its mark: cut again at 10 past the end holes, to 595.
+- **MGN12 rail with one MGN12H long block, rail 1000 cut to 600**: rail length as cut from the 1000 mm rail, its end holes the same distance from each end (595 or 600). Keep 24 holes and mark each cut 12.5 past the last hole kept at that end; cut with an abrasive disc, the block off and the rail cooled, and stone the cut ends. Outside it: A cut off its mark: cut again at 10 past the end holes, to 595.
 - **MGN12 rail with one MGN12H long block, rail 1000 cut to 600**: rail counterbore depth, at least RAIL_CBORE_MIN (else M3 x 14 on the rail) (at least 4; modelled as RAIL_CBORE[1]). Depth gauge. Outside it: Shallower: use M3 x 14 on the rail (the M3 x 12 row's check says the same).
 - **MGN12 rail with one MGN12H long block, rail 1000 cut to 600**: block length over its end seals (Zyltech states 45) (44 to 52; modelled as CAR_L). Calipers; 4 x M3 on 20 x 20. Outside it: A shorter block (MGN12C, 34.7) does not carry the plate's lip land: return it.
 - **MGN12 rail with one MGN12H long block, rail 1000 cut to 600**: the block's steel body between its plastic end caps (the plate's 30 mm lip land bears on it, 1 mm in from each end) (at least 32). Calipers along the block's side. Outside it: Shorter: the land meets an end cap, not steel: return it.
 - **MGN12 rail with one MGN12H long block, rail 1000 cut to 600**: block rock on a dial indicator (at most 0.01; modelled as CAR_ROCK_MAX). The block on the rail, the indicator on its top face near one end, then near one side, then on its side face near one end; at each, rock the block by hand both ways and read the whole swing. Outside it: More rock: return it; the joint table and the alignment figures assume this.
-- **MGN12 rail with one MGN12H long block, rail 1000 cut to 600**: an M3 x 8 through the plate does not bottom in the block (one of clears). Try one. Outside it: It bottoms: put an M3 washer under each of the four heads.
-- **MGN12 rail with one MGN12H long block, rail 1000 cut to 600**: the block runs the whole rail by hand with no gritty spot, and no ball falls out (one of smooth). Slide it end to end; keep it on the rail. Outside it: Gritty or losing balls: return it.
+- **MGN12 rail with one MGN12H long block, rail 1000 cut to 600**: an M3 x 8 through the plate does not bottom in the block (clears). Try one. Outside it: It bottoms: put an M3 washer under each of the four heads.
+- **MGN12 rail with one MGN12H long block, rail 1000 cut to 600**: the block runs the whole rail by hand with no gritty spot, and no ball falls out (smooth). Slide it end to end; keep it on the rail. Outside it: Gritty or losing balls: return it.
 - **NEMA 17 stepper LDO-42STH40-1684AC (1.8 deg, 40 mm, 1.68 A, 0.45 N.m, 5 mm shaft)**: each lead's diameter over its insulation (at most 1.6; modelled as MOTOR_LEAD_D). Calipers. Outside it: A fatter lead: open the grommet's slit with a knife.
-- **NEMA 17 stepper LDO-42STH40-1684AC (1.8 deg, 40 mm, 1.68 A, 0.45 N.m, 5 mm shaft)**: each lead's gauge, printed on its insulation: 24 AWG takes the 0.25 mm2 ferrules at the driver, 22 AWG the 0.34 (four of each are on the buy list) (one of 22 AWG, 24 AWG). Read the print on a lead. Outside it: Another gauge: solder a 22 AWG hook-up tail to each lead under heat-shrink in the rear-right bay and put the 0.34 mm2 ferrules on the tails.
+- **NEMA 17 stepper LDO-42STH40-1684AC (1.8 deg, 40 mm, 1.68 A, 0.45 N.m, 5 mm shaft)**: each lead's gauge, printed on its insulation: 24 AWG takes the 0.25 mm2 ferrules at the driver, 22 AWG the 0.34 (four of each are on the buy list) (22 AWG or 24 AWG). Read the print on a lead. Outside it: Another gauge: solder a 22 AWG hook-up tail to each lead under heat-shrink in the rear-right bay and put the 0.34 mm2 ferrules on the tails.
 - **NEMA 17 stepper LDO-42STH40-1684AC (1.8 deg, 40 mm, 1.68 A, 0.45 N.m, 5 mm shaft)**: the leads' length as they come (at least 380). Tape measure. Outside it: Shorter: solder a 22 AWG hook-up extension to each lead under heat-shrink in the rear-right bay and put the 0.34 mm2 ferrules on the extensions.
-- **GT2 (2GT) open belt, 2 mm pitch, 6 mm wide, fibreglass cord, 2,000 mm**: a piece meshes in the carriage clamp's teeth and the clamp closes on it (McMaster gives no thickness; the clamp is drawn to Gates' 1.38) (one of closes). Lay a 60 mm piece in the clamp and draw its screws down. Outside it: It rides on the teeth or the clamp will not close: use the Gates LL-2GT-6.
+- **GT2 (2GT) open belt, 2 mm pitch, 6 mm wide, fibreglass cord, 2,000 mm**: a piece meshes in the carriage clamp's teeth and the clamp closes on it (McMaster gives no thickness; the clamp is drawn to Gates' 1.38) (closes). Lay a 60 mm piece in the clamp and draw its screws down. Outside it: It rides on the teeth or the clamp will not close: use the Gates LL-2GT-6.
 - **GT2 (2GT) pulley, 20 teeth, 5 mm bore, 6 mm belt, two flanges, hub with set screws**: hub length (16 mm overall) (at most 7; modelled as PULLEY_HUB_L_MAX). Calipers. Outside it: A longer hub: turn the pulley hub outward, or shorten the hub with a file.
 - **GT2 (2GT) pulley, 20 teeth, 5 mm bore, 6 mm belt, two flanges, hub with set screws**: flange diameter (at most 18; modelled as PULLEY_FLANGE_D_MAX). Calipers. Outside it: A larger flange rubs the guard: use the listed pulley.
-- **GT2 (2GT) pulley, 20 teeth, 5 mm bore, 6 mm belt, two flanges, hub with set screws**: grub screws M3 (an M4 grub needs a 2 mm key not in the tool list) (one of M3). Try the 1.5 mm key. Outside it: M4 grubs: add a 2 mm hex key.
+- **GT2 (2GT) pulley, 20 teeth, 5 mm bore, 6 mm belt, two flanges, hub with set screws**: grub screws M3 (an M4 grub needs a 2 mm key not in the tool list) (M3). Try the 1.5 mm key. Outside it: M4 grubs: add a 2 mm hex key.
 - **5 mm ground shaft, slip fit in a 625 bearing, 50 mm, cut to 43 mm**: cut length (43 to 45). Cut and deburr. Outside it: Cut it again: shorter leaves the coupler too little shaft, longer touches the encoder's spigot.
-- **5 mm ground shaft, slip fit in a 625 bearing, 50 mm, cut to 43 mm**: slides into the bearings by hand (one of slides). Try it. Outside it: Polish the shaft with fine paper in a drill until it slides.
+- **5 mm ground shaft, slip fit in a 625 bearing, 50 mm, cut to 43 mm**: slides into the bearings by hand (slides). Try it. Outside it: Polish the shaft with fine paper in a drill until it slides.
 - **Flexible clamping shaft coupler 5 x 6 mm, aluminium, 16-26 mm diameter, 20-28 mm long**: diameter (at most 26; modelled as COUPLER_D). Calipers. Outside it: A fatter coupling touches the pod: return it.
 - **Flexible clamping shaft coupler 5 x 6 mm, aluminium, 16-26 mm diameter, 20-28 mm long**: length (20 to 28; modelled as COUPLER_L). Calipers. Outside it: Shorter or longer: it must still grip 6 mm of each shaft between the plate and the bracket; else return it.
 - **Flexible clamping shaft coupler 5 x 6 mm, aluminium, 16-26 mm diameter, 20-28 mm long**: each clamp grips 6 mm or more of its shaft, the shafts' ends clear of each other (at least 6). Slide it onto both shafts on the bench and look through its slot. Outside it: Less: return it.
-- **38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V**: open collector (not voltage or push-pull) (one of NPN open collector). Measure A and B with the pull-ups off before plugging in. Outside it: A push-pull or voltage output: do not plug it in; return it.
+- **38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V**: open collector (not voltage or push-pull) (NPN open collector). Measure A and B with the pull-ups off before plugging in. Outside it: A push-pull or voltage output: do not plug it in; return it.
 - **38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V**: body diameter (at most 39; modelled as ENC_BODY_D_MAX). Calipers. Outside it: A fatter body does not enter the pod: run without the pod, or return it.
 - **38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V**: body length (at most 36.5; modelled as ENC_BODY_L_MAX). Calipers. Outside it: A longer body touches the pod's end: run without the pod, or return it.
 - **38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V**: shaft length (12.5 to 15; modelled as ENC_SHAFT_L). Calipers. Outside it: Shorter: move the coupler toward the encoder until it grips 6 mm; longer than 15: cut the shaft back.
 - **38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V**: cord diameter (the cord runs uncut to the Edge board) (at most 7; modelled as ENC_LEAD_D_MAX). Calipers. Outside it: A fatter cord does not lie under the cable cover and the slot strip: return it.
-- **38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V**: each core's gauge: 26 to 30 AWG takes the Molex 43030-0010 contacts at J20 (one of 26 AWG, 28 AWG, 30 AWG). Read the print on the cord's jacket; with none, calipers across a stripped core's twisted strands (26 AWG is about 0.5 mm, 24 AWG about 0.6). Outside it: 24 to 20 AWG: crimp its four cores at J20 in Molex 43030-0007, of which the order has spares.
+- **38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V**: each core's gauge: 26 to 30 AWG takes the Molex 43030-0010 contacts at J20 (26 AWG, 28 AWG or 30 AWG). Read the print on the cord's jacket; with none, calipers across a stripped core's twisted strands (26 AWG is about 0.5 mm, 24 AWG about 0.6). Outside it: 24 to 20 AWG: crimp its four cores at J20 in Molex 43030-0007, of which the order has spares.
 - **38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V**: the gland's tip above the body's side (3 to 15; modelled as ENC_OUTLET_H). Calipers from the body's side to the end of the gland. Outside it: Longer: the cord's turn presses the pod's corner; run without the pod, or set ENC_OUTLET_H_RANGE and print the pod and the turret again.
 - **38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V**: the gland's centre from the body's rear end (5 to 17; modelled as ENC_OUTLET_IN). Calipers from the rear end to the gland's middle. Outside it: The cord misses the plate's ladder: tie it to the nearest rung with two ties end to end, or set ENC_OUTLET_IN_RANGE and print the plate and the pod again.
 - **38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V**: the gland's hex across flats (at most 13; modelled as ENC_GLAND_AF). Calipers. Outside it: A larger hex touches the pod: run without the pod.
 - **38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V**: the mounting face is flat from the plate's 33.4 bore out to this diameter (the clamp ring holds the plate's rim against it) (at least 36). A straight edge across the face. Outside it: A step or a wide chamfer inside it: scrape the plate's bore edge until the body's rim seats flat all round.
 - **38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V**: the cord's length as it comes (it runs uncut to the Edge board) (at least 1060). Tape measure. Outside it: Shorter: join it to shielded 6 x 28 in the rear-left bay, drain to drain, and sleeve each joint.
-- **38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V**: counts cleanly on the 5 V rail (rated 5-24 V; it runs from the drive side's 5 V module): with SC_5V measured 4.75-5.25 V at J21.1 and the encoder on J25 (VIN from the DC-DC), turn the shaft slowly by hand one way, then back. A (J20.1) and B (J20.3) at the Edge input both switch on every count and the count returns to where it started (one of counts cleanly). On the bench, before it goes in the pod: the Edge, the 5 V DC-DC and the encoder wired as the harness has them, the count read in the app. Outside it: Buy a Mean Well SPBW03F-12 (24 to 12 V 3 W SIP8, Digi-Key 1866-4803-ND), lay it in the carrier's empty front pocket and feed J25.1 and J25.3 from it in place of the 5 V pair.
+- **38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V**: counts cleanly on the 5 V rail (rated 5-24 V; it runs from the drive side's 5 V module): with SC_5V measured 4.75-5.25 V at J21.1 and the encoder on J25 (VIN from the DC-DC), turn the shaft slowly by hand one way, then back. A (J20.1) and B (J20.3) at the Edge input both switch on every count and the count returns to where it started (counts cleanly). On the bench, before it goes in the pod: the Edge, the 5 V DC-DC and the encoder wired as the harness has them, the count read in the app. Outside it: Buy a Mean Well SPBW03F-12 (24 to 12 V 3 W SIP8, Digi-Key 1866-4803-ND), lay it in the carrier's empty front pocket and feed J25.1 and J25.3 from it in place of the 5 V pair.
 - **Omron SS-01GL2 roller-lever microswitch, SPDT, solder terminals**: operating position, hole centre line to roller crown (13.7 to 15.3; modelled as SW_OP). Press slowly to the click and measure. Outside it: A switch that trips outside the window does not stop the axis where the model says: use the Omron.
 - **Omron SS-01GL2 roller-lever microswitch, SPDT, solder terminals**: free position, hole centre line to roller crown (at most 19.3; modelled as SW_FP). Calipers. Outside it: A lever that stands further out is pressed at rest: use the Omron.
 - **Bar load cell HT Sensor TAL220, 10 kg, 80 x 12.7 x 12.7**: bar length (80; modelled as CELL_L). Calipers. Outside it: A 75 mm bar's holes miss the plate: return it.
-- **Bar load cell HT Sensor TAL220, 10 kg, 80 x 12.7 x 12.7**: an M4 pair and an M5 pair, both threaded, 5 and 20 mm from the ends (one of M4 + M5 threaded). Try the screws. Outside it: Plain holes: return it (nothing here taps a thread).
+- **Bar load cell HT Sensor TAL220, 10 kg, 80 x 12.7 x 12.7**: an M4 pair and an M5 pair, both threaded, 5 and 20 mm from the ends (M4 + M5 threaded). Try the screws. Outside it: Plain holes: return it (nothing here taps a thread).
 - **Bar load cell HT Sensor TAL220, 10 kg, 80 x 12.7 x 12.7**: the four leads' length as they come (at least 180). Tape measure. Outside it: Shorter: the DS2 board's header is out of reach; solder 28 AWG tails on and sleeve the joints.
 - **MaD Edge v0.3 board**: board thickness (it is carried by its underside on four bosses) (1.6 to 4.6; modelled as EDGE_PCB_T). Calipers. Outside it: Thicker than the file's 4.6: longer M3 screws in its four bosses.
 - **TB6600 stepper driver module, DFRobot DRI0043**: length, fins the long way (the bay's end posts stand 0.5 off each end) (at most 97; modelled as DRIVER_L). Calipers. Outside it: Longer: pare the two end posts of the bay until it drops in.
 - **TB6600 stepper driver module, DFRobot DRI0043**: height over the fins and the cover (at most 38.5; modelled as DRIVER_H). Calipers. Outside it: Taller: it stands nearer the lid; check the lid seats before screwing it down.
-- **TB6600 stepper driver module, DFRobot DRI0043**: all terminals on one long face; a 0.5 A row on the case table (one of one face). Look. Outside it: Terminals on two faces: the bay has one terminal lane; use the DFRobot.
-- **TB6600 stepper driver module, DFRobot DRI0043**: terminals facing you, fins down: which end of the row the six signal terminals (ENA, DIR, PUL) are at, the motor's four and the supply's two beside them (one of signal east, signal west). Read the case's legend: signal on the left is the model's 'signal west', on the right 'signal east'; tie each run to the driver on that order's saddles (README, 'Laying it'). Outside it: The signal block between the other two: the bay's saddles are laid for neither order; use the DFRobot.
+- **TB6600 stepper driver module, DFRobot DRI0043**: all terminals on one long face; a 0.5 A row on the case table (one face). Look. Outside it: Terminals on two faces: the bay has one terminal lane; use the DFRobot.
+- **TB6600 stepper driver module, DFRobot DRI0043**: terminals facing you, fins down: which end of the row the six signal terminals (ENA, DIR, PUL) are at, the motor's four and the supply's two beside them (signal east or signal west). Read the case's legend: signal on the left is the model's 'signal west', on the right 'signal east'; tie each run to the driver on that order's saddles (README, 'Laying it'). Outside it: The signal block between the other two: the bay's saddles are laid for neither order; use the DFRobot.
 - **Mean Well GST60A24-P1J, 24 V 60 W brick, LPS, 5.5 x 2.1 barrel plug**: lead diameter (its mouth saddle's tie grips 4.5 to 6.0) (4.5 to 6; modelled as BRICK_LEAD[0]). Calipers. Outside it: Thinner: a turn of tape under the tie; fatter: use a 3.6 mm tie.
 - **Mean Well GST60A24-P1J, 24 V 60 W brick, LPS, 5.5 x 2.1 barrel plug**: plug body length with its strain relief (at most 52; modelled as PLUG_24V_L). Calipers. Outside it: Longer: the plug still mates but its lead turns tighter than 4 x its diameter; leave the foot hood off, or use the listed brick.
 - **Mean Well GST60A24-P1J, 24 V 60 W brick, LPS, 5.5 x 2.1 barrel plug**: plug overmold diameter (at most 16; modelled as PLUG_24V_D). Calipers. Outside it: Fatter: it does not enter the jack's pocket; use the listed brick.
 - **Panel DC jack Same Sky PJ-005A, 2.0 mm pin, 5/16-32 bushing, with nut and washer**: behind the flange to the lug tips (the rear-right bay's clearance) (15 to 16; modelled as DC_JACK_BEHIND[2]). Calipers. Outside it: Longer lugs: bend each tip down 2 mm before soldering.
 - **Emergency stop, 22 mm, 40 mm red mushroom, turn to release, 1 NO + 1 NC (McMaster-Carr 8382K265)**: depth behind the panel's rear face, contact blocks on (at most 55; modelled as BUTTON_BEHIND). Calipers. Outside it: Deeper: it does not fit the bay; return it.
-- **Emergency stop, 22 mm, 40 mm red mushroom, turn to release, 1 NO + 1 NC (McMaster-Carr 8382K265)**: the NC block (1-2) and the NO block (3-4) sit side by side in the first tier (one of one tier). Look behind the base. Outside it: One block behind the other: move it beside the first, or return the unit.
+- **Emergency stop, 22 mm, 40 mm red mushroom, turn to release, 1 NO + 1 NC (McMaster-Carr 8382K265)**: the NC block (1-2) and the NO block (3-4) sit side by side in the first tier (one tier). Look behind the base. Outside it: One block behind the other: move it beside the first, or return the unit.
 - **Emergency stop, 22 mm, 40 mm red mushroom, turn to release, 1 NO + 1 NC (McMaster-Carr 8382K265)**: body behind the panel, across its terminal screws (McMaster-Carr's drawing: 30.2) (at most 32; modelled as BUTTON_BODY[0]). Calipers. Outside it: Wider: it meets the bay's wall; return it.
 - **Emergency stop, 22 mm, 40 mm red mushroom, turn to release, 1 NO + 1 NC (McMaster-Carr 8382K265)**: body behind the panel, along its terminal row (McMaster-Carr's drawing: 42.9) (at most 44; modelled as BUTTON_BODY[1]). Calipers. Outside it: Longer: it meets the bay's floor; return it.
-- **Emergency stop, 22 mm, 40 mm red mushroom, turn to release, 1 NO + 1 NC (McMaster-Carr 8382K265)**: its anti-rotation lug, if it has one, enters the bevel's notch (3.2 wide, 24.1 across) (one of enters). Offer the unit to the hole, lug down the slant. Outside it: It does not enter: return it.
-- **Emergency stop, 22 mm, 40 mm red mushroom, turn to release, 1 NO + 1 NC (McMaster-Carr 8382K265)**: the yellow ZBY9101 legend lies under the head's collar in front of the panel, clamped all round (one of clamped). Fit the E-stop with the legend through the bevel. Outside it: The collar does not cover its bore: use McMaster-Carr's 6741K72 yellow 'Emergency Stop' label (2-3/8 in, adhesive backed) round the collar in its place.
-- **Emergency stop, 22 mm, 40 mm red mushroom, turn to release, 1 NO + 1 NC (McMaster-Carr 8382K265)**: the UL Recognized Component mark (a backward 'RU') or the UL Listing mark on the body or on the contact blocks (one of UL, UR). Look. Outside it: No mark: return it.
+- **Emergency stop, 22 mm, 40 mm red mushroom, turn to release, 1 NO + 1 NC (McMaster-Carr 8382K265)**: its anti-rotation lug, if it has one, enters the bevel's notch (3.2 wide, 24.1 across) (enters). Offer the unit to the hole, lug down the slant. Outside it: It does not enter: return it.
+- **Emergency stop, 22 mm, 40 mm red mushroom, turn to release, 1 NO + 1 NC (McMaster-Carr 8382K265)**: the yellow ZBY9101 legend lies under the head's collar in front of the panel, clamped all round (clamped). Fit the E-stop with the legend through the bevel. Outside it: The collar does not cover its bore: use McMaster-Carr's 6741K72 yellow 'Emergency Stop' label (2-3/8 in, adhesive backed) round the collar in its place.
+- **Emergency stop, 22 mm, 40 mm red mushroom, turn to release, 1 NO + 1 NC (McMaster-Carr 8382K265)**: the UL Recognized Component mark (a backward 'RU') or the UL Listing mark on the body or on the contact blocks (UL or UR). Look. Outside it: No mark: return it.
 - **Schneider ZBY9101 yellow 60 mm legend**: thickness (the E-stop clamps it with the 3 mm wall, 1/4 in in all at the most) (0.5 to 3; modelled as ESTOP_LEGEND_T). Calipers. Outside it: Thicker: the E-stop's collar has no thread left; use McMaster-Carr's 6741K72 yellow 'Emergency Stop' label (2-3/8 in, adhesive backed) round the collar in its place.
 - **Schneider ZBY9101 yellow 60 mm legend**: bore (it hangs on the E-stop's thread under the collar) (22 to 26; modelled as ESTOP_LEGEND_BORE). Calipers. Outside it: Smaller: ream it to 22.5; larger: it still hangs under the collar, centre it by eye.
 - **Push button, 22 mm, blue, flush, momentary, 1 NO (RESET; McMaster-Carr 8382K21)**: depth behind the panel's rear face, contact block on (at most 55; modelled as BUTTON_BEHIND). Calipers. Outside it: Deeper: it does not fit the bay; return it.
 - **Push button, 22 mm, blue, flush, momentary, 1 NO (RESET; McMaster-Carr 8382K21)**: bezel diameter on the panel (the re-arm label begins 16.25 from the button's axis) (27.5 to 32; modelled as RESET_BEZEL_D). Calipers. Outside it: Smaller: the hole's flat roof corners show, print a trim ring; larger: it covers the debossed re-arm label, return it.
 - **Push button, 22 mm, blue, flush, momentary, 1 NO (RESET; McMaster-Carr 8382K21)**: body behind the panel, across its terminal screws (McMaster-Carr's drawing: 30.2) (at most 32; modelled as BUTTON_BODY[0]). Calipers. Outside it: Wider: it meets the bay's wall; return it.
 - **Push button, 22 mm, blue, flush, momentary, 1 NO (RESET; McMaster-Carr 8382K21)**: body behind the panel, along its terminal row (McMaster-Carr's drawing: 42.9) (at most 44; modelled as BUTTON_BODY[1]). Calipers. Outside it: Longer: it meets the bay's floor; return it.
-- **Push button, 22 mm, blue, flush, momentary, 1 NO (RESET; McMaster-Carr 8382K21)**: its anti-rotation lug, if it has one, enters the bevel's notch (3.2 wide, 24.1 across) (one of enters). Offer the unit to the hole, lug down the slant. Outside it: It does not enter: return it.
-- **Push button, 22 mm, blue, flush, momentary, 1 NO (RESET; McMaster-Carr 8382K21)**: the UL Recognized Component mark (a backward 'RU') or the UL Listing mark on the body or the contact block (one of UL, UR). Look. Outside it: No mark: return it.
-- **Push button, 22 mm, blue, flush, momentary, 1 NO (RESET; McMaster-Carr 8382K21)**: the maker's name on the body or the contact block, and a UL file under that maker for the unit on UL Product iQ (McMaster-Carr's page names neither) (one of traced). Read the name; search UL Product iQ for the maker and the series. Outside it: No maker's name or no UL file found: return it.
-- **TS35 x 7.5 slotted DIN rail, 45 mm**: slots 6.3 x 18 on a 25 mm pitch, else drill two holes 25 apart (one of 25). Calipers. Outside it: Another pitch: drill two 3.4 mm holes 25 apart in the rail's web.
-- **Fuse 5 x 20 mm T3.15A 250 V (F1)**: end cap reads T, not F (one of T). Read the cap. Outside it: A fast (F) fuse blows on the driver's inrush: get the T.
-- **Fuse 5 x 20 mm T2A 250 V (F2)**: end cap reads T, not F (one of T). Read the cap. Outside it: A fast (F) fuse blows on the DC-DC's inrush: get the T.
+- **Push button, 22 mm, blue, flush, momentary, 1 NO (RESET; McMaster-Carr 8382K21)**: its anti-rotation lug, if it has one, enters the bevel's notch (3.2 wide, 24.1 across) (enters). Offer the unit to the hole, lug down the slant. Outside it: It does not enter: return it.
+- **Push button, 22 mm, blue, flush, momentary, 1 NO (RESET; McMaster-Carr 8382K21)**: the UL Recognized Component mark (a backward 'RU') or the UL Listing mark on the body or the contact block (UL or UR). Look. Outside it: No mark: return it.
+- **Push button, 22 mm, blue, flush, momentary, 1 NO (RESET; McMaster-Carr 8382K21)**: the maker's name on the body or the contact block, and a UL file under that maker for the unit on UL Product iQ (McMaster-Carr's page names neither) (traced). Read the name; search UL Product iQ for the maker and the series. Outside it: No maker's name or no UL file found: return it.
+- **TS35 x 7.5 slotted DIN rail, 45 mm**: slots 6.3 x 18 on a 25 mm pitch, else drill two holes 25 apart (25). Calipers. Outside it: Another pitch: drill two 3.4 mm holes 25 apart in the rail's web.
+- **Fuse 5 x 20 mm T3.15A 250 V (F1)**: end cap reads T, not F (T). Read the cap. Outside it: A fast (F) fuse blows on the driver's inrush: get the T.
+- **Fuse 5 x 20 mm T2A 250 V (F2)**: end cap reads T, not F (T). Read the cap. Outside it: A fast (F) fuse blows on the DC-DC's inrush: get the T.
 - **Resistor 2.2 ohm 3 W wirewound, non-flammable (inrush)**: body length (at most 16; modelled as R_INRUSH[0]). Calipers. Outside it: Longer: it does not lie between its two saddles; use the listed part.
 - **Resistor 2.2 ohm 3 W wirewound, non-flammable (inrush)**: body diameter (at most 6; modelled as R_INRUSH[1]). Calipers. Outside it: Fatter: it stands off its saddles; use the listed part.
 - **DC-DC 24 to 5 V isolated regulated, 3 W SIP8**: body length (21.3 to 22.3; modelled as DCDC_5V[0]). Calipers. Outside it: Use one of the three listed makers' parts: the carrier's fences are cut for this body.
@@ -310,15 +351,15 @@ Each bought part's checks on arrival, from its record in [sourcing.py](sourcing.
 - **Adafruit 5335 CP2102N Friend, USB-C (CTRL)**: board thickness (the board lies component face down on two rails, so this only moves its bare face) (1.44 to 1.76; modelled as CTRL_ADAPTER[2]). Calipers. Outside it: It will not slide into its grooves: pare the grooves' upper lips.
 - **Adafruit 5335 CP2102N Friend, USB-C (CTRL)**: the USB-C shell's middle over the component face (1.43 to 2.03; modelled as USB_C_AXIS_ABOVE_PCB). Calipers: half the shell's height from the board. Outside it: The plug meets the window's edge: file that edge of the usb_plate's window.
 - **Adafruit 5335 CP2102N Friend, USB-C (CTRL)**: the shell's mouth past the board's edge (0.74 to 1.04; modelled as USB_C_MOUTH[0]). Calipers. Outside it: Shorter: the socket stands further behind its window and the plug still mates; longer: pare the bar behind the board by the difference.
-- **Adafruit 5335 CP2102N Friend, USB-C (CTRL)**: nothing on the component face within 0.7 mm of either long edge (the rails lie there) (one of clear). Look. Outside it: A part there: nick the rail under it with a knife.
+- **Adafruit 5335 CP2102N Friend, USB-C (CTRL)**: nothing on the component face within 0.7 mm of either long edge (the rails lie there) (clear). Look. Outside it: A part there: nick the rail under it with a knife.
 - **Parallax Prop Plug 32201 Rev E (Micro-B) (PROG)**: board thickness (0.8 to 1.6; modelled as PROP_PLUG_PCB_T[0]). Calipers. Outside it: Thicker: pare the grooves' upper lips until the board slides in.
 - **Parallax Prop Plug 32201 Rev E (Micro-B) (PROG)**: height over all, board and connectors (3.5 to 5; modelled as PROP_PLUG_OVER_ALL[0]). Calipers. Outside it: Taller: pare the pocket's floor under the connectors.
 - **Parallax Prop Plug 32201 Rev E (Micro-B) (PROG)**: the Micro-B shell's middle over the component face (0.95 to 1.55; modelled as MICROB_AXIS_ABOVE_PCB). Calipers: half the shell's height from the board. Outside it: The plug meets the window's edge: file that edge of the usb_plate's window.
 - **Parallax Prop Plug 32201 Rev E (Micro-B) (PROG)**: the shell's mouth past the board's edge (0.7 to 1.6; modelled as MICROB_MOUTH[0]). Calipers. Outside it: Longer: pare the bar behind the board by the difference.
-- **Parallax Prop Plug 32201 Rev E (Micro-B) (PROG)**: nothing on the component face within 0.7 mm of either long edge (the rails lie there) (one of clear). Look. Outside it: A part there: nick the rail under it with a knife.
-- **Parallax Prop Plug 32201 Rev E (Micro-B) (PROG)**: Rev E, Micro-B; read the 4-way pin order and mark G (one of Rev E). Look. Outside it: An older revision (Mini-B) does not fit the window: get Rev E.
+- **Parallax Prop Plug 32201 Rev E (Micro-B) (PROG)**: nothing on the component face within 0.7 mm of either long edge (the rails lie there) (clear). Look. Outside it: A part there: nick the rail under it with a knife.
+- **Parallax Prop Plug 32201 Rev E (Micro-B) (PROG)**: Rev E, Micro-B; read the 4-way pin order and mark G (Rev E). Look. Outside it: An older revision (Mini-B) does not fit the window: get Rev E.
 - **M3 x 12 socket head, 12.9 black**: rail counterbore under 4.0 deep: use M3 x 14 on the rail (at least 4; modelled as RAIL_CBORE[1]). Depth gauge on the rail. Outside it: Shallower: use M3 x 14 on the rail (McMaster-Carr 91290A600).
-- **Dowel pin 3 m6 x 32, hardened, black**: black: blacken a bright pin before it is pressed in (degrease, then cold blue: the black paint record's named alternative for bare steel) (one of black). Look: no bright steel at the jaw faces. Outside it: Bright: cold-blue it before pressing it in.
+- **Dowel pin 3 m6 x 32, hardened, black**: black: blacken a bright pin before it is pressed in (degrease, then cold blue: the black paint record's named alternative for bare steel) (black). Look: no bright steel at the jaw faces. Outside it: Bright: cold-blue it before pressing it in.
 - **M5 x 16 flanged button head, black**: flange diameter over the bracket's 8.3 hole (11.1 to 11.8; modelled as FLANGE_HEAD[M5][0]). Calipers. Outside it: A smaller flange sinks into the bracket's hole: add an M5 washer; a larger one: use the ISO 7380-2 screw.
 - **M3 hex nut**: across flats (ISO 4032: 5.32 to 5.5) (5.32 to 5.5; modelled as NUT_AF[M3]). Calipers on three. Outside it: Larger than 5.5: it does not enter its pockets; use nuts from another batch.
 - **M6 thin square nut 10 x 3.2**: across flats (9.64 to 10; modelled as KNOB_NUT_AF). Calipers. Outside it: Larger: file two flats; smaller: it turns in its trap, use a DIN 562 nut.
@@ -349,18 +390,13 @@ PETG, 52 parts on 14 beds of 220 mm, each part at least 5 mm inside its bed's ed
 | Tools | rail jig, alignment gauge |
 
 **Settings.**
-- 4 walls and 40% infill for everything. The trays', lids', drip tray's and end closures' 3 mm walls then print solid, which the tipping margin assumes.
-- **The carriage plate at exactly that: not solid, and not with fewer walls.** Its weight is what the unpowered motor has to hold, and its walls are what the lower grip's neck is made of.
-- **No part needs a brim.** Every part stands on the bed no taller than 4 × the shorter side of its footprint. The tallest for their feet are the DS2 carrier (112 mm on 45 × 30) and the cable cover (146 mm on 51 × 114).
-- **The hood's and the grommet's liners are 0.9 mm thick:** two perimeters, printed solid.
+- **0.4 mm nozzle, 0.2 mm layers, PETG, no supports**, as on a Bambu P1S: [The print check](#the-print-check) holds every part to it.
+- **4 walls and 40% infill, for every part.** The trays', lids', drip tray's and end closures' 3 mm walls then print solid, which the tipping margin assumes.
+- **Exactly that for the carriage plate: not solid, and not fewer walls.** Its weight is what the unpowered motor has to hold, and its walls are what the lower grip's neck is made of.
+- **No brim, on any part.** Every part stands on the bed no taller than 4 × the shorter side of its footprint. The tallest for their feet are the DS2 carrier (112 mm on 45 × 30) and the cable cover (146 mm on 51 × 114).
+- **Two perimeters, printed solid, for the hood's and the grommet's liners:** they are 0.9 mm thick.
 
-**After printing.**
-- Ream each loose jaw's pin bore and slot to 3.1 mm (a 3.1 mm drill turned by hand). Left as printed, the jaw's tilt more than doubles.
-- The nut pockets under the rear-right floor are roofed by one layer over each screw hole: the four M3 × 6 pierce it the first time they go in.
-- The end closures push on by hand over crush ribs (0.2 mm high): file a rib if one is tight.
-- File the alignment gauge's rails to a sliding fit on the printed jaw blocks.
-- Try the hood in the cut-out between the two rear lids, and the grommet in the closed end of the slot in the rear-right lid. If one is too tight, file the four crush ribs on its liner (0.2 mm high); if one is loose, a turn of tape on the liner.
-- Blacken the two square M6 nuts (cold blue or matte black paint) before they go into the grips: they are sold zinc-plated, and they show in the grips' channels.
+The hand work on the prints is in chapter [1. Prepare the parts](#1-prepare-the-parts). Each loose jaw's pin bore and slot is reamed to 3.1 mm there because, left as printed, the jaw's tilt more than doubles; the crush ribs on the end closures' pegs and on the hood's and the grommet's liners (0.2 mm high) are there to be filed to a fit; and the two square M6 nuts are blackened because they are sold zinc-plated and show in the grips' channels.
 
 ### Batches
 
@@ -429,91 +465,786 @@ All 45 printed parts pass the check as they stand in `out/`, with nothing accept
 
 ## Assembly order
 
-Every step is in the order the screw-reach tests assume. The harness goes in before any lid or cover: each wiring step says which runs.
+The build, in the order to do it, as the [build guide](https://rileymccarthy.github.io/MaD/build/) shows it one step at a time beside a 3D view: a chapter is one sitting, a numbered step is one action, and the brackets after a step list what it takes ("step 3.6" is step 6 of chapter 3). Front is the side the grips are on; left and right are as you face it. The harness goes in before any lid or cover, and the screw-reach tests try every screw, nut and T-nut in this same order. `viewer_export.py --readme` writes the chapters below from the steps in [buildorder/](buildorder/__init__.py), with the model's counts.
 
-1. **Bench.**
-   - **Feet.** Drop an M5 nut into each tray floor's boss from above, set a printed foot under the boss and drive a countersunk M5 × 25 up through it into the nut. Stick a pad (3M Bumpon SJ5744) on over the screw's head.
-   - **Rear-right tray, upside down.** Push an M3 nut into each of the four pockets under its floor (two for the DIN rail, two for the Wago holder), past the two small ridges at its mouth: they keep it in. No glue.
-   - **Ballast.** Cut the 5/8 × 1-1/2 in flat into 330 mm and 100 mm. Drill Ø5.5 at 65 mm from each end of the long piece, and at 30 and 70 mm from one end of the short piece. Countersink 90° on one face. Blacken both pieces all over (cold blue or matte black paint): the long one shows under the plinth's bottom line. Bolt the long piece under the cross beam, countersinks down, with two countersunk M5 × 25.
-   - **Motor.** NEMA17 onto the motor plate with its lead socket on the lower side, then the pulley: set its grub on a flat filed on the shaft, first. Plug its lead into the socket.
-   - **Encoder.** Do not cut its cord. Lay the clamp ring on the plate's face away from the finger, its three lugs in the plate's bore. Hold the encoder against the other face, its spigot in the ring, and pass three M3 × 10 through the ring's slots and the bore into the encoder's face holes, finger-tight: the slots take holes on a 28 or a 30 mm circle, and the screws find them at any angle. Turn the encoder until its cord's gland points at the notch in the plate's top edge (up and back, toward the pod's rear-top corner), within 5° by eye, and tighten the three: they clamp the plate's rim between the ring and the encoder's body. Then the keeper tie: the finger is a ladder; pass a 100 mm tie through the windows either side of the rung the cord passes, round that rung and round the cord. Whichever of the two kinds of encoder came, long gland or short, the same parts take it.
-   - **Load cell.** Snip the thin post out of the saddle's gate: it only holds the gate's roof up while the saddle prints. Drop the M3 nut into the trap in the saddle's top face. Screw the cell to the saddle: two countersunk M5 × 16 from above. Fold the cell's leads back at the end of their sleeve, lay them along the lane's outer wall beside the sleeve, across the bay under the saddle and out through the gate. Fit the lead clamp (M3 × 12) with the leads in its groove. Do not shorten the leads: they need about 125 mm free from the end of the sleeve.
-   - **DS2 Addon.** M3 nuts into the carrier's two boss slots, the board on top, components up, two M3 × 8.
-   - **Switches.** One onto each of the four brackets. Put each bracket's M5 × 16 into its hole in the plate first, from inside the hood (there are 28 mm between the plate and the hood's side wall, and the screw is 21 long); from then on only its 4 mm key reaches it, through the hole in the hood's side. Push the two black M2 nuts straight into their traps in the wall's back, then the switch between the hood's lip and the wall, two M2 × 16 through the lip into the nuts. Solder the two cores to C and NC, heat-shrink them, and tie the lead on the bracket's saddle.
-   - **Carrier.** Solder the leads to the DC-DC: W11e's pair to pins 1 (−Vin) and 2 (+Vin), W11g's four cores two to pin 6 (+Vout) and two to pin 7 (−Vout). Lay it between the corner stubs of the rear pocket, marked face outward, and close one tie round it. The front pocket stays empty.
-   - **Host adapters.** Solder W12b to the CP2102N adapter's pads from its bare face: the board goes in component face down. Slide each adapter into its pocket in the host-port block from −X, far end first, component face down, its long edges in the two grooves, and close them in with the socket plate (two M3 × 8; the first time, each pierces a one-layer skin in the block). Each socket is then upside down in its window: the Micro-B plug goes in the other way up. Plug the jumper ribbon (W12d) into the Prop Plug's 4-way socket.
-   - **Lid nuts.** Set an M3 nut in the mouth of each of the six lid bosses' pockets, from the boss's inner face, and draw it home with an M3 × 10: it snaps past two small ridges that then keep it in. Take the screw out again. The nut lies free in its pocket behind the ridges; on the rear-left lid printed from batch 5, which has no ridges, a drop of glue holds a loose nut.
-   - **Rail.** It comes 1000 mm long and is cut to 600 with its end holes 12.5 mm from each end, as the model has it. Keep 24 holes and mark each cut 12.5 mm past the last hole kept at that end. If a cut lands off its mark, cut again 10 mm past the end holes: 595 mm with 10 mm ends, which the model also takes. Slide the block off onto a spare rail end or a strip of tape first, cut with an abrasive disc, keeping the rail cool, and stone the cut ends.
-   - **Rear corner bracket.** Cut one leg of one 40-4302 to 26 mm, measured from the heel (the outside corner): hacksaw, then file the cut square and break its edges. The cut passes 1.85 mm above the edge of that leg's hole. This is the bracket for the column's back face. Then degrease all five brackets and spray them matte black, with the ballast: they show down the lids' cut-outs at the column's foot and beside the arm's cable cover.
-2. **Skeleton.**
-   - Stand the column on the cross beam and fit the four corner brackets, one on each face, each with two flanged button-head M5 × 16 into T-nuts. The one with the cut leg goes on the back face, its cut leg up the column and its whole leg on the rear spoke. Butt the spokes against the beam and square the column. Tighten these eight hard: the sway estimate counts on this joint.
-   - **Arm and top plate.** Set the arm on the column's top. Seat the top plate's tab on the column's back face and tighten its three column screws. Push the arm back against the plate's lip and tighten its two.
-   - Fit the arm bracket behind the column with two flanged button-head M5 × 16.
-3. **Plinth.**
-   - **T-nuts first.** Before the skeleton goes into the trays, put a T-nut in every frame-screw slot and set it with a ruler: the beam's front and rear slots at x ±30 and ±140, the spokes' side slots at y ±160, and one more in the beam's rear slot at x −160 for the frame bond. These 13 are placed blind: once the skeleton is down these faces are behind the tray walls and cannot be reached, so each nut has to stay at its mark until its screw catches. Each is a hammer nut: drop it in, turn it a quarter turn under the hooks and leave it at its mark. It has no spring leaf, so only its grip on the hooks keeps it there. Fit-test one at a front tray's beam screw first ([Arrival checks](#arrival-checks)); if it slides off its mark, hold each at its mark with a strip of masking tape across the slot mouth until its screw catches.
-   - Stand the trays, lower the skeleton, and drive the twelve M5 × 16 with washers from inside. Each tray pulls up onto the cross on the three pads round its screws. Then the frame bond.
-   - Drop two T-nuts into the beam's top slot at x −135 and −95 and bolt the short ballast flat on, countersinks up.
-   - Push the four end closures on. The one without a riser goes at the front. To take one off, push a flat screwdriver up into the slot behind its foot.
-4. **Rail and carriage.** Set the rail's **top** end 725 mm above the column's foot (74.6 mm below the column's top), whichever length it is, and fit it with the rail jig on 24 M3 × 12 ([The load train](#the-load-train-and-how-it-stays-in-line) gives the jig's use). Fit the carriage plate to the MGN12H: push it toward +X until its lip meets the guide block's side, then tighten the four M3 × 8 from the front. Do this before any of the lower grip's parts go on: the screws sit 80 mm down the grip's channel, and want a 2.5 mm hex driver with a blade of 80 mm or more (a long-arm key works, in half turns).
-5. **Drive, and belt threading.**
-   1. Bolt the motor bracket on with four M5 × 16: three in the pocket, heads in the spotfaces, and one in the boss underneath. Three kinds of nut go into the bracket now, because the motor plate closes their ways in: push an M3 nut into the slot in the bracket's front face, level with the pocket's floor, until it stops (the tension screw's); put the turret's M3 nut into the pocket in the rear cheek's outer face; and slide the four M4 nuts into the side slots of the two cheeks.
-   2. Press both bearings into the idler bracket. Put its two T-nuts in the slot, drop its key in, and drive one M5 × 16 down the long counterbore and one in the tower: the lower one's head goes in along the relief beside the rear arm.
-   3. Put the idler pulley in from below, hub outward and grub down. Push the shaft in from outside. Tighten the grub from below.
-   4. Push five M3 nuts into the arms: four from inside the coupler bay, one into the pocket in the rear arm's end. The four in the coupler bay are black: they show through the slot along the pod's floor. Fit the coupler, centred between the shaft ends, then the encoder plate with its ring and encoder on (four M3 × 12).
-   5. Slide the idler guard in from the front.
-   6. Feed one belt end up through the guard's front slot and turn the coupler to draw it round and out of the back slot.
-   7. Take that run down through the motor bracket's back slot, round, and up through the front slot.
-   8. Slide the motor plate in with the loop over its pulley and the lead arm under its rear lower M4. The first time, each of the four M4 pierces a one-layer skin in its nut slot's roof. Drop the M3 × 25 tension screw down through the hole in the bracket's roof and the plate's lug, and start it in the nut in the floor.
-   9. **Belt clamp.** Press its four nuts into the traps in its rear face: they are a press fit, so pull each home with a screw, and hold one that is loose with a dab of glue. Offer the clamp up behind the belt ends on the ear, and drive the four M3 × 16 from the front, a pair across each belt end (2.5 mm key; the counterbores are 13 mm deep). The first time, each screw pierces a one-layer skin over its nut. Nip them up evenly: each pair is what keeps the clamp's ridges in that belt end's teeth.
-   10. Tension the belt (see [Belt tension](#belt-tension)).
-6. **Grips.**
-   1. **Upper grip onto the cell, on the bench.** Push the bare frame onto the cell's free end, hold it back against the cell's end face, and fit the two M4 × 16 up through its floor (3 mm key): the first time, each pierces a one-layer skin under the pad the cell sits on. Check that pad is flat before the cell goes on. Its jaw, pins, tie screws and knob go on next, or before.
-   2. **Knob nut.** In each grip, drop a blackened square M6 nut into the square trap in the back wall, from the channel, and thread the knob bolt through it. There is no washer under it.
-   3. Threadlock a second M6 nut on the bolt's tip and drop the jaw onto it.
-   4. Press the two dowel pins in from the back wall's outer face, through the jaw, until each bottoms in its socket in the fixed jaw (it ends 4 mm under the face). To take one out, drive it from the fixed jaw's outer face through the 2 mm hole.
-   5. Slide a black washer into each slit in the fixed jaw first, and push a black nut into each trap. Then push the two M3 × 45 tie screws through, a black washer under each head, through the washer in the slit and into the nut. Snug them only (torque bends the frame shut) and threadlock them.
-   6. Press the knob onto the bolt's hex head: the socket is a press fit on the head's flats.
-7. **Head.**
-   1. **Every T-nut of the arm goes in now**, because the saddle's ring closes the arm's front end. Top slot, five: saddle (y −66), cap tube (−10), carrier (10), cap tube (40), carrier (52.5). Bottom slot: one for the saddle (y −27), beside the arm bracket's. −X side slot: one for the cable cover (y 40), beside the top plate's two. +X side slot: two for the cable cover (y −30 and 40).
-   2. Slide the saddle (with the cell and the upper grip) onto the arm from the front until it meets the column, bring it forward 0.8 mm, and start its two M5.
-   3. Carrier onto the arm's top, its keys in the slot's mouth: two M5 × 16.
-   4. Align with the gauge ([The load train](#the-load-train-and-how-it-stays-in-line) gives the steps), then tighten the saddle's two M5.
-   5. **Cables.** Cell leads (W3): up behind the saddle's +X cheek, tie to the carrier's front wall, plug into J2. Force cable (W4): strip its jacket 35 mm, plug into J1, tie at the three windows of the carrier's long fin, over the arm's end, down the gap, tie to the saddle on the top plate's tab, into the back slot's mouth on the −X side. Encoder cord (W2): lead it straight out of the gland toward the pod's rear-top corner, along where the pod's corner duct will be on R28 bends (no tighter than a 28 mm radius), down behind the idler bracket's tower where the pod's rear notch will be, round the column's rear +X edge, and into the middle of the back slot's mouth, beside the force cable.
-   6. **Cable cover** from behind, its key into the back slot's mouth under both cables: three countersunk M5 × 16, one at y 40 on each side and one at y −30 on the +X side.
-   7. The head cap goes on last, in step 11.
-8. **Limit switches.** Put the four narrow roll-in T-nuts in the −X slot: a hammer nut here would lie across a switch lead (see [The extrusion, as measured](#the-extrusion-as-measured)). Fit the brackets in order from the bottom: lower ESD, lower soft, upper soft, upper ESD. Lay each lead into the slot as [Limit switches](#limit-switches) says. Set them later, under power.
-9. **Electronics.**
-   - **Rear-left bay:** nuts into the four Edge bosses and the wall pads; Edge board (4 × M3 × 10, each piercing a one-layer skin in its boss the first time): set it down on its bosses 11 mm toward the spoke, then slide it home under the PROG post's arm; P2 module; Prop Plug on J1; carrier onto its wall pads (4 × M3 × 8, driven across the bay over the board) before the host-port block, which stands in the driver's way; then the block with both adapters and its plate on, hung from the rear wall on its arm: two M3 × 8 from the rear face into nuts pushed up into the arm's underside (a press fit: they stay; a drop of glue holds one that is loose).
-   - **Rear-right bay:** TB6600 onto its ribs with two ties, each under two floor arches and closed on top; DIN rail on two M3 × 6 through its slots (these and the Wago holder's two pierce a one-layer skin over their nuts the first time), each with an ISO 7093-1 M3 washer (9 × 0.8) and an ISO 7089 one on that under its head, then K1, F1 and F2; the resistor into its saddles with one tie; Wago holder with its eight Wagos, on two M3 × 6 (an M3 × 8 would stand 2 mm out under the tray): down in front of its place, back 4 mm under the rear lid screws' pads, down; wire the Wagos, then the jack block over the holder, two M3 × 8 from the rear face into nuts pushed up from its underside (a press fit; a drop of glue holds one that is loose), with the 24 V jack in its fin facing +X, holding the lugs while the nut is tightened. The Wago holder comes out only after the jack block.
-   - **Front-right bevel:** E-stop with its yellow legend under the collar, its anti-rotation lug (if it has one) down the slant, in the notch at the bottom of the hole.
-   - **Front-left bevel:** rocker and RESET, its lug down the slant like the E-stop's.
-   - Set the TB6600's current switches, and JP1 on the Edge to pads 2–3.
-10. **Harness.** Wire it as [Wiring](#wiring) and its harness table say.
-    - Encoder: its cord was tied in step 7.5, before the cable cover closed over it, and runs uncut to J20 and J25.
-    - Motor: tie its leads to the lead arm before they drop through the deck. The arm moves with the motor when the belt is tensioned.
-    - In the plinth, where the runs cross the rear spoke at the y 40 notches, the force and encoder cables go lowest: they slope down at 30° from the back slot over the rear bracket's cut leg and its screw's head. The bundle to junction X1 crosses above them just under the lid, held by its ties either side, not on the notch floor.
-    - TB6600: read which end its signal block is at and tie its five runs on that order's saddles ([Laying it](#the-harness)).
-    - Tie every lead at the saddle beside its terminal and at every saddle it passes. With the rear lids off, plug the brick in along the rear-right bay's rear wall, tie its lead on the jack block's saddle and drop it into the notch; thread each USB cable's device plug in through its window in the rear-left wall, plug it in and tie it on its saddle.
-    - A cable that comes on a device (the encoder's cord, the motor's lead, the load cell's leads, the brick's lead) is used as it comes: never cut at the device end or spliced. Trim it at the far end only.
-    - Mark each run at both ends.
-11. **Close it up.**
-    1. Press the six cover-strip pieces into the column's slots: front 82 and 73 mm (below and above the rail), back 627, −X 79 and 512, +X 594 (on a 595 mm rail the front pieces are 87 and 73). The back piece starts 53 mm above the column's foot, where the force cable and the encoder's cord leave the mouth, and the lower −X piece 44 mm up, where the four switch leads leave it. Each −X piece stops 1 mm short of a switch bracket, and the upper one starts 1 mm past the lower pair. If the strip reaches more than 1.8 mm into the slot (the arrival check), trim both legs of the back piece and of the lower −X piece to 1.8 mm along their whole length: the cables turn out of the mouth just under them. Trim the other pieces' legs to 2.9 mm if they reach deeper.
-    2. Slide the encoder pod on from the side, its rear notch over the cord, and fit its one M3 × 10 from the rear.
-    3. **Head cap**, two M5 × 16; the first time, each pierces a one-layer skin under its seat. It holds nothing: to reach the DS2 Addon later, undo the two and lift it off.
-    4. Drip tray.
-    5. **Lids, front-right before front-left.** Front lids: rear edge up about 19 mm, in from the side, down, forward, lower; one M3 from the side. Rear lids: rear edge up about 14 mm, in from behind, down, forward until the tongues stop, lower; two M3 from the rear.
-    6. **Hood.** Press it straight down behind the column's foot, over the two signal cables, until its skirt stands 1 mm over the deck: its liner keys into the cut-out between the two rear lids. No screw.
-    7. **Grommet.** The motor's leads hang through the slot in the rear-right lid. Slip them into the grommet one at a time through the slit in its side, the slit toward the column, and press it down into the slot's closed end until its kerb sits on the deck. No screw.
-    8. **Motor turret last.** Slide it on from the side over the tied motor leads and the grommet until its roof sits on the bracket's shoulders, and fit its one M3 × 10 from the rear. It comes off again before either right-hand lid does.
-12. **Commission.**
-    - The [bench check](#bench-check-before-the-first-powered-move).
-    - Set the four limit switches.
-    - **Sway.** Push 5 N sideways at the upper knob against a dial indicator: 0.25 mm or less. Tap-test the first side mode: 20 Hz or more. The estimate is 0.23 mm and 21 Hz with the column-foot joint at 50 kN·m/rad; the joint must measure at least 36 for the sway and 42 for the 20 Hz.
-    - **Counts per mm.** Calibrate the encoder's scale with a dial indicator on the carriage, and again after every belt re-tension.
-    - **Machine compliance.** Clamp a steel dummy in both grips at three heights and pull at 0.05 mm/s or slower: the whole pull to 10 N is only about 0.12 mm of travel.
-    - With the driver off, the carriage should stay where it is put.
+<!-- assembly:begin -->
+### 1. Prepare the parts
+
+This is the work that needs a saw, a drill, a file or paint. Start a day early: the paint has to dry.
+
+Tools: Masking tape; Steel ruler, 300 mm; Rotary tool with an abrasive cut-off disc; Sharpening stone; Hacksaw; Drill with a 5.5 mm bit; 90° countersink; Calipers; Flat file; 3.1 mm drill bit, turned by hand; Alignment gauge.
+
+1. Slide the guide block off the rail's end, straight onto a strip of masking tape.
+    - Take care: Never let the block run off a bare rail end: its balls fall out.
+    - Done: The block sits on the tape with no ball lost, and the rail is bare.
+2. Mark the rail to keep 24 holes, each cut 12.5 mm past the last hole kept.
+    - Done: 600 mm between the marks.
+3. Cut the rail at both marks with an abrasive disc, keeping it cool.
+    - Take care: A cut that lands off its mark: cut again 10 mm past the end holes (595 mm).
+    - Done: The rail is 600 mm long, or 595 mm after a second cut.
+4. Stone both cut ends.
+    - Done: Both cut ends are stoned.
+5. Slide the block back onto the rail.
+    - Done: It runs from end to end by hand.
+6. Cut the steel flat into a 330 mm and a 100 mm piece.
+    - Done: One piece 330 mm long and one 100 mm long.
+7. Drill a 5.5 mm hole through the long piece 65 mm from each end, on its centre line.
+    - Done: The long piece has a hole 65 mm from each end.
+8. Drill a 5.5 mm hole through the short piece 30 mm and 70 mm from one end, on its centre line.
+    - Done: The short piece has holes 30 and 70 mm from one end.
+9. Countersink all four holes 90° on one face.
+    - Done: A countersunk M5 head sits flush.
+10. Cut one leg of one corner bracket to 26 mm from its heel, the outside corner.
+    - Done: The cut passes just above the edge of that leg's hole.
+11. File the cut square and break its edges.
+    - Done: The cut is square and its edges are not sharp.
+12. Cut the idler shaft to 43 mm and deburr it.
+    - Done: It slides into a bearing by hand.
+13. File a flat on the motor's shaft for the pulley's grub, centred 6 mm from the face the shaft comes out of.
+    - Done: The shaft has a flat for the grub to bear on.
+14. Degrease the five brackets and both steel pieces.
+    - Done: Every face of the seven pieces is degreased.
+15. Spray the brackets and the steel pieces matte black all over and leave them to dry. (1 × Matte black spray enamel)
+    - Done: No bright metal shows.
+16. Blacken the two square nuts of the grips' knobs, and any tie-screw nut or washer or idler-bracket nut that came bright, with the paint or with cold blue. (Matte black spray enamel)
+    - Done: No bright steel shows on a nut or a washer.
+17. Degrease the four dowel pins and blacken them with cold blue, not paint.
+    - Take care: Paint would fill the jaws' reamed bores: a pin has to slide through them.
+    - Done: No bright steel shows on a pin.
+18. Ream each loose jaw's pin bore and slot with the 3.1 mm drill, turned by hand.
+    - Done: A dowel pin slides through both.
+    - Why: [Printed parts](#printed-parts)
+19. File the alignment gauge's rails until it slides on both jaw blocks.
+    - Done: It slides with no play you can feel.
+    - Why: [The load train, and how it stays in line](#the-load-train-and-how-it-stays-in-line)
+20. Push each end closure onto a profile end by hand, and file a crush rib on any that is tight.
+    - Done: All four go on by hand.
+21. Hold the two rear lids edge to edge and try the hood in the cut-out between them.
+    - Take care: Tight: file the four ribs on its liner.
+    - Take care: Loose: one turn of tape on the liner.
+    - Done: The hood goes into the cut-out by hand.
+22. Try the grommet in the closed end of the slot in the rear-right lid.
+    - Take care: Tight: file the four ribs on its liner.
+    - Take care: Loose: one turn of tape on the liner.
+    - Done: The grommet goes into the slot's end by hand.
+
+### 2. Skeleton
+
+Front is the side the grips will be on, and left and right are as you face it. Leave every bracket finger-tight until the column is square.
+
+Tools: 3 mm hex key; Steel ruler, 300 mm; Engineer's square; Masking tape.
+
+1. Bolt the long steel piece under the cross beam, countersinks away from the beam. (1 × 1018 cold-finished steel flat 5/8 x 1-1/2 in; 2 × M5 x 25 countersunk; 2 × T-nut, slot 8, 40 series)
+    - Done: Each end of the steel is 5 mm inside the beam's end.
+2. Lay the cross beam on the bench, steel piece down. (1 × 40 x 40 slot-8 light profile)
+3. Butt a spoke against each side of the beam at its middle, packed up level with the beam's top. (2 × 40 x 40 slot-8 light profile)
+    - Take care: The beam stands 16 mm off the bench on its steel: pack each spoke up by as much.
+4. Stand the column on the beam's middle, where the spokes meet it. (1 × 40 x 40 slot-8 light profile)
+5. Fit a corner bracket on the column's right face, its other leg on the beam, finger-tight. (1 × Inside corner bracket; 2 × M5 x 16 flanged button head; 2 × T-nut, slot 8, 40 series)
+6. Fit a corner bracket on the column's left face the same way, its other leg on the beam. (1 × Inside corner bracket; 2 × M5 x 16 flanged button head; 2 × T-nut, slot 8, 40 series)
+7. Fit a corner bracket on the column's front face, onto the front spoke. (1 × Inside corner bracket; 2 × M5 x 16 flanged button head; 2 × T-nut, slot 8, 40 series)
+8. Fit the cut bracket on the column's back face, its cut leg up the column and its whole leg on the rear spoke. (1 × Inside corner bracket; 2 × M5 x 16 flanged button head; 2 × T-nut, slot 8, 40 series)
+9. Square the column to the beam and to the spokes.
+    - Done: Square both ways.
+10. Tighten all eight bracket screws hard.
+    - Done: The column does not rock.
+    - Why: [Strong enough, stiff enough](#strong-enough-stiff-enough)
+11. Set the arm on the column's top, pointing front to back. (1 × 40 x 40 slot-8 light profile)
+12. Put three T-nuts in the column's left slot at its top and two in the arm's left slot. (5 × T-nut, slot 8, 40 series; marks: Column, left slot: 12, 30 and 48 mm below the column's top; Arm, left slot: 35 and 70 mm from the arm's front end)
+    - Take care: A nut that will not stay at its mark in the upright slot: hold it with masking tape across the mouth until its screw catches.
+13. Lay the top plate on the left faces of the column and the arm, seat its tab on the column's back face and tighten its three screws into the column. (3 × M5 x 16 countersunk; 1 × Top plate)
+14. Push the arm back against the plate's lip and tighten the plate's two screws into the arm. (2 × M5 x 16 countersunk)
+15. Fit the arm bracket behind the column, under the arm. (1 × Inside corner bracket; 2 × M5 x 16 flanged button head; 2 × T-nut, slot 8, 40 series)
+
+### 3. Plinth
+
+Every T-nut of the trays goes in before the skeleton is lowered into them.
+
+Tools: 3 mm hex key; Steel ruler, 300 mm; 4 mm hex key; Masking tape; Wire strippers; Crimper for insulated terminals and butt splices.
+
+1. Drop a nut into the boss in each tray's floor, from above. (4 × M5 hex nut)
+2. Hold a foot under each boss and drive a screw up through it into the nut. (4 × M5 x 25 countersunk; 4 × Foot)
+3. Stick a pad over each foot screw's head. (4 × Bumper pad)
+4. Turn the rear-right tray over and push a nut into each of the four pockets under its floor. (4 × M3 hex nut)
+    - Take care: Push each past the two ridges at the pocket's mouth; no glue.
+    - Done: Each stays in when the tray is turned back.
+5. Test one hammer nut: put it in the beam's front slot at one of the next step's marks, set a front tray on and catch it with a tray screw. (T-nut, slot 8, 40 series; M5 x 16 socket head; M5 washer 5.3 x 10 x 1.0)
+    - Take care: It slid off its mark: hold every nut of the next three steps with masking tape across the slot's mouth.
+    - Take care: Take the screw, its washer and the tray off again before the next step.
+    - Done: The nut is still at its mark when the screw catches.
+    - Why: [The extrusion, as measured](#the-extrusion-as-measured)
+6. Put a T-nut in the beam's front slot at each mark, turned a quarter turn under the hooks. (4 × T-nut, slot 8, 40 series; marks: 10 and 120 mm from the column's face, on each side)
+    - Take care: Leave each at its mark: these faces cannot be reached once the trays are on.
+    - Why: [The extrusion, as measured](#the-extrusion-as-measured)
+7. Put a T-nut in the beam's rear slot at each mark, the one nearest the beam's left end for the frame bond. (5 × T-nut, slot 8, 40 series; marks: 10, 120 and 140 mm from the column's left face; 10 and 120 mm from the column's right face)
+8. Put a T-nut in each side slot of each spoke at its mark. (4 × T-nut, slot 8, 40 series; marks: Front spoke, left and right slots: 140 mm from the column's front face; Rear spoke, left and right slots: 140 mm from the column's back face)
+    - Done: Thirteen nuts, each turned under the hooks.
+9. Stand the four trays in their square, feet down, and lower the skeleton into them. (1 × Plinth tray, front-left; 1 × Plinth tray, front-right; 1 × Plinth tray, rear-left; 1 × Plinth tray, rear-right)
+    - Take care: Do not knock a T-nut off its mark.
+10. Drive each tray's three screws from inside it, a washer under each head. (12 × M5 x 16 socket head; 12 × M5 washer 5.3 x 10 x 1.0)
+    - Done: Each tray is pulled up onto the cross on its three pads.
+11. Cut W13 and crimp its ring lug on. (0.43 m of Hook-up wire UL1007 18 AWG stranded; 1 × Ring terminal #10 / M5)
+    - Done: W13 has its ring lug on one end.
+12. Bolt the lug to the fifth nut, in the rear-left tray, under a serrated washer. (1 × M5 x 16 socket head; 1 × M5 serrated washer)
+13. Put two T-nuts in the beam's top slot, left of the column, at their marks. (2 × T-nut, slot 8, 40 series; marks: 75 and 115 mm from the column's left face)
+14. Bolt the short steel piece on flat, countersinks up. (2 × M5 x 25 countersunk)
+15. Push an end closure with a riser onto the right, back and left ends of the cross. (3 × End closure)
+    - Take care: To take one off, push a flat screwdriver up into the slot behind its foot.
+16. Push the closure without a riser onto the front end. (1 × End closure, front)
+
+### 4. Rail and carriage
+
+The rail is set straight with the printed rail jig.
+
+Tools: Steel ruler, 300 mm; Masking tape; 2.5 mm hex key; Rail jig; Dial indicator on a stand; 2.5 mm hex driver, straight, with a blade of 80 mm or more.
+
+1. Drop the rail's T-nuts into the column's front slot. (24 × Drop-in T-nut)
+2. Hold the rail on the column's front face with its top end 74.6 mm below the column's top. (1 × MGN12 rail with one MGN12H long block)
+    - Take care: Keep tape across the rail's lower end until the belt is clamped to the carriage: the block must not run off it.
+    - Done: 725 mm from the column's foot to the rail's top end.
+3. Start every rail screw, finger-tight. (24 × M3 x 12 socket head)
+4. Sit the rail jig over the top screw with its back on the column's front face, press it to one side, and tighten that screw through the jig's hole.
+    - Take care: Press the jig toward the same side at all three screws.
+    - Done: The top screw is tight.
+    - Why: [The load train, and how it stays in line](#the-load-train-and-how-it-stays-in-line)
+5. Tighten the middle screw through the jig the same way.
+    - Done: The middle screw is tight.
+6. Tighten the bottom screw through the jig the same way.
+    - Done: The bottom screw is tight.
+7. Tighten the rest of the rail's screws from the middle outward.
+    - Done: Every rail screw is tight.
+8. Run a dial indicator on the block against the column's side face over the whole travel.
+    - Done: 0.1 mm or less.
+    - Why: [The load train, and how it stays in line](#the-load-train-and-how-it-stays-in-line)
+9. Push the carriage plate onto the guide block, to the right until its lip meets the block's side. (1 × Carriage plate + lower grip)
+10. Drive the carriage plate's four screws from the front, down the grip's channel. (4 × M3 x 8 socket head)
+    - Take care: Do this before any part of the lower grip goes on: the screws sit 80 mm down the channel.
+
+### 5. Drive
+
+Every nut of a bracket goes in before the part that closes its way in.
+
+Tools: Steel ruler, 300 mm; Masking tape; 4 mm hex key; 4 mm hex key, long arm (30 mm); 1.5 mm hex key; 2.5 mm hex key.
+
+1. Put four T-nuts in the column's right slot near its foot. (4 × T-nut, slot 8, 40 series; marks: 67.5, 89, 105 and 121 mm above the column's foot)
+    - Take care: A nut that will not stay at its mark in the upright slot: hold it with masking tape across the mouth until its screw catches.
+2. Bolt the motor bracket on with three screws in the pocket and one in the boss underneath. (4 × M5 x 16 socket head; 1 × Motor bracket)
+    - Done: The pocket's three heads sit in their spotfaces.
+3. Push a nut into the slot in the bracket's front face, level with the pocket's floor, until it stops. (1 × M3 hex nut)
+    - Take care: This nut and the next two kinds go in now: the motor plate closes their ways in.
+4. Put a nut into the pocket in the rear cheek's outer face. (1 × M3 hex nut)
+5. Slide two nuts into the side slot of each cheek. (4 × M4 hex nut)
+6. Press both bearings into the idler bracket. (2 × 625ZZ bearing)
+7. Put two T-nuts in the column's right slot at its top. (2 × T-nut, slot 8, 40 series; marks: 15.1 and 31.6 mm below the column's top)
+    - Take care: A nut that will not stay at its mark in the upright slot: hold it with masking tape across the mouth until its screw catches.
+8. Set the idler bracket's key in the slot and drive one screw down the long counterbore, with the long-arm key, and one in the tower. (2 × M5 x 16 socket head; 1 × Idler bracket)
+    - Take care: The lower screw's head goes in along the relief beside the rear arm.
+9. Put the idler pulley in from below, hub outward and grub down. (1 × GT2 pulley)
+10. Push the shaft in from outside, through both bearings and the pulley. (1 × 5 mm ground shaft)
+    - Done: About 11 mm of shaft stands out of the bracket's outer wall.
+11. Tighten the pulley's grub from below.
+    - Done: The pulley turns with the shaft.
+12. Push four black nuts into the arms from inside the coupler bay. (4 × M3 hex nut)
+13. Push one nut into the pocket in the rear arm's end. (1 × M3 hex nut)
+14. Lay the clamp ring on the encoder plate's face away from the finger, its three lugs in the plate's bore. (1 × Encoder clamp ring)
+15. Hold the encoder against the other face, its spigot in the ring, and start three screws through the ring's slots, finger-tight. (1 × 38 mm incremental encoder; 3 × M3 x 10 socket head)
+    - Take care: Never cut the encoder's cord.
+16. Turn the encoder until its cord's gland points at the notch in the plate's top edge.
+    - Done: Within 5° by eye.
+    - Why: [The harness](#the-harness)
+17. Tighten the three screws.
+    - Done: The plate's rim is clamped between the ring and the encoder's body.
+18. Pass a 100 mm tie through the finger's windows either side of the rung the cord passes, round the rung and the cord. (1 × Cable tie nylon)
+    - Done: A pull on the cord stops at the plate.
+    - Why: [The harness](#the-harness)
+19. Slide the coupler's 5 mm bore onto the idler shaft, leaving its 6 mm bore open for the encoder's shaft. (1 × Flexible clamping shaft coupler 5 x 6 mm)
+    - Done: 6 mm or more of the idler shaft is inside its clamp.
+20. Fit the encoder plate, the encoder's shaft into the coupler. (4 × M3 x 12 socket head; 1 × Encoder plate)
+21. Tighten the coupler's clamp screw on each shaft, reaching in between the arms.
+    - Done: Each clamp grips 6 mm or more of its shaft, and the shafts' ends are clear of each other.
+22. Slide the idler guard in from the front. (1 × Idler guard)
+
+### 6. Belt
+
+The belt is threaded before the motor plate goes in.
+
+Tools: 2.5 mm hex key; 1.5 mm hex key; 3 mm hex key; 2.5 mm hex driver, straight, with a blade of 80 mm or more; Phone with a tuner app.
+
+1. Screw the motor to the motor plate, its lead socket on the lower side. (1 × NEMA 17 stepper LDO-42STH40-1684AC; 4 × M3 x 10 socket head)
+2. Push the pulley onto the shaft, hub toward the motor, and tighten its grub on the flat. (1 × GT2 pulley)
+    - Done: The hub's end is 0.5 mm clear of the boss round the shaft.
+3. Plug the motor's lead into its socket.
+    - Done: The plug sits fully in the socket.
+4. Press a nut into each of the four traps in the belt clamp's rear face, pulling each home with a screw. (4 × M3 hex nut)
+    - Take care: One that is loose: a dab of glue.
+5. Feed one belt end up through the idler guard's front slot and turn the coupler to draw it round and out of the back slot. (1 × GT2 open belt)
+6. Take that run down through the motor bracket's back slot, round, and up through the front slot.
+    - Done: Both ends hang at the carriage's ear.
+7. Slide the motor plate in with the belt's loop over its pulley. (1 × Motor plate)
+8. Start the plate's four screws into the cheeks' nuts, the lead arm under the rear lower one, and leave them slack. (4 × M4 x 16 socket head; 1 × Motor lead arm)
+    - Take care: The first time, each screw pierces a one-layer skin in its nut slot's roof.
+9. Drop the tension screw down through the hole in the bracket's roof and the plate's lug, and start it in the nut in the floor. (1 × M3 x 25 socket head)
+10. Hold the belt clamp behind the two belt ends on the carriage's ear, its ridges in the teeth. (1 × Belt clamp)
+11. Drive its four screws from the front, a pair across each belt end, nipped up evenly. (4 × M3 x 16 socket head)
+    - Take care: The first time, each screw pierces a one-layer skin over its nut.
+    - Done: The ridges sit in the teeth of both ends.
+12. Slide the carriage up to the middle of the rail.
+    - Take care: Within 30 mm of the bottom of its travel it stands in the key's way.
+    - Done: The carriage stands at the middle of the rail.
+13. Turn the tension screw clockwise from above, with a straight 2.5 mm key through the hole in the bracket's roof, until the back span plucks at 48 Hz.
+    - Take care: 10 % in pitch is 20 % in tension.
+    - Done: The back span plucks at 48 Hz.
+    - Why: [Belt tension](#belt-tension)
+14. Tighten the motor plate's four screws.
+    - Done: The carriage moves by hand from end to end.
+
+### 7. Lower grip
+
+The lower grip is built on the carriage.
+
+Tools: Small adjustable spanner; 2.5 mm hex key.
+
+1. Drop a blackened square nut into the square trap in the back wall, from the channel. (1 × M6 thin square nut 10 x 3.2)
+2. Thread the knob bolt through the square nut from outside. (1 × M6 x 30 hex head)
+    - Take care: No washer under it.
+3. Threadlock a second nut on the bolt's tip. (1 × M6 hex nut; 1 × Medium threadlocker)
+    - Take care: Threadlocker on steel only: it cracks PETG.
+4. Drop the loose jaw onto the bolt's tip. (1 × Loose jaw)
+5. Press the two dowel pins in from the back wall's outer face, through the jaw, until each bottoms. (2 × Dowel pin 3 m6 x 32)
+    - Done: Each ends 4 mm under the face.
+6. Slide a black washer into each slit in the fixed jaw, push a black nut into each trap, and keep two washers for the tie screws' heads. (4 × M3 washer 3.2 x 7 x 0.5; 2 × M3 hex nut)
+7. Push the two tie screws through, a black washer under each head, and snug them with threadlocker. (2 × M3 x 45 socket head; Medium threadlocker)
+    - Take care: Snug only: torque bends the frame shut.
+8. Press the knob onto the bolt's hex head. (1 × Knob)
+
+### 8. Load cell and upper grip
+
+All of this is bench work, on the saddle. The upper grip is built the way the lower one was.
+
+Tools: Side cutters; 3 mm hex key; 2.5 mm hex key; Small adjustable spanner.
+
+1. Snip the thin post out of the saddle's gate.
+    - Done: The gate is open.
+2. Drop a nut into the trap in the saddle's top face. (1 × M3 hex nut)
+3. Screw the load cell to the saddle from above. (1 × Bar load cell HT Sensor TAL220; 2 × M5 x 16 countersunk)
+    - Why: [The load train, and how it stays in line](#the-load-train-and-how-it-stays-in-line)
+4. Fold the cell's leads back at the end of their sleeve and lay them beside the sleeve, across the bay under the saddle and out through the gate.
+    - Take care: Do not shorten the leads here: they are trimmed at J2 later, and 125 mm must stay free from the end of the sleeve.
+    - Done: The leads leave through the gate with no kink.
+5. Fit the lead clamp with the leads in its groove. (1 × M3 x 12 socket head; 1 × Cell lead clamp)
+6. Check that the pad the cell sits on in the upper grip is flat.
+    - Done: Nothing stands proud of it.
+7. Push the bare upper grip onto the cell's free end, back against the cell's end face. (1 × Upper grip)
+    - Why: [The load train, and how it stays in line](#the-load-train-and-how-it-stays-in-line)
+8. Drive two screws up through the grip's floor into the cell. (2 × M4 x 16 socket head)
+    - Take care: The first time, each screw pierces a one-layer skin under the pad the cell sits on.
+9. Drop a blackened square nut into the square trap in the back wall, from the channel. (1 × M6 thin square nut 10 x 3.2)
+10. Thread the knob bolt through the square nut from outside. (1 × M6 x 30 hex head)
+    - Take care: No washer under it.
+11. Threadlock a second nut on the bolt's tip. (1 × M6 hex nut; Medium threadlocker)
+    - Take care: Threadlocker on steel only: it cracks PETG.
+12. Hold the saddle upside down and drop the loose jaw onto the bolt's tip. (1 × Loose jaw)
+13. Press the two dowel pins in from the back wall's outer face, through the jaw, until each bottoms. (2 × Dowel pin 3 m6 x 32)
+    - Done: Each ends 4 mm under the face.
+14. Slide a black washer into each slit in the fixed jaw, push a black nut into each trap, and keep two washers for the tie screws' heads. (4 × M3 washer 3.2 x 7 x 0.5; 2 × M3 hex nut)
+15. Push the two tie screws through, a black washer under each head, and snug them with threadlocker. (2 × M3 x 45 socket head; Medium threadlocker)
+    - Take care: Snug only: torque bends the frame shut.
+16. Press the knob onto the bolt's hex head. (1 × Knob)
+
+### 9. Head
+
+The saddle on the arm is the one joint of the load train set by hand: its two screws stay snug, not tight, until the alignment gauge has lined the grips up.
+
+Tools: 2.5 mm hex key; Steel ruler, 300 mm; 4 mm hex key; Alignment gauge.
+
+1. Slide a nut into each of the DS2 carrier's two boss slots. (2 × M3 hex nut)
+2. Screw the DS2 Addon on, components up. (1 × DS2 Addon board; 2 × M3 x 8 socket head)
+3. Put five T-nuts in the arm's top slot at their marks, each turned a quarter turn under the hooks. (5 × T-nut, slot 8, 40 series; marks: 14, 70, 90, 120 and 132.5 mm from the arm's front end)
+    - Take care: Every T-nut of the arm goes in now: the saddle closes the arm's front end.
+4. Put one T-nut in the arm's bottom slot at its mark. (1 × T-nut, slot 8, 40 series; marks: 52.7 mm from the arm's front end)
+5. Put one T-nut in the arm's left slot at its mark. (1 × T-nut, slot 8, 40 series; marks: 120 mm from the arm's front end)
+6. Put two T-nuts in the arm's right slot at their marks. (2 × T-nut, slot 8, 40 series; marks: 50 and 120 mm from the arm's front end)
+    - Done: Nine went in.
+7. Slide the saddle, with the cell and the upper grip, onto the arm from the front until it meets the column. (1 × Load-cell saddle)
+8. Bring the saddle forward 0.8 mm and start its two screws, one down through its strap and one up behind the cell, snug, not tight. (2 × M5 x 16 socket head)
+9. Set the carrier on the arm's top, its keys in the slot's mouth, and drive its two screws. (2 × M5 x 16 socket head; 1 × DS2 Addon carrier)
+10. Drop the alignment gauge into the open lower grip and close that knob.
+    - Done: The lower grip holds the gauge.
+    - Why: [The load train, and how it stays in line](#the-load-train-and-how-it-stays-in-line)
+11. Raise the carriage slowly by hand until the gauge's top slides into the open upper grip.
+    - Done: The gauge's top is in the upper grip.
+12. Close the upper knob.
+    - Done: The gauge sits on both fixed jaws and between both jaw blocks.
+13. Tighten the saddle's two screws.
+    - Done: Both are tight with the gauge still closed in both grips.
+14. Open both knobs and take the gauge out.
+    - Done: It comes out freely.
+
+### 10. Cables in the head
+
+A cable that comes on a device is never cut at the device: trim it at its far end only.
+
+Tools: Wire strippers; Crimper for open-barrel contacts; Heat gun, for heat-shrink; 3 mm hex key.
+
+1. Lead the cell's leads (W3) up behind the saddle's right cheek and tie them to the carrier's front wall. (1 × Cable tie nylon)
+2. Trim the cell's leads to reach J2, crimp the 4-way housing on and plug it into J2. (4 × 2.54 mm crimp contact; 1 × 2.54 mm crimp housing 1 x 4)
+3. Cut the force cable (W4) and strip 35 mm of its jacket at one end. (1.15 m of Shielded cable 6 x 28 AWG foil + drain)
+    - Done: 35 mm of its cores are free of the jacket at one end.
+4. Cut the force cable's drain wire back at that end and sleeve it. (1 × Heat-shrink 2:1 polyolefin, black)
+    - Done: No bare drain wire shows at that end.
+5. Crimp the 5-way housing on and plug it into J1 on the DS2 Addon. (4 × 2.54 mm crimp contact; 1 × 2.54 mm crimp housing 1 x 5)
+    - Done: You have written down which colour is on 3V3, GND, RX and TX: the Edge end follows it.
+6. Tie the force cable at the three windows of the carrier's long fin. (3 × Cable tie nylon)
+7. Take the force cable over the arm's rear end, down the gap, and tie it at the tie saddle on the top plate's tab. (1 × Cable tie nylon)
+8. Lay the force cable into the back slot's mouth on the left side and down the slot to the column's foot, at the back of the slot.
+9. Lead the encoder's cord (W2) out of its gland toward where the pod's rear-top corner will be, and down behind the idler bracket's tower.
+    - Take care: No bend tighter than a 28 mm radius.
+10. Take the cord round the column's rear right edge into the middle of the back slot's mouth and down to the foot, in front of the force cable.
+11. Fit the cable cover from behind, its key in the back slot's mouth under both cables. (3 × M5 x 16 countersunk; 1 × Cable cover)
+
+### 11. Limit switches
+
+From the bottom up the brackets are lower ESD (E), lower soft (S), upper soft (S) and upper ESD (E). Each is made up on the bench with its switch and its lead. Tighten a fitted bracket's screw with the key through the hole in the hood's side.
+
+Tools: 4 mm hex key; 1.5 mm hex key; Wire strippers; Heat gun, for heat-shrink; Soldering iron and solder.
+
+1. Put each bracket's screw into its hole in the plate, from inside the hood. (4 × M5 x 16 socket head)
+    - Take care: Do this first: once the switch is on, only the key reaches the screw.
+2. Push two black nuts straight into the traps in the back of each bracket's wall. (8 × M2 hex nut)
+3. Slide each switch between the hood's lip and the wall and drive two screws through the lip into the nuts. (4 × Omron SS-01GL2 roller-lever microswitch; 8 × M2 x 16 socket head)
+4. Cut the four switch leads and flag both ends of each. (10.90 m of Hook-up wire 24 AWG 7/32 stranded; 1 × Heat-shrink 2:1 polyolefin, white)
+    - Take care: The lengths and colours differ: take each bracket's own.
+    - Done: Each lead carries its run's name at both ends.
+5. Solder each lead's two cores to its switch's C and NC tabs and heat-shrink both. (Heat-shrink 2:1 polyolefin, black)
+    - Done: No bare joint shows on any switch.
+6. Take each lead through the hood's corner and tie it on the tie saddle behind the bracket's wall. (4 × Cable tie nylon)
+    - Done: A pull on the lead does not reach the tabs.
+7. Put four roll-in T-nuts in the column's left slot. (4 × T-nut, slot 8, M5)
+    - Take care: Roll-in nuts only: a hammer nut here would lie across a switch lead.
+    - Why: [The extrusion, as measured](#the-extrusion-as-measured)
+8. Fit the lower ESD bracket (E) lowest, its key in the slot's mouth, its lead in through the mouth inside its end, and nip its screw into a T-nut. (1 × Lower ESD bracket)
+    - Take care: Nip the screw only, with the key through the hole in the hood's side: the switches are set later, under power.
+    - Done: Its roller is 146.4 mm above the column's foot.
+    - Why: [Limit switches](#limit-switches)
+9. Fit the lower soft bracket (S) above it the same way, their pads meeting. (1 × Lower soft-limit bracket)
+    - Done: Its roller is 154.4 mm above the column's foot.
+10. Fit the upper soft bracket (S) the same way, its roller 711.6 mm above the column's foot. (1 × Upper soft-limit bracket)
+    - Done: Its roller is 711.6 mm above the column's foot.
+11. Fit the upper ESD bracket (E) above it the same way, their pads meeting. (1 × Upper ESD bracket)
+    - Done: Its roller is 719.6 mm above the column's foot.
+12. Lay the lower pair's leads up the front lane, round one turn, and down the rear lane.
+    - Take care: To slide a bracket past another lead's turn, lift the turn out through the mouth and tuck it back.
+13. Fold the upper soft lead down the rear lane.
+14. Fold the upper ESD lead down the front lane and cross it to the rear lane under the lowest bracket.
+15. Bring the four leads together behind the hooks 70 mm above the column's foot and out through the mouth, as two layers of four cores, over the corner bracket's leg.
+    - Done: No lead lies across a T-nut.
+
+### 12. Electronics: the rear-left bay
+
+The DC-DC on its carrier and the two host adapters in their block are made up on the bench first. In the bay, the carrier goes in before the host-port block, which stands in the driver's way.
+
+Tools: Multimeter; Wire strippers; Heat gun, for heat-shrink; Soldering iron and solder; 2.5 mm hex key.
+
+1. Meter the DC-DC's output on the bench before it is wired.
+    - Take care: Outside that: do not wire it in.
+    - Done: It reads 4.75 to 5.25 V with 24 V in.
+    - Why: [The drive side](#the-drive-side)
+2. Cut W11e and W11g and flag them. (1.10 m of Hook-up wire UL1007 22 AWG stranded; 1.28 m of Hook-up wire 24 AWG 7/32 stranded; Heat-shrink 2:1 polyolefin, white)
+    - Done: Each is its length and flagged at both ends.
+3. Solder W11e's pair to the DC-DC's pins 1 (−Vin) and 2 (+Vin), heat-shrink them and mark the core on pin 2 at its far end. (Heat-shrink 2:1 polyolefin, black)
+    - Done: Both joints are under heat-shrink, and the core for SW is marked.
+4. Solder W11g's red and green cores to pin 6 (+Vout) and its black and white to pin 7 (−Vout), and heat-shrink them. (Heat-shrink 2:1 polyolefin, black)
+    - Done: Two cores are on each pin, under heat-shrink.
+5. Lay the DC-DC between the corner stubs of the carrier's rear pocket, marked face outward, and close one tie round it. (1 × DC-DC 24 to 5 V isolated regulated; Cable tie nylon)
+    - Take care: The front pocket stays empty.
+    - Why: [The drive side](#the-drive-side)
+6. Cut W12b and solder it to the CP2102N adapter's pads from its bare face: red to 3V, green to RX, white to TX, black to GND. (0.96 m of Hook-up wire 24 AWG 7/32 stranded; Heat-shrink 2:1 polyolefin, black)
+    - Take care: Not the 5 V pad.
+    - Done: Four cores are on their pads under heat-shrink, and the 5 V pad is bare.
+    - Why: [The two USB ports](#the-two-usb-ports)
+7. Slide the CTRL adapter into its pocket in the host-port block from the end the socket plate will close, component face down, its long edges in the two grooves. (1 × Adafruit 5335 CP2102N Friend)
+    - Take care: The end away from its USB socket goes in first.
+8. Slide the Prop Plug into its pocket the same way. (1 × Parallax Prop Plug 32201 Rev E)
+9. Drop a nut into each of the two slots in the top of the host-port block. (2 × M3 hex nut)
+10. Close the adapters in with the socket plate. (2 × M3 x 8 socket head; 1 × Host-port socket plate)
+    - Take care: The first time, each screw pierces a one-layer skin in the block.
+11. Plug the jumper ribbon (W12d) into the Prop Plug's 4-way socket. (1 × Male/male jumper ribbon)
+    - Done: Its four pins are in the socket, the way on the pin marked G is marked, and the ribbon leaves the block at the end away from the socket plate.
+12. Push two nuts up into the underside of the block's arm. (2 × M3 hex nut)
+    - Take care: One that is loose: a drop of glue.
+13. Push a nut into each of the four Edge bosses in the rear-left tray. (4 × M3 hex nut)
+14. Push a nut into each of the four wall pads. (4 × M3 hex nut)
+15. Set the Edge board down on its bosses 11 mm toward the spoke and slide it home under the PROG post's arm. (1 × MaD Edge v0.3 board)
+16. Drive its four screws. (4 × M3 x 10 socket head)
+    - Take care: The first time, each screw pierces a one-layer skin in its boss.
+17. Plug the P2 module into the Edge. (1 × Parallax P2 Edge module P2-EC)
+18. Fit JP1's shunt on pads 2–3 and shunts on JP2, JP3 and JP6.
+    - Done: JP1 is on the SINK side.
+    - Why: [The drive side](#the-drive-side)
+19. Screw the carrier to its wall pads, driving across the bay over the board. (4 × M3 x 8 socket head; 1 × Module carrier)
+    - Take care: Before the host-port block: it stands in the driver's way.
+20. Hang the host-port block on the rear wall by its arm and drive two screws from the rear face. (2 × M3 x 8 socket head; 1 × Host-port block)
+    - Why: [The two USB ports](#the-two-usb-ports)
+
+### 13. Electronics: the rear-right bay and the controls
+
+The Wago holder goes in before the jack block, which sits over it, and comes out only after it.
+
+Tools: 2.5 mm hex key; Wire strippers; Crimper for wire ferrules; Small adjustable spanner; Soldering iron and solder; Heat gun, for heat-shrink; Crimper for insulated terminals and butt splices.
+
+1. Read which end of the TB6600's terminal row its signal block (PUL, DIR, ENA) is at, terminals facing you and fins down, and note it.
+    - Done: Left or right is written down.
+    - Why: [The harness](#the-harness)
+2. Set the TB6600's switches S4, S5 and S6 on: the 0.5 A row of the table on its own case.
+    - Take care: Read the table printed on your own driver.
+    - Take care: Never above the 1.0 A row.
+    - Done: The switches match the 0.5 A row of the case's table.
+    - Why: [TB6600 current](#tb6600-current)
+3. Set the TB6600 on its ribs. (1 × TB6600 stepper driver module)
+4. Strap it down with two 290 mm ties, each under two floor arches and closed on top. (2 × Cable tie nylon 6.6)
+    - Done: Both ties are closed on top of the driver.
+5. Screw the DIN rail down through its slots, a large washer and a plain one on it under each head. (1 × TS35 x 7.5 slotted DIN rail; 2 × M3 washer 9 x 0.8; 2 × M3 washer 3.2 x 7 x 0.5; 2 × M3 x 6 socket head)
+    - Take care: The first time, each screw pierces a one-layer skin over its nut.
+6. Clip K1 onto the rail. (1 × Finder 38.52.7.024.0050 relay)
+    - Take care: K1 is drawn with its coil terminals at the rear and its contacts at the front: check yours.
+    - Why: [The harness](#the-harness)
+7. Clip the two fuse holders on to the right of K1 and fit their fuses, F1 next to K1 and F2 beside the tray's outer wall. (2 × Fuse terminal 5 x 20 for DIN rail; 1 × Fuse 5 x 20 mm T3.15A 250 V; 1 × Fuse 5 x 20 mm T2A 250 V)
+    - Done: F1 is T3.15 A and F2 is T2 A.
+    - Why: [Power](#power)
+8. Lay the resistor in its saddles and close one tie round it. (1 × Resistor 2.2 ohm 3 W wirewound; Cable tie nylon)
+9. Lower the Wago holder in front of its place, slide it back 4 mm under the rear lid screws' pads, and down. (1 × Wago holder)
+10. Drive its two screws. (2 × M3 x 6 socket head)
+    - Take care: The short ones only: an M3 × 8 would stand 2 mm out under the tray.
+    - Take care: The first time, each screw pierces a one-layer skin over its nut.
+11. Press the eight Wagos into the holder. (8 × WAGO 221-413 lever connector)
+12. Cut W11c's three cores and three links, and fit a ferrule on each core's fuse or relay end. (0.85 m of Hook-up wire UL1007 22 AWG stranded; 3 × Ferrule DIN 46228-4, 0.34 mm2)
+    - Done: Three cores and three links are cut, each to its length on this card.
+13. Fit X1's three links along the shelf, joining the two SW cells and the three 0 V cells, each lying in the shelf slot between its two Wagos.
+    - Take care: X1's cells count from the left end, front row first: SW, 0 V, SW, N1, 0 V, N3, N2, 0 V.
+    - Why: [The harness](#the-harness)
+14. Fit the 24 V jack in the jack block's fin, holding its lugs while its nut is tightened. (1 × Panel DC jack Same Sky PJ-005A)
+15. Push two nuts up into the jack block's underside. (2 × M3 hex nut)
+    - Take care: One that is loose: a drop of glue.
+16. Cut W11a's three cores, fit a ferrule on the + core and on the longest 0 V core, and solder both 0 V cores to the jack's 0 V lug. (0.58 m of Hook-up wire UL1007 18 AWG stranded; 2 × Ferrule DIN 46228-4, 0.75 mm2; Heat-shrink 2:1 polyolefin, black)
+    - Take care: The centre pin's lug is +, the sleeve's is 0 V, and the break lug stays unwired.
+    - Done: The two 0 V cores are on their lug under heat-shrink, and the + lug waits for W8's core.
+    - Why: [Power](#power)
+17. Cut W8 and crimp receptacles on its rocker end and a ferrule on one core's other end. (1.28 m of Hook-up wire UL1007 18 AWG stranded; 2 × Quick-connect receptacle 0.187 x 0.032 in; 1 × Ferrule DIN 46228-4, 0.75 mm2)
+    - Done: Both cores carry a receptacle at the rocker end, and one a ferrule for F2.
+18. Solder W11a's + core and W8's bare core end to the jack's + lug and heat-shrink the lug. (Heat-shrink 2:1 polyolefin, black)
+    - Done: Both cores are on the + lug under heat-shrink.
+19. Set the jack block over the Wago holder, the jack facing right, and drive two screws from the rear face. (2 × M3 x 8 socket head; 1 × Jack block)
+20. Slip the yellow legend under the E-stop's collar. (1 × Schneider ZBY9101 yellow 60 mm legend)
+21. Fit the E-stop through the front-right bevel, its lug, if it has one, down the slant in the notch at the bottom of the hole. (1 × Emergency stop)
+22. Clip the two contact blocks that came with it on from inside the tray.
+23. Press the rocker into the front-left bevel. (1 × E-Switch RA1113112R rocker switch)
+24. Fit RESET beside it, its lug down the slant. (1 × Push button)
+25. Clip the contact block that came with it on from inside the tray.
+
+### 14. Harness: cut the leads
+
+Every lead cut for the plinth is cut, flagged and given its bench-fitted ends here. Each card gives its lead's wire, its length and its colours. Pull-test every 0.25 mm² ferrule.
+
+Tools: Wire strippers; Heat gun, for heat-shrink; Crimper for wire ferrules; Soldering iron and solder; Crimper for open-barrel contacts.
+
+1. Cut W6a and W6b and fit ferrules at their E-stop ends. (2.30 m of Hook-up wire 24 AWG 7/32 stranded; 4 × Ferrule DIN 46228-4, 0.25 mm2; Heat-shrink 2:1 polyolefin, white)
+    - Done: Each pair is its length and flagged at both ends.
+    - Why: [The harness](#the-harness)
+2. Cut W10's three pairs and fit ferrules at their driver ends. (2.82 m of Hook-up wire 24 AWG 7/32 stranded; 6 × Ferrule DIN 46228-4, 0.25 mm2; Heat-shrink 2:1 polyolefin, white)
+    - Done: Each pair is its length, and the run is flagged at both ends.
+3. Cut W11f and fit ferrules at its driver end. (0.78 m of Hook-up wire 24 AWG 7/32 stranded; 2 × Ferrule DIN 46228-4, 0.25 mm2; Heat-shrink 2:1 polyolefin, white)
+    - Done: The pair is its length and flagged at both ends.
+4. Cut W11f's red core and solder the 2.2 kΩ resistor in between the two cut ends. (1 × Resistor 2.2 kohm 0.6 W metal film)
+    - Done: The resistor is in line in the red core, the one for the driver's VCC.
+    - Why: [What the firmware senses](#what-the-firmware-senses)
+5. Heat-shrink the resistor and both of its joints. (Heat-shrink 2:1 polyolefin, black)
+    - Done: The resistor is covered from end to end.
+6. Cut W11h's five cores. (1.00 m of Hook-up wire 24 AWG 7/32 stranded; Heat-shrink 2:1 polyolefin, white)
+    - Done: Each core is its length.
+7. Cut W7 and fit ferrules at RESET's end and on the black core's other end, for K1. (1.38 m of Hook-up wire 24 AWG 7/32 stranded; 3 × Ferrule DIN 46228-4, 0.25 mm2; Heat-shrink 2:1 polyolefin, white)
+    - Done: The pair is its length and flagged at both ends.
+    - Why: [The relay chain](#the-relay-chain)
+8. Cut W11b's three pieces and fit their ferrules. (0.25 m of Hook-up wire UL1007 18 AWG stranded; 4 × Ferrule DIN 46228-4, 0.75 mm2; Heat-shrink 2:1 polyolefin, white)
+    - Done: Each piece is its length.
+    - Why: [Power](#power)
+9. Cut W11d, crimp the SL two-way housing on and mark the core in its way 1. (0.82 m of Hook-up wire UL1007 22 AWG stranded; 2 × Molex SL crimp contact 16-02-0103; 1 × Molex SL housing 50-57-9402; Heat-shrink 2:1 polyolefin, white)
+    - Done: The pair is its length and flagged at both ends, and the core for SW is marked.
+
+### 15. Harness: the drive side
+
+A lead lies in every saddle it passes, and a saddle's tie is closed only at the step whose chip counts it. A cable that comes on a device is trimmed at its far end only. Flag both ends of every lead 20 mm from its last tie.
+
+Tools: Wire strippers; Crimper for open-barrel contacts; Soldering iron and solder; Heat gun, for heat-shrink.
+
+1. Lead the force cable and the encoder's cord out of the back slot on one bend, over the rear bracket's cut leg and onto the fin in the rear-left tray.
+    - Take care: These two go lowest: every run that crosses the rear spoke goes over them.
+    - Take care: The cord bends no tighter than a 28 mm radius, the force cable no tighter than 33 mm.
+    - Done: They make one quarter turn onto the fin, which stands in the tray's low notch.
+    - Why: [The harness](#the-harness)
+2. Close one tie round both on the fin, the force cable on the fin and the cord on top of it. (1 × Cable tie nylon)
+3. Take the force cable in an S across the bay into the saddle between J9 and J19.
+4. Crimp the force cable's six-way housing on, the drain in pin 6, and plug it into J9. (5 × Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG; 1 × Molex Micro-Fit 3.0 receptacle housing, 2 x 3)
+    - Take care: Go by the colours you wrote down at J1.
+    - Take care: J19 stays unplugged.
+    - Why: [The drive side](#the-drive-side)
+5. Strip the cord's jacket 7 mm past the fin and take its cores over the force cable, level, to above J20 and J25.
+    - Take care: Trim the cord at this end only.
+6. Crimp the cord's A, B and 0 V cores and its drain into ways 1, 3, 5 and 6 of the J20 housing, and plug it in. (4 × Molex Micro-Fit 3.0 female crimp terminal, 26-30 AWG; 1 × Molex Micro-Fit 3.0 receptacle housing, 2 x 5)
+    - Why: [The drive side](#the-drive-side)
+7. Lay W11g from the carrier's saddle right along the rear wall and forward along the spoke-side wall to the bridge beside J21.
+8. Crimp the cord's +V core into way 2 of the J25 housing, W11g's green into way 1 and its white into way 3, and plug it in. (3 × 2.54 mm crimp contact; 1 × 2.54 mm crimp housing 1 x 3)
+9. Lay W10 from J21 back along the spoke-side wall, over the rear spoke at the back notches and forward to the floor saddles in front of the driver. (1 × Cable tie nylon)
+    - Take care: Signal block on the left: W10 stops at the first floor saddle from the left. On the right: on to the third.
+    - Take care: Leave its six ferrules free: they are landed after the 5 V is measured.
+    - Why: [The harness](#the-harness)
+10. Solder W11g's red core onto the red of W10's red and white pair under heat-shrink, short of the J21 housing. (Heat-shrink 2:1 polyolefin, black)
+    - Done: The spliced red is W10's SC_5V core, for J21 way 1 and the driver's ENA+.
+    - Why: [The drive side](#the-drive-side)
+11. Crimp W10's six cores and W11g's black core into the J21 housing and plug it in. (7 × Molex Micro-Fit 3.0 female crimp terminal, 20-24 AWG; 1 × Molex Micro-Fit 3.0 receptacle housing, 2 x 5)
+    - Take care: Ways 2 and 3: the black pair's red and black. Ways 5 and 4: the green pair's green and white.
+    - Take care: Way 1: the spliced red. Way 7: that pair's white. Way 8: W11g's black.
+    - Why: [The drive side](#the-drive-side)
+12. Lay W11f from the driver with W10 over the spoke to the bridge beside J17.
+    - Take care: Signal block on the left: from the fourth floor saddle and the first. On the right: straight off the bridge in the bay's front corner.
+13. Crimp W11f into its three-way housing, black in way 1 and red in way 2, and plug it into J17. (2 × Molex Micro-Fit 3.0 female crimp terminal, 20-24 AWG; 1 × Molex Micro-Fit 3.0 receptacle housing, 1 x 3)
+
+### 16. Harness: the loops and the host ports
+
+A lead lies in every saddle it passes, and a saddle's tie is closed only at the step whose chip counts it. Each loop on the Edge is two housings that share a core of W11h. J14's silkscreen reads ENDUpper and J16's reads Door: go by the reference, not the name.
+
+Tools: Small screwdriver, for screw terminals; Crimper for open-barrel contacts; Side cutters; Wire strippers.
+
+1. Lay W11h's cores from J5, J6, J7 and J8 along the rear wall's saddles and round the corner to the bridge beside J13 to J16.
+2. Lay W5b and W5c from the column's foot left on the top steel piece, in through the rear-left notch, and along the walls to the bridge beside J13 to J16.
+    - Take care: Twist each pair from the steel piece on.
+3. Take each lead's red core on round the next corner to the rear wall's saddle beside its connector, J7 for W5b and J6 for W5c.
+4. Land W6a's ferrules in the E-stop's NC contact block and W6b's in its NO block.
+    - Why: [The relay chain](#the-relay-chain)
+5. Lay W6a and W6b together from the E-stop over the cross beam and along the rear-right bay's wall to the bridge by the front notch. (4 × Cable tie nylon)
+6. Take W6b on over the spoke at the back notches: its white core to the bridge beside J13, its red core along the rear wall to the saddle beside J5. (1 × Cable tie nylon)
+7. Crimp the E-stop's loop: J5 takes W6b's red in way 1 and W11h's black in way 3, J13 the black in way 1 and W6b's white in way 2. (4 × Molex Micro-Fit 3.0 female crimp terminal, 20-24 AWG; 1 × Molex Micro-Fit 3.0 receptacle housing, 1 x 3; 1 × Molex Micro-Fit 3.0 receptacle housing, 2 x 2)
+    - Why: [What the firmware senses](#what-the-firmware-senses)
+8. Crimp the upper soft loop: J6 takes W5c's red in way 1 and W11h's green in way 3, J16 the green in way 1 and W5c's white in way 2. (4 × Molex Micro-Fit 3.0 female crimp terminal, 20-24 AWG; 1 × Molex Micro-Fit 3.0 receptacle housing, 1 x 3; 1 × Molex Micro-Fit 3.0 receptacle housing, 2 x 2)
+9. Crimp the lower soft loop: J7 takes W5b's red in way 1 and W11h's white in way 3, J15 that white in way 1 and W5b's white in way 2. (4 × Molex Micro-Fit 3.0 female crimp terminal, 20-24 AWG; 1 × Molex Micro-Fit 3.0 receptacle housing, 1 x 3; 1 × Molex Micro-Fit 3.0 receptacle housing, 2 x 2)
+10. Crimp the door link: J8 takes W11h's red in way 1 and its last white in way 3, J14 the red in way 2 and the white in way 1. (4 × Molex Micro-Fit 3.0 female crimp terminal, 20-24 AWG; 1 × Molex Micro-Fit 3.0 receptacle housing, 2 x 2; 1 × Molex Micro-Fit 3.0 receptacle housing, 1 x 3)
+11. Plug the eight housings in.
+    - Take care: J14's silkscreen reads ENDUpper and J16's reads Door: go by the reference, not the name.
+    - Done: The door link is in J14.
+12. Lay W12b from the block's right end round the bay's corner and under the block's arm to the post behind J4. (1 × Cable tie nylon)
+    - Why: [The two USB ports](#the-two-usb-ports)
+13. Crimp W12b into the J4 housing, red in way 1, green in way 2, white in way 3 and black in way 6, and plug it into J4. (4 × Molex Micro-Fit 3.0 female crimp terminal, 20-24 AWG; 1 × Molex Micro-Fit 3.0 receptacle housing, 2 x 3)
+14. Lay W12d forward along the spoke-side wall to the saddle between J9 and J19. (1 × Cable tie nylon)
+    - Why: [The two USB ports](#the-two-usb-ports)
+15. Trim W12d at J1, crimp its four ways into the J1 housing and plug it into J1. (4 × 2.54 mm crimp contact; 1 × 2.54 mm crimp housing 1 x 4)
+
+### 17. Harness: power and the relay chain
+
+Every core into junction X1 goes in a lever of its own, tied in the shelf slot beside its Wago. The runs bound for X1 from the left-hand bays go as one bundle through the front notches over the rear spoke, back along the rear-right bay's spoke-side wall over the driver, and down only at the jack: nothing goes down the wall beside the driver. A lead lies in every saddle it passes, and a saddle's tie is closed only at the step whose chip counts it.
+
+Tools: Small screwdriver, for screw terminals; Crimper for insulated terminals and butt splices; Heat gun, for heat-shrink; Wire strippers; Crimper for wire ferrules.
+
+1. Lay W11b: F1 to K1 11, K1 14 to the resistor, the resistor to the driver's VCC. (4 × Cable tie nylon)
+    - Take care: Signal block on the left: its last piece stops at the fifth floor saddle. On the right: on through the fourth to the second.
+    - Why: [Power](#power)
+2. Butt-splice the resistor's two leads to W11b under heat-shrink. (2 × Butt splice 22-16 AWG; Heat-shrink 2:1 polyolefin, black)
+3. Lay W11c's cores: F2 and K1 21 over the DIN rail and left along the shelf into X1's SW and N3, K1 A2 down onto the shelf into 0 V. (2 × Cable tie nylon)
+    - Take care: K1 is drawn with its coil terminals, A1 and A2, at the rear and its contacts at the front: go by the numbers on yours.
+    - Why: [The relay chain](#the-relay-chain)
+4. Fit the link from K1 24 to A1 along K1's side.
+    - Take care: Leave room in A1: RESET's black core lands there too.
+    - Why: [The relay chain](#the-relay-chain)
+5. Lay W11a's cores from the jack: + to F1, one 0 V into X1, the other 0 V forward and along the floor saddles to the driver's GND. (3 × Cable tie nylon)
+    - Take care: Signal block on the left: by the first and fourth floor saddles. On the right: straight off the bridge in the bay's front corner.
+    - Why: [Power](#power)
+6. Land W11f's red core on the driver's VCC and its black core on GND.
+    - Why: [What the firmware senses](#what-the-firmware-senses)
+7. Take W6a back over the driver at the bridges' height, down onto the saddle in front of the jack, and into X1: green in SW and black in N1.
+    - Why: [The relay chain](#the-relay-chain)
+8. Land the two ferrules at W7's RESET end in RESET's contact block.
+    - Why: [The relay chain](#the-relay-chain)
+9. Lay W7 from RESET over the cross beam, along the rear-left bay's wall and through the front notches to the shelf behind the Wagos. (3 × Cable tie nylon)
+10. Put W7's green core into X1's N3 and land its black core in K1's A1, beside the link. (1 × Cable tie nylon)
+    - Why: [The relay chain](#the-relay-chain)
+11. Lay W8 from the jack through the front notches and along the rear-left bay's wall to the rocker, and push its receptacles on. (3 × Cable tie nylon)
+    - Take care: It is too stiff to dip to a bridge: tie it twice on the front-left bay's outer wall and let it lie above the saddles.
+    - Why: [The harness](#the-harness)
+12. Land W8's other core in F2. (1 × Cable tie nylon)
+    - Why: [Power](#power)
+13. Lay W5a and W5d from the column's foot left on the top steel piece, in through the rear-left notch, and with the bundle to X1.
+    - Take care: Twist each pair from the steel piece on.
+    - Done: W5a's green is in N3 and its black in N2, W5d's green in N1 and its black in N2.
+    - Why: [The relay chain](#the-relay-chain)
+14. Lay W13 from the frame bond's lug with the bundle to X1 0 V. (1 × Cable tie nylon)
+    - Why: [Power](#power)
+15. Plug W11d into J2 and lay it by the saddle between J9 and J19 with the bundle to X1, its marked core into SW and the other into 0 V.
+    - Take care: It shares the force cable's saddle and never goes down to the floor strip.
+16. Lay W11e from the DC-DC along the rear-left bay's walls and with the bundle to X1, its marked core into SW and the other into 0 V. (7 × Cable tie nylon)
+    - Take care: Keep it under the lid's screw boss until it is past it.
+17. Close the bundle's ties: either side of the rear spoke, on the two saddles over the driver and in the Wago holder's three shelf slots. (7 × Cable tie nylon)
+    - Done: It crosses the rear spoke just under the lid, above the two signal cables, and does not rest on the notch's floor.
+    - Why: [The harness](#the-harness)
+18. Check X1 from the left end, front row first: SW, 0 V, SW, N1, 0 V, N3, N2, 0 V.
+    - Done: One core in each lever.
+19. Tie the motor's leads to the lead arm. (1 × Cable tie nylon)
+    - Take care: Tie them before they drop: the arm moves with the motor when the belt is tensioned.
+20. Take the motor's leads down to the cross beam, right along it, in over the notch bridge and down the upright saddle beside the driver's motor terminals. (3 × Cable tie nylon)
+    - Take care: They do not go down to the floor.
+    - Take care: Signal block on the left: down the first upright saddle. On the right: on along the wall to the second.
+21. Trim the motor's leads at the driver, fit ferrules and land A+, A−, B+ and B−. (4 × Ferrule DIN 46228-4, 0.25 mm2; 4 × Ferrule DIN 46228-4, 0.34 mm2)
+    - Take care: 24 AWG leads take the 0.25 mm² ferrules, 22 AWG the 0.34.
+22. Walk every lead.
+    - Done: Each is tied beside its terminal and at every saddle it passes, and flagged at both ends.
+
+### 18. First power
+
+Lids and covers stay off until the bench check has passed. Each row of the bench check has to pass before the next.
+
+Tools: Multimeter; Small screwdriver, for screw terminals; 4 mm hex key.
+
+1. Put the carriage at mid-travel.
+    - Done: The carriage stands about halfway up the rail.
+    - Why: [Bench check, before the first powered move](#bench-check-before-the-first-powered-move)
+2. Plug the brick's lead into the jack along the rear-right bay's rear wall, tie it on the jack block's saddle and drop it into the notch. (1 × Cable tie nylon; 1 × Mean Well GST60A24-P1J; 1 × IEC C13 to NEMA 5-15P mains cord)
+3. Switch on at the rocker and measure J21.1 against J21.8.
+    - Take care: Higher: switch off and do not connect the TB6600.
+    - Take care: W10's six ferrules are still free and one carries the 5 V: keep them apart and off the driver's case.
+    - Done: 4.75 to 5.25 V.
+    - Why: [Bench check, before the first powered move](#bench-check-before-the-first-powered-move)
+4. Switch off and land W10 on the TB6600: red on PUL+, black on PUL−, green on DIR+, white on DIR−, the spliced red on ENA+, its white on ENA−.
+    - Done: Each of the six signal terminals holds its own core.
+5. Thread the USB-C cable's plug in through its window in the rear wall of the rear-left bay, plug it into CTRL and tie it on its saddle. (1 × Cable tie nylon; 1 × USB A to USB-C data cable)
+6. Thread the Micro-B cable in under it, plug it into PROG and tie it on its saddle. (1 × Cable tie nylon; 1 × USB A to Micro-B data cable)
+    - Take care: The sockets are upside down in their windows: the Micro-B plug goes in the other way up.
+7. Flash the firmware through PROG.
+    - Done: The firmware is on the P2 module.
+    - Why: [The two USB ports](#the-two-usb-ports)
+8. Connect MaD Control through CTRL.
+    - Done: MaD Control shows the machine connected.
+9. With the motor's power still off, move the carriage slowly by hand a little way up and back, and watch the encoder's count in the app.
+    - Done: The count changes all the way and returns to where it started.
+10. Set Drive Enable Active Low in the machine profile.
+    - Done: The machine profile reads Drive Enable Active Low.
+    - Why: [The drive side](#the-drive-side)
+11. With the power on, the E-stop released and the door link fitted, press RESET.
+    - Done: K1 pulls in, and the app shows no fault and no restriction.
+    - Why: [Bench check, before the first powered move](#bench-check-before-the-first-powered-move)
+12. Press the E-stop.
+    - Done: K1 drops, the app shows the faults E-stop (J13) and motor power off (J17), and the machine is DISABLED.
+13. Release the E-stop and do not press RESET.
+    - Done: K1 stays out: the E-stop fault clears and motor power off stays.
+14. Press RESET.
+    - Done: K1 pulls in, with no fault.
+15. Push the upper soft switch's roller.
+    - Done: The app shows the restriction upper endstop and the machine is RESTRICTED, and it clears when you let go.
+16. Push the lower soft switch's roller.
+    - Done: The app shows the restriction lower endstop, and it clears when you let go.
+17. Push the upper ESD switch's roller.
+    - Done: K1 drops and motor power goes off, and it comes back when you let go and press RESET.
+18. Push the lower ESD switch's roller.
+    - Done: K1 drops and motor power goes off, and it comes back when you let go and press RESET.
+19. Pull the door link out of J14.
+    - Take care: J14's silkscreen reads ENDUpper: go by the reference.
+    - Done: The app shows the restriction door and the machine is RESTRICTED, and it clears when the link is refitted.
+20. Unplug J16.
+    - Take care: J16's silkscreen reads Door: go by the reference.
+    - Take care: Plug J16 back in before homing: if the upper limit reads active when homing starts, the firmware sets its zero where the carriage stands.
+    - Done: The app reads the carriage as at the upper limit: a broken wire is a limit.
+21. Only now, home the machine.
+    - Done: The carriage runs up and stops on the upper soft switch.
+22. With the motor holding, press the E-stop, read J13 in the app, twist to release and try to jog.
+    - Done: The motor's power dropped, J13 read pressed, and the carriage does not jog.
+23. Press RESET and jog again.
+    - Done: The motor stayed unpowered until RESET was pressed, and now it jogs.
+24. Move a limit switch only if your travel needs it: loosen its screw through the hood's side hole, slide its arrowhead to the trip point and tighten.
+    - Take care: Pads meeting is the closest the two brackets of an end go: the soft limit then trips 8 mm before the ESD switch.
+    - Take care: To slide a bracket past another lead's turn, lift the turn out through the mouth and tuck it back.
+    - Done: Each switch trips where your travel needs it, and moving one moved no other.
+    - Why: [Limit switches](#limit-switches)
+
+### 19. Close it up
+
+The front-right lid goes on before the front-left one, and the motor turret goes on last.
+
+Tools: Calipers; Craft knife; 2.5 mm hex key; 4 mm hex key.
+
+1. Press a short piece of cover strip into a slot and measure how deep its legs reach. (T-slot cover strip)
+    - Done: You know how deep the legs reach: 1.8 mm or less needs no trimming.
+2. Cut the strip into six pieces: front 82 and 73 mm (below and above the rail), back 627, left 79 and 512, right 594. (T-slot cover strip)
+    - Take care: On a 595 mm rail the front pieces are 87 and 73 mm.
+    - Take care: If you moved a switch, cut each left piece to stop 1 mm short of a bracket.
+    - Done: Six pieces, each of its own length.
+3. Trim the legs of the back piece and the lower left piece to 1.8 mm, and of the other pieces to 2.9 mm, wherever they reach deeper.
+    - Take care: Trim along the whole length: the cables turn out of the slot's mouth just under those two pieces.
+    - Done: No leg reaches deeper than its limit.
+4. Press in the two front pieces, below and above the rail. (6 × T-slot cover strip)
+5. Press in the back piece, starting 53 mm above the column's foot.
+    - Done: The force cable and the encoder's cord leave the slot's mouth below it.
+6. Press in the two left pieces, the lower one starting 44 mm up.
+    - Done: Each stops 1 mm short of a switch bracket, the upper one starts 1 mm past the lower pair, and the four switch leads leave the mouth below the lower one.
+7. Press in the right piece.
+    - Done: It lies between the motor bracket and the idler bracket.
+8. Slide the encoder pod on from the right, its rear notch over the cord. (1 × Encoder pod)
+9. Drive its one screw from the rear. (1 × M3 x 10 socket head)
+10. Fit the head cap. (2 × M5 x 16 socket head; 1 × Head cap)
+    - Take care: The first time, each screw pierces a one-layer skin under its seat.
+11. Slide the drip tray in from the front. (1 × Drip tray)
+12. Set a nut in the mouth of each lid boss's pocket, from the boss's inner face, and draw it home with a lid screw. (6 × M3 hex nut; M3 x 10 socket head)
+    - Done: Each snaps past two ridges.
+13. Take the screws out again.
+    - Take care: A nut that is loose in its pocket: a drop of glue.
+    - Done: Each nut lies free in its pocket behind the ridges.
+14. Fit the front-right lid: rear edge up about 19 mm, in from the side, down, forward, lower. (1 × Lid, front-right)
+    - Take care: Front-right before front-left.
+15. Fit the front-left lid the same way. (1 × Lid, front-left)
+16. Drive each front lid's screw from the side. (2 × M3 x 10 socket head)
+17. Fit the rear-left lid: rear edge up about 14 mm, in from behind, down, forward until the tongues stop, lower. (1 × Lid, rear-left)
+18. Fit the rear-right lid the same way, the motor's leads up through its slot. (1 × Lid, rear-right)
+19. Drive each rear lid's two screws from the rear. (4 × M3 x 10 socket head)
+20. Press the hood straight down behind the column's foot, over the two signal cables. (1 × Hood at the column's foot)
+    - Done: Its skirt stands 1 mm over the deck.
+21. Slip the motor's leads into the grommet one at a time through the slit in its side, the slit toward the column. (1 × Motor lead grommet)
+22. Press the grommet down into the closed end of the slot.
+    - Done: Its kerb sits on the deck.
+23. Slide the motor turret on from the right, over the leads and the grommet, until its roof sits on the bracket's shoulders. (1 × Motor turret)
+    - Take care: It comes off again before either right-hand lid does.
+24. Drive its one screw from the rear. (1 × M3 x 10 socket head)
+
+### 20. Calibrate
+
+Each of these is a check with a result to meet or to write down.
+
+Tools: Thermometer, contact or infrared; Spring scale or force gauge that reads 5 N; Dial indicator on a stand.
+
+1. Hold the motor energised for 30 minutes with the turret on and measure its case.
+    - Done: 50 °C or less.
+    - Why: [TB6600 current](#tb6600-current)
+2. Switch off at the rocker and move the carriage by hand.
+    - Done: It stays where it is put.
+3. Push 5 N sideways at the upper knob against a dial indicator.
+    - Done: 0.25 mm or less.
+    - Why: [Strong enough, stiff enough](#strong-enough-stiff-enough)
+4. Tap-test the first side mode.
+    - Done: 20 Hz or more.
+    - Why: [Strong enough, stiff enough](#strong-enough-stiff-enough)
+5. Calibrate the encoder's counts per mm with a dial indicator on the carriage.
+    - Take care: Again after every belt re-tension.
+    - Done: The counts per mm are saved in the machine profile.
+    - Why: [Belt tension](#belt-tension)
+6. Clamp a steel dummy in both grips at three heights and pull to 10 N at 0.05 mm/s or slower.
+    - Take care: The whole pull to 10 N is only about 0.12 mm of travel.
+    - Done: The compliance at each height is written down.
+7. Look down the lids' cut-outs at the column's foot and along the cable cover.
+    - Done: Every bracket that shows is black.
+<!-- assembly:end -->
 
 **Service.** The SD card, the Edge board and both host adapters are under the rear-left lid: lift the hood off behind the column (no tool), then two M3, a 2.5 mm key. The fuses, relay and driver are under the rear-right lid: take the turret off first (one screw, same key), pull the grommet up off the motor's leads, then lift the hood off. The Edge board, the TB6600, the relay and each control unplug and lift out on their own: every lead ends in a plug or a Wago lever, and its ties stay on the tray.
+
+Taking it apart again:
+- **An end closure:** push a flat screwdriver up into the slot behind its foot.
+- **A grip's dowel pin:** drive it out from the fixed jaw's outer face, through the 2 mm hole.
+- **The head cap** holds nothing: to reach the DS2 Addon, undo its two M5 and lift it off.
+- **The Wago holder** comes out only after the jack block.
+- **The motor turret** comes off before either right-hand lid does.
 
 ## Wiring
 
@@ -577,7 +1308,7 @@ The Edge's step, direction and encoder circuits are isolated from the rest of th
 | Mean Well SPBW03F-05, 24 → 5 V, isolated, regulated | J21.1 (`SC_5V`), through a soldered splice onto the TB6600's ENA+ core short of the housing (one contact takes one core), 0 V to J21.8 or J21.9 (`EN_GND`) | the step and direction line drivers and the encoder receiver |
 | the same module, two more cores off its output pins | J25.1 (`VIN`), 0 V to J25.3 | the encoder's supply; the encoder's V+ comes from J25.2 |
 
-- **SC_5V must be 4.75 to 5.25 V.** It feeds U24, an AM26LS31C, which is rated for no more. That is why the 5 V module is a regulated one: an unregulated module sits above 5.25 V at this light load. The SPBW03F-05's own worst case is 5.25 V, so measure it (bench check, first row).
+- **SC_5V must be 4.75 to 5.25 V.** It feeds U24, an AM26LS31C, which is rated for no more. That is why the 5 V module is a regulated one: an unregulated module sits above 5.25 V at this light load. The SPBW03F-05's own worst case is 5.25 V, so it is measured twice: on the bench before it is wired (chapter [12. Electronics: the rear-left bay](#12-electronics-the-rear-left-bay)) and at J21 before the TB6600 is connected (chapter [18. First power](#18-first-power)).
 - **The encoder runs on 5 V.** It is rated 5–24 V, so the module's 4.75–5.25 V is at the bottom of its range: its arrival check is that it counts cleanly on this rail. Its draw shares the module with SC_5V's; together they take under half its 3 W.
 - **JP1** is the 3-pin header marked `TTL-SINK` beside J21. It always carries one shunt, and it picks what drives the enable line J21.7. **Fit it on pads 2–3 (SINK)** for the TB6600: J21.7 is then Q1's open collector. On pads 1–2 (TTL) J21.7 is IC14's own 5 V output, which is specified at 4 mA (15 mA absolute maximum); a TB6600's enable input is an optocoupler that usually takes about 10 mA (measure yours).
 - **TB6600 signal terminals:**
@@ -695,35 +1426,15 @@ Set the driver to its **0.5 A (0.7 A peak)** row: S4, S5 and S6 all on, on the c
 
 ### Bench check, before the first powered move
 
-Run this with the belt off or the carriage at mid-travel. Each row has to pass before the next.
+Chapter [18. First power](#18-first-power) is this check, one step for each thing to do and what to expect of it: it is run with the carriage at mid-travel and the lids and covers off, and each step has to pass before the next. The 5 V at J21.1 is measured before the TB6600's signal cores are landed: if it reads over 5.25 V the 5 V module is out of tolerance, and the driver must not be connected to it.
 
-| Do this | Expect |
-|---|---|
-| Measure J21.1 against J21.8 with the board connected | 4.75 to 5.25 V. If it reads higher, do not connect the TB6600: the 5 V module is out of tolerance |
-| Power on, E-stop released, door link fitted. Press RESET | K1 pulls in. The app shows no fault and no restriction |
-| Press the E-stop | K1 drops. Fault: E-stop (J13) and motor power off (J17). The machine is DISABLED |
-| Release the E-stop, do not press RESET | K1 stays out. The E-stop fault clears; motor power off stays |
-| Press RESET | K1 pulls in. No fault |
-| Push the upper soft switch's roller | Restriction: upper endstop. The machine is RESTRICTED. Let go: it clears |
-| Push the lower soft switch's roller | Restriction: lower endstop. Let go: it clears |
-| Push the upper ESD switch's roller | K1 drops, motor power off. Let go and press RESET: it comes back |
-| Push the lower ESD switch's roller | The same |
-| Pull the door link out of J14 | Restriction: door. RESTRICTED. Refit it: it clears |
-| Unplug J16 | Reads as "at the upper limit": a broken wire is a limit |
-| Only now: home | The carriage runs up and stops on the upper soft switch |
-
-If the upper soft limit reads active when homing starts, the firmware sets its zero where the carriage stands. That is why the J16 rows come before homing.
+If the upper soft limit reads active when homing starts, the firmware sets its zero where the carriage stands. That is why J16 is unplugged and plugged back in before homing, not after.
 
 ### Belt tension
 
 30 N in each span, which the back span shows as a pluck of about 48 Hz.
 
-1. Bring the carriage at least 30 mm above its lower limit (by hand with the driver off, or jog it): lower than that, it stands in the key's way.
-2. If the turret is on, slide it off toward +X: one M3 × 10 from the rear. No lid comes off.
-3. Slacken the motor plate's four M4.
-4. Turn the M3 tension screw from above, with a straight 2.5 mm key down through the hole in the motor bracket's roof. Its head sits on the motor plate's lug and its nut in the bracket's floor: clockwise pulls the plate down and tightens the belt.
-5. Pluck the back span and read the pitch on a phone tuner: 48 Hz. 10% in pitch is 20% in tension.
-6. Tighten the four M4, and slide the turret back on if it was off.
+Chapter [6. Belt](#6-belt) sets it, with the motor plate's four M4 slack: the M3 tension screw's head sits on the motor plate's lug and its nut in the bracket's floor, so turning it clockwise pulls the plate down and tightens the belt, and 10% in pitch is 20% in tension. The carriage has to stand at least 30 mm above its lower limit, because lower than that it stands in the key's way. To tension the belt again on a finished machine, slide the turret off toward +X first (one M3 × 10 from the rear; no lid comes off), and slide it back on after the four M4 are tight.
 
 The pitch rests on the belt's mass: 7.8 g/m drawn. The heaviest belt listed (10 g/m) plucked to the same 48 Hz pulls 38.5 N, which both brackets and the drive still take, so no belt has to be weighed. **Recalibrate the encoder's counts per mm with a dial indicator after every re-tension.**
 
@@ -767,14 +1478,9 @@ The sample, both grips and the load cell have to sit on one line. Each joint fro
 | Lower grip on the carriage | Printed in one piece with the carriage plate |
 | Loose jaws | Two steel rods 26 mm apart: a reamed bore on one, a slot on the other |
 
-**Rail jig.** Fit every rail screw finger-tight. At the top, the middle and the bottom screw in turn: sit the jig over the screw with its back on the column's front face, press it toward the same side each time, and tighten that screw through the jig's hole. Then tighten the rest from the middle outward. Check with a dial indicator on the carriage against the column's side face: 0.1 mm over the travel.
+**Rail jig.** Chapter [4. Rail and carriage](#4-rail-and-carriage) sets the rail with it: the jig sits over the top, the middle and the bottom screw in turn with its back on the column's front face, pressed toward the same side each time, so the rail takes its line from the column, and a dial indicator on the carriage against the column's side face then reads 0.1 mm or less over the travel.
 
-**Alignment gauge.** File the gauge's rails to a sliding fit on the printed jaw blocks first: its 0.1 mm a side is the whole of the 0.2 mm the grips may be out by. Then, with the head cap off and the saddle's two M5 snug, not tight:
-1. Drop the gauge into the open lower grip and close that knob.
-2. Jog the carriage up slowly to the top soft limit. The gauge's top slides into the open upper grip.
-3. Close the upper knob. The gauge now sits on both fixed jaws and between both jaw blocks.
-4. Tighten the saddle's two M5 (one down through its strap, one up behind the cell). The DS2 Addon and its carrier stay on.
-5. Open both knobs and take the gauge out.
+**Alignment gauge.** Chapter [9. Head](#9-head) sets the saddle with it, the saddle's two M5 snug, not tight, and the head cap not yet on: closed in both grips, the gauge sits on both fixed jaws and between both jaw blocks, and the saddle's screws are tightened while it does (the DS2 Addon and its carrier stay on). Its rails are filed to a sliding fit on the printed jaw blocks first, because its 0.1 mm a side is the whole of the 0.2 mm the grips may be out by.
 
 The gauge is short enough that a carriage that runs past the soft limit to the hard stop crushes nothing.
 
@@ -878,14 +1584,15 @@ The E-stop, RESET, the host adapters and the power brick are envelopes from thei
 uv venv .venv && uv pip install --python .venv/bin/python -r requirements.txt
 .venv/bin/python assembly.py              # out/: STL + STEP per printed part (print orientation), machine.step, renders
 .venv/bin/python viewer_export.py         # viewer/: the model and data for the 3D viewer
-.venv/bin/python viewer_export.py --readme  # write the model's buy list, fastener table, arrival checks and harness table into this file, and docs/where_to_buy.md
+.venv/bin/python viewer_export.py --readme  # write the model's buy list, fastener table, tools, arrival checks, assembly order and harness table into this file, and docs/where_to_buy.md
 .venv/bin/python loadtrain.py             # rewrite the tables of docs/loadtrain.md
 .venv/bin/python harness.py               # rewrite docs/harness.md
+.venv/bin/python -m buildorder            # the assembly order as an outline: chapter, step number, key, action
 .venv/bin/python tools/release.py         # dist/: every printed part, and Bambu Studio projects of the kit and each batch
 .venv/bin/pytest -q                       # every check below (add -m "not slow" to leave out the FE re-run)
 ```
 
-The code is one module per area under `parts/`: grip, carriage, drive, endstops, top, frame, plinth, console and electronics, with the helpers they share in `common.py`. Each module contributes its own parts, print orientations, quantities and colours, and `assembly.py` merges them. `harness.py` routes the cables between the anchors those modules name. Dimensions live in [params.py](params.py). `tools/clamp_loop.py` is the voxel FE behind the grips' clamp-loop numbers.
+The code is one module per area under `parts/`: grip, carriage, drive, endstops, top, frame, plinth, console and electronics, with the helpers they share in `common.py`. Each module contributes its own parts, print orientations, quantities and colours, and `assembly.py` merges them. `harness.py` routes the cables between the anchors those modules name. `buildorder/` holds the order the machine is built in, one action a step, and `guide/` makes the build guide from it and the model. Dimensions live in [params.py](params.py). `tools/clamp_loop.py` is the voxel FE behind the grips' clamp-loop numbers.
 
 ## What the tests prove
 
@@ -907,7 +1614,7 @@ Each area also has its own file:
 | File | What it checks |
 |---|---|
 | `test_printability.py` | Every printed part, sliced as it lies on the bed: no layer further out than 45°, no island, no bridge over 25 mm, no ceiling without a bridge, and no narrow face, thin wall or thin floor that a named rule does not accept ([The print check](#the-print-check)). Each rule is shown on one case it accepts and a near case it refuses. A part is sliced again only when its shape or the checker changes (`.printcheck/`) |
-| `test_access.py` | The assembly order as data, held to this README; in that order every nut reaches its trap, every screw's driver its head, every T-nut an open slot mouth and every tie its saddle |
+| `test_access.py` | The assembly order as data (`buildorder/`, which this README's [Assembly order](#assembly-order) is written from); in that order every nut reaches its trap, every screw's driver its head, every T-nut an open slot mouth and every tie its saddle |
 | `test_plinth.py` | Skeleton and trays, the seam audit (every visible joint a 1.0 mm reveal with flush faces), end closures, each lid's fitting motion, the hood at the column's foot, the grommet in the motor leads' slot, ballast, tipping, the 9.5 kg limit, feet, sway estimate, tie saddles |
 | `test_console.py` | Control spacing, the v0.3 board and its connectors, both host ports, the carrier, fuses, clearances under the lids, the Wago holder's shelf, every last tie facing its terminal within 40 mm |
 | `test_grips.py` | Tie screws, guide pins and washers, jaw travel and play, the square knob nuts and their seats, the upper grip on the cell, the belt clamp's screws, the plate's window, the alignment gauge, the carriage's weight; one slow test (`-m slow`, about 3 minutes) runs the clamp loop's FE again |

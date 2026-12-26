@@ -208,7 +208,7 @@ draws it), or the workflow itself; and on a `frame-v*` tag.
 
 | Job | Runs when | What it does |
 |---|---|---|
-| `tests` | every run | `test_guide.py`, `test_release.py` and `test_sourcing.py`: the guide's steps, counts, links and order buttons, the release tool's plate plan, and the buy list. The whole gantry suite (about 40 minutes) is not run here |
+| `tests` | every run | `test_buildorder.py`, `test_guide.py`, `test_release.py` and `test_sourcing.py`: the rules every step of the build meets, the guide's steps, counts, links and order buttons, the release tool's plate plan, and the buy list. The whole gantry suite (about 40 minutes) is not run here |
 | `prints` | every run | Every printed part as STL and STEP, and the Bambu Studio projects (`tools/release.py`) |
 | `guide` | every run | `viewer_export.py`, then the guide's inputs (`guide.facts`: `facts.json`, `guide.glb`), the order files (`guide.orders`) and a preview guide (`guide.build`, marked as not a release), uploaded as `build-guide-preview` and `build-guide-inputs` |
 | `redeploy-pages` | `main` | Dispatches `pages.yml`, so `/build/preview/` is current |
