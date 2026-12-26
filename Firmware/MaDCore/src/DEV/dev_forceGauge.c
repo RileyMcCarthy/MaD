@@ -168,6 +168,9 @@ static void dev_forceGauge_private_runAction(dev_forceGauge_channel_E channel)
         break;
     case DEV_FORCEGAUGE_STATE_RUNNING:
         dev_forceGauge_data.channel[channel].input.responding = IO_ADS122U04_receiveConversion(dev_forceGauge_channelConfig[channel].adcChannel, &dev_forceGauge_data.channel[channel].input.signal_nVV, DEV_FORCEGAUGE_READ_TIMEOUT_US);
+        /* Only a reply that arrived is a reading: a missed one leaves the force
+         * and its index at the last good reading. */
+        if (dev_forceGauge_data.channel[channel].input.responding)
         {
             /* mN = (signal - zeroBalance)[nV/V] * capacity[mN] / sensitivity[nV/V].
              * All three constants are intrinsic to the load cell, so this holds
@@ -178,6 +181,9 @@ static void dev_forceGauge_private_runAction(dev_forceGauge_channel_E channel)
             dev_forceGauge_data.channel[channel].output.force = lib_utility_muldiv64_signed(
                 normalizedSignal, dev_forceGauge_data.channel[channel].nvram.capacity_mN,
                 dev_forceGauge_data.channel[channel].nvram.sensitivity_nVV);
+            dev_forceGauge_data.channel[channel].output.index++;
+            /* A latch (see DEV_FORCEGAUGE_STATE_ERROR): set by a good reading. */
+            dev_forceGauge_data.channel[channel].output.ready = true;
         }
 #ifdef DEV_FORCEGAUGE_TRACE_SAMPLES
         /* Per-sample tracing, off by default. This runs on a free-running cog,
@@ -190,15 +196,6 @@ static void dev_forceGauge_private_runAction(dev_forceGauge_channel_E channel)
          * Define this to get it back while bringing up a load cell. */
         DEBUG_INFO("Force Gauge %d: %d, %d, %d, %d\n", channel, dev_forceGauge_data.channel[channel].output.force, dev_forceGauge_data.channel[channel].input.signal_nVV, dev_forceGauge_data.channel[channel].nvram.zeroBalance_nVV, dev_forceGauge_data.channel[channel].nvram.sensitivity_nVV);
 #endif
-        dev_forceGauge_data.channel[channel].output.index++;
-        /* Latched on SUCCESS, not on being in this state. A read that failed
-         * still lands here (the transition to ERROR happens on the next tick),
-         * and calling that ready would report a link that is not answering as
-         * healthy. */
-        if (dev_forceGauge_data.channel[channel].input.responding)
-        {
-            dev_forceGauge_data.channel[channel].output.ready = true;
-        }
         break;
     case DEV_FORCEGAUGE_STATE_ERROR:
         dev_forceGauge_data.channel[channel].input.responding = IO_ADS122U04_receiveConversion(dev_forceGauge_channelConfig[channel].adcChannel, &dev_forceGauge_data.channel[channel].input.signal_nVV, DEV_FORCEGAUGE_RETRY_TIMEOUT_US);

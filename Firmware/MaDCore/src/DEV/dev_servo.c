@@ -109,6 +109,13 @@ static const dev_servo_channelConfig_S dev_servo_channelConfigDefault[DEV_SERVO_
 #define DEV_SERVO_IN_POSITION_WINDOW_UM 1
 #define DEV_SERVO_IN_POSITION_MIN_COUNTS 2
 
+/* How long the encoder must stay inside the window before the axis is in
+ * position. A carriage overshooting at the end of a move crosses the window in
+ * a few ticks (2 um in 2 ms at 1 mm/s) and is not at rest there. One that
+ * stays inside this long is slower than the window over this time, 0.1 mm/s
+ * for a 1 um window, which a drive's lag cannot carry far. */
+#define DEV_SERVO_IN_POSITION_DWELL_US 20000U
+
 /* How long, in closed-loop time constants (1/Kp), the trajectory must hold a
  * steady velocity before the integral may accumulate. Three time constants
  * leave under 5% of a ramp's transient following error, so what is left to
@@ -245,6 +252,7 @@ typedef struct
     int32_t travelHigh;      /* travel check: highest encoder reading since the checkpoint */
     bool stallLatched;       /* a stage has tripped; held until the drive is disabled */
     /* Settling (see inPositionWindow in dev_servo.h). */
+    uint32_t insideUs;       /* time inside the window at rest, up to DEV_SERVO_IN_POSITION_DWELL_US */
     uint32_t outsideUs;      /* time outside the window since the trajectory reached its target */
     bool settlingLatched;    /* outside past the settling time; held as stallLatched is */
     /* Oscillator phase as a WRAPPING accumulator: 2^32 counts to the cycle, so
@@ -569,25 +577,52 @@ static bool dev_servo_private_stallGuard(dev_servo_channelData_S *d,
     return d->stallLatched;
 }
 
+/* One tick of the arrival check (see inPositionWindow in dev_servo.h).
+ * `inside` is whether this tick has the trajectory at rest and the encoder
+ * within the window; elapsedUs is the tick's length. True once it has been
+ * inside for DEV_SERVO_IN_POSITION_DWELL_US without a break. */
+static bool dev_servo_private_inPosition(dev_servo_channelData_S *d, bool inside, uint32_t elapsedUs)
+{
+    if (inside == false)
+    {
+        d->insideUs = 0U;
+    }
+    else if (elapsedUs >= (DEV_SERVO_IN_POSITION_DWELL_US - d->insideUs))
+    {
+        d->insideUs = DEV_SERVO_IN_POSITION_DWELL_US;
+    }
+    else
+    {
+        d->insideUs += elapsedUs;
+    }
+    return d->insideUs >= DEV_SERVO_IN_POSITION_DWELL_US;
+}
+
 /* One tick of the settling check (see inPositionWindow in dev_servo.h).
- * `outside` is whether this tick has the trajectory at rest on its target and
- * the encoder outside the window; elapsedUs is the tick's length. Returns the
- * settling-timeout verdict, which latches. */
+ * `restart` is whether there is nothing to judge: the trajectory is not at rest
+ * on its target, or the axis is in position on it. `outside` is whether the
+ * encoder is outside the window; inside but not yet in position, the clock
+ * holds. elapsedUs is the tick's length. Returns the settling-timeout verdict,
+ * which latches. */
 static bool dev_servo_private_settlingGuard(dev_servo_channelData_S *d,
                                             const dev_servo_channelConfig_S *cfg,
-                                            bool outside, uint32_t elapsedUs)
+                                            bool restart, bool outside, uint32_t elapsedUs)
 {
-    if (outside == false)
+    if (restart)
     {
         d->outsideUs = 0U;
     }
-    else
+    else if (outside)
     {
         d->outsideUs = (d->outsideUs <= (0xFFFFFFFFU - elapsedUs)) ? (d->outsideUs + elapsedUs) : 0xFFFFFFFFU;
         if (d->outsideUs > cfg->settlingTimeUs)
         {
             d->settlingLatched = true;
         }
+    }
+    else
+    {
+        /* inside, not yet for long enough */
     }
     return d->settlingLatched;
 }
@@ -1248,6 +1283,7 @@ void dev_servo_run(void)
             d->out.setpointUs = nowUs;
             DEV_SERVO_LOCK_REL();
             d->wasOpenLoop = false;
+            d->insideUs = 0U;
             continue;
         }
 
@@ -1493,8 +1529,8 @@ void dev_servo_run(void)
         {
             /* Park: stop pulsing, hold on the stepper's detent torque, snap the
              * setpoint to the target, and bleed the integral so a later move
-             * starts clean. A disturbance that pushes past the deadband drops
-             * atTarget on the next tick and the loop re-engages. */
+             * starts clean. A carriage outside the window, pushed there or
+             * passing through, re-engages the loop on the next tick. */
             cmdVel = 0.0f;
             d->setpointVel = 0.0f;
             dev_servo_private_snapSetpoint(d, profileTarget);
@@ -1519,6 +1555,8 @@ void dev_servo_run(void)
                 pulsed = -pulsed;
             }
         }
+
+        const bool inPosition = dev_servo_private_inPosition(d, atTarget, elapsedUs);
 
         DEV_SERVO_LOCK_REQ_BLOCK();
         /* The frame check. dev_servo_setPosition runs on another cog, and it
@@ -1553,7 +1591,8 @@ void dev_servo_run(void)
         {
             stalled = dev_servo_private_stallGuard(d, cfg, error, pos, pulsed);
             settlingTimedOut =
-                dev_servo_private_settlingGuard(d, cfg, trajectoryArrived && (atTarget == false), elapsedUs);
+                dev_servo_private_settlingGuard(d, cfg, (trajectoryArrived == false) || inPosition,
+                                                atTarget == false, elapsedUs);
         }
         else
         {
@@ -1565,7 +1604,7 @@ void dev_servo_run(void)
         /* Only publish a verdict for the target this tick actually evaluated. A
          * command that landed after the snapshot above changed the goalposts, so
          * report "not there yet" and let the next tick judge the new target. */
-        d->out.atTarget = atTarget && (d->req.seq == seq);
+        d->out.atTarget = inPosition && (d->req.seq == seq);
         d->out.handovers = d->req.handovers;
         d->out.stalled = stalled;
         d->out.settlingTimedOut = settlingTimedOut;
