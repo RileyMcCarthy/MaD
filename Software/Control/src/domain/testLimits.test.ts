@@ -147,6 +147,24 @@ describe('pre-run limit check', () => {
 
   behaviour(
     {
+      id: 'test-limits.restricted-held-still',
+      covers: 'src/domain/testLimits.ts#checkTestLimits',
+      given: 'a machine that is restricted right now with a Restricted Velocity of 0, and a test moving at 2 mm/s',
+      expect: {
+        'held': 'the warning says the test will not move until the restriction clears',
+      },
+      why: { 'held': 'a Restricted Velocity of 0 holds the machine still while it is restricted' },
+    },
+    () => {
+      const issues = checkTestLimits(profile([linear(5, 2)]), { ...ctx, restrictedVelocityMmS: 0 });
+      expect(issues.map((i) => i.message)).toEqual([
+        'The machine is restricted and its Restricted Velocity is 0, so the test will not move until the restriction clears.',
+      ]);
+    },
+  );
+
+  behaviour(
+    {
       id: 'test-limits.offline',
       covers: 'src/domain/testLimits.ts#checkTestLimits',
       given: 'no machine configuration (not connected) and a test that breaks only machine limits',
@@ -174,6 +192,33 @@ describe('pre-run limit check', () => {
       expect(issues.find((i) => i.id === 'machine-acceleration')?.message).toBe(
         'Motion profile acceleration of 100 mm/s² exceeds machine limit of 50 mm/s².',
       );
+    },
+  );
+
+  behaviour(
+    {
+      id: 'test-limits.straight-move-without-speed',
+      covers: 'src/domain/testLimits.ts#checkTestLimits',
+      given: 'a straight move to 5 mm at 0 mm/s, then the same move at 0.0004 mm/s, then at 0.001 mm/s',
+      expect: {
+        'zero-reported':
+          'the warning reads: motion profile has a straight move with a speed of 0 mm/s, which the machine refuses',
+        'below-resolution-reported':
+          'the move at 0.0004 mm/s is reported the same way, since it reaches the machine as 0',
+        'slowest-allowed': 'the move at 0.001 mm/s is not reported',
+      },
+      why: {
+        'zero-reported': 'the machine refuses a move with no speed and ends the test there, so the operator is told before running',
+        'below-resolution-reported': 'speeds go to the machine in steps of 0.001 mm/s',
+      },
+    },
+    () => {
+      const zero = checkTestLimits(profile([linear(5, 0)]), ctx);
+      expect(zero.find((i) => i.id === 'zero-velocity')?.message).toBe(
+        'Motion profile has a straight move with a speed of 0 mm/s, which the machine refuses.',
+      );
+      expect(ids(profile([linear(5, 0.0004)]))).toContain('zero-velocity');
+      expect(ids(profile([linear(5, 0.001)]))).not.toContain('zero-velocity');
     },
   );
 

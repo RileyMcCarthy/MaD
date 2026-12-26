@@ -26,25 +26,30 @@ typedef enum
     HW_PIN_ENDSTOP_LOWER = 20,
     HW_PIN_ENDSTOP_DOOR = 21,
     HW_PIN_ESD_POWER = 22,
+    // The drive's charge pump (HAL_chargePump): a 10 kHz square wave while
+    // motion is allowed, low otherwise. AC-coupled into the safety contactor's
+    // driver, so the contactor holds only while the pin keeps toggling.
     HW_PIN_CHARGE_PUMP = 28,
 
-    // The MAIN channel, the protocol: the secondary serial. On the Edge
-    // carrier v0.3 it is the link through isolator IC2 (IC2 OUTC, pin 5,
-    // drives P30; P32 drives IC2 INA, pin 3); on a P2-EVAL bench, an FTDI
-    // adapter's TX on P30 and RX on P32. The P2-EC32MB brings no finger out
-    // for P40-P57.
-    HW_PIN_MAIN_RX = 30,
-    HW_PIN_MAIN_TX = 32,
+    // The MAIN channel, the protocol: the control port. On the MadEdge
+    // carrier it is the isolated link to J4 through IC2 (IC2 OUTC, pin 5,
+    // drives P53; P55 drives IC2 INA, pin 3); on a P2-EVAL bench, an FTDI
+    // adapter's TX on P53 and RX on P55. It needs a plain P2-EC module: the
+    // P2-EC32MB's PSRAM takes P40-P57.
+    HW_PIN_MAIN_RX = 53,
+    HW_PIN_MAIN_TX = 55,
 
     // J1 / the P2's own USB: programming (the ROM's serial loader, reset by
     // the adapter's DTR) and the debug log (stdout). Not the protocol.
     HW_PIN_DEBUG_RX = 63,
     HW_PIN_DEBUG_TX = 62,
     
-    // SD Card pins (P2 Edge Module standard configuration)
+    // The microSD socket on the P2 Edge module: the P2's boot pins. FlexC's
+    // _vfs_open_sdcard() and the ROM boot from them with these assignments
+    // (P2-EC schematic: P61 SCLK, P60 /CS, P59 MOSI, P58 MISO).
     HW_PIN_SD_CLK = 61,
-    HW_PIN_SD_MOSI = 60,
-    HW_PIN_SD_MISO = 59,
-    HW_PIN_SD_CS = 58,
+    HW_PIN_SD_CS = 60,
+    HW_PIN_SD_MOSI = 59,
+    HW_PIN_SD_MISO = 58,
 } HW_pin_E;
 #endif /* HW_PINS_H */

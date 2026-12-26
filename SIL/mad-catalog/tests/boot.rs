@@ -3,7 +3,7 @@
 //! (`embsim_cli::shipped()` and `mad_catalog::register`), as `mad-runner`
 //! runs a project naming it.
 //!
-//! The boot is a project of the P2-EC32MB module alone: powered from its
+//! The boot is a project of the P2-EC module alone: powered from its
 //! `J203` fingers as a carrier powers them, `S301` positions 2 (FLASH) and 4
 //! (the `P59` pull-down) closed, the module's flash holding stage-1 and the
 //! firmware's program as `make flash-image` lays them out (the same
@@ -11,13 +11,15 @@
 //! the firmware's console rate on the debug-transmit finger, `J203.50`
 //! (`P62/PRG_DBG_TXD`). `embsim run` runs it stepped for the boot's time,
 //! and the core's report carries the firmware's first console line. The
-//! chain under it is `p2iss/tests/ec32mb_flash_boot.rs`'s; this is that boot
+//! chain under it is `p2iss/tests/p2ec_flash_boot.rs`'s; this is that boot
 //! said by a project file.
 //!
-//! It runs the image `SIL/mad.toml` boots (`tests/mad.rs`): it is
-//! `ec32mb_flash_boot.rs`'s boot said by a project file, and the firmware
-//! writes its log on `P62` for the whole run; its protocol channel is on
-//! `P30`/`P32`, which this project leaves unwired.
+//! It runs the firmware's debug build (pio env `MaD_debug`), the one that
+//! writes its log on `P62`: it is `p2ec_flash_boot.rs`'s boot said by a
+//! project file. The shipped build (`MaD`, the image `SIL/mad.toml` boots)
+//! prints nothing there; its boot is said by its answers on the protocol
+//! (`tests/mad.rs`). The protocol channel is on `P53`/`P55`, which this
+//! project leaves unwired.
 //!
 //! Stepped: `run` holds the virtual clock and advances it only while it
 //! waits, so the report is the board's time and state. The boot skips,
@@ -90,11 +92,11 @@ fn path(path: &Path) -> &str {
 // Seating: the core kind in the P2's package
 // ============================================================
 
-/// A P2-EC32MB project whose processor runs `mad-p2iss` with `options`
+/// A P2-EC project whose processor runs `mad-p2iss` with `options`
 /// beside `core`.
 fn module_project(options: &str) -> String {
     format!(
-        "[[board]]\nname = \"EC32\"\nkind = \"p2-ec32mb\"\n\n[[board.model]]\n\
+        "[[board]]\nname = \"P2EC\"\nkind = \"p2-ec\"\n\n[[board.model]]\n\
          value = \"P2X8C4M64P\"\nkind = \"p2\"\n[board.model.options]\n\
          core = \"mad-p2iss\"\n{options}\n"
     )
@@ -105,7 +107,7 @@ fn survey(dir: &Path, options: &str) -> Result<BoardSurvey, ProjectError> {
     Project::parse(&module_project(options))
         .expect("the text is a project")
         .relative_to(dir)
-        .survey(&set(), "EC32")
+        .survey(&set(), "P2EC")
 }
 
 #[test]
@@ -113,7 +115,7 @@ fn the_simulator_is_a_core_the_p2_package_seats() {
     behaviour!(Test {
         id: "catalog.mad-p2iss-seated",
         covers: Some("SIL/mad-catalog/src/iss.rs#IssCores::seat"),
-        given: "a P2-EC32MB module whose processor names MaD's instruction-set simulator as \
+        given: "a P2-EC module whose processor names MaD's instruction-set simulator as \
                 its core, with no options of its own, surveyed with the catalogs embsim ships \
                 and MaD's",
     });
@@ -238,27 +240,27 @@ macro_rules! module_power {
         r#"
 [[wire]]
 from = "CARRIER.5V"
-to = "EC32.J203.41"
+to = "P2EC.J203.41"
 volts = 5.0
 
 [[wire]]
 from = "CARRIER.5Vb"
-to = "EC32.J203.42"
+to = "P2EC.J203.42"
 volts = 5.0
 
 [[wire]]
 from = "CARRIER.GND"
-to = "EC32.J203.43"
+to = "P2EC.J203.43"
 volts = 0.0
 
 [[wire]]
 from = "CARRIER.GNDb"
-to = "EC32.J203.44"
+to = "P2EC.J203.44"
 volts = 0.0
 
 [[wire]]
 from = "CARRIER.GNDc"
-to = "EC32.J203.45"
+to = "P2EC.J203.45"
 volts = 0.0
 "#
     };
@@ -269,13 +271,13 @@ volts = 0.0
 /// console rate on its debug-transmit finger.
 const BOOT_PROJECT: &str = concat!(
     r#"
-# The P2-EC32MB module powered from its fingers, booting the firmware off its
+# The P2-EC module powered from its fingers, booting the firmware off its
 # flash on MaD's instruction-set simulator, a host's serial port on its
 # debug-transmit finger.
 
 [[board]]
-name = "EC32"
-kind = "p2-ec32mb"
+name = "P2EC"
+kind = "p2-ec"
 
 [[board.model]]
 value = "P2X8C4M64P"
@@ -291,7 +293,7 @@ kind = "w25q128jv"
 pins = "by-function"
 image = "flash.bin"
 
-# The firmware's debug console: flexspin's printf on P62, at the MaD
+# The firmware's debug console: flexspin's printf on P62, at the MaD_debug
 # environment's monitor_speed.
 [[component]]
 name = "HOST"
@@ -304,7 +306,7 @@ path = "host.pty"
     r#"
 # P62/PRG_DBG_TXD, the module's debug-transmit finger.
 [[wire]]
-from = "EC32.J203.50"
+from = "P2EC.J203.50"
 to = "HOST.RX"
 
 [[wire]]
@@ -319,13 +321,13 @@ volts = 0.0
 
 # FLASH: P61 reaches the flash's chip select.
 [[switch]]
-part = "EC32.S301"
+part = "P2EC.S301"
 pole = 1
 state = "closed"
 
 # R303 holds P59 down: the ROM boots the program in flash.
 [[switch]]
-part = "EC32.S301"
+part = "P2EC.S301"
 pole = 3
 state = "closed"
 "#
@@ -333,38 +335,38 @@ state = "closed"
 
 /// The START instant: the module's reset releases at 2.5 ms (the AP62301
 /// bucks' soft-start) and the chip starts 3 ms after (P2X8C4M64P
-/// Datasheet, Pin Descriptions, p. 6), as `p2iss/tests/ec32mb_flash_boot.rs`
+/// Datasheet, Pin Descriptions, p. 6), as `p2iss/tests/p2ec_flash_boot.rs`
 /// measures it.
 const START_NS: u64 = 5_500_000;
 
 /// Board time stage-1 takes a byte of the program: it bit-bangs the flash
 /// at about 4 µs a byte on the 20 MHz RC oscillator
-/// (`p2iss/tests/ec32mb_flash_boot.rs`).
+/// (`p2iss/tests/p2ec_flash_boot.rs`).
 const STAGE1_NS_PER_BYTE: u64 = 4_000;
 
 /// Board time from the program's first instruction to its first line
-/// ended, with room: `ec32mb_flash_boot.rs` measured the line ended at
+/// ended, with room: `p2ec_flash_boot.rs` measured the line ended at
 /// 1.262 s with a 326 504-byte image, 6 ms after stage-1's 3.84 µs a byte
 /// (measured).
 const FIRST_LINE_NS: u64 = 100_000_000;
 
-/// The firmware's console rate: the `MaD` environment's `monitor_speed`.
+/// The firmware's console rate: the `MaD_debug` environment's `monitor_speed`.
 const CONSOLE_BAUD: f64 = 230_400.0;
 
-/// The firmware's program (pio env `MaD`): `MAD_P2_IMAGE` names a copy kept out of
+/// The firmware's debug build (pio env `MaD_debug`): `MAD_P2_DEBUG_IMAGE` names a copy kept out of
 /// `.pio` (the ledger job's), else the build's own.
 fn image_path() -> PathBuf {
-    let p = std::env::var_os("MAD_P2_IMAGE").map_or_else(
+    let p = std::env::var_os("MAD_P2_DEBUG_IMAGE").map_or_else(
         || {
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../Firmware/MaDCore/.pio/build/MaD/program")
+                .join("../../Firmware/MaDCore/.pio/build/MaD_debug/program")
         },
         PathBuf::from,
     );
     if !p.exists() && std::env::var_os("MAD_REQUIRE_P2_IMAGE").is_some() {
         panic!(
             "MAD_REQUIRE_P2_IMAGE is set but the P2 image is missing at {}. \
-             Build it with `make p2image` (or `cd Firmware/MaDCore && pio run -e MaD`).",
+             Build it with `make p2image` (or `cd Firmware/MaDCore && pio run -e MaD_debug`).",
             p.display()
         );
     }
@@ -398,8 +400,8 @@ fn the_firmware_boots_off_the_modules_flash_and_its_core_reports_the_console() {
     behaviour!(Test {
         id: "catalog.mad-p2iss-boot",
         covers: Some("SIL/mad-catalog/src/iss.rs#IssReport"),
-        given: "a P2-EC32MB module powered from its fingers, booting the MaD firmware off its \
-                flash on the MaD instruction-set simulator, a host serial port on its \
+        given: "a P2-EC module powered from its fingers, booting the MaD firmware's debug build \
+                off its flash on the MaD instruction-set simulator, a host serial port on its \
                 debug-transmit finger, the project run stepped for the boot",
     });
     expect!(
@@ -459,7 +461,7 @@ fn the_firmware_boots_off_the_modules_flash_and_its_core_reports_the_console() {
     );
     assert_eq!(code, ExitCode::SUCCESS, "the run ends cleanly: {err}");
 
-    let core = lines_of(&out, "EC32.U100");
+    let core = lines_of(&out, "P2EC.U100");
     // The boot line names the image's version after the words (src/Main/
     // main.c): "0.0.0" unstamped.
     let first = core
@@ -467,7 +469,7 @@ fn the_firmware_boots_off_the_modules_flash_and_its_core_reports_the_console() {
         .find(|line| line.starts_with("P62 \"Starting MaD Board "))
         .copied()
         .unwrap_or_else(|| panic!("the core's report has the boot line: {core:#?}"));
-    let said = said_at_ns(&out, "EC32.U100", first).unwrap_or_else(|| {
+    let said = said_at_ns(&out, "P2EC.U100", first).unwrap_or_else(|| {
         panic!(
             "the core's report gives the firmware's first line within {run_ns} ns: if the \
              firmware grew past what stage-1 streams in that time, the boot needs longer; \
@@ -587,9 +589,9 @@ fn a_rom_that_traps_on_its_first_fetch_stops_the_run() {
         "the run's error names the trap: {out}{err}"
     );
 
-    let core = lines_of(&out, "EC32.U100");
+    let core = lines_of(&out, "P2EC.U100");
     let said = format!("the guest trapped: {trap}");
-    let at = said_at_ns(&out, "EC32.U100", &said)
+    let at = said_at_ns(&out, "P2EC.U100", &said)
         .unwrap_or_else(|| panic!("a look says the trap: {core:#?}"));
     assert!(
         at >= START_NS,

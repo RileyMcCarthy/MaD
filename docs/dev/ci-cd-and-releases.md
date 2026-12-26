@@ -21,7 +21,7 @@ relevant jobs:
 | `vibes-pin-ci` | **the `Vibes` gitlink moved** | **Blocking.** Mirror of upstream Vibes CI for the commit being pinned: the tool's install, typecheck, tests and build, plus compile probes of its C, Rust and TypeScript bindings |
 | `docs-ci` | `docs/**` or `mkdocs.yml` changed | **Blocking.** `mkdocs build --strict` — broken nav entries, dead internal links and config warnings are errors. Previously this ran only on a push to `main` via `pages.yml`, so a bad docs PR merged green and took the Pages deploy down |
 | `control-e2e-boardless` | app or protocol changed, the `SIL/embsim` gitlink moved, or `ci.yml` changed | **Blocking.** The e2e scenarios that need no board (A1, the firmware-flash `FW*` ones, and the firmware-compatibility `COMPAT-reconnect`, `COMPAT-silent`, `COMPAT-update-loop`, `COMPAT-app-release` and `COMPAT-app-firmware` on an in-page fake board): the real app in a real host Chrome against in-page fakes, no emulator. The scenarios that touch the board run in `control-e2e-board` and the nightly. See [below](#the-e2e-suite) |
-| `control-e2e-board` | app, protocol, firmware or SIL changed, the `SIL/embsim` gitlink moved, or `ci.yml` changed | **Blocking.** A subset of the board-touching e2e scenarios on the board route: the machine's project, `SIL/mad-cosim.toml` under `embsim run` (the `MaD` P2 image on the ISS, booted off the module's flash), and the app in the runner's Chrome held to the board's clock by embsim's `chrome-cdp` node on the carrier's control port `J4` (through IC2 to P30/P32), one fresh board per scenario (`make check`, then `make e2e`, `BOARD_PER_SCENARIO=1`), then BUNDLE-live on the bundle as `pages.yml` builds it (`APP_DIST`, served by `vite preview`), then the motion leg G2+G3+H2+I on the same file (`make e2e-motion`), then SERVO-stall on that file with a hard stop on its carriage, `SIL/mad-hard-stop-cosim.toml` (`make e2e-stall`; MaD #298), then the firmware-compatibility scenario on firmware the app cannot drive (`make e2e-compat`: this tree's firmware built one `protocol_version` ahead), and FW1 and COMPAT-reflash, the app updating the firmware for real on the reflash board, `SIL/mad-reflash-cosim.toml`, its node on the programming port `J1` (`make e2e-reflash`; MaD #134): each ends with the new firmware's boot line, `Starting MaD Board <version>`, in the board's log, since the new firmware answers on `J4`, which that board's one Chrome port does not reach. These run as four matrix legs on four runners, so the job takes its longest leg's time, not the sum: `motion` (the motion leg), `g1` (G1, SERVO-stall, the compatibility scenario), `subset` (the rest of the subset, then BUNDLE-live) and `reflash` (FW1 and COMPAT-reflash). The whole suite runs nightly on the same route (`e2e-nightly.yml`): a suite job runs all but the scenarios that move the carriage (`run-all.mjs --list --no-moves`), and three jobs beside it run those (`make e2e-motion`, `MOTION_SHARD=1/3`..`3/3`). See [below](#the-e2e-suite) |
+| `control-e2e-board` | app, protocol, firmware or SIL changed, the `SIL/embsim` gitlink moved, or `ci.yml` changed | **Blocking.** A subset of the board-touching e2e scenarios on the board route: the machine's project, `SIL/mad-cosim.toml` under `embsim run` (the `MaD` P2 image on the ISS, booted off the module's flash), and the app in the runner's Chrome held to the board's clock by embsim's `chrome-cdp` node on the carrier's control port `J4` (through IC2 to P53/P55), one fresh board per scenario (`make check`, then `make e2e`, `BOARD_PER_SCENARIO=1`), then BUNDLE-live on the bundle as `pages.yml` builds it (`APP_DIST`, served by `vite preview`), then the motion leg G2+G3+H2+I on the same file (`make e2e-motion`), then SERVO-stall on that file with a hard stop on its carriage, `SIL/mad-hard-stop-cosim.toml` (`make e2e-stall`; MaD #298), then the firmware-compatibility scenario on firmware the app cannot drive (`make e2e-compat`: this tree's firmware built one `protocol_version` ahead), and FW1 and COMPAT-reflash, the app updating the firmware for real on the reflash board, `SIL/mad-reflash-cosim.toml`, its node on the programming port `J1` (`make e2e-reflash`; MaD #134): each ends with the new firmware's boot line, `Starting MaD Board <version>`, in the board's log, since the new firmware answers on `J4`, which that board's one Chrome port does not reach. These run as four matrix legs on four runners, so the job takes its longest leg's time, not the sum: `motion` (the motion leg), `g1` (G1, SERVO-stall, the compatibility scenario), `subset` (the rest of the subset, then BUNDLE-live) and `reflash` (FW1 and COMPAT-reflash). The whole suite runs nightly on the same route (`e2e-nightly.yml`): a suite job runs all but the scenarios that move the carriage (`run-all.mjs --list --no-moves`), and three jobs beside it run those (`make e2e-motion`, `MOTION_SHARD=1/3`..`3/3`). See [below](#the-e2e-suite) |
 | `firmware-unit-tests` | firmware or protocol changed | `pio test -e native_test` — the host Unity suite under AddressSanitizer (no Propeller toolchain needed) |
 | `protocol-codegen` | protocol changed | **Blocking.** Regenerates all three targets (C/TS/Rust) twice and asserts success + byte-reproducibility (generated files are gitignored, so this guards the schema/templates + generator determinism, not committed-file drift). On a PR it also runs `Protocol/scripts/check_protocol_compat.py` against the base branch: a wire-incompatible schema change without a `protocol_version` bump fails, and so does any change to the frozen `device_info` handshake ([release order](#release-order-after-a-protocol-change)) |
 | `firmware-layering` | firmware changed | **Blocking (baseline-gated).** `scripts/check_layering.py` enforces downward-only includes (APP→DEV→IO→Library→HAL→HW); pre-existing violations are frozen in `.layering-baseline`, so it fails only on **new** upward includes |
@@ -29,11 +29,11 @@ relevant jobs:
 | `firmware-misra` | firmware changed | **Blocking.** `pio check` (cppcheck + MISRA) with `check_severity = medium, high` — low is not reported. Fails CI Gate on any medium/high defect. CERT is not enforced (no cert.py with bundled cppcheck) |
 | `sil-rust` | SIL / firmware / protocol changed | **Blocking.** `make protocol` + the `MaD` image, then `cargo fmt --check`, `cargo clippy -- -D warnings`, and `cargo test` on the SIL workspace — all three gating. rustfmt covers `models`, `mad-catalog` and `mad-runner`; the generated `protocol` crate is excluded because `make protocol` rewrites it every build. Generated-codec clippy allows are scoped to the `mod protoemb` declaration in `Protocol/rust/src/lib.rs`, never crate-wide |
 | `build-firmware` | firmware changed, or a firmware tag | Builds the one `MaD` image, released as `MaD-Firmware-<version>.bin`, and writes `firmware-info.json` (the release's `protocolVersion`, read from the generated header) |
-| `build-hardware` | hardware changed, or a hardware tag | KiBot → Gerbers, BOM, interactive BOM, 3D models for each board |
+| `build-hardware` | hardware changed, or a `boards-v*` tag | KiBot → Gerbers, BOM, interactive BOM, 3D models for each board |
 | `vibes` (Behaviour ledger) | every PR, after `firmware-unit-tests`, `wasm-control-ci` and `sil-rust` | **Informational** (not in `ci-gate.needs`). Runs no suite: builds the behaviour ledger from what those three jobs uploaded as they ran their tests (`vibes report --from`), diffs it against the base branch and posts the report as a sticky PR comment. A suite whose job was skipped keeps its base rows and is named in the report; a failed job's run is read test by test. A behaviour that breaks or is removed leads the comment but does not fail the job; it goes red only when a behaviour has no verdict (exit 3: a job left no run, or its run stopped before reaching it) or a picture could not be read, and it never blocks the merge |
 | `vibes-lint` (Behaviour wording) | every PR | **Blocking.** `vibes lint` over every claim in the ledger (`behaviours.jsonl`), against the wording rules in `vibes.lint.json` |
 | **`ci-gate`** | **every PR** | **Aggregates all of the above except `vibes`. Fails if any job failed/was cancelled; passes when they succeeded or were legitimately skipped. This is the single required status check (`CI Gate`) on `main`.** |
-| `release-*` | a `firmware-v*` / `hardware-v*` tag | Publishes a GitHub Release with the built artifacts. `release-firmware` then dispatches `pages.yml` on `main`, so `/app/firmware/` serves the new release's image ([Pages deploy](#pages-deploy-githubworkflowspagesyml)). MaD Control releases are cut by `pages.yml` on `madcontrol-v*` tags. |
+| `release-*` | a `firmware-v*` / `boards-v*` tag | Publishes a GitHub Release with the built artifacts. `release-firmware` then dispatches `pages.yml` on `main`, so `/app/firmware/` serves the new release's image ([Pages deploy](#pages-deploy-githubworkflowspagesyml)). MaD Control releases are cut by `pages.yml` on `madcontrol-v*` tags. |
 
 The PR trigger has **no path filter** — every PR runs at least `changes` + `ci-gate`, so the required `CI Gate` check always reports. Requiring the gate (instead of each job individually) is what keeps path-filtered skips from blocking a PR forever.
 
@@ -77,6 +77,7 @@ board time in host time:
 | `control-e2e-board` | per PR: the app, the protocol, the firmware, `SIL/`, a move of the `SIL/embsim` pin (#148), or `ci.yml` | **Gates.** A subset of the board scenarios on the ISS with `chrome-cdp` (its comment names the scenarios and the time), and BUNDLE-live on the shipped bundle. A fetch that holds a virtual-time budget is granted that budget again under `advance` |
 | `control-e2e-boardless` | per PR: the app, a pin move, or `ci.yml` | **Gates.** The scenarios that never reach a board (A1 and the `FW*` flasher ones, a host Chrome against in-page fakes) |
 | `e2e-nightly.yml` | 06:17 UTC daily, or by hand | The whole suite on the same route, after the node's Chrome canary (a worker's timer on the board's clock): all but the scenarios that move the carriage, plus FW-ISS, in one job, and those scenarios in three `make e2e-motion` jobs (`MOTION_SHARD=1/3`..`3/3`), all on `mad-cosim.toml` |
+| `hil.yml` | by hand only (`workflow_dispatch`) | The HIL suite on a real bench through a self-hosted runner labelled `mad-hil` and the bench's name: this ref's firmware built and flashed, then the chosen scenarios (`e2e/hil/bench.sh`). One run per bench. See [HIL bench in GitHub Actions](hil-bench.md) |
 
 A move of the `SIL/embsim` pin runs the board job as #148 intended: the node
 the suite runs on is embsim's, and `sil-rust` exercises `p2iss`, `mad-catalog`
@@ -186,9 +187,32 @@ https://rileymccarthy.github.io/MaD/app/vX.Y.Z/    → one release, exactly as i
   `release-app` runs only on `madcontrol-v*` tags, so no app is rebuilt.
 - **Releases from before 0.4.0 carry no build** and are not hosted.
 
+- **The build guide is served beside the app.** `/build/` redirects to the
+  latest machine release's guide, `/build/vX.Y/` keeps each one as it shipped,
+  and `/build/preview/` is the guide from `main`. A `machine-vX.Y` tag runs the
+  `release-machine` job: it checks `machine/machine.yml`'s pins
+  (`machine/release.py check --tag`), builds the guide from exactly those
+  releases, attaches it as `mad-build-guide-vX.Y.zip` and asks `main` to
+  redeploy; every deploy re-assembles `/build/` from those zips and the newest
+  `build-guide-preview` artifact of `gantry-prints.yml` on `main`
+  (`machine/assemble_pages.py`).
+
 !!! note "One-time setup"
     In the repo, set **Settings → Pages → Source = GitHub Actions** so the
     workflow can publish.
+
+## The frame and its build guide (`.github/workflows/gantry-prints.yml`)
+
+Runs when `Hardware/Gantry/` changes, or the DS2 Addon's KiCad board (the model
+draws it), or the workflow itself; and on a `frame-v*` tag.
+
+| Job | Runs when | What it does |
+|---|---|---|
+| `tests` | every run | `test_guide.py`, `test_release.py` and `test_sourcing.py`: the guide's steps, counts, links and order buttons, the release tool's plate plan, and the buy list. The whole gantry suite (about 40 minutes) is not run here |
+| `prints` | every run | Every printed part as STL and STEP, and the Bambu Studio projects (`tools/release.py`) |
+| `guide` | every run | `viewer_export.py`, then the guide's inputs (`guide.facts`: `facts.json`, `guide.glb`), the order files (`guide.orders`) and a preview guide (`guide.build`, marked as not a release), uploaded as `build-guide-preview` and `build-guide-inputs` |
+| `redeploy-pages` | `main` | Dispatches `pages.yml`, so `/build/preview/` is current |
+| `release` | a `frame-v*` tag | Publishes the frame release: the STL/STEP zips, every part's own STL and STEP, the 3MFs, `facts.json`, `guide.glb` and the order files |
 
 ## Releases
 
@@ -208,11 +232,21 @@ That tag builds the release, publishes the **MaD Control X.Y.Z** GitHub Release
 with its `mad-control-vX.Y.Z.zip`, and redeploys Pages. `/app/` then opens
 X.Y.Z, and earlier releases stay at their own `/app/vX.Y.Z/` addresses.
 
-Firmware and hardware are still cut with version tags:
+Firmware, the boards and the frame are cut with version tags:
 
 ```bash
 git tag firmware-v1.0.0 && git push origin firmware-v1.0.0   # firmware binaries
-git tag hardware-v1.0.0 && git push origin hardware-v1.0.0   # manufacturing files
+git tag boards-v1.0.0 && git push origin boards-v1.0.0       # manufacturing files (Edge, DS2 Addon)
+git tag frame-v1.0.0 && git push origin frame-v1.0.0         # printed frame and the build guide's inputs
+```
+
+A **machine release** pins one release of each section, and its build guide is
+built from exactly those. Release the sections, set `machine/machine.yml`
+(its `version` and pins), run `python machine/release.py check`, merge, then
+tag `main`:
+
+```bash
+git tag machine-v1.0 origin/main && git push origin machine-v1.0
 ```
 
 ### Release order after a protocol change

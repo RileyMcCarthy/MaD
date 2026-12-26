@@ -91,7 +91,7 @@ defaults unless the main thread pushes a filter across.
 | `perf` | one aggregate per second for the ~100 Hz sample stream: rate, counts, throughput, last force/position, and anomalies |
 | `store` | user actions with their arguments *and outcomes*, field-level config diffs, machine-state transitions, faults, every toast shown |
 | `ui` | route changes, every button or link clicked (`click`), every field changed (`edit`, logged when the field is left), React render crashes with component stack |
-| `fs` | folder chosen/restored/permission, every DataStore op by name + duration, all failures |
+| `fs` | folder chosen/restored/permission (the folder name as `folder`), every DataStore op by name + duration, all failures (the exception as `errorName`) |
 | `wasm` | protocol-core traps (`poll()` panics) |
 | `flash` | firmware programming: reset, boot-ROM detect attempts and replies, upload deciles, checksum verify, failure phase |
 
@@ -100,7 +100,8 @@ defaults unless the main thread pushes a filter across.
 Bug reports become public issues, so `src/diagnostics/actions.ts` records the
 settings a reproduction needs and nothing the user wrote:
 
-- **Edits.** A number, a choice from a list (by its option text) and a checkbox
+- **Edits.** A number, a choice from a list (by its option value: a fixed key
+  or a stored id, never the text the list shows) and a checkbox
   or radio button keep their value. Any other text — names, descriptions,
   passwords, the GitHub token, a chosen file — keeps only its length. Free text
   that is all digits (an optional minus sign and decimal point allowed) counts
@@ -113,6 +114,9 @@ settings a reproduction needs and nothing the user wrote:
   nearest container that has one, and the text's length, e.g.
   `button in profile-list (21 characters)`. Give a control a `data-testid` to
   make its clicks readable in a report.
+- **Toasts.** Every toast is logged as shown (`store` / `toast`), so a toast
+  never carries text the user typed: *Motion profile saved.*, not its name.
+  The screen's own message line, which is not logged, can name it.
 
 ### Hot-path rules
 
@@ -146,6 +150,15 @@ the worker-side op are joined by name and adjacency in the merged timeline
 rather than by a shared id, since threading one through Comlink would mean
 changing every method signature.
 
+Two kinds of operation overlap others. A download (`downloadTestFile`) is one
+operation whose parts each take their own turn on the link (`runStep`), so
+other operations start and end between its `op-start` and `op-end`; its frames
+carry its id. A stop skips the queue, so its `op-start` / `op-end`
+(`emergencyStop` for STOP, `setMotionEnabled` for Disable motion) can land
+inside another operation's; it also logs `device/stop` naming which of the two
+it was. A motion command a stop overtook logs `withheld` instead of sending
+anything.
+
 ## Test runs and downloads
 
 A run logs `test-program` before uploading: line count, byte size, an FNV-1a
@@ -162,8 +175,11 @@ because that decides whether a retry is safe or runs a half-written program.
 failure.
 
 Downloads log `download-start` / `download-done` / `download-failed` with
-request count, bytes, duration, and **NACK retries** — a download that succeeded
-after 40 BUSY NACKs is a bug report waiting to happen and is otherwise silent.
+request count, bytes, duration, **NACK retries** and **unanswered retries** — a
+download that succeeded after 40 BUSY NACKs is a bug report waiting to happen
+and is otherwise silent. `download-failed` also says whether STOP ended it
+(`aborted`). Each part the machine left unanswered also logs
+`download-unanswered` with the sample index it was asked from.
 
 ## Decode failures carry their bytes
 
@@ -271,10 +287,14 @@ produced no log entry whatsoever, and every read frame was labelled with a
 Reads and writes share the id space — `READ_MACHINE_CONFIGURATION` and
 `WRITE_TEST_RUN` are both command `2`, `READ_STATE` and `WRITE_MOTION_ENABLE`
 are both `1`. A single id→name map silently mislabels half the traffic, so
-`commandName(id, dir)` takes the direction the call site knows. Where direction
-genuinely is not knowable — an inbound frame whose id does not match the
-in-flight op — it renders `READ_STATE|WRITE_MOTION_ENABLE(1)`. A confidently
-wrong name is worse in a bug report than a hedged one.
+`commandName(id, dir)` takes the direction the call site knows. An ack only
+ever answers a write. A nack or data reply answers the oldest request still
+waiting on its id (the link carries one request at a time, in order), so it is
+named with that request's direction: a refused `READ_DEVICE_INFO(5)` is never
+logged as `WRITE_SAMPLE_PROFILE(5)`. Where direction genuinely is not knowable —
+an inbound frame nothing waits for, whose id does not match the in-flight op —
+it renders `READ_STATE|WRITE_MOTION_ENABLE(1)`. A confidently wrong name is
+worse in a bug report than a hedged one.
 
 Note that `isPeriodicCommand` is only consulted for `data` events, which is what
 keeps write acks for ids 0 and 1 from being swallowed as periodics.

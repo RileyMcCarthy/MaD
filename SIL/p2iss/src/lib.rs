@@ -5,7 +5,7 @@
 //! no knowledge of nets, harnesses or virtual clocks. This crate mounts it on
 //! an [`embsim_board`] system as [`P2IssCore`], an
 //! [`embsim_boards::p2::P2Core`]: the processor of a P2 package (`U100` on
-//! the P2-EC32MB; `core = "mad-p2iss"` in a project file), all 64 pads on
+//! the P2-EC; `core = "mad-p2iss"` in a project file), all 64 pads on
 //! the module's nets, booting the firmware the machine flashes through the
 //! real boot ROM ([`package`]).
 //!

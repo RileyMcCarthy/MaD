@@ -15,6 +15,12 @@
 /*********************************************************************
  * Macros
  **********************************************************************/
+/* Bytes of stack for the COMMUNICATION cog. Its deepest path is a full
+ * test_move batch: every move decoded, then appended to the program file
+ * through IO_SDCard_push, with a notification raised on the way. That
+ * measured 1764 B on the board; this leaves it under 60 %, well clear of
+ * app_monitor's 80 % warning. */
+#define DEV_COGMANAGER_STACK_COMMUNICATION (3072U)
 
 /**********************************************************************
  * Typedefs

@@ -32,6 +32,8 @@ export interface MachineLimits {
   maxVelocityMmPerS: number;
   maxAccelMmPerS2: number;
   encoderStepsPerMM: number;
+  /** The profile's In-Position Window, micrometres. */
+  inPositionWindowUm: number;
 }
 
 /**
@@ -55,8 +57,14 @@ export interface TrackingMove {
   sweepShare?: number;
 }
 
+/** How far the program goes below and above where the carriage starts, in mm (both >= 0). */
+export interface TrackingExtent {
+  belowMm: number;
+  aboveMm: number;
+}
+
 export type TrackingPlan =
-  | { ok: true; moves: TrackingMove[]; travelMm: number }
+  | { ok: true; moves: TrackingMove[]; extent: TrackingExtent }
   | { ok: false; reason: string };
 
 /** The sweep's full-length moves, as a share of the travel between the endstops (Position Max). */
@@ -72,7 +80,7 @@ export const SWEEP_SHARES = [0.25, 0.5, 0.75, 1] as const;
  * tests that one acceleration at rising speeds: motor torque falls as speed
  * rises, so the faster ramps are where a too-high Acceleration Max shows.
  * Each speed swings L/2 out, L back and L/2 out again, with L a tenth of
- * Position Max, so the operator needs L/2 of room each way. A move too short
+ * Position Max; `extent` is the room the whole program needs each way. A move too short
  * to reach a speed at Acceleration Max tops out below it, and the assessment
  * reports the speed it did reach.
  */
@@ -105,8 +113,43 @@ export function planTrackingRun(limits: MachineLimits): TrackingPlan {
     { label: '+0.01 mm', deltaMm: 0.01, speedMmPerS: vSlow },
     { label: '−0.01 mm', deltaMm: -0.01, speedMmPerS: vSlow },
   );
-  // The 1 mm moves need a millimetre whatever the sweep's length.
-  return { ok: true, moves, travelMm: Math.max(L, 1) };
+  return { ok: true, moves, extent: programExtent(moves) };
+}
+
+/** The furthest the moves, run one after another, go below and above their start. */
+function programExtent(moves: TrackingMove[]): TrackingExtent {
+  let at = 0;
+  let low = 0;
+  let high = 0;
+  for (const m of moves) {
+    at += m.deltaMm;
+    low = Math.min(low, at);
+    high = Math.max(high, at);
+  }
+  return { belowMm: round3(-low), aboveMm: round3(high) };
+}
+
+/**
+ * Why the program cannot run from `positionMm`, or null when it fits.
+ *
+ * The machine refuses a move that would end outside its travel, 0 to Position
+ * Max, so the carriage needs the program's extent each way, plus the servo's
+ * in-position window for where it actually rests.
+ */
+export function trackingRoomProblem(
+  extent: TrackingExtent,
+  positionMm: number,
+  limits: Pick<MachineLimits, 'maxPositionMm' | 'encoderStepsPerMM' | 'inPositionWindowUm'>,
+): string | null {
+  const margin = inPositionWindowMm(limits);
+  const lowest = round3(extent.belowMm + margin);
+  const highest = round3(limits.maxPositionMm - extent.aboveMm - margin);
+  if (positionMm >= lowest && positionMm <= highest) return null;
+  return (
+    `The test program needs ${extent.belowMm} mm below the carriage and ${extent.aboveMm} mm above it, ` +
+    `inside the travel of 0 to ${limits.maxPositionMm} mm. The carriage is at ${round3(positionMm)} mm: ` +
+    `jog it to between ${lowest} and ${highest} mm first.`
+  );
 }
 
 function round3(n: number): number {
@@ -129,18 +172,27 @@ export interface MoveMeasurement {
   settleMs: number | null;
 }
 
-/** The servo parks once it is within this many encoder counts of a target (dev_servo positionDeadband). */
-export const SERVO_DEADBAND_COUNTS = 8;
+/** The fewest encoder counts the servo's in-position window ever holds. */
+export const IN_POSITION_MIN_COUNTS = 2;
 
-/** Close enough to MOVE ON: 1 µm, or the servo's parking deadband if that is coarser. */
-export function settleToleranceMm(encoderStepsPerMM: number): number {
-  return Math.max(0.001, SERVO_DEADBAND_COUNTS / encoderStepsPerMM);
+/**
+ * The servo's in-position window in encoder counts, as the firmware works it
+ * out (dev_servo): the most whole counts that fit in the profile's window,
+ * and never fewer than two.
+ */
+export function inPositionWindowCounts(limits: Pick<MachineLimits, 'encoderStepsPerMM' | 'inPositionWindowUm'>): number {
+  return Math.max(IN_POSITION_MIN_COUNTS, Math.floor((limits.inPositionWindowUm * limits.encoderStepsPerMM) / 1000));
+}
+
+/** Close enough to MOVE ON: the servo's in-position window, in millimetres. */
+export function inPositionWindowMm(limits: Pick<MachineLimits, 'encoderStepsPerMM' | 'inPositionWindowUm'>): number {
+  return inPositionWindowCounts(limits) / limits.encoderStepsPerMM;
 }
 
 /**
  * Close enough to count as SETTLED in the report: 1 µm, or one encoder count
- * if that is coarser. Tighter than the deadband on purpose -- every move ends
- * inside the deadband, so timing against it always reads zero.
+ * if that is coarser. Tighter than the in-position window on purpose -- every
+ * move ends inside the window, so timing against it always reads zero.
  */
 export function measureToleranceMm(encoderStepsPerMM: number): number {
   return Math.max(0.001, 1 / encoderStepsPerMM);
@@ -190,6 +242,8 @@ export function measureMove(samples: MotionSample[], move: TrackingMove, toleran
  * steady middle of the move the gap between them, divided by the speed, is
  * that time. `k` scales the trajectory to the encoder (the measured ratio over
  * the profile's), so a profile that is still a little off does not read as lag.
+ * A drive cannot move before it is sent its pulses: an encoder reading ahead
+ * of the trajectory is its count resolution, and reads as no lag.
  */
 export function estimateLagSeconds(samples: MotionSample[], speedMmPerS: number): number | null {
   if (samples.length < 5 || !(speedMmPerS > 0)) return null;
@@ -209,7 +263,7 @@ export function estimateLagSeconds(samples: MotionSample[], speedMmPerS: number)
   }
   if (lags.length < 3) return null;
   lags.sort((a, b) => a - b);
-  return lags[Math.floor(lags.length / 2)];
+  return Math.max(0, lags[Math.floor(lags.length / 2)]);
 }
 
 export interface TrackingSummary {
@@ -269,8 +323,8 @@ export type AccelVerdict =
  * Acceleration Max leaves it about (1 − r) of the ramp's length, v²/2a,
  * behind by the time the trajectory reaches speed. So the following error
  * beyond what the drive's lag explains (lag x speed), divided by the ramp's
- * length, is the share the carriage did NOT deliver. The servo's parking
- * deadband is forgiven, since the servo itself allows that much error.
+ * length, is the share the carriage did NOT deliver. The servo's in-position
+ * window is forgiven, since the servo itself allows that much error.
  *
  * The servo's correction during the ramp hides part of a shortfall, so this
  * reads generous; a carriage that stalls is still far outside it.
@@ -281,7 +335,7 @@ export function assessAcceleration(
   lagSeconds: number | null,
 ): AccelVerdict {
   const a = limits.maxAccelMmPerS2;
-  const forgivenUm = (SERVO_DEADBAND_COUNTS / limits.encoderStepsPerMM) * 1000;
+  const forgivenUm = inPositionWindowMm(limits) * 1000;
   const lag = lagSeconds !== null && lagSeconds > 0 ? lagSeconds : 0;
   const steps: SweepStep[] = [];
   for (const share of SWEEP_SHARES) {
@@ -314,6 +368,27 @@ export function assessAcceleration(
     return { kind: 'too-high', steps, worst };
   }
   return { kind: 'pass', steps, topSpeedMmPerS: Math.max(...steps.map((s) => s.reachedMmPerS)) };
+}
+
+export interface RunAssessment {
+  summary: TrackingSummary;
+  accel: AccelVerdict;
+  /** Null for a run that stopped before the end: part of the program says too little to tune from. */
+  gains: GainSuggestion | null;
+}
+
+/**
+ * The report for a finished run. Tracking is summarised from the moves that
+ * completed; Acceleration Max is judged, and gains suggested, only from a run
+ * that went through the whole program.
+ */
+export function assessRun(run: TrackingRun, limits: MachineLimits, lagSeconds: number | null): RunAssessment {
+  const summary = summarizeTracking(run.measurements);
+  const accel = assessAcceleration(run.measurements, limits, lagSeconds);
+  if (run.outcome !== 'done') {
+    return { summary, accel: { kind: 'not-judged', steps: accel.steps }, gains: null };
+  }
+  return { summary, accel, gains: suggestGains({ lagSeconds, limits, summary }) };
 }
 
 export interface GainSuggestion {
@@ -389,17 +464,41 @@ export interface TrackingRunner {
   stop: () => Promise<void>;
   sleep: (ms: number) => Promise<void>;
   now: () => number;
+  /** Aborted when whoever started the run no longer watches it: the run then
+   *  abandons, disabling motion, and sends no further move. */
+  signal: AbortSignal;
 }
 
-export type TrackingOutcome = 'done' | 'move-refused' | 'aborted-motion-disabled' | 'aborted-overtravel' | 'aborted-timeout';
+export type TrackingOutcome =
+  | 'done'
+  | 'move-refused'
+  | 'aborted-motion-disabled'
+  | 'aborted-overtravel'
+  | 'aborted-timeout'
+  | 'aborted-cancelled';
 
 export interface TrackingRun {
   outcome: TrackingOutcome;
   measurements: MoveMeasurement[];
+  /** The move (0-based) the run stopped on, when it stopped before the end. */
+  stoppedAtMove?: number;
 }
 
 export const TRACKING_SETTLE_MS = 300;
 export const TRACKING_POLL_MS = 50;
+/**
+ * A move the machine accepted starts within this long, its target changing;
+ * one that has not was refused after its ACK (the firmware queues a move,
+ * then refuses it when it would end outside the travel).
+ */
+export const TRACKING_START_MS = 1000;
+
+/** Whether the machine has taken up a new move: its target left `fromSetpoint`, or a trajectory is under way. */
+function moveStarted(fromSetpoint: number | null, latest: MotionSample | null): boolean {
+  if (fromSetpoint === null) return true;
+  if (latest === null) return false;
+  return Math.abs(latest.setpoint - fromSetpoint) > 1e-6 || Math.abs(latest.commanded - latest.setpoint) > 1e-6;
+}
 
 /** Run the program: each move, then wait for the trajectory to end and the encoder to hold still. */
 export async function runTracking(
@@ -408,29 +507,46 @@ export async function runTracking(
   limits: MachineLimits,
   onMove?: (index: number) => void,
 ): Promise<TrackingRun> {
-  const tol = settleToleranceMm(limits.encoderStepsPerMM);
+  const tol = inPositionWindowMm(limits);
   const measureTol = measureToleranceMm(limits.encoderStepsPerMM);
   const measurements: MoveMeasurement[] = [];
+  const stopped = (outcome: TrackingOutcome, move: number): TrackingRun => ({ outcome, measurements, stoppedAtMove: move });
+  // Abandon a cancelled run. Motion goes off, which also stops a move under way.
+  const cancelled = async (move: number): Promise<TrackingRun> => {
+    await runner.stop();
+    return stopped('aborted-cancelled', move);
+  };
   for (let i = 0; i < moves.length; i++) {
+    if (runner.signal.aborted) return cancelled(i);
     const move = moves[i];
     onMove?.(i);
+    if (!runner.motionEnabled()) return stopped('aborted-motion-disabled', i);
     const t0 = runner.clock();
     const startSamples = runner.samplesSince(t0 - 0.2);
-    const start = startSamples.length ? startSamples[startSamples.length - 1].position : null;
+    const before = startSamples.length ? startSamples[startSamples.length - 1] : null;
+    const start = before?.position ?? null;
     if (!(await runner.jog(move.deltaMm, move.speedMmPerS))) {
-      return { outcome: runner.motionEnabled() ? 'move-refused' : 'aborted-motion-disabled', measurements };
+      return stopped(runner.motionEnabled() ? 'move-refused' : 'aborted-motion-disabled', i);
     }
+    const startBy = runner.now() + TRACKING_START_MS;
     const nominalMs = (Math.abs(move.deltaMm) / move.speedMmPerS) * 1000;
     const deadline = runner.now() + 2 * nominalMs + 3000;
+    let started = false;
     let stillSince: number | null = null;
     for (;;) {
       await runner.sleep(TRACKING_POLL_MS);
-      if (!runner.motionEnabled()) return { outcome: 'aborted-motion-disabled', measurements };
+      if (runner.signal.aborted) return cancelled(i);
+      if (!runner.motionEnabled()) return stopped('aborted-motion-disabled', i);
       const s = runner.samplesSince(t0);
       const latest = s.length ? s[s.length - 1] : null;
       if (latest && start !== null && Math.abs(latest.position - start) > Math.abs(move.deltaMm) + 2) {
         await runner.stop();
-        return { outcome: 'aborted-overtravel', measurements };
+        return stopped('aborted-overtravel', i);
+      }
+      started ||= moveStarted(before?.setpoint ?? null, latest);
+      if (!started) {
+        if (runner.now() > startBy) return stopped('move-refused', i);
+        continue;
       }
       const arrived =
         latest !== null &&

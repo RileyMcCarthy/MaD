@@ -80,8 +80,8 @@ export default function LoadCellSensitivityPanel({
         Hang known masses from the load cell and compare what it reads with mass × gravity. Each weight is
         measured as the change from the unloaded reading, so the zero balance does not need to be right first.
         Use the heaviest weights you have, ideally up to at least {LIGHT_LOAD_SHARE * 100}% of capacity, and
-        count the hanger in the mass. It works from the load cell values the machine started with: after
-        writing new ones, restart the machine before reading.
+        count the hanger in the mass. It works from the load cell values the machine is running, the ones it
+        started with.
       </p>
       <p style={{ margin: '0 0 12px' }}>
         <span className="badge running">before reading</span> The load cell must hang vertically, with the

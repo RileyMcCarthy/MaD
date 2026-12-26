@@ -1,10 +1,9 @@
 # The MaD machine's electronics as MaD's catalog names them: the Edge carrier
-# (mad-edge), the P2-EC32MB module seated in its socket J3, and the DS2
+# (mad-edge), the P2-EC module seated in its socket J3, and the DS2
 # force-gauge add-on (mad-ds2) on the carrier's force cable, on the bench
 # supplies a bring-up rig gives the carrier. The boards, mates and supplies
 # of the machine's project (embsim MIGRATING-MAD.md section 4), without the
-# machine and the host; embsim's boards/projects/edge-ec32-ds2.toml is the
-# same system from netlist boards.
+# machine and the host.
 #
 #   cd SIL && $(EMBSIM) check mad-catalog/projects/edge-bench.toml
 #
@@ -22,8 +21,8 @@ name = "EDGE"
 kind = "mad-edge"
 
 [[board]]
-name = "EC32"
-kind = "p2-ec32mb"
+name = "P2EC"
+kind = "p2-ec"
 
 [[board.model]]
 value = "P2X8C4M64P"
@@ -37,10 +36,10 @@ kind = "mad-ds2"
 
 # ---- The module in its socket, and the force cable ------------------------
 
-# Both netlists number the 80-way card edge by finger, so each finger the
-# module has lands on the socket contact of its number.
+# Both netlists number the 80-way card edge by finger, so each finger of the
+# module lands on the socket contact of its number.
 [[mate]]
-a = "EC32.J203"
+a = "P2EC.J203"
 b = "EDGE.J3"
 
 # The carrier's six-way J9 to the add-on's five-way J1, crossed: the

@@ -87,12 +87,12 @@ describe('matchControlPort', () => {
       covers: 'src/device/controlPort.ts#CONTROL_PORT_HINT',
       given: 'the Connect and Firmware screens telling the operator which adapter to use',
       expect: {
-        'connect-names-control': 'the Connect screen asks for the adapter on P30/P32 and warns that J1 restarts the machine',
+        'connect-names-control': 'the Connect screen asks for the adapter on P53/P55 and warns that J1 restarts the machine',
         'firmware-names-j1': 'the Firmware screen asks for the Prop Plug on J1 or the P2-EVAL USB',
       },
     },
     () => {
-      expect(CONTROL_PORT_HINT).toMatch(/P30\/P32/);
+      expect(CONTROL_PORT_HINT).toMatch(/P53\/P55/);
       expect(CONTROL_PORT_HINT).toMatch(/J1.*restarts the machine/);
       expect(PROGRAMMING_PORT_HINT).toMatch(/J1/);
       expect(PROGRAMMING_PORT_HINT).toMatch(/P2-EVAL/);

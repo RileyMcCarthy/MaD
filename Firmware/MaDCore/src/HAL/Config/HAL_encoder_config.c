@@ -20,14 +20,11 @@
 /**********************************************************************
  * Public Variable Definitions
  **********************************************************************/
-/* Positional order matches HAL_encoder_config_S declaration:
- * { preset, lo, hi, pinA, pinB }. (The previous FlexC-only initializer listed
- * pins first, silently scrambling every field on hardware builds.) */
+/* Positional order matches the HAL_encoder_config_S declaration:
+ * { preset, pinA, pinB }. */
 HAL_CONFIG_USED const HAL_encoder_config_S HAL_encoder_config[HAL_ENCODER_CHANNEL_COUNT] = {
     {
         0,                       // preset
-        -1000000,                // lo
-        1000000,                 // hi
         HW_PIN_SERVO_ENCODER_A,  // pinA
         HW_PIN_SERVO_ENCODER_B,  // pinB
     },

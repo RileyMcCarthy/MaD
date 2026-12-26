@@ -1,4 +1,5 @@
 import uPlot from 'uplot';
+import { placeHorizontalRefLines } from './refLineLayout';
 
 export interface RefLine {
   value: number;
@@ -10,7 +11,8 @@ export interface RefLine {
 
 /**
  * uPlot plugin that draws dashed reference lines (horizontal for `y`, vertical
- * for `x`) with labels — e.g. Max Force / Max Strain limits.
+ * for `x`) with labels — e.g. Max Force / Max Strain limits. Horizontal lines
+ * that share a pixel row stay visible side by side (see refLineLayout.ts).
  */
 export function refLinesPlugin(opts: { x?: RefLine[]; y?: RefLine[] }): uPlot.Plugin {
   return {
@@ -19,24 +21,35 @@ export function refLinesPlugin(opts: { x?: RefLine[]; y?: RefLine[] }): uPlot.Pl
         const { ctx } = u;
         const { left, top, width, height } = u.bbox;
         ctx.save();
-        ctx.setLineDash([6, 4]);
         ctx.lineWidth = 1.5;
         ctx.font = '11px sans-serif';
         ctx.textBaseline = 'bottom';
 
-        for (const r of opts.y ?? []) {
-          if (!Number.isFinite(r.value)) continue;
-          const y = u.valToPos(r.value, r.scale ?? 'y', true);
-          if (y < top || y > top + height) continue;
+        const visible = (opts.y ?? [])
+          .filter((r) => Number.isFinite(r.value))
+          .map((r) => ({ r, y: u.valToPos(r.value, r.scale ?? 'y', true) }))
+          .filter(({ y }) => y >= top && y <= top + height);
+        const placed = placeHorizontalRefLines(
+          visible.map(({ y }) => y),
+          top,
+          height,
+        );
+        visible.forEach(({ r, y }, i) => {
+          const p = placed[i];
           ctx.strokeStyle = r.color;
           ctx.fillStyle = r.color;
+          ctx.setLineDash(p.dash);
+          ctx.lineDashOffset = p.dashOffset;
           ctx.beginPath();
           ctx.moveTo(left, y);
           ctx.lineTo(left + width, y);
           ctx.stroke();
           ctx.textAlign = 'right';
-          ctx.fillText(r.label, left + width - 4, y - 2);
-        }
+          ctx.fillText(r.label, left + width - 4, p.labelY);
+        });
+
+        ctx.setLineDash([6, 4]);
+        ctx.lineDashOffset = 0;
 
         for (const r of opts.x ?? []) {
           if (!Number.isFinite(r.value)) continue;

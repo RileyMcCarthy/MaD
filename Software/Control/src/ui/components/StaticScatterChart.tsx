@@ -3,6 +3,8 @@ import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import { RefLine, cursorTooltipPlugin, fitDataRange, refLinesPlugin, zoomStatePlugin } from './uplotRef';
 import ChartZoomBar from './ChartZoomBar';
+import { refLinesOffData } from './refLineNotes';
+import { scatterData } from './scatterData';
 
 interface StaticScatterChartProps {
   xLabel: string;
@@ -27,15 +29,12 @@ export default function StaticScatterChart({
   const containerRef = useRef<HTMLDivElement>(null);
   const plotRef = useRef<uPlot | null>(null);
   const [zoomed, setZoomed] = useState(false);
-  const xsAll = points.map((p) => p.x).filter((v) => Number.isFinite(v));
-  const fullX: [number, number] = xsAll.length ? [Math.min(...xsAll), Math.max(...xsAll)] : [0, 1];
+  const { xs, ys } = scatterData(points);
+  const fullX: [number, number] = xs.length ? [xs[0], xs[xs.length - 1]] : [0, 1];
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
-
-    const xs = points.map((p) => p.x);
-    const ys = points.map((p) => p.y);
 
     const opts: uPlot.Options = {
       width: container.clientWidth || 600,
@@ -86,10 +85,21 @@ export default function StaticScatterChart({
 
   const resetZoom = () => plotRef.current?.setScale('x', { min: fullX[0], max: fullX[1] });
 
+  // Limits the data never reaches are off the fitted axis: say so under the chart.
+  const offChart = [
+    ...refLinesOffData(xRefLines, [points.map((p) => p.x)], xLabel),
+    ...refLinesOffData(yRefLines, [points.map((p) => p.y)], yLabel),
+  ];
+
   return (
     <div>
       <ChartZoomBar zoomed={zoomed} onReset={resetZoom} />
       <div ref={containerRef} style={{ width: '100%' }} />
+      {offChart.length > 0 && (
+        <p className="muted" style={{ margin: '4px 0 0' }} data-testid="limits-off-chart">
+          {offChart.join(' · ')}
+        </p>
+      )}
     </div>
   );
 }

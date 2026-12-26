@@ -54,10 +54,12 @@ pin 1: P62    pin 2: P63    pin 3: RESn    pin 4: GND
 revision of this document listed the four nets in reverse pin order.)
 
 J1 is the **programming port** only. The firmware's protocol (its MAIN
-channel) is on the secondary serial, P30 (P2 RX) / P32 (P2 TX) at 2,000,000
-baud (`HAL/Include/HW_pins.h`, `HAL/Config/HAL_serial_config.c`): on the Edge
-carrier v0.3 that is the isolated link J4 through IC2; on a P2-EVAL bench, an
-FTDI adapter with its TX on P30 and its RX on P32. P62/P63 carry the debug log.
+channel) is on the control port, P53 (P2 RX) / P55 (P2 TX) at 2,000,000 baud
+(`HAL/Include/HW_pins.h`, `HAL/Config/HAL_serial_config.c`): on the Edge
+carrier that is the isolated link J4 through IC2 (the carrier takes a plain
+P2-EC module); on a P2-EVAL bench, an FTDI adapter with its TX on P53 and its
+RX on P55. The production image (`MaD`) prints nothing on P62/P63; the debug
+build (`MaD_debug`) carries its debug log there.
 The split exists because the programming adapter's DTR is wired to `RESn`:
 when the protocol shared J1, every connect, page refresh and auto-reconnect
 rebooted the machine, aborting tests and briefly floating the pins (the bench
@@ -77,11 +79,13 @@ refuses to guess when two granted ports share the remembered USB id
 (`matchControlPort` in `src/device/controlPort.ts`), since the wrong guess
 resets the machine.
 
-When the only granted port is the one the control session holds, the Firmware
-page offers no programming port and says so: "MaD Control is connected through
-the only serial device. Choose the programming port (the Prop Plug on J1 or the
-P2-EVAL USB), or disconnect on the Connect page to flash through this one."
-Flashing that held port is refused with `FLASH_ON_CONTROL_PORT`
+A port the session is connected through has shown itself to be the control port
+once its firmware has reported a protocol there. Until then it may be the
+programming port, so the Firmware page offers no port and says so: "MaD Control
+is connected through a port that has not shown itself to be the control port, so
+it may be the programming port: disconnect on the Connect page, then flash it."
+When the only granted port is the control port, the page asks for the programming
+port instead. Flashing the held port is refused with `FLASH_ON_CONTROL_PORT`
 (`src/firmware/flashWithSession.ts`), which tells the operator to disconnect
 first and flash over the programming port.
 
@@ -101,7 +105,7 @@ release with the one image, falling back to the newest old production build
 Two things this does *not* work over:
 
 - The **control port** (J4/IC2 on the Edge carrier, or the bench FTDI on
-  P30/P32). It has no reset line, so it cannot reach the boot ROM.
+  P53/P55). It has no reset line, so it cannot reach the boot ROM.
 - Any USB-serial cable that does not drive `RESn` from DTR.
 
 Web Serial exposes only USB vendor/product IDs — no serial number, no device
@@ -150,7 +154,9 @@ crosses embsim's `chrome-cdp` DTR pin and a Prop Plug reset stage onto J1.3 and
 the chip's `RESN`; the ROM, back in its serial window, takes the stub and the
 image; the stub writes the module's simulated flash; and the new firmware's
 boot line on J1 (P62), `Starting MaD Board <version>`, names the image's own
-stamp in the board's log. The app opens nothing afterwards, having held no
+stamp in the board's log. That board boots the debug build (`MaD_debug`), and
+FW1 flashes one: the boot line is its log's, which the shipped `MaD` image
+does not write. The app opens nothing afterwards, having held no
 control port. Scenario COMPAT-reflash runs the same chain from the other end:
 the board boots the release from before the protocol handshake, which answers
 on J1, the too-old banner offers the recommended firmware, the operator

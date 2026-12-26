@@ -6,12 +6,14 @@ server to set up.
 ## Checklist
 
 - **Chrome or Edge on a desktop computer** (Windows, macOS or Linux).
+- **A plain P2-EC module** in the Edge carrier. The P2-EC32MB does not work:
+  its PSRAM uses P40-P57, which include the control port's pins.
 - **Two USB serial adapters** on the machine's controller, one per port:
 
     | Port | Adapter | Where it plugs in | Used for |
     |---|---|---|---|
-    | **Control port** | A USB-serial adapter (FTDI or similar) | The controller's secondary serial, P30/P32: header **J4** on the Edge carrier; on a P2-EVAL bench, adapter TX → P30, adapter RX ← P32, grounds joined | Everything day to day: live data, jogging, calibration, tests |
-    | **Programming port** | A Parallax Prop Plug | The **Debug/Programming header J1** (`P62 / P63 / RESn / GND`), or the P2-EVAL's own USB | Flashing firmware only |
+    | **Control port** | A USB-serial adapter (FTDI or similar) | Header **J4** on the Edge carrier (through isolator IC2 to P53/P55); on a P2-EVAL bench, adapter TX → P53, adapter RX ← P55, grounds joined | Everything day to day: live data, jogging, calibration, tests |
+    | **Programming port** | A Parallax Prop Plug | The **Debug/Programming header J1** (`P62 / P63 / RESn / GND`), or the P2-EVAL's own USB | Flashing firmware, and the debug build's log |
 
     Both can stay plugged in. [Power up and connect](connect.md#the-two-ports)
     explains why there are two.

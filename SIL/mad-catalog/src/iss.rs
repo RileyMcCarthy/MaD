@@ -23,7 +23,7 @@
 //! | `rom` | the boot ROM, a file relative to the project; by default [`BOOT_ROM`], `SIL/p2iss/rom/rom_booter_v33k.bin` |
 //!
 //! The core boots its ROM off whatever the board gives it, as the chip
-//! does: on the P2-EC32MB, the module's flash and its `S301` straps. No
+//! does: on the P2-EC, the module's flash and its `S301` straps. No
 //! option puts a program straight into hub RAM; a fast load skips the boot
 //! chain a board simulation exists to check (embsim `NODES.md` §13, decision
 //! (m); `MIGRATING-MAD.md` §3, "`src/iss.rs`").

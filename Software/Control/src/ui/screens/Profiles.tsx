@@ -7,10 +7,13 @@ import {
   EMPTY_SAMPLE_PROFILE,
   parseSampleProfileJson,
   sampleProfileNameFromFile,
+  sampleProfileRangeProblem,
 } from '@/domain';
 import { dataStore } from '@/storage/DataStore';
 import NumberField from '@/ui/components/NumberField';
+import Modal from '@/ui/components/Modal';
 import { useSavedFlash, useUnsavedWork } from '@/ui/useUnsavedWork';
+import { saveAskingBeforeReplace } from '@/ui/saveAskingBeforeReplace';
 
 /** What counts as the editor's content, for telling saved from unsaved. */
 const fingerprint = (draft: SampleProfile, name: string): string => JSON.stringify({ draft, name });
@@ -30,6 +33,9 @@ export default function Profiles() {
   const [saved, setSaved] = useState<SampleProfileEntry[]>([]);
   const [name, setName] = useState('');
   const [message, setMessage] = useState<{ text: string; tone: 'ok' | 'error' | 'muted' } | null>(null);
+  /** The saved profile Delete was pressed on, waiting for the operator to confirm. */
+  const [deleteTarget, setDeleteTarget] = useState<SampleProfileEntry | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const say = (text: string, tone: 'ok' | 'error' | 'muted' = 'muted') => setMessage({ text, tone });
   const notify = useStore((s) => s.notify);
   // What the editor held when last saved, loaded or imported; a blank editor
@@ -46,6 +52,21 @@ export default function Profiles() {
     void loadSaved();
   }, [folderReady]);
 
+  const confirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await dataStore.deleteSampleProfile(deleteTarget.id);
+      await loadSaved();
+      setDeleteTarget(null);
+    } catch (err) {
+      // The profile's name is the operator's own text, kept out of the log.
+      notify(NotificationType.ERROR, `Could not delete the sample profile: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const importSp = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -56,14 +77,23 @@ export default function Profiles() {
       const importedName = sampleProfileNameFromFile(file.name);
       setDraft(profile);
       setName(importedName);
-      if (dataStore.connected) {
+      const problem = sampleProfileRangeProblem(profile);
+      if (problem !== null) {
+        say(`Imported ${file.name} into the editor (not saved): ${problem}`, 'error');
+      } else if (dataStore.connected) {
         const entry: SampleProfileEntry = {
           id: crypto.randomUUID(),
           name: importedName,
           createdAt: new Date().toISOString(),
           profile,
         };
-        await dataStore.saveSampleProfile(entry, true);
+        const saved = await saveAskingBeforeReplace(`sample profile "${importedName}"`, (overwrite) =>
+          dataStore.saveSampleProfile(entry, overwrite),
+        );
+        if (!saved) {
+          say(`Imported ${file.name} into the editor (not saved: "${importedName}" is already saved and was kept).`);
+          return;
+        }
         await loadSaved();
         setSavedSnapshot(fingerprint(profile, importedName));
         say(`Imported ${file.name} and saved it to the data folder.`, 'ok');
@@ -84,30 +114,39 @@ export default function Profiles() {
       say('Enter a sample name before saving.', 'error');
       return;
     }
-    // The single name is both the file name and the profile's label (`serial`,
+    const problem = sampleProfileRangeProblem(draft);
+    if (problem !== null) {
+      say(`Not saved: ${problem}`, 'error');
+      return;
+    }
+    // The single name identifies the saved profile and is its label (`serial`,
     // which shows in Test Runs history / the run viewer; it never goes to the device).
+    const label = name.trim();
     const entry: SampleProfileEntry = {
       id: crypto.randomUUID(),
-      name: name.trim(),
+      name: label,
       createdAt: new Date().toISOString(),
-      profile: { ...draft, serial: name.trim() },
+      profile: { ...draft, serial: label },
     };
-    let ok = false;
-    let why = 'the data folder refused it';
+    let saved: boolean;
     try {
-      ok = await dataStore.saveSampleProfile(entry, true);
+      saved = await saveAskingBeforeReplace(`sample profile "${label}"`, (overwrite) =>
+        dataStore.saveSampleProfile(entry, overwrite),
+      );
     } catch (err) {
-      why = err instanceof Error ? err.message : String(err);
-    }
-    if (!ok) {
+      const why = err instanceof Error ? err.message : String(err);
       say(`Not saved: ${why}.`, 'error');
-      notify(NotificationType.ERROR, `Sample profile "${name.trim()}" was not saved: ${why}.`);
+      notify(NotificationType.ERROR, `The sample profile was not saved: ${why}.`);
+      return;
+    }
+    if (!saved) {
+      say(`Not saved: "${label}" is already saved and was kept. Choose another name to keep both.`, 'error');
       return;
     }
     setSavedSnapshot(fingerprint(draft, name));
     flashSaved();
     say(`Saved "${name.trim()}" at ${new Date().toLocaleTimeString()}.`, 'ok');
-    notify(NotificationType.SUCCESS, `Sample profile "${name.trim()}" saved.`);
+    notify(NotificationType.SUCCESS, 'Sample profile saved.');
     await loadSaved();
   };
 
@@ -136,8 +175,8 @@ export default function Profiles() {
           </label>
         </div>
         <div className="row" style={{ marginTop: 14 }}>
-          {/* No device read/write here: a test writes its sample profile to the
-              machine when it starts, and the limits only apply during a test. */}
+          {/* Sent to the machine from the Control screen: Sample limits applies a
+              saved profile, and a test applies its own when it starts. */}
           <button className={justSaved ? 'ok' : 'primary'} onClick={saveToDisk} data-testid="save-sample-profile">
             {justSaved ? 'Saved ✓' : 'Save sample profile'}
           </button>
@@ -190,13 +229,7 @@ export default function Profiles() {
                     >
                       Load
                     </button>
-                    <button
-                      className="danger"
-                      onClick={async () => {
-                        await dataStore.deleteSampleProfile(p.id);
-                        await loadSaved();
-                      }}
-                    >
+                    <button className="danger" onClick={() => setDeleteTarget(p)}>
                       Delete
                     </button>
                   </td>
@@ -206,6 +239,28 @@ export default function Profiles() {
           </table>
         )}
       </div>
+
+      <Modal
+        open={deleteTarget !== null}
+        title="Delete sample profile?"
+        onClose={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+        width={420}
+      >
+        <p>
+          Permanently delete the sample profile <strong>{deleteTarget?.name}</strong>? This cannot be undone. Runs that
+          used it keep their own copy.
+        </p>
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <button onClick={() => setDeleteTarget(null)} disabled={deleting}>
+            Cancel
+          </button>
+          <button className="danger" onClick={() => void confirmDelete()} disabled={deleting} data-testid="confirm-delete">
+            Delete
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

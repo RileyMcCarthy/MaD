@@ -34,8 +34,8 @@ void test_protoemb_stored_sample_roundtrip(void)
                      "encoding it and decoding those bytes again returns the same force, position, time and setpoint",
                      "a recorded sample is what was measured; a field-order slip would plot the wrong curve");
     VIBES_EXPECT_WHY("wire-size",
-                     "the sample takes fourteen bytes on the wire",
-                     "it grew from eleven when position and setpoint went from micrometres to nanometres; the byte count is the version handshake, so a change here must be deliberate");
+                     "the sample takes sixteen bytes on the wire",
+                     "the byte count is part of the protocol both ends agree on, so a change here must be deliberate");
     ProtoEmb_StoredSample_t in;
     ProtoEmb_StoredSample_t out;
     uint8_t wire[PROTOEMB_STOREDSAMPLE_WIRE_SIZE];
@@ -52,11 +52,84 @@ void test_protoemb_stored_sample_roundtrip(void)
     ProtoEmb_StoredSample_encode(wire, &in);
     ProtoEmb_StoredSample_decode(wire, &out);
 
-    TEST_ASSERT_EQUAL_UINT32(14U, PROTOEMB_STOREDSAMPLE_WIRE_SIZE);
+    TEST_ASSERT_EQUAL_UINT32(16U, PROTOEMB_STOREDSAMPLE_WIRE_SIZE);
     TEST_ASSERT_EQUAL_INT32(ProtoEmb_StoredSample_getForce_raw(&in), ProtoEmb_StoredSample_getForce_raw(&out));
     TEST_ASSERT_EQUAL_INT32(ProtoEmb_StoredSample_getPosition_raw(&in), ProtoEmb_StoredSample_getPosition_raw(&out));
     TEST_ASSERT_EQUAL_INT32(ProtoEmb_StoredSample_getSetpoint_raw(&in), ProtoEmb_StoredSample_getSetpoint_raw(&out));
     TEST_ASSERT_EQUAL_UINT32(in.time, out.time);
+}
+
+void test_protoemb_sample_beyond_wire_range_is_held_to_it(void)
+{
+    VIBES_TEST("protoemb.sample-beyond-range-held",
+               "src/Generated/protoemb.c#ProtoEmb_Sample_encode",
+               "a live sample with the machine at -1,005 mm and 1,200 mm past its wire range, and forces of -1,001 kN and +1,200 kN past theirs");
+    VIBES_EXPECT_WHY("held-at-limit",
+                     "each reads back as the end of its range it passed: -1,000 mm, 1,147.483647 mm, -1,000 kN and 1,147.483647 kN",
+                     "a value packed past its range would otherwise reach the app as a reading from the far end of the scale");
+    ProtoEmb_Sample_t in;
+    ProtoEmb_Sample_t out;
+    uint8_t wire[PROTOEMB_SAMPLE_WIRE_SIZE];
+    memset(&in, 0, sizeof(in));
+    memset(wire, 0, sizeof(wire));
+
+    ProtoEmb_Sample_setMachinePosition_raw(&in, -1005000000);
+    ProtoEmb_Sample_setSamplePosition_raw(&in, 1200000000);
+    ProtoEmb_Sample_setMachineForce_raw(&in, -1001000000);
+    ProtoEmb_Sample_setSampleForce_raw(&in, 1200000000);
+    ProtoEmb_Sample_encode(wire, &in);
+    TEST_ASSERT_TRUE(ProtoEmb_Sample_decode(wire, &out));
+
+    TEST_ASSERT_EQUAL_INT32(-1000000000, ProtoEmb_Sample_getMachinePosition_raw(&out));
+    TEST_ASSERT_EQUAL_INT32(1147483647, ProtoEmb_Sample_getSamplePosition_raw(&out));
+    TEST_ASSERT_EQUAL_INT32(-1000000000, ProtoEmb_Sample_getMachineForce_raw(&out));
+    TEST_ASSERT_EQUAL_INT32(1147483647, ProtoEmb_Sample_getSampleForce_raw(&out));
+}
+
+void test_protoemb_stored_sample_beyond_wire_range_is_held_to_it(void)
+{
+    VIBES_TEST("protoemb.stored-sample-beyond-range-held",
+               "src/Generated/protoemb.c#ProtoEmb_StoredSample_encode",
+               "a recorded sample with a force of -1,000,235 N and a position of -1,001 mm, both past their wire range");
+    VIBES_EXPECT("held-at-limit", "they are downloaded as -1,000,000 N and -1,000 mm, the ends of the range they passed");
+    ProtoEmb_StoredSample_t in;
+    ProtoEmb_StoredSample_t out;
+    uint8_t wire[PROTOEMB_STOREDSAMPLE_WIRE_SIZE];
+    memset(&in, 0, sizeof(in));
+    memset(wire, 0, sizeof(wire));
+
+    ProtoEmb_StoredSample_setForce_raw(&in, -1000235000);
+    ProtoEmb_StoredSample_setPosition_raw(&in, -1001000000);
+    ProtoEmb_StoredSample_encode(wire, &in);
+    TEST_ASSERT_TRUE(ProtoEmb_StoredSample_decode(wire, &out));
+
+    TEST_ASSERT_EQUAL_INT32(-1000000000, ProtoEmb_StoredSample_getForce_raw(&out));
+    TEST_ASSERT_EQUAL_INT32(-1000000000, ProtoEmb_StoredSample_getPosition_raw(&out));
+}
+
+void test_protoemb_stored_sample_large_values_are_true(void)
+{
+    VIBES_TEST("protoemb.stored-sample-large-values",
+               "src/Generated/protoemb.c#ProtoEmb_StoredSample_encode",
+               "a recorded sample at 5,000 N and 750 mm, with its setpoint at -400 mm");
+    VIBES_EXPECT_WHY("downloaded-true",
+                     "it is downloaded at its true force to the millinewton, and position and setpoint to the nanometre",
+                     "a load cell well past 100 N, or a gantry with long travel, records what it measured");
+    ProtoEmb_StoredSample_t in;
+    ProtoEmb_StoredSample_t out;
+    uint8_t wire[PROTOEMB_STOREDSAMPLE_WIRE_SIZE];
+    memset(&in, 0, sizeof(in));
+    memset(wire, 0, sizeof(wire));
+
+    ProtoEmb_StoredSample_setForce_raw(&in, 5000000);
+    ProtoEmb_StoredSample_setPosition_raw(&in, 750000001);
+    ProtoEmb_StoredSample_setSetpoint_raw(&in, -400000123);
+    ProtoEmb_StoredSample_encode(wire, &in);
+    TEST_ASSERT_TRUE(ProtoEmb_StoredSample_decode(wire, &out));
+
+    TEST_ASSERT_EQUAL_INT32(5000000, ProtoEmb_StoredSample_getForce_raw(&out));
+    TEST_ASSERT_EQUAL_INT32(750000001, ProtoEmb_StoredSample_getPosition_raw(&out));
+    TEST_ASSERT_EQUAL_INT32(-400000123, ProtoEmb_StoredSample_getSetpoint_raw(&out));
 }
 
 void test_protoemb_runtime_send_notification_frame(void)

@@ -61,12 +61,14 @@ typedef struct
     dev_nvram_channelRequest_t request;
     dev_nvram_channelOutput_t output;
     void *data;
-    bool hasError;
-    bool dirty;
-    bool readComplete;
     FILE *file;
     dev_nvram_state_t state;
     char sd_path[256];  // Full path of the channel's file on the mounted card
+    bool hasError;
+    bool dirty;         /* `data` holds a record not yet handed to a write */
+    bool writing;       /* WRITE: the record handed over is not on the card yet */
+    bool saving;        /* under the lock: a save is in progress (dev_nvram_isSaving) */
+    bool readComplete;
 } dev_nvram_channelData_t;
 
 typedef struct
@@ -101,6 +103,9 @@ void dev_nvram_private_stageRequest(dev_nvram_channel_t channel)
             memcpy(dev_nvram_data.channels[channel].data, dev_nvram_data.channels[channel].request.data, DEV_NVRAM_CHANNEL_CONFIG(channel).size);
             dev_nvram_data.channels[channel].dirty = true;
             dev_nvram_data.channels[channel].request.dirty = false;
+            /* Taken over from the request in the same breath, so a save is
+             * never reported over while it is being handed along. */
+            dev_nvram_data.channels[channel].saving = (dev_nvram_data.channels[channel].state != DEV_NVRAM_ERROR);
         }
         SM_LOCK_REL();
     }
@@ -114,6 +119,11 @@ void dev_nvram_private_stageOutput(dev_nvram_channel_t channel)
         memcpy(dev_nvram_data.channels[channel].output.data, dev_nvram_data.channels[channel].data, DEV_NVRAM_CHANNEL_CONFIG(channel).size);
         dev_nvram_data.channels[channel].output.hasError = dev_nvram_data.channels[channel].hasError;
         dev_nvram_data.channels[channel].output.state = dev_nvram_data.channels[channel].state;
+        /* A save is in progress while one is being written, or while a staged
+         * record waits for one. In ERROR nothing more is written. */
+        dev_nvram_data.channels[channel].saving =
+            (dev_nvram_data.channels[channel].state == DEV_NVRAM_WRITE) ||
+            (dev_nvram_data.channels[channel].dirty && (dev_nvram_data.channels[channel].state != DEV_NVRAM_ERROR));
         SM_LOCK_REL();
     }
 }
@@ -164,8 +174,10 @@ dev_nvram_state_t dev_nvram_private_getDesiredState(dev_nvram_channel_t channel)
         {
             desiredState = DEV_NVRAM_ERROR;
         }
-        else if (dev_nvram_data.channels[channel].dirty == false)
+        else if (dev_nvram_data.channels[channel].writing == false)
         {
+            /* Written. A record staged meanwhile is still dirty, so READY
+             * hands it to the next write. */
             desiredState = DEV_NVRAM_READY;
         }
         break;
@@ -183,6 +195,21 @@ dev_nvram_state_t dev_nvram_private_getDesiredState(dev_nvram_channel_t channel)
 
 /* Defined below; used by the exit actions. */
 static void dev_nvram_private_releaseSDPinsOnly(void);
+
+#ifndef __FLEXC__
+/* Written over in place, never emptied first: until the new record is on the
+ * card the file holds the previous one in full, so a reset in the middle of a
+ * save boots on one or the other. A card with no file yet gets one. */
+static FILE *dev_nvram_private_openForRewrite(const char *path)
+{
+    FILE *file = fopen(path, "r+b");
+    if (file == NULL)
+    {
+        file = fopen(path, "wb");
+    }
+    return file;
+}
+#endif
 
 void dev_nvram_private_exitAction(dev_nvram_channel_t channel)
 {
@@ -256,6 +283,10 @@ void dev_nvram_private_entryAction(dev_nvram_channel_t channel)
         // Open file
         break;
     case DEV_NVRAM_WRITE:
+        /* The staged record is the one written; one staged after this point
+         * leaves the channel dirty again for the next write. */
+        dev_nvram_data.channels[channel].dirty = false;
+        dev_nvram_data.channels[channel].writing = true;
 #ifdef __FLEXC__
         /* Hand the save to the LOGGER cog instead of opening the file here.
          * The SD is that cog's: it mounted the card and owns the SPI pins, and
@@ -266,15 +297,16 @@ void dev_nvram_private_entryAction(dev_nvram_channel_t channel)
          * file, drains the queue into it and closes it, on its own cog.
          * Pushing BEFORE the close request matters: the channel only leaves
          * ACTIVE when the queue is empty, so the data is always in hand
-         * before the close can take effect. */
+         * before the close can take effect. REWRITE writes over the file in
+         * place, so a reset before the new record is on the card boots on the
+         * old one in full. */
         dev_nvram_data.channels[channel].file = NULL;
-        IO_SDCard_clearLastOpenFailed(IO_SDCARD_CHANNEL_PROFILE);
         bool staged = IO_SDCard_open(IO_SDCARD_CHANNEL_PROFILE, DEV_NVRAM_PROFILE_FILE_NAME,
-                                     IO_SDCARD_MODE_WRITE);
+                                     IO_SDCARD_MODE_REWRITE);
         if (staged)
         {
             staged = IO_SDCard_push(IO_SDCARD_CHANNEL_PROFILE,
-                                    dev_nvram_data.channels[channel].request.data,
+                                    dev_nvram_data.channels[channel].data,
                                     dev_nvram_config.channels[channel].size);
             /* Close unconditionally once the channel is open — short-circuiting
              * past this on a failed push would leave the channel open forever
@@ -287,7 +319,7 @@ void dev_nvram_private_entryAction(dev_nvram_channel_t channel)
             dev_nvram_data.channels[channel].hasError = true;
         }
 #else
-        dev_nvram_data.channels[channel].file = fopen(dev_nvram_data.channels[channel].sd_path, "w");
+        dev_nvram_data.channels[channel].file = dev_nvram_private_openForRewrite(dev_nvram_data.channels[channel].sd_path);
 #endif
         break;
     case DEV_NVRAM_ERROR:
@@ -359,7 +391,7 @@ void dev_nvram_private_runAction(dev_nvram_channel_t channel)
         }
         else if (IO_SDCard_isClosed(IO_SDCARD_CHANNEL_PROFILE))
         {
-            dev_nvram_data.channels[channel].dirty = false;
+            dev_nvram_data.channels[channel].writing = false;
         }
 #else
         if (dev_nvram_data.channels[channel].file == NULL)
@@ -367,18 +399,17 @@ void dev_nvram_private_runAction(dev_nvram_channel_t channel)
             DEBUG_ERROR("failed to open file to write: %s\n", dev_nvram_data.channels[channel].sd_path);
             dev_nvram_data.channels[channel].hasError = true;
         }
-        else
+        else if (dev_nvram_data.channels[channel].writing)
         {
-            // Write data from request
-            size_t n = fwrite(dev_nvram_data.channels[channel].request.data, dev_nvram_config.channels[channel].size, 1, dev_nvram_data.channels[channel].file);
+            size_t n = fwrite(dev_nvram_data.channels[channel].data, dev_nvram_config.channels[channel].size, 1, dev_nvram_data.channels[channel].file);
             if (n != 1)
             {
-                DEBUG_ERROR("incorrect number of bytes read: %zu\n", n);
+                DEBUG_ERROR("incorrect number of bytes written: %zu\n", n);
                 dev_nvram_data.channels[channel].hasError = true;
             }
             else
             {
-                dev_nvram_data.channels[channel].dirty = false;
+                dev_nvram_data.channels[channel].writing = false;
             }
         }
 #endif
@@ -402,6 +433,8 @@ void dev_nvram_init(int lock)
         dev_nvram_data.channels[channel].data = dev_nvram_config.channels[channel].data;
         dev_nvram_data.channels[channel].hasError = false;
         dev_nvram_data.channels[channel].dirty = false;
+        dev_nvram_data.channels[channel].writing = false;
+        dev_nvram_data.channels[channel].saving = false;
         dev_nvram_data.channels[channel].readComplete = false;
         dev_nvram_data.channels[channel].file = NULL;
         dev_nvram_data.channels[channel].state = DEV_NVRAM_INIT;
@@ -469,6 +502,18 @@ bool dev_nvram_getChannelData(dev_nvram_channel_t channel, void *data, size_t si
         }
     }
     return requestValid;
+}
+
+bool dev_nvram_isSaving(void)
+{
+    bool saving = false;
+    SM_LOCK_REQ_BLOCK();
+    for (dev_nvram_channel_t channel = (dev_nvram_channel_t)0U; channel < DEV_NVRAM_CHANNEL_COUNT; channel++)
+    {
+        saving = saving || dev_nvram_data.channels[channel].request.dirty || dev_nvram_data.channels[channel].saving;
+    }
+    SM_LOCK_REL();
+    return saving;
 }
 
 void dev_nvram_forceSave(dev_nvram_channel_t channel)

@@ -317,4 +317,21 @@ describe('summariseGcode', () => {
       expect(summariseGcode(['X10 Y20', 'G1 X1']).opcodes).toEqual({ G1: 1 });
     },
   );
+
+  behaviour(
+    {
+      id: 'gcode-summary.counts-repeats',
+      covers: 'src/device/commandNames.ts#summariseGcode',
+      given: 'a program of a straight move, a block of a straight move and a dwell marked to repeat a thousand times, and a stop',
+      expect: {
+        'opcodes-as-run': 'the straight moves are counted 1,001 times and the dwell 1,000 times',
+        'lines-as-run': 'the program counts as the 2,002 lines it runs',
+      },
+    },
+    () => {
+      const s = summariseGcode(['G1 X1 F1', 'O1 REPEAT [1000]', 'G1 X2 F1', 'G4 P5', 'O1 ENDREPEAT', 'G122']);
+      expect(s.opcodes).toEqual({ G1: 1001, G4: 1000, G122: 1 });
+      expect(s.lines).toBe(2002);
+    },
+  );
 });

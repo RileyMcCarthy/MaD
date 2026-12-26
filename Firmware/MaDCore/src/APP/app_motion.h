@@ -51,6 +51,27 @@ typedef enum
     G124_OPEN_LOOP_MOVE = 124,
 } app_motion_gcode_E;
 
+/* Why a move came to an end without doing what it asked. app_motion tells the
+ * operator as it happens; this is for whoever queued the move. */
+typedef enum
+{
+    APP_MOTION_FAILURE_NONE = 0,
+    APP_MOTION_FAILURE_NO_SPEED,  /* a straight move with a speed of zero, or homing with a Homing or Restricted Velocity of zero */
+    APP_MOTION_FAILURE_OUTSIDE_TRAVEL, /* a move or waveform that would leave 0 to Position Max */
+    APP_MOTION_FAILURE_WAVEFORM,  /* a G123 too fast for the machine, the sample or Restricted Velocity */
+    /* A move, or a waveform, heading into an active travel limit
+     * (ENDSTOP_UPPER guards decreasing position, ENDSTOP_LOWER increasing
+     * position): refused before it started, or stopped once the limit became
+     * active. */
+    APP_MOTION_FAILURE_TRAVEL_LIMIT,
+    /* G28 could not establish the position reference: the upper limit switch
+     * did not release, or was not found within Position Max. The position was
+     * left as it was. */
+    APP_MOTION_FAILURE_HOMING_FAILED,
+    APP_MOTION_FAILURE_WAVEFORM_SHAPE, /* a G123 of a shape this firmware does not know: an unknown traverse, or a chirp that is not a plain sine */
+    APP_MOTION_FAILURE_COUNT,
+} app_motion_failure_E;
+
 typedef enum
 {
     APP_MOTION_HOME_START,
@@ -64,20 +85,6 @@ typedef enum
     APP_MOTION_HOME_COMPLETE,
     APP_MOTION_HOME_COUNT,
 } app_motion_home_E;
-
-/* Why app_motion dropped the move it was running and everything queued behind
- * it. Read with app_motion_takeAbort(). */
-typedef enum
-{
-    APP_MOTION_ABORT_NONE,
-    /* A move was heading into an active travel limit (ENDSTOP_UPPER guards
-     * decreasing position, ENDSTOP_LOWER increasing position): refused before
-     * it started, or stopped once the limit became active. */
-    APP_MOTION_ABORT_TRAVEL_LIMIT,
-    /* G28 could not establish the position reference: the upper limit switch
-     * did not release, or was never found. The position was left as it was. */
-    APP_MOTION_ABORT_HOMING_FAILED,
-} app_motion_abort_E;
 
 /* A G123 waveform, in the units it arrives in. One cycle is four segments in
  * phase order: hold at +A, traverse down, hold at -A, traverse up.
@@ -99,7 +106,10 @@ typedef struct __attribute__((packed))
 {
     uint8_t g;  // Gcode command
     int32_t x;  // Position in um
-    int32_t f;  // Feedrate in um/s
+    /* Feedrate in um/s. A straight move runs at it. A G123 waveform has no
+     * single speed, so for one it is the speed the wave may not exceed
+     * anywhere in its cycle (0: only the machine's Velocity Max). */
+    int32_t f;
     uint32_t p; // ms to pause motion
     /* G123 only. A waveform does not fit a general move's position / feedrate /
      * pause slots, and smuggling it through them is how the shape bit came to
@@ -108,14 +118,28 @@ typedef struct __attribute__((packed))
     app_motion_waveform_t wave;
 } app_motion_move_t;
 
+/* Where a program has left the carriage, record by record, for the program
+ * check (app_motion_checkMove). */
+typedef struct
+{
+    int32_t position; /* counts: where the moves so far end */
+    bool absolute;    /* the positioning mode (G90/G91) they leave. LAST: see dev_servo_waveform_S */
+} app_motion_programPoint_S;
+
 /**********************************************************************
  * Public Function Definitions
  **********************************************************************/
 void app_motion_init(int lock);
 void app_motion_run(void);
 
-// Push a move onto the queue. Returns false if the queue is full.
+// Push a move onto the queue. Returns false if the queue is full, or if the
+// machine profile is unusable.
 bool app_motion_addMove(const app_motion_move_t *move);
+
+// Whether the machine profile read at boot can describe the machine (both
+// steps/mm above zero). While it cannot, every move is refused. Fixed at
+// app_motion_init, before the cogs start, so any cog may read it.
+bool app_motion_isProfileUsable(void);
 
 // Stop the in-flight move (if any) and empty the queue. Used by
 // app_testManagement on test end.
@@ -125,18 +149,29 @@ void app_motion_abortAndClear(void);
 // Used by app_testManagement to drain the motion before completing a test.
 bool app_motion_isIdle(void);
 
-// True if a G123 waveform was refused (infeasible, unknown shape, or no servo
-// actuator) since the last call; reading it clears the latch. Used by
-// app_testManagement so a test whose waveform never ran does not end as
-// "Test Complete!".
-bool app_motion_takeWaveformRefused(void);
+// The last move that could not be carried out since the last call, or
+// APP_MOTION_FAILURE_NONE; reading it clears it. A move that fails takes the
+// moves queued behind it with it. Used by app_testManagement so a test whose
+// program could not run ends with a warning instead of "Test Complete!".
+app_motion_failure_E app_motion_takeFailure(void);
 
-// Why motion dropped its running move and its queue since the last call
-// (a travel limit, a failed homing), or APP_MOTION_ABORT_NONE; reading it
-// clears the latch. app_testManagement reads it every cycle, so a test whose
-// program was cut short ends with that reason and a stale one never reaches a
-// later test.
-app_motion_abort_E app_motion_takeAbort(void);
+// A test program starts here: positioning returns to absolute (G90), so a
+// jog's G91 never carries into it, and `point` is set to where the carriage
+// is now in that mode. Call with motion idle (nothing queued or moving), on
+// the CONTROL cog.
+void app_motion_beginProgram(app_motion_programPoint_S *point);
+
+// Judge one program record, from `point`, by the rules it is held to when it
+// runs, without moving anything: a straight move needs a speed above zero,
+// homing a Homing Velocity and a Restricted Velocity above zero (it backs off
+// the end stop it homes to, a restriction), a move or waveform must keep to the travel (0 to Position Max),
+// and a waveform must be of a known shape (a chirp only a plain sine) and within the machine's Velocity
+// Max and Acceleration Max and its own speed limit (move.f). `point` moves on
+// to where the record leaves the carriage. Returns the rule it breaks, or
+// APP_MOTION_FAILURE_NONE. What only the moment can tell -- an active travel
+// limit, a restriction, a homing switch that does not release -- is judged as
+// the record runs. On the CONTROL cog.
+app_motion_failure_E app_motion_checkMove(app_motion_programPoint_S *point, const app_motion_move_t *move);
 
 // Getters
 int32_t app_motion_getSetpoint(void);

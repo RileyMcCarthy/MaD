@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '@/store/useStore';
 import { deviceClient } from '@/device/session';
+import { accepted } from '@/device/commandResult';
 import { latestLiveSample, liveClockSeconds, liveSamplesSince } from '@/store/liveBuffer';
 import {
   CALIBRATION_CHECK_DISTANCE_MM,
@@ -16,19 +17,19 @@ import {
 } from '@/domain/motorCalibration';
 import {
   ACCEL_DELIVERED_MIN,
-  assessAcceleration,
+  assessRun,
   trackingMayRun,
+  trackingRoomProblem,
   planTrackingRun,
   runTracking,
-  suggestGains,
-  summarizeTracking,
   type AccelVerdict,
   type GainSuggestion,
   type MachineLimits,
   type MotionSample,
   type MoveMeasurement,
+  type TrackingMove,
+  type TrackingRun,
   type TrackingRunner,
-  type TrackingOutcome,
   type TrackingSummary,
 } from '@/domain/motionBenchmark';
 
@@ -73,7 +74,8 @@ type MotionReport =
       moves: MoveMeasurement[];
       summary: TrackingSummary;
       accel: AccelVerdict;
-      gains: GainSuggestion;
+      /** Null when the run stopped before the end. */
+      gains: GainSuggestion | null;
     };
 
 /** A drive and encoder check that passed: the steps/mm it passed on and the drive lag it measured. */
@@ -103,7 +105,8 @@ function toMotionSamples(sinceSeconds: number): MotionSample[] {
   }));
 }
 
-type CommonRunner = Omit<TrackingRunner, 'jog'>;
+/** What both routines are run with; each adds its own moves and watcher. */
+type CommonRunner = Omit<TrackingRunner, 'jog' | 'signal'>;
 
 const CARD = { marginTop: 14, padding: 14, background: 'var(--panel-2)', borderRadius: 8 };
 
@@ -127,11 +130,21 @@ export default function MotorCalibrationPanel({
   saved: SavedMachine;
 }) {
   const motionEnabled = useStore((s) => s.machineState?.motionEnabled ?? false);
+  const machinePosition = useStore((s) => s.latestSample?.['Machine Position (mm)'] ?? null);
   const [checkProgress, setCheckProgress] = useState<string | null>(null);
   const [checkReport, setCheckReport] = useState<CheckReport | null>(null);
   const [passed, setPassed] = useState<PassedCheck | null>(null);
   const [motionProgress, setMotionProgress] = useState<string | null>(null);
   const [motionReport, setMotionReport] = useState<MotionReport | null>(null);
+  // The routine under way stops when the panel goes (the operator leaves
+  // Settings, or the connection ends): it disables motion rather than drive
+  // the carriage with nobody watching it.
+  const routine = useRef<AbortController | null>(null);
+  useEffect(() => () => routine.current?.abort(), []);
+  const startRoutine = (): AbortSignal => {
+    routine.current = new AbortController();
+    return routine.current.signal;
+  };
 
   const running = checkProgress !== null || motionProgress !== null;
   const plan = planCalibration({
@@ -142,6 +155,11 @@ export default function MotorCalibrationPanel({
   });
   const tracking = planTrackingRun(saved);
   const checkedSaved = passed !== null && trackingMayRun(passed, saved);
+  const roomProblem = !tracking.ok
+    ? null
+    : machinePosition === null
+      ? 'Waiting for the machine position, to check the test program has room to run.'
+      : trackingRoomProblem(tracking.extent, machinePosition, saved);
 
   const common: CommonRunner = {
     samplesSince: toMotionSamples,
@@ -166,7 +184,8 @@ export default function MotorCalibrationPanel({
       const run = await runCalibration(
         {
           ...common,
-          move: (mm, speed) => deviceClient.openLoopMove(mm, speed),
+          signal: startRoutine(),
+          move: (mm, speed) => deviceClient.openLoopMove(mm, speed).then(accepted),
           position: () => latestLiveSample()?.machinePosition ?? null,
           testRunning: () => useStore.getState().machineState?.testRunning ?? false,
         },
@@ -203,26 +222,23 @@ export default function MotorCalibrationPanel({
   };
 
   const onMotion = async () => {
-    if (!tracking.ok || passed === null) return;
+    if (!tracking.ok || passed === null || roomProblem !== null) return;
     const savedAtStart = { ...saved };
     const lagSeconds = passed.lagSeconds;
     setMotionReport(null);
     setMotionProgress('Starting…');
     try {
       const run = await runTracking(
-        { ...common, jog: (mm, speed) => deviceClient.manualMove(mm, speed) },
+        { ...common, signal: startRoutine(), jog: (mm, speed) => deviceClient.manualMove(mm, speed).then(accepted) },
         tracking.moves,
         savedAtStart,
         (i) => setMotionProgress(`Move ${i + 1} of ${tracking.moves.length}…`),
       );
-      const summary = summarizeTracking(run.measurements);
       setMotionReport({
         kind: 'measured',
-        stopped: STOPPED_TEXT[run.outcome],
+        stopped: stoppedText(run, tracking.moves),
         moves: run.measurements,
-        summary,
-        accel: assessAcceleration(run.measurements, savedAtStart, lagSeconds),
-        gains: suggestGains({ lagSeconds, limits: savedAtStart, summary }),
+        ...assessRun(run, savedAtStart, lagSeconds),
       });
     } catch (err) {
       setMotionReport({ kind: 'failed', message: err instanceof Error ? err.message : String(err) });
@@ -240,7 +256,7 @@ export default function MotorCalibrationPanel({
         : 'The check passed on steps/mm the machine has not saved. Write them to the device, restart the machine, and run the check again.'
       : !motionEnabled
         ? 'Enable motion to run it.'
-        : null;
+        : roomProblem;
 
   return (
     <div>
@@ -269,15 +285,16 @@ export default function MotorCalibrationPanel({
         <p data-testid="calibration-warning" style={{ margin: '0 0 12px' }}>
           <span className="badge running">before running</span> Velocity Max, Acceleration Max and Position Max
           must be right in the profile saved on the machine. The test program moves up to{' '}
-          {num(tracking.travelMm / 2, 3)} mm either side of where the carriage is now, at up to{' '}
-          {saved.maxVelocityMmPerS} mm/s and {saved.maxAccelMmPerS2} mm/s². Leave that much room each way.
+          {num(tracking.extent.belowMm, 3)} mm below and {num(tracking.extent.aboveMm, 3)} mm above where the
+          carriage is now, at up to {saved.maxVelocityMmPerS} mm/s and {saved.maxAccelMmPerS2} mm/s². Leave that
+          much room each way.
         </p>
       )}
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <button
           className="primary"
           onClick={onMotion}
-          disabled={running || !tracking.ok || !checkedSaved || !motionEnabled}
+          disabled={running || !tracking.ok || !checkedSaved || !motionEnabled || roomProblem !== null}
         >
           {motionProgress ?? 'Run motion calibration'}
         </button>
@@ -288,13 +305,25 @@ export default function MotorCalibrationPanel({
   );
 }
 
-const STOPPED_TEXT: Record<TrackingOutcome, string | null> = {
-  done: null,
-  'aborted-overtravel': 'Stopped: the carriage went further than a move asked for.',
-  'aborted-motion-disabled': 'Stopped: motion was disabled.',
-  'aborted-timeout': 'Stopped: a move never finished.',
-  'move-refused': 'Stopped: the machine turned a move down.',
-};
+/** Why the run stopped before the end, for the operator; null for a run that finished. */
+function stoppedText(run: TrackingRun, moves: TrackingMove[]): string | null {
+  const at = run.stoppedAtMove;
+  const move = at === undefined ? '' : ` move ${at + 1} (${moves[at].label})`;
+  switch (run.outcome) {
+    case 'done':
+      return null;
+    case 'aborted-overtravel':
+      return `Stopped: the carriage went further than${move || ' a move'} asked for.`;
+    case 'aborted-motion-disabled':
+      return 'Stopped: motion was disabled.';
+    case 'aborted-timeout':
+      return `Stopped:${move || ' a move'} never finished.`;
+    case 'move-refused':
+      return `Stopped: the machine refused${move || ' a move'}. A move that would end outside the travel is refused.`;
+    case 'aborted-cancelled':
+      return 'Stopped: the calibration was cancelled, and motion disabled.';
+  }
+}
 
 function CheckResult({ report }: { report: CheckReport }) {
   if (report.kind === 'failed') {
@@ -435,16 +464,24 @@ function TrackingSection({
       <AccelSection accel={tracking.accel} saved={saved} />
 
       <h4 style={{ margin: '16px 0 8px' }}>Suggested servo gains</h4>
-      <p style={{ margin: 0 }} data-testid="suggested-gains">
-        Servo Kp <strong>{tracking.gains.kp}</strong> /s, Servo Ki <strong>{tracking.gains.ki}</strong> /s²{' '}
-        <span className="muted">
-          (now {saved.servoKp} and {saved.servoKi})
-        </span>
-      </p>
-      <p className="muted" style={{ margin: '4px 0 0' }}>
-        {tracking.gains.notes.join(' ')} A starting point: enter them in Machine configuration, Write to device, restart the
-        machine, and run this again to compare.
-      </p>
+      {tracking.gains === null ? (
+        <p className="muted" style={{ margin: 0 }} data-testid="suggested-gains">
+          None: the run stopped before the end of the test program.
+        </p>
+      ) : (
+        <>
+          <p style={{ margin: 0 }} data-testid="suggested-gains">
+            Servo Kp <strong>{tracking.gains.kp}</strong> /s, Servo Ki <strong>{tracking.gains.ki}</strong> /s²{' '}
+            <span className="muted">
+              (now {saved.servoKp} and {saved.servoKi})
+            </span>
+          </p>
+          <p className="muted" style={{ margin: '4px 0 0' }}>
+            {tracking.gains.notes.join(' ')} A starting point: enter them in Machine configuration, Write to device,
+            restart the machine, and run this again to compare.
+          </p>
+        </>
+      )}
     </>
   );
 }
@@ -477,7 +514,7 @@ function AccelSection({ accel, saved }: { accel: AccelVerdict; saved: SavedMachi
           </>
         )}
         {accel.kind === 'not-judged' && (
-          <span className="muted">Not judged: the run stopped before every speed of the sweep had been measured.</span>
+          <span className="muted">Not judged: the run stopped before the end of the test program.</span>
         )}
       </p>
       {accel.steps.length > 0 && (

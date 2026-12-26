@@ -38,8 +38,8 @@ export const FIRMWARE_INFO_ASSET = 'firmware-info.json';
 
 /**
  * There is one firmware build (PlatformIO env `MaD`), its release asset
- * `MaD-Firmware-<version>.bin`. Its protocol runs on the secondary serial
- * (P30/P32), the control port; J1 is for programming only.
+ * `MaD-Firmware-<version>.bin`. Its protocol runs on the control port
+ * (P53/P55, J4 on the Edge carrier); J1 is for programming only.
  *
  * Releases up to 0.14 carried single-port builds instead, named by board: the
  * production build (`-P2Eval.bin`, `-release.bin` before) answered on J1, the

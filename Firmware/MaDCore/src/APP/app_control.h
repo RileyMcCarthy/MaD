@@ -42,18 +42,18 @@ typedef enum
     APP_CONTROL_FAULT_ESD_LOWER,
     APP_CONTROL_FAULT_SERVO_COMMUNICATION,
     APP_CONTROL_FAULT_FORCE_GAUGE_COMMUNICATION,
-    /* The carriage is being driven and is not following. This one LATCHES: it
-     * is cleared by an explicit motion-disable request, not by the condition
-     * going away. Disabling motion is what makes the stall stop being
-     * reported, so a self-clearing stall fault would disable the machine,
-     * clear itself, re-enable, and drive into the same jam moments later,
-     * indefinitely. */
+    /* The carriage is being driven and is not following. */
     APP_CONTROL_FAULT_SERVO_STALL,
     /* The load cell reads past its rated capacity by more than the overload
-     * margin, in tension or compression (see APP_CONTROL_OVERLOAD_PERCENT).
-     * It latches like the stall, and for the same reason: disabling the drive
-     * lets the load relax, so a live reading would clear the fault it caused. */
+     * margin, in tension or compression (see APP_CONTROL_OVERLOAD_PERCENT). */
     APP_CONTROL_FAULT_FORCE_OVERLOAD,
+    /* A move's trajectory reached its target and the axis was not in position
+     * (inside the In-Position Window) within the Settling Time. */
+    APP_CONTROL_FAULT_SERVO_SETTLING_TIMEOUT,
+    /* The drive's ready output (SERVO_RDY) reads not ready while the drive is
+     * powered, past the time it is given to come up. Only when the machine
+     * profile says the input is wired (servoReadyInput). */
+    APP_CONTROL_FAULT_SERVO_NOT_READY,
     APP_CONTROL_FAULT_COUNT,
 } app_control_fault_E;
 
@@ -62,15 +62,21 @@ typedef enum
  * simultaneous faults are REPORTED is separate, and lives in app_control.c
  * (app_control_faultPriority).
  *
- * Faults that latch: the four emergency-stop inputs (ESD_POWER, ESD_SWITCH,
- * ESD_UPPER, ESD_LOWER), SERVO_STALL and FORCE_OVERLOAD. One that occurs while
- * motion is enabled stays reported after its cause has gone, and the machine
- * stays disabled, until the operator asks for motion off: nothing brings the
- * machine back by itself once it has been stopped. With motion already off
- * the emergency-stop and overload faults follow their inputs, so an
- * emergency-stop circuit that has no power yet at start-up needs no
- * acknowledgement once it is powered. */
+ * Every fault latches. One that occurs while motion is enabled stays reported
+ * after its cause has gone, and the machine stays disabled, until the operator
+ * asks for motion off: nothing brings the machine back by itself once it has
+ * been stopped. With motion already off a fault follows its cause, so an
+ * emergency-stop circuit that has no power yet at start-up, or a gauge that
+ * has not answered yet, needs no acknowledgement once it has. SERVO_STALL and
+ * SERVO_SETTLING_TIMEOUT describe the axis being driven, so with motion off
+ * they are never raised; nor is SERVO_NOT_READY, because the drive is only
+ * powered (through the charge pump's contactor) while motion is allowed. */
 
+/* The first active one, in this order, is the reason given. MACHINE_TENSION is
+ * the machine's Tensile Force Max passed in either direction: tension past
+ * +max or compression past -max. SAMPLE_LENGTH and SAMPLE_TENSION are the
+ * sample profile's limits (app_monitor), from the moment one is written, in
+ * and out of a test. */
 typedef enum
 {
     APP_CONTROL_RESTRICTION_NONE,
@@ -82,6 +88,17 @@ typedef enum
     APP_CONTROL_RESTRICTION_DOOR,
     APP_CONTROL_RESTRICTION_COUNT,
 } app_control_restriction_E;
+
+/* How the drive's ready output (SERVO_RDY) is wired, from the machine profile
+ * (servoReadyInput). The values are the wire's (MaDProtocol.yaml,
+ * DriveReadyInput). */
+typedef enum
+{
+    APP_CONTROL_SERVO_READY_NOT_WIRED,   /* ignored: never a fault */
+    APP_CONTROL_SERVO_READY_WHEN_HIGH,
+    APP_CONTROL_SERVO_READY_WHEN_LOW,
+    APP_CONTROL_SERVO_READY_COUNT,
+} app_control_servoReadyInput_E;
 
 /**********************************************************************
  * Public Function Definitions

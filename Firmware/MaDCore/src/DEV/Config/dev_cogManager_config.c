@@ -74,6 +74,7 @@ DEV_COGMANAGER_CHANNEL_CREATE_INIT(MOTOR, 4096)
                    machineProfile.encoderStepsPerMM, machineProfile.servoStepsPerMM);
     dev_servo_setGains(machineProfile.servoKp, machineProfile.servoKi);
     dev_servo_setEnableActiveLow(machineProfile.servoEnableActiveLow != 0);
+    dev_servo_setInPosition(machineProfile.servoInPositionWindow, machineProfile.servoSettlingTime);
 }
 
 DEV_COGMANAGER_CHANNEL_CREATE_RUN(MOTOR)
@@ -81,7 +82,7 @@ DEV_COGMANAGER_CHANNEL_CREATE_RUN(MOTOR)
     dev_servo_run(); /* fixed-rate control tick (cog paced at 1 kHz, see CONFIG_CREATE) */
 }
 
-DEV_COGMANAGER_CHANNEL_CREATE_INIT(COMMUNICATION, 2048)
+DEV_COGMANAGER_CHANNEL_CREATE_INIT(COMMUNICATION, DEV_COGMANAGER_STACK_COMMUNICATION)
 {
     DEBUG_INFO("%s", "Communication cog initializing\n");
     app_messageSlave_init(lock);

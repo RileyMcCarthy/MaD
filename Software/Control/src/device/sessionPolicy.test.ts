@@ -6,6 +6,8 @@ import { behaviour } from '@vibes/behaviour';
 import {
   downloadNackRetryCap,
   shouldRetryDownloadNack,
+  shouldRetryUnansweredPart,
+  DOWNLOAD_MAX_UNANSWERED_RETRIES,
   shouldRetryUpload,
   shouldInvalidatePartialUpload,
   isAbortError,
@@ -51,6 +53,29 @@ describe('M7 download NACK retry matrix', () => {
       ]) {
         expect(shouldRetryDownloadNack(retries, sampleIndex)).toBe(ok);
       }
+    },
+  );
+});
+
+describe('download part left unanswered', () => {
+  behaviour(
+    {
+      id: 'session.unanswered-part-retry-budget',
+      covers: 'src/device/sessionPolicy.ts#shouldRetryUnansweredPart',
+      given: 'a download part the machine leaves unanswered every time it is asked for',
+      expect: {
+        'asked-again-four-times': 'the part is asked for again four times',
+        'given-up-after': 'the download is given up after the fifth unanswered request',
+      },
+      why: {
+        'given-up-after':
+          'each unanswered request costs about three seconds, so a machine that has stopped answering is reported within about fifteen',
+      },
+    },
+    () => {
+      expect(DOWNLOAD_MAX_UNANSWERED_RETRIES).toBe(4);
+      for (let retries = 0; retries < 4; retries++) expect(shouldRetryUnansweredPart(retries)).toBe(true);
+      expect(shouldRetryUnansweredPart(4)).toBe(false);
     },
   );
 });

@@ -120,6 +120,10 @@ typedef struct
     uint32_t time;    // us
     bool testRunning;
     bool updatedIndex;
+    bool recordingClosed; /* the card has no recording file open or opening */
+    /* The SD card's verdict on the last open of the data file. The open runs
+     * on the LOGGER cog, so this arrives a few ticks after it was asked for. */
+    bool recordingOpenFailed;
 } app_monitor_inputData_t;
 
 typedef struct
@@ -134,8 +138,9 @@ typedef struct
     int32_t force;
     int32_t position;
     bool forceExceeded;
-    bool velocityExceeded;
     bool displacementExceeded;
+    bool recording;
+    bool recordingFailed;
 } app_monitor_output_S;
 
 typedef struct
@@ -187,6 +192,8 @@ void app_monitor_private_processInputs()
     app_monitor_data.input.setpoint = app_motion_getCommandedPosition();
     app_monitor_data.input.time = HAL_time_getUs();
     app_monitor_data.input.testRunning = app_testManagement_isRunning();
+    app_monitor_data.input.recordingClosed = IO_SDCard_isClosed(IO_SDCARD_CHANNEL_SAMPLE_DATA);
+    app_monitor_data.input.recordingOpenFailed = IO_SDCard_lastOpenFailed(IO_SDCARD_CHANNEL_SAMPLE_DATA);
 }
 
 void app_monitor_private_processRequests()
@@ -220,27 +227,24 @@ void app_monitor_private_setOutput(void)
     app_monitor_data.out.force = app_monitor_data.input.force;
     app_monitor_data.out.position = app_monitor_data.input.position;
     memcpy(&app_monitor_data.out.sample, &app_monitor_data.sample, sizeof(app_monitor_sample_t));
-    
+    app_monitor_data.out.recording = (app_monitor_data.loggingState != APP_MONITOR_LOGGING_STATE_IDLE) ||
+                                     (app_monitor_data.input.recordingClosed == false);
+    app_monitor_data.out.recordingFailed = (app_monitor_data.loggingState == APP_MONITOR_LOGGING_STATE_FAILED);
+
     // Check limits if sample profile is loaded
     if (app_monitor_data.sampleProfileLoaded)
     {
         uint32_t currentForceMN = (uint32_t)abs(app_monitor_data.sample.force);
         app_monitor_data.out.forceExceeded = (currentForceMN > app_monitor_data.sampleProfile.maxForce);
 
-        // Velocity limit check - velocity checking would require derivative calculation
-        // For now, set to false as velocity is not directly available in sample data
-        app_monitor_data.out.velocityExceeded = false;
-
-        // Displacement limit check (sample position is nm, profile limit is mm)
+        // Displacement limit check (sample position and profile limit are both nm)
         uint32_t currentDisplacement = (uint32_t)abs(app_monitor_data.sample.position);
-        app_monitor_data.out.displacementExceeded =
-            (currentDisplacement > (uint32_t)LIB_UTILITY_MM_TO_NM(app_monitor_data.sampleProfile.maxDisplacement));
+        app_monitor_data.out.displacementExceeded = (currentDisplacement > app_monitor_data.sampleProfile.maxDisplacement);
     }
     else
     {
         // No profile loaded, no limits exceeded
         app_monitor_data.out.forceExceeded = false;
-        app_monitor_data.out.velocityExceeded = false;
         app_monitor_data.out.displacementExceeded = false;
     }
     
@@ -249,10 +253,12 @@ void app_monitor_private_setOutput(void)
 
 /* Push one sample and account for a refusal.
  *
- * IO_SDCard_push returns false when the channel queue is full -- the LOGGER
- * cog not draining fast enough, a slow card, a card that has errored. Both
- * call sites used to discard that, so backpressure silently deleted samples
- * from the middle of a test while the UI showed a normal run.
+ * IO_SDCard_push refuses a sample when the recording's file could not be
+ * opened, or when the channel queue is full -- the LOGGER cog not draining fast
+ * enough, a slow card, a card that has errored. A queue-full refusal is a hole
+ * in the middle of a recorded test, so it is counted and reported. A file that
+ * never opened is not a hole: nothing of the run is kept, which processLogging
+ * reports when it reads the card's verdict.
  *
  * The notification is sent on the FIRST drop of a run only. This runs on the
  * MONITOR cog at 1 kHz, and app_notification_send formats into a queue; one
@@ -262,7 +268,7 @@ static void app_monitor_private_pushSample(void)
 {
     const bool queued = IO_SDCard_push(IO_SDCARD_CHANNEL_SAMPLE_DATA, &app_monitor_data.sample,
                                        sizeof(app_monitor_sample_t));
-    if (!queued)
+    if ((queued == false) && (IO_SDCard_lastOpenFailed(IO_SDCARD_CHANNEL_SAMPLE_DATA) == false))
     {
         app_monitor_data.droppedSamples++;
         if (app_monitor_data.droppedSamples == 1U)
@@ -281,6 +287,17 @@ uint32_t app_monitor_getDroppedSamples(void)
     return dropped;
 }
 
+/* The test has no data file on the card, so nothing of it is recorded. Said
+ * once, by name: the run would otherwise look finished until its data was asked
+ * for. */
+static void app_monitor_private_reportRecordingFailed(void)
+{
+    DEBUG_ERROR("MONITOR: no data file for test %s\n", app_monitor_data.testName);
+    app_notification_send(APP_NOTIFICATION_TYPE_ERROR,
+                          "Recording failed: the SD card could not open the data file for test %s",
+                          app_monitor_data.testName);
+}
+
 void app_monitor_private_processLogging()
 {
     app_monitor_loggingState_E currentState = app_monitor_data.loggingState;
@@ -289,20 +306,29 @@ void app_monitor_private_processLogging()
     case APP_MONITOR_LOGGING_STATE_IDLE:
         if (app_monitor_data.input.testRunning)
         {
+            app_monitor_data.startTime = app_monitor_data.input.time;
+            app_monitor_data.droppedSamples = 0U;
+            /* Samples queue from here while the LOGGER cog opens the file, so
+             * the start of the test is in the record; whether the open worked
+             * arrives a few ticks later (RUNNING). */
             if (IO_SDCard_open(IO_SDCARD_CHANNEL_SAMPLE_DATA, app_monitor_data.testName, IO_SDCARD_MODE_WRITE))
             {
                 app_monitor_data.loggingState = APP_MONITOR_LOGGING_STATE_RUNNING;
-                app_monitor_data.startTime = app_monitor_data.input.time;
-                app_monitor_data.droppedSamples = 0U;
             }
             else
             {
-                DEBUG_INFO("%s", "Failed to start logging due to sample data header not existing\n");
+                app_monitor_private_reportRecordingFailed();
+                app_monitor_data.loggingState = APP_MONITOR_LOGGING_STATE_FAILED;
             }
         }
         break;
     case APP_MONITOR_LOGGING_STATE_RUNNING:
-        if (app_monitor_data.input.testRunning == false)
+        if (app_monitor_data.input.recordingOpenFailed)
+        {
+            app_monitor_private_reportRecordingFailed();
+            app_monitor_data.loggingState = APP_MONITOR_LOGGING_STATE_FAILED;
+        }
+        else if (app_monitor_data.input.testRunning == false)
         {
             lib_timer_start(&app_monitor_data.stopLoggingTail);
             app_monitor_data.loggingState = APP_MONITOR_LOGGING_STATE_STOPPING;
@@ -313,6 +339,16 @@ void app_monitor_private_processLogging()
         }
         break;
     case APP_MONITOR_LOGGING_STATE_STOPPING:
+        if (app_monitor_data.input.recordingOpenFailed)
+        {
+            /* A test shorter than the open: it has ended, and there is no file
+             * to close. */
+            lib_timer_stop(&app_monitor_data.stopLoggingTail);
+            app_monitor_private_reportRecordingFailed();
+            app_monitor_data.loggingState = APP_MONITOR_LOGGING_STATE_IDLE;
+            break;
+        }
+
         if (app_monitor_data.input.updatedIndex)
         {
             app_monitor_private_pushSample();
@@ -331,6 +367,14 @@ void app_monitor_private_processLogging()
                                       "Recording incomplete: %u samples were dropped",
                                       (unsigned)app_monitor_data.droppedSamples);
             }
+            app_monitor_data.loggingState = APP_MONITOR_LOGGING_STATE_IDLE;
+        }
+        break;
+    case APP_MONITOR_LOGGING_STATE_FAILED:
+        /* Nothing is queued for a file that does not exist. The next test asks
+         * for a file of its own. */
+        if (app_monitor_data.input.testRunning == false)
+        {
             app_monitor_data.loggingState = APP_MONITOR_LOGGING_STATE_IDLE;
         }
         break;
@@ -388,6 +432,7 @@ void app_monitor_init(int lock)
     lib_timer_stop(&app_monitor_data.stopLoggingTail);
     app_monitor_data.loggingState = APP_MONITOR_LOGGING_STATE_IDLE;
     app_monitor_data.sampleProfileLoaded = false;
+    (void)memset(&app_monitor_data.out, 0, sizeof(app_monitor_data.out));
     for (uint32_t i = 0U; i < DEV_COGMANAGER_CHANNEL_COUNT; i++)
     {
         app_monitor_data.stackWarned[i] = false;
@@ -463,12 +508,21 @@ bool app_monitor_isForceExceeded(void)
     return exceeded;
 }
 
-bool app_monitor_isVelocityExceeded(void)
+int32_t app_monitor_getVelocityLimit(void)
 {
     APP_MONITOR_LOCK_REQ_BLOCK();
-    bool exceeded = app_monitor_data.out.velocityExceeded;
+    const bool loaded = app_monitor_data.sampleProfileLoaded;
+    const uint32_t maxVelocity = app_monitor_data.sampleProfile.maxVelocity; /* um/s */
     APP_MONITOR_LOCK_REL();
-    return exceeded;
+
+    int32_t limit = 0;
+    if (loaded && (maxVelocity > 0U))
+    {
+        /* A limit past the largest feed rate a move can carry slows nothing,
+         * so it is held there instead of wrapping. */
+        limit = (maxVelocity > (uint32_t)INT32_MAX) ? INT32_MAX : (int32_t)maxVelocity;
+    }
+    return limit;
 }
 
 bool app_monitor_isDisplacementExceeded(void)
@@ -477,6 +531,22 @@ bool app_monitor_isDisplacementExceeded(void)
     bool exceeded = app_monitor_data.out.displacementExceeded;
     APP_MONITOR_LOCK_REL();
     return exceeded;
+}
+
+bool app_monitor_isRecording(void)
+{
+    APP_MONITOR_LOCK_REQ_BLOCK();
+    const bool recording = app_monitor_data.out.recording;
+    APP_MONITOR_LOCK_REL();
+    return recording;
+}
+
+bool app_monitor_isRecordingFailed(void)
+{
+    APP_MONITOR_LOCK_REQ_BLOCK();
+    const bool failed = app_monitor_data.out.recordingFailed;
+    APP_MONITOR_LOCK_REL();
+    return failed;
 }
 
 /**********************************************************************

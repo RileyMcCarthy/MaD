@@ -89,9 +89,19 @@ static app_monitor_sample_t dbl_push_lastSample;
 static int dbl_close_calls;
 static IO_SDCard_channel_E dbl_close_lastChannel;
 
+/* The LOGGER cog's verdict on the last open: a new open request clears it, and
+ * the cog sets it a few ticks later if the file could not be opened. */
+static bool dbl_lastOpenFailed;
+bool IO_SDCard_lastOpenFailed(IO_SDCard_channel_E channel)
+{
+    TEST_ASSERT_EQUAL_INT(IO_SDCARD_CHANNEL_SAMPLE_DATA, channel);
+    return dbl_lastOpenFailed;
+}
+
 bool IO_SDCard_open(IO_SDCard_channel_E channel, const char *fileName, IO_SDCard_mode_E mode)
 {
     dbl_open_calls++;
+    dbl_lastOpenFailed = false;
     dbl_open_lastChannel = channel;
     dbl_open_lastMode = mode;
     if (fileName != NULL)
@@ -116,6 +126,13 @@ bool IO_SDCard_push(IO_SDCard_channel_E channel, void *data, uint32_t size)
         memcpy(&dbl_push_lastSample, data, size);
     }
     return dbl_push_returns;
+}
+/* Whether the recording channel has closed. */
+static bool dbl_sampleClosed = true;
+bool IO_SDCard_isClosed(IO_SDCard_channel_E channel)
+{
+    (void)channel;
+    return dbl_sampleClosed;
 }
 bool IO_SDCard_close(IO_SDCard_channel_E channel)
 {
@@ -170,6 +187,7 @@ static void reset_doubles(void)
 
     dbl_open_calls = 0;
     dbl_open_returns = true;
+    dbl_lastOpenFailed = false;
     dbl_open_lastChannel = (IO_SDCard_channel_E)0;
     dbl_open_lastName[0] = '\0';
     dbl_open_lastMode = IO_SDCARD_MODE_WRITE;
@@ -186,6 +204,7 @@ static void reset_doubles(void)
 
     dbl_close_calls = 0;
     dbl_close_lastChannel = (IO_SDCard_channel_E)0;
+    dbl_sampleClosed = true;
 }
 
 void setUp(void)
@@ -209,6 +228,13 @@ static void enterRunning(uint32_t startTimeUs)
     global_timeus = startTimeUs;
     app_monitor_run();
     TEST_ASSERT_EQUAL_INT(APP_MONITOR_LOGGING_STATE_RUNNING, app_monitor_data.loggingState);
+}
+
+/* Advance the load cell by one reading, which is what makes app_monitor write. */
+static void oneMoreSample(void)
+{
+    dbl_forceIndex = app_monitor_data.input.forceIndex + 1;
+    app_monitor_run();
 }
 
 /**********************************************************************
@@ -442,28 +468,116 @@ void test_logging_idle_to_running_opens_sample_channel_write(void)
     TEST_ASSERT_EQUAL_UINT32(42U, app_monitor_data.startTime);
 }
 
-void test_logging_idle_stays_idle_when_open_fails(void)
+void test_logging_open_request_refused_fails_the_recording(void)
 {
-    VIBES_TEST("monitor.logging-retries-failed-open",
+    VIBES_TEST("monitor.recording-refused-open-fails-the-recording",
                "src/APP/app_monitor.c#app_monitor_private_processLogging",
-               "a test starting when the sample-data file cannot be opened");
-    VIBES_EXPECT("stays-idle", "logging stays idle");
-    VIBES_EXPECT_WHY("open-retried",
-                     "the next cycle attempts the open again",
-                     "the sample file may not exist on the first try, so logging retries on the next cycle");
+               "a test starting when the SD card refuses the request to open its data file");
+    VIBES_EXPECT_WHY("operator-told-by-name",
+                     "one error tells the operator that test is not recorded, naming it",
+                     "a test that runs without a record looks like a finished run until its data is asked for");
+    VIBES_EXPECT("reported-failed", "the recording is reported failed while the test runs");
+    VIBES_EXPECT("asked-once", "the data file is asked for once for the test");
     app_monitor_setTestName("mytest");
-    dbl_open_returns = false; /* header missing -> open fails */
+    dbl_open_returns = false;
     dbl_testRunning = true;
 
     app_monitor_run();
-
-    TEST_ASSERT_EQUAL_INT(1, dbl_open_calls);
-    /* Open failed -> remain IDLE, will retry next tick. */
-    TEST_ASSERT_EQUAL_INT(APP_MONITOR_LOGGING_STATE_IDLE, app_monitor_data.loggingState);
-
-    /* Next tick retries the open. */
     app_monitor_run();
-    TEST_ASSERT_EQUAL_INT(2, dbl_open_calls);
+
+    TEST_ASSERT_EQUAL_INT(1, dbl_notify_calls);
+    TEST_ASSERT_EQUAL_INT(APP_NOTIFICATION_TYPE_ERROR, dbl_notify_lastType);
+    TEST_ASSERT_NOT_NULL(strstr(dbl_notify_lastMessage, "mytest"));
+    TEST_ASSERT_TRUE(app_monitor_isRecordingFailed());
+    TEST_ASSERT_EQUAL_INT(1, dbl_open_calls);
+}
+
+/* The open is carried out on the LOGGER cog: the request is accepted at once
+ * and the card's verdict arrives a few ticks later, with the test moving. */
+void test_logging_file_that_fails_to_open_fails_the_recording(void)
+{
+    VIBES_TEST("monitor.recording-open-failure-reported",
+               "src/APP/app_monitor.c#app_monitor_private_processLogging",
+               "a running test whose data file the SD card then fails to open");
+    VIBES_EXPECT_WHY("operator-told-by-name",
+                     "one error tells the operator that test is not recorded, naming it",
+                     "a test that runs without a record looks like a finished run until its data is asked for");
+    VIBES_EXPECT("reported-failed", "the recording is reported failed while the test runs");
+    VIBES_EXPECT_WHY("nothing-queued",
+                     "no sample is queued for the card after the failure",
+                     "samples with no file to land in would be counted as dropped, reporting a slow card for what is a missing file");
+    enterRunning(0U);
+    TEST_ASSERT_FALSE(app_monitor_isRecordingFailed());
+
+    dbl_lastOpenFailed = true;
+    app_monitor_run();
+    const int pushesAtFailure = dbl_push_calls;
+    oneMoreSample();
+    oneMoreSample();
+
+    TEST_ASSERT_EQUAL_INT(1, dbl_notify_calls);
+    TEST_ASSERT_EQUAL_INT(APP_NOTIFICATION_TYPE_ERROR, dbl_notify_lastType);
+    TEST_ASSERT_NOT_NULL(strstr(dbl_notify_lastMessage, "test_file"));
+    TEST_ASSERT_TRUE(app_monitor_isRecordingFailed());
+    TEST_ASSERT_EQUAL_INT(pushesAtFailure, dbl_push_calls);
+}
+
+void test_logging_failed_recording_ends_with_its_test(void)
+{
+    VIBES_TEST("monitor.recording-failure-ends-with-its-test",
+               "src/APP/app_monitor.c#app_monitor_private_processLogging",
+               "a test whose data file failed to open, then that test ending, then another test starting");
+    VIBES_EXPECT("no-drop-report", "no report of dropped samples follows the end of the test");
+    VIBES_EXPECT("failure-cleared", "once the test has ended, the recording is reported as not failed");
+    VIBES_EXPECT_WHY("next-test-recorded",
+                     "the next test opens a data file of its own",
+                     "a card that failed once may be fine for the next test, so each test asks for its own file");
+    enterRunning(0U);
+    dbl_lastOpenFailed = true;
+    app_monitor_run();
+    dbl_notify_calls = 0;
+
+    dbl_testRunning = false;
+    global_timeus = 0U;
+    app_monitor_run();
+    global_timeus = 200U * 1000U;
+    app_monitor_run();
+
+    TEST_ASSERT_EQUAL_INT(0, dbl_notify_calls);
+    TEST_ASSERT_FALSE(app_monitor_isRecordingFailed());
+
+    const int opensBefore = dbl_open_calls;
+    dbl_testRunning = true;
+    global_timeus = 300U * 1000U;
+    app_monitor_run();
+    TEST_ASSERT_EQUAL_INT(opensBefore + 1, dbl_open_calls);
+    TEST_ASSERT_EQUAL_INT(APP_MONITOR_LOGGING_STATE_RUNNING, app_monitor_data.loggingState);
+}
+
+void test_logging_file_that_fails_after_the_test_ended_is_reported(void)
+{
+    VIBES_TEST("monitor.recording-failure-after-a-short-test",
+               "src/APP/app_monitor.c#app_monitor_private_processLogging",
+               "a test that ends before the SD card reports that its data file could not be opened");
+    VIBES_EXPECT("operator-told-by-name", "one error tells the operator that test is not recorded, naming it");
+    VIBES_EXPECT("no-drop-report", "no report of dropped samples is made for it");
+    VIBES_EXPECT("logging-idle", "logging returns to idle with no file to close");
+    enterRunning(0U);
+    dbl_testRunning = false;
+    global_timeus = 0U;
+    app_monitor_run(); /* the keep-logging period after the test */
+
+    dbl_lastOpenFailed = true;
+    global_timeus = 10U * 1000U;
+    app_monitor_run();
+    global_timeus = 200U * 1000U;
+    app_monitor_run();
+
+    TEST_ASSERT_EQUAL_INT(1, dbl_notify_calls);
+    TEST_ASSERT_EQUAL_INT(APP_NOTIFICATION_TYPE_ERROR, dbl_notify_lastType);
+    TEST_ASSERT_NOT_NULL(strstr(dbl_notify_lastMessage, "test_file"));
+    TEST_ASSERT_EQUAL_INT(APP_MONITOR_LOGGING_STATE_IDLE, app_monitor_data.loggingState);
+    TEST_ASSERT_EQUAL_INT(0, dbl_close_calls);
 }
 
 void test_logging_running_pushes_only_on_index_update(void)
@@ -579,13 +693,6 @@ void test_logging_stopping_flushes_then_closes_after_tail(void)
     TEST_ASSERT_EQUAL_INT(lib_timer_STATE_OFF, app_monitor_data.stopLoggingTail.state);
 }
 
-/* Advance the load cell by one reading, which is what makes app_monitor write. */
-static void oneMoreSample(void)
-{
-    dbl_forceIndex = app_monitor_data.input.forceIndex + 1;
-    app_monitor_run();
-}
-
 void test_a_refused_sample_is_counted_rather_than_forgotten(void)
 {
     VIBES_TEST("monitor.dropped-sample-is-counted",
@@ -684,6 +791,34 @@ void test_a_recording_that_lost_nothing_says_nothing(void)
     TEST_ASSERT_EQUAL_INT(0, dbl_notify_calls);
 }
 
+void test_recording_reported_until_the_card_closes_the_file(void)
+{
+    VIBES_TEST("monitor.recording-until-file-closed",
+               "src/APP/app_monitor.c#app_monitor_isRecording",
+               "a test that runs and ends, through the tail recorded after it, until the card has closed the file");
+    VIBES_EXPECT_WHY("recording-through-tail",
+                     "the monitor reports a recording under way from the start of the test until the card reports the file closed",
+                     "the next test waits for this, so its first samples never land in the previous test's file");
+    VIBES_EXPECT("idle-after-close", "once the file is closed it reports no recording");
+    TEST_ASSERT_FALSE(app_monitor_isRecording());
+    enterRunning(0U);
+    dbl_sampleClosed = false;
+    oneMoreSample();
+    TEST_ASSERT_TRUE(app_monitor_isRecording());
+
+    dbl_testRunning = false;
+    global_timeus = 0;
+    app_monitor_run(); /* to STOPPING */
+    TEST_ASSERT_TRUE(app_monitor_isRecording());
+    global_timeus = 150U * 1000U;
+    app_monitor_run(); /* the tail expires and the close is asked for */
+    TEST_ASSERT_TRUE(app_monitor_isRecording());
+
+    dbl_sampleClosed = true;
+    app_monitor_run();
+    TEST_ASSERT_FALSE(app_monitor_isRecording());
+}
+
 void test_a_new_recording_does_not_inherit_the_last_ones_drops(void)
 {
     VIBES_TEST("monitor.drop-count-resets-per-recording",
@@ -741,7 +876,7 @@ void test_logging_full_cycle_can_restart(void)
 }
 
 /**********************************************************************
- * Tests: limit checking (force / displacement / velocity)
+ * Tests: sample limits (force / displacement / velocity)
  **********************************************************************/
 
 void test_no_profile_means_no_limits_exceeded(void)
@@ -750,15 +885,15 @@ void test_no_profile_means_no_limits_exceeded(void)
                "src/APP/app_monitor.c#app_monitor_private_setOutput",
                "a large machine force and displacement with no sample profile loaded");
     VIBES_EXPECT_WHY("all-within-limits",
-                     "force, velocity and displacement are all reported as within limits",
+                     "force and displacement are both reported as within limits, and no test speed limit is set",
                      "sample limits come from the specimen the operator configured; with none loaded there is no specimen limit to enforce");
     /* Big force/displacement but no profile loaded -> all flags false. */
     dbl_force_machine = 1000000;
     dbl_position_machine = 1000000;
     app_monitor_run();
     TEST_ASSERT_FALSE(app_monitor_isForceExceeded());
-    TEST_ASSERT_FALSE(app_monitor_isVelocityExceeded());
     TEST_ASSERT_FALSE(app_monitor_isDisplacementExceeded());
+    TEST_ASSERT_EQUAL_INT32(0, app_monitor_getVelocityLimit());
 }
 
 void test_force_limit_boundary_and_exceed(void)
@@ -772,7 +907,7 @@ void test_force_limit_boundary_and_exceed(void)
                      "the operator-configured force limit protects the specimen for the whole of a test");
     app_monitor_sampleProfile_S p = {0};
     p.maxForce = 10000;        /* mN */
-    p.maxDisplacement = 100000;/* mm (huge, won't trigger) */
+    p.maxDisplacement = 0xFFFFFFFFU; /* never trips displacement */
     app_monitor_setSampleProfile(&p);
     app_monitor_run(); /* loads profile */
 
@@ -793,55 +928,103 @@ void test_force_limit_boundary_and_exceed(void)
     TEST_ASSERT_TRUE(app_monitor_isForceExceeded());
 }
 
-void test_displacement_limit_uses_mm_to_nm_conversion(void)
+void test_displacement_limit_holds_a_fraction_of_a_millimetre(void)
 {
-    VIBES_TEST("monitor.displacement-limit-mm-as-um",
+    VIBES_TEST("monitor.displacement-limit-fractional-mm",
                "src/APP/app_monitor.c#app_monitor_private_setOutput",
-               "a loaded sample profile whose maximum displacement is 2 millimetres, with sample travel at 2 millimetres, then 2.001 millimetres in each direction");
-    VIBES_EXPECT("at-limit-within", "the reading at 2 millimetres is reported as within limits");
+               "a loaded sample profile whose maximum displacement is 2.6 millimetres, with sample travel at 2.6 millimetres, then one nanometre further in each direction");
+    VIBES_EXPECT("at-limit-within", "the reading at 2.6 millimetres is reported as within limits");
     VIBES_EXPECT_WHY("past-limit-exceeds",
-                     "both readings past 2 millimetres are reported as exceeding displacement",
-                     "the profile stores displacement in millimetres and the sample is measured in micrometres, so the comparison converts millimetres first");
+                     "both readings past 2.6 millimetres are reported as exceeding displacement",
+                     "the limit is held in nanometres, the unit the sample position is measured in, so a fraction of a millimetre is kept");
     app_monitor_sampleProfile_S p = {0};
     p.maxForce = 0xFFFFFFFFU; /* never trips force */
-    p.maxDisplacement = 2;    /* 2 mm == 2000 um */
+    p.maxDisplacement = 2600000U; /* 2.6 mm in nm */
     app_monitor_setSampleProfile(&p);
     app_monitor_run();
 
     dbl_gaugeLength_nm = 0;
 
-    /* Exactly 2 mm == limit -> NOT exceeded (strict >). */
-    dbl_position_machine = 2000000;
+    /* Exactly at the limit -> NOT exceeded (strict >). */
+    dbl_position_machine = 2600000;
     app_monitor_run();
     TEST_ASSERT_FALSE(app_monitor_isDisplacementExceeded());
 
     /* One nanometre over -> exceeded. */
-    dbl_position_machine = 2000001;
+    dbl_position_machine = 2600001;
     app_monitor_run();
     TEST_ASSERT_TRUE(app_monitor_isDisplacementExceeded());
 
     /* Negative displacement of larger magnitude also exceeds (abs is used). */
-    dbl_position_machine = -2000001;
+    dbl_position_machine = -2600001;
     app_monitor_run();
     TEST_ASSERT_TRUE(app_monitor_isDisplacementExceeded());
 }
 
-void test_velocity_exceeded_always_false_even_with_profile(void)
+void test_displacement_limit_at_its_largest_does_not_trip_early(void)
 {
-    VIBES_TEST("monitor.velocity-limit-never-trips",
+    VIBES_TEST("monitor.displacement-limit-largest-holds",
                "src/APP/app_monitor.c#app_monitor_private_setOutput",
-               "a loaded sample profile with a tiny maximum velocity");
-    VIBES_EXPECT_WHY("velocity-within-limits",
-                     "sample velocity is reported as within limits",
-                     "velocity is not in the sample row, so there is no value to compare against the profile maximum");
+               "a loaded sample profile with the largest maximum displacement a profile can carry, 4294.967295 millimetres, and the sample stretched 5 millimetres");
+    VIBES_EXPECT("within-limits", "the sample is reported as within its displacement limit");
     app_monitor_sampleProfile_S p = {0};
-    p.maxVelocity = 1; /* tiny */
+    p.maxForce = 0xFFFFFFFFU;
+    p.maxDisplacement = 0xFFFFFFFFU;
     app_monitor_setSampleProfile(&p);
     app_monitor_run();
 
-    /* Velocity check is unimplemented; flag must stay false. */
+    dbl_gaugeLength_nm = 0;
+    dbl_position_machine = 5000000;
     app_monitor_run();
-    TEST_ASSERT_FALSE(app_monitor_isVelocityExceeded());
+    TEST_ASSERT_FALSE(app_monitor_isDisplacementExceeded());
+}
+
+void test_velocity_limit_is_the_sample_max_velocity(void)
+{
+    VIBES_TEST("monitor.velocity-limit-is-sample-max-velocity",
+               "src/APP/app_monitor.c#app_monitor_getVelocityLimit",
+               "a loaded sample profile whose Max velocity is 3 mm/s");
+    VIBES_EXPECT_WHY("limit-in-move-units",
+                     "the test speed limit is 3000 micrometres per second",
+                     "moves carry their feed rate in micrometres per second, so the limit is handed over in the same unit");
+    app_monitor_sampleProfile_S p = {0};
+    p.maxVelocity = 3000; /* um/s */
+    app_monitor_setSampleProfile(&p);
+    app_monitor_run();
+
+    TEST_ASSERT_EQUAL_INT32(3000, app_monitor_getVelocityLimit());
+}
+
+void test_velocity_limit_zero_sets_no_limit(void)
+{
+    VIBES_TEST("monitor.velocity-limit-zero-is-none",
+               "src/APP/app_monitor.c#app_monitor_getVelocityLimit",
+               "a loaded sample profile whose Max velocity is 0");
+    VIBES_EXPECT_WHY("no-limit",
+                     "no test speed limit is set",
+                     "a new sample profile starts with Max velocity at 0, and the app's pre-run check reads 0 as no speed limit");
+    app_monitor_sampleProfile_S p = {0};
+    p.maxForce = 1000;
+    app_monitor_setSampleProfile(&p);
+    app_monitor_run();
+
+    TEST_ASSERT_EQUAL_INT32(0, app_monitor_getVelocityLimit());
+}
+
+void test_velocity_limit_beyond_any_feed_rate_saturates(void)
+{
+    VIBES_TEST("monitor.velocity-limit-saturates",
+               "src/APP/app_monitor.c#app_monitor_getVelocityLimit",
+               "a loaded sample profile whose Max velocity is larger than any feed rate a move can carry");
+    VIBES_EXPECT_WHY("limit-at-the-largest-feed-rate",
+                     "the test speed limit is the largest feed rate a move can carry",
+                     "a limit above every possible feed rate slows nothing, and converting it must not wrap into a small one");
+    app_monitor_sampleProfile_S p = {0};
+    p.maxVelocity = 0xFFFFFFFFU;
+    app_monitor_setSampleProfile(&p);
+    app_monitor_run();
+
+    TEST_ASSERT_EQUAL_INT32(INT32_MAX, app_monitor_getVelocityLimit());
 }
 
 void test_force_flag_clears_when_back_under_limit(void)
@@ -910,7 +1093,10 @@ int main(void)
 
     RUN_TEST(test_logging_idle_stays_idle_when_no_test);
     RUN_TEST(test_logging_idle_to_running_opens_sample_channel_write);
-    RUN_TEST(test_logging_idle_stays_idle_when_open_fails);
+    RUN_TEST(test_logging_open_request_refused_fails_the_recording);
+    RUN_TEST(test_logging_file_that_fails_to_open_fails_the_recording);
+    RUN_TEST(test_logging_failed_recording_ends_with_its_test);
+    RUN_TEST(test_logging_file_that_fails_after_the_test_ended_is_reported);
     RUN_TEST(test_logging_running_pushes_only_on_index_update);
     RUN_TEST(test_logging_running_pushes_current_sample_contents);
     RUN_TEST(test_logging_running_to_stopping_starts_tail_timer);
@@ -920,12 +1106,16 @@ int main(void)
     RUN_TEST(test_closing_a_recording_reports_how_many_samples_were_lost);
     RUN_TEST(test_a_recording_that_lost_nothing_says_nothing);
     RUN_TEST(test_a_new_recording_does_not_inherit_the_last_ones_drops);
+    RUN_TEST(test_recording_reported_until_the_card_closes_the_file);
     RUN_TEST(test_logging_full_cycle_can_restart);
 
     RUN_TEST(test_no_profile_means_no_limits_exceeded);
     RUN_TEST(test_force_limit_boundary_and_exceed);
-    RUN_TEST(test_displacement_limit_uses_mm_to_nm_conversion);
-    RUN_TEST(test_velocity_exceeded_always_false_even_with_profile);
+    RUN_TEST(test_displacement_limit_holds_a_fraction_of_a_millimetre);
+    RUN_TEST(test_displacement_limit_at_its_largest_does_not_trip_early);
+    RUN_TEST(test_velocity_limit_is_the_sample_max_velocity);
+    RUN_TEST(test_velocity_limit_zero_sets_no_limit);
+    RUN_TEST(test_velocity_limit_beyond_any_feed_rate_saturates);
     RUN_TEST(test_force_flag_clears_when_back_under_limit);
 
     return UNITY_END();

@@ -334,7 +334,11 @@ describe('motor calibration run', () => {
     acceptMoves?: boolean;
     disableAtMs?: number;
     neverSettles?: boolean;
+    /** Whoever started the run stops watching it this far in. */
+    cancelAtMs?: number;
   }) {
+    const watcher = new AbortController();
+    let moves = 0;
     let t = 0;
     let base = 0; // mm, where the last move started
     let cmdBase = 0; // mm, where the last move was commanded from
@@ -365,6 +369,7 @@ describe('motor calibration run', () => {
     const runner: CalibrationRunner = {
       move: (mm, speed) => {
         if (opts.acceptMoves === false) return Promise.resolve(false);
+        moves += 1;
         base = position();
         cmdBase += moveMm;
         moveMm = mm;
@@ -392,11 +397,13 @@ describe('motor calibration run', () => {
       sleep: (ms) => {
         t += ms;
         record();
+        if (opts.cancelAtMs !== undefined && t >= opts.cancelAtMs) watcher.abort();
         return Promise.resolve();
       },
       now: () => t,
+      signal: watcher.signal,
     };
-    return { runner, wasStopped: () => stopped };
+    return { runner, wasStopped: () => stopped, moves: () => moves };
   }
 
   const plan = (distanceMm = 1): CalibrationRequest => {
@@ -498,6 +505,28 @@ describe('motor calibration run', () => {
       const m = fakeMachine({ countsPerPulse: 1, disableAtMs: 300 });
       const run = await runCalibration(m.runner, plan(), DEVICE);
       expect(run.ok && run.result.outcome).toBe('aborted-motion-disabled');
+    },
+  );
+
+  behaviour(
+    {
+      id: 'motorcal.run-cancelled',
+      covers: 'src/domain/motorCalibration.ts#runCalibration',
+      given: 'a check that whoever started it stops watching part way through its forward move',
+      expect: {
+        abandoned: 'the check ends as cancelled',
+        'motion-disabled': 'motion is disabled, which also stops the move under way',
+        'no-more-moves': 'no further move is sent',
+      },
+      why: { 'motion-disabled': 'a check nobody watches must not drive the carriage on its own' },
+    },
+    async () => {
+      // 1 mm at 1 mm/s: the take-up runs to about 0.5 s plus its settle, so 1.5 s is in the forward move.
+      const m = fakeMachine({ countsPerPulse: 1, cancelAtMs: 1500 });
+      const run = await runCalibration(m.runner, plan(), DEVICE);
+      expect(run.ok && run.result.outcome).toBe('aborted-cancelled');
+      expect(m.wasStopped()).toBe(true);
+      expect(m.moves()).toBe(2);
     },
   );
 

@@ -10,7 +10,7 @@
 //! reason: here the pins are the board's own, resolved the instant they
 //! change. A flash on a net answers in time only for a guest that stops at
 //! every pad change until the engine has resolved it, as `p2iss`'s package
-//! core does with the P2-EC32MB's flash (`p2iss::package`).
+//! core does with the P2-EC's flash (`p2iss::package`).
 //!
 //! # Pin map — the swap that matters
 //!

@@ -157,3 +157,41 @@ describe('WebSerialTransport reads', () => {
     },
   );
 });
+
+describe('WebSerialTransport when the link closes', () => {
+  behaviour(
+    {
+      id: 'flash.write-fails-once-the-port-closes',
+      covers: 'src/firmware/webSerialTransport.ts#WebSerialTransport.write',
+      given: "a port whose input ends part-way through a load (the link to the board went away) while its output still takes bytes",
+      expect: {
+        'write-fails': 'the next write fails, saying the link to the board closed',
+      },
+      why: {
+        'write-fails': 'an upload that keeps writing into a closed link ends as a load that cannot be confirmed, naming no step',
+      },
+    },
+    async () => {
+      let input: ReadableStreamDefaultController<Uint8Array> | undefined;
+      const port = {
+        async open() {},
+        readable: new ReadableStream<Uint8Array>({
+          start(c) {
+            input = c;
+          },
+        }),
+        writable: new WritableStream<Uint8Array>({ write() {} }),
+        async setSignals() {},
+        async close() {},
+      } as unknown as SerialPort;
+      const t = await WebSerialTransport.open(port, LOADER_BAUD_RATE);
+      await t.flushInput();
+      await t.write(Uint8Array.of(1, 2, 3));
+
+      input?.close();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      await expect(t.write(Uint8Array.of(4, 5, 6))).rejects.toThrow(/closed/);
+    },
+  );
+});

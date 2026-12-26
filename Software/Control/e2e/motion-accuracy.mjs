@@ -182,7 +182,7 @@ export function restIndex(series) {
 }
 
 /** After a move, both the commanded profile and the gantry sit on the target. */
-export function assertArrivedAtUm(series, targetUm, label, { log } = {}) {
+export function assertArrivedAtUm(series, targetUm, label, { log, windowUm = (8 / 8192) * 1000 } = {}) {
   const { rest, restCount } = restIndex(series);
   assert(restCount >= 5, `${label}: the gantry came to rest (${restCount} still samples)`);
   const spOff = Math.abs(series.setpoint[rest] - targetUm);
@@ -192,10 +192,11 @@ export function assertArrivedAtUm(series, targetUm, label, { log } = {}) {
     `${label}: the commanded profile ends on the target ` +
       `(setpoint off by ${spOff.toFixed(3)} um, target ${targetUm.toFixed(1)} um)`,
   );
-  // Two parking deadbands (16 counts ≈ 1.95 µm). The encoder stops correcting
-  // inside 8 counts of the setpoint, and the last 100 ms of the record on a
-  // loaded runner is still the first-order plant catching up.
-  const encoderArriveUm = 2;
+  // Two In-Position Windows (16 counts ≈ 1.95 µm on the SIL's default). The
+  // encoder stops correcting inside one window of the setpoint, and the last
+  // 100 ms of the record on a loaded runner is still the first-order plant
+  // catching up.
+  const encoderArriveUm = 2 * windowUm;
   assert(
     posOff <= encoderArriveUm,
     `${label}: the gantry ends on the target ` +
@@ -217,6 +218,7 @@ export function assertFollowsLinearUm(series, {
   distanceMm,
   targetMm,
   accelMmS2 = SHIPPED_ACCEL_MM_S2,
+  windowUm,
   label,
   log,
 } = {}) {
@@ -293,7 +295,7 @@ export function assertFollowsLinearUm(series, {
       `, bound ${followBoundUm.toFixed(1)} um` +
       `, tTotal ${tTotal.toFixed(3)}s`,
   );
-  assertArrivedAtUm(series, targetUm, label, { log });
+  assertArrivedAtUm(series, targetUm, label, { log, windowUm });
 }
 
 /**

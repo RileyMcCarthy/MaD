@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { behaviour } from '@vibes/behaviour';
-import { MSG_WRITE_REBOOT } from '@/protocol/generated/protoemb';
+import { MSG_WRITE_REBOOT, NACK_REASON } from '@/protocol/generated/protoemb';
 import { DeviceSession } from './DeviceSession.worker';
 
 const core = vi.hoisted(() => ({
@@ -77,11 +77,11 @@ behaviour(
     const acked = session.reboot();
     await vi.waitFor(() => expect(core.writes).toEqual([MSG_WRITE_REBOOT]));
     core.polls.push([{ event: 'ack', command: MSG_WRITE_REBOOT }]);
-    expect(await acked).toBe(true);
+    expect(await acked).toEqual({ outcome: 'accepted' });
 
     const refused = session.reboot();
     await vi.waitFor(() => expect(core.writes).toEqual([MSG_WRITE_REBOOT, MSG_WRITE_REBOOT]));
-    core.polls.push([{ event: 'nack', command: MSG_WRITE_REBOOT }]);
-    expect(await refused).toBe(false);
+    core.polls.push([{ event: 'nack', command: MSG_WRITE_REBOOT, reason: NACK_REASON.BUSY }]);
+    expect(await refused).toEqual({ outcome: 'refused', reason: NACK_REASON.BUSY });
   },
 );

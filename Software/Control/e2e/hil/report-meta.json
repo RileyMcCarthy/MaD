@@ -1,0 +1,5 @@
+{
+ "bench": "Bench: Parallax P2-EVAL, firmware hil-7de1132 (main at 7de11326c), free-spinning NEMA17 with a 2400 counts/mm encoder, load cell at rest, no endstops or specimen.",
+ "when": "2026-11-11 to 2026-11-12 (153 scenarios, plus reruns of 8)",
+ "howToRun": "Run it: bridge on the board port, npm run dev, then E2E_HIL_PROFILE=bench-profile.json E2E_HIL_FIRMWARE=<version> npm run e2e:hil; npm run e2e:hil:report. Blocked rows need a person or hardware the bench lacks (pull the gauge, SD card or encoder; relays on the e-stop and endstop inputs; a specimen)."
+}

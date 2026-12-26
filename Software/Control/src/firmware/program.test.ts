@@ -11,11 +11,14 @@ import { flashWriteMs } from './image';
  * P2Transport — the seam between this app and Web Serial is where the
  * orphaned-read bug lived, and stubbing it is what let that bug survive.
  */
-function romPort(opts: { failOpen?: boolean; silent?: boolean; splitWrites?: boolean } = {}) {
+function romPort(
+  opts: { failOpen?: boolean; silent?: boolean; splitWrites?: boolean; lostAtLine?: number; lostAtEnd?: boolean } = {},
+) {
   const log: string[] = [];
   const times = { lastWrite: 0, closed: 0 };
   let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
   let text = '';
+  let hexLines = 0;
 
   const reply = (s: string) => controller?.enqueue(Uint8Array.from(s, (c) => c.charCodeAt(0)));
 
@@ -28,7 +31,15 @@ function romPort(opts: { failOpen?: boolean; silent?: boolean; splitWrites?: boo
   const writable = new WritableStream<Uint8Array>({
     write(chunk) {
       times.lastWrite = performance.now();
-      text += String.fromCharCode(...chunk);
+      const written = String.fromCharCode(...chunk);
+      // Each line of image the ROM takes ends with its continuation marker.
+      if (written.endsWith(' > ')) hexLines += 1;
+      const lost = opts.lostAtLine !== undefined ? hexLines >= opts.lostAtLine : opts.lostAtEnd === true && written === '~';
+      if (lost) {
+        // What Chrome's writable does once the USB device is gone.
+        throw new DOMException('The device has been lost.', 'NetworkError');
+      }
+      text += written;
       if (opts.silent) return;
       if (text.includes('Prop_Chk 0 0 0 0')) {
         text = '';
@@ -98,7 +109,8 @@ describe('programPort', () => {
       // the next attempt fails with "port already open" and the user is stuck.
       const { port, log } = romPort({ silent: true });
       await expect(programPort(port, firmware, { mode: 'ram' })).rejects.toMatchObject({
-        code: 'no-response',
+        phase: 'resetting',
+        cause: expect.objectContaining({ code: 'no-response' }),
       });
       expect(log).toEqual(['open', 'close']);
     },
@@ -184,6 +196,55 @@ describe('programPort', () => {
       expect(times.closed - times.lastWrite).toBeGreaterThanOrEqual(expectedMs - 1);
       expect(phases).toEqual(['resetting', 'uploading', 'writing', 'verifying', 'done']);
       expect(writeMs).toBe(expectedMs);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'flash.cut-upload-names-phase',
+      covers: 'src/firmware/program.ts#programTransport',
+      given: 'a flash whose serial adapter is unplugged partway through the upload',
+      expect: {
+        'phase-named': 'the failure says the upload stopped, how far it had got, and why',
+        'flash-untouched': 'the failure says nothing was written to the flash, so the board keeps its firmware',
+        'port-closed': 'the serial port is closed',
+      },
+      why: {
+        'flash-untouched': "the board's flash loader erases and programs only once it has the whole image",
+      },
+    },
+    async () => {
+      // 560 bytes of image go out as five lines; the third is lost.
+      const { port, log } = romPort({ lostAtLine: 3 });
+      const failure = await programPort(port, firmware, { mode: 'flash', wait: async () => {} }).then(
+        () => new Error('the flash finished'),
+        (err: unknown) => err as Error,
+      );
+      expect(failure.message).toMatch(/^The upload stopped at 45%: The device has been lost\./);
+      expect(failure.message).toMatch(/Nothing was written to the flash, so the board keeps the firmware it had\.$/);
+      expect(log).toEqual(['open', 'close']);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'flash.cut-at-upload-end',
+      covers: 'src/firmware/program.ts#programTransport',
+      given: 'a flash whose serial adapter is unplugged once every line of the image has gone out, as the end of the upload is sent',
+      expect: {
+        'phase-only': 'the failure names the upload and why it stopped, and leaves open whether the flash was written',
+      },
+      why: {
+        'phase-only': 'the end of the upload may have reached the board, which then writes the flash',
+      },
+    },
+    async () => {
+      const { port } = romPort({ lostAtEnd: true });
+      const failure = await programPort(port, firmware, { mode: 'flash', wait: async () => {} }).then(
+        () => new Error('the flash finished'),
+        (err: unknown) => err as Error,
+      );
+      expect(failure.message).toBe('The upload failed: The device has been lost.');
     },
   );
 

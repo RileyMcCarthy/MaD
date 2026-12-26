@@ -12,6 +12,8 @@ import {
   resampledPathMm,
   assertSineMatch,
   assertWaveformExcursion,
+  waveformFeasible,
+  triangleFundamentalRatio,
   sineFollowWindow,
 } from './waveformMetrics.mjs';
 
@@ -553,6 +555,193 @@ describe('assertSineMatch shape gate (triangle vs sine)', () => {
     () => {
       const sine = synthWave(600, 'sine');
       expect(() => assertSineMatch(sine, params, 'sine')).not.toThrow();
+    },
+  );
+});
+
+/**
+ * A wave as the bench records it: rest, an approach ramp at `rampMmS` to the
+ * peak, `cycles` of the shape from peak to peak about `centreMm`, the return
+ * to the centre, and a parked tail. 1 kHz, micrometres and microseconds.
+ */
+function synthBenchWave(
+  shape: (phase: number) => number,
+  { amplitudeMm, frequencyHz, cycles, centreMm, rampMmS }: {
+    amplitudeMm: number; frequencyHz: number; cycles: number; centreMm: number; rampMmS: number;
+  },
+): Series {
+  const time: number[] = [];
+  const pos: number[] = [];
+  let tS = 0;
+  const push = (mm: number) => {
+    time.push(Math.round(tS * 1e6));
+    pos.push(mm * 1000);
+    tS += 0.001;
+  };
+  for (let i = 0; i < 100; i++) push(0);
+  const peak = centreMm + amplitudeMm;
+  for (let x = 0; x < peak; x += rampMmS * 0.001) push(x);
+  const waveS = cycles / frequencyHz;
+  for (let w = 0; w < waveS; w += 0.001) push(centreMm + amplitudeMm * shape(frequencyHz * w));
+  for (let x = peak; x > centreMm; x -= rampMmS * 0.001) push(x);
+  for (let i = 0; i < 300; i++) push(centreMm);
+  return { time, pos };
+}
+
+const cosine = (phase: number) => Math.cos(2 * Math.PI * phase);
+
+/** A triangle from the peak whose corners are rounded at `accel` mm/s^2 (unit amplitude). */
+function roundedTriangle(amplitudeMm: number, frequencyHz: number, accel: number) {
+  const h = 1 / (2 * frequencyHz);
+  const v = (h - Math.sqrt(h * h - (8 * amplitudeMm) / accel)) / (2 / accel);
+  const ta = v / accel;
+  const fromTrough = (t: number) => {
+    if (t < ta) return -amplitudeMm + 0.5 * accel * t * t;
+    if (t < h - ta) return -amplitudeMm + 0.5 * accel * ta * ta + v * (t - ta);
+    return amplitudeMm - 0.5 * accel * (h - t) ** 2;
+  };
+  return (phase: number) => {
+    const t = (phase % 1) / frequencyHz;
+    return (t < h ? -fromTrough(t) : fromTrough(t - h)) / amplitudeMm;
+  };
+}
+
+describe('waveformWindow on a machine that approaches the wave fast', () => {
+  behaviour(
+    {
+      id: 'motion.window-skips-fast-approach',
+      covers: 'e2e/waveformMetrics.mjs#waveformWindow',
+      given:
+        'a 2 mm, 0.5 Hz, two-cycle sine about 4 mm, reached by a ramp from 0 mm at the wave\'s own peak rate, as the bench records it',
+      expect: {
+        'measures-the-wave': 'the wave window spans the 4 mm the wave swings, within 0.1 mm',
+      },
+    },
+    () => {
+      const wave = { amplitudeMm: 2, frequencyHz: 0.5, cycles: 2, centreMm: 4 };
+      const rec = synthBenchWave(cosine, { ...wave, rampMmS: 2 * Math.PI * 0.5 * 2 });
+      const { posMm, tS } = toMmSeries(rec);
+      const win = waveformWindow(posMm, tS, wave);
+      expect(Math.max(...win.p) - Math.min(...win.p)).toBeCloseTo(4, 1);
+    },
+  );
+});
+
+/**
+ * A wave as main's firmware runs it (G123 from #344): the approach moves to
+ * the wave's start, its trough for a positive amplitude, at `rampMmS`; the
+ * wave starts there at rest, rises 2A and comes back, `cycles` times; the
+ * carriage then rests on the trough. 1 kHz, micrometres and microseconds.
+ */
+function synthMainWave({ amplitudeMm, frequencyHz, cycles, centreMm, rampMmS }: {
+  amplitudeMm: number; frequencyHz: number; cycles: number; centreMm: number; rampMmS: number;
+}): Series {
+  const time: number[] = [];
+  const pos: number[] = [];
+  let tS = 0;
+  const push = (mm: number) => {
+    time.push(Math.round(tS * 1e6));
+    pos.push(mm * 1000);
+    tS += 0.001;
+  };
+  for (let i = 0; i < 100; i++) push(0);
+  const start = centreMm - amplitudeMm;
+  for (let x = 0; x < start; x += rampMmS * 0.001) push(x);
+  for (let i = 0; i < 50; i++) push(start);
+  const waveS = cycles / frequencyHz;
+  for (let w = 0; w < waveS; w += 0.001) push(centreMm - amplitudeMm * Math.cos(2 * Math.PI * frequencyHz * w));
+  for (let i = 0; i < 300; i++) push(start);
+  return { time, pos };
+}
+
+describe('waveformWindow on main\'s wave, which starts at rest on its trough', () => {
+  behaviour(
+    {
+      id: 'motion.window-finds-wave-from-rest',
+      covers: 'e2e/waveformMetrics.mjs#waveformWindow',
+      given:
+        'a 2 mm, 0.5 Hz, two-cycle wave about 4 mm that starts at rest at 2 mm and rises first, reached by a ramp ' +
+        'from 0 mm at the wave\'s own peak rate, as the bench records it',
+      expect: {
+        'measures-the-wave': 'the wave window spans the 4 mm the wave swings, within 0.1 mm, and the 4 s of its cycles',
+      },
+    },
+    () => {
+      const wave = { amplitudeMm: 2, frequencyHz: 0.5, cycles: 2, centreMm: 4 };
+      const rec = synthMainWave({ ...wave, rampMmS: 2 * Math.PI * 0.5 * 2 });
+      const { posMm, tS } = toMmSeries(rec);
+      const win = waveformWindow(posMm, tS, wave);
+      expect(Math.max(...win.p) - Math.min(...win.p)).toBeCloseTo(4, 1);
+      expect(win.t[win.t.length - 1] - win.t[0]).toBeCloseTo(4, 1);
+      expect(Math.min(...win.p)).toBeGreaterThan(1.9);
+    },
+  );
+});
+
+describe('waveformFeasible', () => {
+  behaviour(
+    {
+      id: 'motion.wave-feasibility-follows-profile-limits',
+      covers: 'e2e/waveformMetrics.mjs#waveformFeasible',
+      given: 'a machine whose profile allows 30 mm/s and 200 mm/s²',
+      expect: {
+        'fast-sine-refused': 'a sine whose peak rate is over 30 mm/s is refused',
+        'slow-sine-runs': 'a sine within both limits runs',
+        'steep-triangle-refused': 'a triangle that cannot reverse within 200 mm/s² in half a period is refused',
+        'triangle-runs': 'a triangle whose rounded traverse fits both limits runs',
+      },
+      why: {
+        'fast-sine-refused': 'the firmware refuses a wave it cannot deliver in full, so the suite expects that refusal',
+      },
+    },
+    () => {
+      const limits = { maxVelMmS: 30, maxAccelMmS2: 200 };
+      expect(waveformFeasible({ shape: 'sine', amplitudeMm: 5, frequencyHz: 1 }, limits).ok).toBe(false);
+      expect(waveformFeasible({ shape: 'sine', amplitudeMm: 2, frequencyHz: 0.5 }, limits).ok).toBe(true);
+      expect(waveformFeasible({ shape: 'triangle', amplitudeMm: 4, frequencyHz: 4 }, limits).ok).toBe(false);
+      expect(waveformFeasible({ shape: 'triangle', amplitudeMm: 4, frequencyHz: 1 }, limits).ok).toBe(true);
+    },
+  );
+});
+
+describe('the triangle shape on an acceleration-limited machine', () => {
+  behaviour(
+    {
+      id: 'motion.triangle-shape-follows-acceleration',
+      covers: 'e2e/waveformMetrics.mjs#triangleFundamentalRatio',
+      given: 'a 4 mm, 1 Hz triangle',
+      expect: {
+        'sharp-corners': 'with acceleration to spare its fundamental is 8/π² of its amplitude, the ideal triangle\'s',
+        'rounded-corners':
+          'at 200 mm/s² the rounded corners raise its fundamental to 0.948 of its amplitude, toward a sine\'s 1',
+      },
+    },
+    () => {
+      expect(triangleFundamentalRatio({ amplitudeMm: 4, frequencyHz: 1 }, 1e7)).toBeCloseTo(8 / Math.PI ** 2, 2);
+      expect(triangleFundamentalRatio({ amplitudeMm: 4, frequencyHz: 1 }, 200)).toBeCloseTo(0.948, 2);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'motion.triangle-check-uses-machine-acceleration',
+      covers: 'e2e/waveformMetrics.mjs#assertWaveformExcursion',
+      given: 'a 4 mm, 1 Hz, two-cycle triangle recorded on a machine limited to 200 mm/s²',
+      expect: {
+        'rounded-triangle-accepted': 'the recorded traverse passes as a triangle',
+        'sine-rejected': 'a sine of the same size and frequency fails the triangle check',
+      },
+    },
+    () => {
+      const wave = { amplitudeMm: 4, frequencyHz: 1, cycles: 2, centreMm: 5 };
+      const tri = synthBenchWave(roundedTriangle(4, 1, 200), { ...wave, rampMmS: 16 });
+      expect(() =>
+        assertWaveformExcursion(tri, { amplitudeMm: 4, cycles: 2, frequencyHz: 1, maxAccelMmS2: 200 }, 'tri'),
+      ).not.toThrow();
+      const sine = synthBenchWave(cosine, { ...wave, rampMmS: 16 });
+      expect(() =>
+        assertWaveformExcursion(sine, { amplitudeMm: 4, cycles: 2, frequencyHz: 1, maxAccelMmS2: 200 }, 'sine'),
+      ).toThrow(/fundamental/);
     },
   );
 });

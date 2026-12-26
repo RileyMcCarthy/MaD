@@ -172,9 +172,10 @@ export function resetLiveBuffer(): void {
 }
 
 /**
- * Backfill the buffer from device-side sample history (oldest → newest),
- * back-dating timestamps at the sample period. Only applies while the buffer
- * is still empty — once live samples are flowing there is nothing to seed.
+ * Backfill the buffer with the samples this connection's worker decoded
+ * before the chart was listening (oldest → newest), back-dating timestamps at
+ * the sample period. Only applies while the buffer is still empty — once live
+ * samples are flowing there is nothing to seed.
  */
 export function seedSamples(samples: SampleData[], periodMs: number): void {
   if (count > 0 || samples.length === 0) return;

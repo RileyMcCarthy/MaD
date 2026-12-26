@@ -30,8 +30,8 @@ const core = vi.hoisted(() => ({
   writes: [] as number[],
   /** The bytes of each write, in the same order as `writes`. */
   payloads: [] as Uint8Array[],
-  /** A command the board refuses (NACKs) every time it is written. */
-  refused: null as number | null,
+  /** How the board answers a write: ACK, NACK, or (undefined) not at all. */
+  answer: (() => undefined) as (command: number, data: Uint8Array) => 'ack' | 'nack' | undefined,
 }));
 
 vi.mock('@/wasm/protoemb_runtime.js', () => ({
@@ -49,7 +49,8 @@ vi.mock('@/wasm/protoemb_runtime.js', () => ({
     write(command: number, data: Uint8Array): void {
       core.writes.push(command);
       core.payloads.push(data.slice());
-      if (command === core.refused) core.polls.push([{ event: 'nack', command }]);
+      const answer = core.answer(command, data);
+      if (answer !== undefined) core.polls.push([{ event: answer, command }]);
     }
     read(): void {}
     clear_queue(): void {}
@@ -65,6 +66,9 @@ vi.mock('@/wasm/protoemb_runtime_bg.wasm?url', () => ({ default: 'protoemb_runti
 const readRequest = (command: number): number[] => [0x55, 0x00, command];
 const writeRequest = (command: number): number[] => [0x55, 0x01, command, 1, 0, 1, 0];
 
+/** A program is opened by writing its 6-byte ASCII id to test_move. */
+const PROGRAM_ID_BYTES = 6;
+
 /** Two-digit lowercase hex per byte, space-separated: how a report prints bytes. */
 const hex = (bytes: Uint8Array): string => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(' ');
 
@@ -76,7 +80,7 @@ beforeEach(() => {
   core.polls.length = 0;
   core.writes.length = 0;
   core.payloads.length = 0;
-  core.refused = null;
+  core.answer = () => undefined;
   logged = [];
   unsubscribe = subscribeLog((e) => logged.push(e));
 });
@@ -123,7 +127,7 @@ behaviour(
       [{ event: 'ack', command: MSG_WRITE_MOTION_ENABLE }],
     );
 
-    expect(await enabled).toBe(true);
+    expect(await enabled).toEqual({ outcome: 'accepted' });
     const lost = logged.filter((e) => e.tag === 'timeout');
     expect(lost.map((e) => e.data?.command)).toEqual(['READ_STATE(1)']);
   },
@@ -149,7 +153,7 @@ behaviour(
     await vi.waitFor(() => expect(core.writes).toEqual([MSG_WRITE_MOTION_ENABLE]));
     core.polls.push([{ event: 'timeout', frame: writeRequest(MSG_WRITE_MOTION_ENABLE) }]);
 
-    expect(await enabled).toBe(false);
+    expect(await enabled).toEqual({ outcome: 'unanswered' });
     const failed = logged.filter((e) => e.tag === 'tx-failed');
     expect(failed.map((e) => e.data?.reason)).toEqual(['response timeout']);
   },
@@ -171,14 +175,21 @@ behaviour(
   },
   async () => {
     vi.useFakeTimers();
-    core.refused = MSG_WRITE_TEST_MOVE;
+    // The board opens the program (the 6-byte id) and refuses every batch of moves.
+    core.answer = (command, data) =>
+      command !== MSG_WRITE_TEST_MOVE ? undefined : data.length === PROGRAM_ID_BYTES ? 'ack' : 'nack';
     const session = await connectedSession();
 
-    const streamed = session.streamGcode('G1 X5 F100\nG1 X0 F100');
+    const run = session.runTest({
+      gcode: ['G1 X5 F100', 'G1 X0 F100'],
+      gcodeId: '000001',
+      testDataId: 'td0001',
+      gaugeLengthMm: 0,
+    });
     await vi.advanceTimersByTimeAsync(10_000);
 
-    expect((await streamed).success).toBe(false);
-    const sent = core.payloads.filter((_, i) => core.writes[i] === MSG_WRITE_TEST_MOVE);
+    expect((await run).success).toBe(false);
+    const sent = core.payloads.filter((p, i) => core.writes[i] === MSG_WRITE_TEST_MOVE && p.length !== PROGRAM_ID_BYTES);
     expect(sent.length).toBeGreaterThan(1);
     const failed = logged.filter((e) => e.tag === 'upload-failed');
     expect(failed).toHaveLength(1);
@@ -204,10 +215,36 @@ behaviour(
     await vi.waitFor(() => expect(core.writes).toEqual([MSG_WRITE_MANUAL_MOVE]));
     core.polls.push([{ event: 'timeout', frame: writeRequest(MSG_WRITE_MANUAL_MOVE) }]);
 
-    expect(await moved).toBe(false);
+    expect(await moved).toEqual({ outcome: 'unanswered' });
     const failed = logged.filter((e) => e.tag === 'tx-failed');
     expect(failed).toHaveLength(1);
     expect(failed[0].data?.payloadHex).toBe(hex(core.payloads[0]));
     expect(failed[0].data?.bytes).toBe(core.payloads[0].length);
+  },
+);
+
+behaviour(
+  {
+    id: 'session.unanswered-program-open-logs-its-bytes',
+    covers: 'src/device/DeviceSession.worker.ts#DeviceSession.writeAndAckOrThrow',
+    given: 'a test start whose program open (the 6-byte program id) the board never answers',
+    expect: {
+      'bytes-logged': 'the failed send in the session log lists every byte of the unanswered open as hex',
+      'length-logged': 'the failed send in the session log states how many bytes the open carried',
+    },
+  },
+  async () => {
+    const session = await connectedSession();
+
+    const run = session.runTest({ gcode: ['G1 X5 F100'], gcodeId: '000147', testDataId: '000147', gaugeLengthMm: 0 });
+    await vi.waitFor(() => expect(core.writes).toContain(MSG_WRITE_TEST_MOVE));
+    core.polls.push([{ event: 'timeout', frame: writeRequest(MSG_WRITE_TEST_MOVE) }]);
+
+    expect((await run).success).toBe(false);
+    const open = core.payloads[core.writes.indexOf(MSG_WRITE_TEST_MOVE)];
+    const failed = logged.filter((e) => e.tag === 'tx-failed' && e.msg === 'WRITE_TEST_MOVE(4)');
+    expect(failed).toHaveLength(1);
+    expect(failed[0].data?.payloadHex).toBe(hex(open));
+    expect(failed[0].data?.bytes).toBe(PROGRAM_ID_BYTES);
   },
 );

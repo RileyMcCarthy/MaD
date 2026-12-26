@@ -9,8 +9,14 @@ BOM, 3D models) for each board.
 The **EdgeBoard** is the heart of the machine. It hosts the **Propeller 2**
 microcontroller, the servo/stepper driver interface, and all I/O: encoder,
 endstops, the door interlock and ESD safety chain, the SD card, and two host
-serial ports: the isolated **control port** J4 (through IC2 to P30/P32), which carries the protocol, and the **Debug/Programming header
-J1** (P62/P63/RESn), which flashes the firmware and carries its debug log.
+serial ports: the isolated **control port** J4 (through IC2 to P53/P55), which carries the protocol, and the **Debug/Programming header
+J1** (P62/P63/RESn), which flashes the firmware and carries the debug build's log.
+
+**Charge pump.** While motion is allowed, the firmware toggles P28 at 10 kHz;
+it stops, low, on motion off and on any fault. The pin is AC-coupled to the
+drive's safety contactor (on the as-built EdgeBoard, through an opto to J10),
+so the contactor holds only while the square wave keeps coming: a firmware
+that hangs stops feeding it, and the wave runs out within 50 ms by itself.
 
 ![The MaD EdgeBoard](../assets/img/edgeboard.png){ width=560 }
 

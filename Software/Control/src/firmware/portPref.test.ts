@@ -7,6 +7,7 @@ import {
   rememberFlashPort,
   resolveFlashPort,
   validateFirmwareFile,
+  FIRMWARE_HEAD_BYTES,
   MAX_IMAGE_BYTES,
 } from './portPref';
 
@@ -15,6 +16,8 @@ const fakePort = (usbVendorId?: number, usbProductId?: number) =>
   ({ getInfo: () => ({ usbVendorId, usbProductId }) }) as unknown as SerialPort;
 
 const FTDI = [0x0403, 0x6015] as const;
+/** The first bytes of a P2 image: an instruction (here a jump), with no signature. */
+const CODE = Uint8Array.of(0x5c, 0x00, 0x90, 0xfd, 0x00, 0x00, 0x00, 0x00);
 const CP210X = [0x10c4, 0xea60] as const;
 
 describe('describePort', () => {
@@ -181,7 +184,10 @@ describe('resolveFlashPort', () => {
       id: 'flash.port-control-port-skipped',
       covers: 'src/firmware/portPref.ts#resolveFlashPort',
       given: 'two granted serial ports, one of them the control port the app is connected through',
-      expect: { 'other-port-used': 'the other port is the one to program, as the only candidate' },
+      expect: {
+        'other-port-used': 'the other port is the one to program, as the only candidate',
+        'control-only-named': 'with the control port granted alone, the operator is told it cannot program the board',
+      },
       why: { 'other-port-used': 'the machine is programmed through J1, never through the control port' },
     },
     () => {
@@ -193,7 +199,28 @@ describe('resolveFlashPort', () => {
         index: 1,
         reason: 'only-port',
       });
-      expect(resolveFlashPort([control], null, control)).toEqual({ kind: 'none' });
+      expect(resolveFlashPort([control], null, control)).toEqual({ kind: 'control-only' });
+    },
+  );
+
+  behaviour(
+    {
+      id: 'flash.port-held-programming-port-not-passed-over',
+      covers: 'src/firmware/portPref.ts#resolveFlashPort',
+      given:
+        'two granted serial ports, the app connected through one of them to firmware that speaks its protocol on the programming port (0.14 or earlier)',
+      expect: {
+        'no-port-offered': 'no port is offered: the one to program is the one the app holds',
+      },
+      why: {
+        'no-port-offered':
+          'the other port is the control adapter, which has no reset line to the board; the operator disconnects and flashes the held port',
+      },
+    },
+    () => {
+      const programming = fakePort(...FTDI);
+      const control = fakePort(0x0403, 0x6001);
+      expect(resolveFlashPort([control, programming], null, programming, null, true)).toEqual({ kind: 'held-programming' });
     },
   );
 });
@@ -267,7 +294,7 @@ describe('validateFirmwareFile', () => {
       expect: { 'file-accepted': 'the file is accepted for loading' },
     },
     () => {
-      expect(validateFirmwareFile(300_000)).toBeNull();
+      expect(validateFirmwareFile(300_000, CODE)).toBeNull();
     },
   );
 
@@ -279,7 +306,7 @@ describe('validateFirmwareFile', () => {
       expect: { 'refused-as-empty': 'the file is refused as empty before the chip is reset' },
     },
     () => {
-      expect(validateFirmwareFile(0)).toMatch(/empty/i);
+      expect(validateFirmwareFile(0, new Uint8Array(0))).toMatch(/empty/i);
     },
   );
 
@@ -297,8 +324,76 @@ describe('validateFirmwareFile', () => {
       },
     },
     () => {
-      expect(validateFirmwareFile(MAX_IMAGE_BYTES + 1)).toMatch(/hub RAM/i);
-      expect(validateFirmwareFile(MAX_IMAGE_BYTES)).toBeNull();
+      expect(validateFirmwareFile(MAX_IMAGE_BYTES + 1, CODE)).toMatch(/hub RAM/i);
+      expect(validateFirmwareFile(MAX_IMAGE_BYTES, CODE)).toBeNull();
+    },
+  );
+
+  behaviour(
+    {
+      id: 'flash.file-recognisably-not-firmware-refused',
+      covers: 'src/firmware/portPref.ts#validateFirmwareFile',
+      given:
+        'a picked file of plausible size that opens with the signature of a PNG, JPEG or GIF image, a ZIP or gzip archive, a PDF or an ELF executable',
+      expect: {
+        'refused-naming-kind': 'each is refused, saying what kind of file it is and which file to choose instead',
+      },
+      why: {
+        'refused-naming-kind':
+          'a firmware image has no signature of its own, so only a file that announces itself as something else can be told apart',
+      },
+    },
+    () => {
+      const heads: [string, number[]][] = [
+        ['PNG image', [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]],
+        ['JPEG image', [0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46]],
+        ['GIF image', [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0]],
+        ['ZIP archive', [0x50, 0x4b, 0x03, 0x04, 0x14, 0, 0, 0]],
+        ['gzip archive', [0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0]],
+        ['PDF document', [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]],
+        ['ELF executable', [0x7f, 0x45, 0x4c, 0x46, 1, 1, 1, 0]],
+      ];
+      for (const [kind, head] of heads) {
+        expect(head).toHaveLength(FIRMWARE_HEAD_BYTES);
+        const refusal = validateFirmwareFile(20_000, Uint8Array.from(head));
+        expect(refusal).toContain(kind);
+        expect(refusal).toContain('not a firmware image');
+      }
+    },
+  );
+
+  behaviour(
+    {
+      id: 'flash.file-without-signature-accepted',
+      covers: 'src/firmware/portPref.ts#validateFirmwareFile',
+      given: 'a 64-byte build file opening with code, and a one-byte file holding only the first byte of a PNG signature',
+      expect: { 'accepted': 'both are accepted for loading' },
+    },
+    () => {
+      expect(validateFirmwareFile(64, CODE)).toBeNull();
+      expect(validateFirmwareFile(1, Uint8Array.of(0x89))).toBeNull();
+    },
+  );
+
+  behaviour(
+    {
+      id: 'flash.port-control-adapter-not-proposed',
+      covers: 'src/firmware/portPref.ts#resolveFlashPort',
+      given: 'the app not connected, and the only granted serial port the one the machine last answered on as its control port',
+      expect: {
+        'not-proposed': 'that port is not proposed for the load; the operator is asked for the programming port instead',
+      },
+      why: { 'not-proposed': 'the control port has no reset line to the board, so a load through it cannot start' },
+    },
+    () => {
+      const control = fakePort(0x0403, 0x6001);
+      expect(resolveFlashPort([control], null, null, { vendorId: 0x0403, productId: 0x6001 })).toEqual({
+        kind: 'control-only',
+      });
+      const programming = fakePort(...FTDI);
+      expect(
+        resolveFlashPort([control, programming], null, null, { vendorId: 0x0403, productId: 0x6001 }),
+      ).toMatchObject({ kind: 'resolved', port: programming, reason: 'only-port' });
     },
   );
 });

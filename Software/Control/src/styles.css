@@ -198,6 +198,11 @@ h2 {
   overflow-x: auto;
 }
 
+/* A panel of actions that cannot be undone (Settings: erase the SD card). */
+.panel.danger-zone {
+  border-color: var(--danger);
+}
+
 .grid {
   display: grid;
   gap: 14px;
@@ -219,6 +224,13 @@ h2 {
   padding: 12px 14px;
 }
 
+.readout.stale {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.readouts-stale-note:empty {
+  margin: 0;
+}
 .readout .label {
   color: var(--muted);
   font-size: 12px;
@@ -365,6 +377,13 @@ button.estop:focus-visible {
   outline-offset: 2px;
 }
 
+/* STOP stays usable while a dialog is open: stacked above the dialog's
+ * backdrop (.modal-overlay), so a click lands on it. */
+[data-above-dialogs] {
+  position: relative;
+  z-index: 110;
+}
+
 button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -382,6 +401,10 @@ label.field {
   gap: 4px;
   font-size: 12px;
   color: var(--muted);
+}
+
+.field-hint {
+  font-size: 11px;
 }
 
 input,
@@ -451,6 +474,7 @@ th {
 .badge.completed { color: var(--accent); }
 .badge.downloaded { color: var(--ok); }
 .badge.error { color: var(--danger); }
+.badge.erased { color: var(--warn); }
 
 /* Pre-run limit check in the New test card (domain/testLimits.ts). */
 .limit-warnings {

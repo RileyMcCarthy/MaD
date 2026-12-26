@@ -82,8 +82,6 @@ void HAL_encoder_start(HAL_encoder_channel_E channel)
     // Store configuration
     HAL_encoder_channelData[channel].pinA = config->pinA;
     HAL_encoder_channelData[channel].pinB = config->pinB;
-    HAL_encoder_channelData[channel].lolimit = config->lo;
-    HAL_encoder_channelData[channel].hilimit = config->hi;
     
     // Configure smart pin for quadrature mode
     // P_QUADRATURE mode with pin difference encoded in bits 24-26
@@ -108,23 +106,13 @@ int32_t HAL_encoder_value(HAL_encoder_channel_E channel)
         return 0;
     }
     
-    // Read raw value from smart pin
-    int32_t raw_value = (int32_t)_rdpin(HAL_encoder_channelData[channel].pinA);
-    int32_t result = raw_value + HAL_encoder_channelData[channel].offset;
-    
-    // Apply limits
-    if (result < HAL_encoder_channelData[channel].lolimit)
-    {
-        result = HAL_encoder_channelData[channel].lolimit;
-        HAL_encoder_channelData[channel].offset = result;
-    }
-    else if (result > HAL_encoder_channelData[channel].hilimit)
-    {
-        result = HAL_encoder_channelData[channel].hilimit;
-        HAL_encoder_channelData[channel].offset = result;
-    }
-    
-    return result;
+    /* The count since the pin started, plus the position it started at. The
+     * reading is the position the servo closes its loop on, so it follows the
+     * shaft over the whole of the 32-bit count: at 8192 counts/mm that is
+     * +/-262 m, past any travel the gantry has. Added unsigned, so the sum
+     * wraps exactly as the counter does instead of overflowing a signed int. */
+    const uint32_t count = _rdpin(HAL_encoder_channelData[channel].pinA);
+    return (int32_t)(count + (uint32_t)HAL_encoder_channelData[channel].offset);
 }
 
 void HAL_encoder_set(HAL_encoder_channel_E channel, int32_t value)

@@ -114,7 +114,6 @@ void app_notification_runExitAction()
     case APP_NOTIFICATION_STATE_INIT:
         break;
     case APP_NOTIFICATION_STATE_READY:
-        app_notification_data.notificationReady = false;
         break;
     case APP_NOTIFICATION_STATE_SENDING:
         break;
@@ -151,6 +150,12 @@ void app_notification_runAction()
     case APP_NOTIFICATION_STATE_SENDING:
         app_notification_data.sendComplete =
             app_messageSlave_sendNotification(&app_notification_data.currentNotification);
+        /* Taken: the slot is free for the next one, and this one is never
+         * sent again. */
+        if (app_notification_data.sendComplete)
+        {
+            app_notification_data.notificationReady = false;
+        }
         break;
     default:
         break;

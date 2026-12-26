@@ -43,6 +43,9 @@ export default function Runs() {
   }, [folderReady, runsChangedAt]);
 
   const download = async (testName: string) => {
+    // A recording is decoded in this app's layout, which firmware the app
+    // cannot vouch for may not share; the operator is told why.
+    if (useStore.getState().refusalForFirmware('download') !== null) return;
     setDownloadingName(testName);
     setProgress({ fileName: testName, bytesDownloaded: 0, totalBytes: 0, status: 'downloading' });
     try {
@@ -57,8 +60,9 @@ export default function Runs() {
       }
       // A storage failure here (quota, permission revoked) must not strand the
       // run as "not downloaded" silently — surface it and keep it re-downloadable.
+      // How the run ended stays as it was recorded.
       const path = await dataStore.saveTestCsv(testName, outcome.csv);
-      const saved = await dataStore.updateTestRun(testName, { status: 'downloaded', dataFilePath: path, errorMessage: undefined });
+      const saved = await dataStore.updateTestRun(testName, { dataFilePath: path, downloadedAt: new Date().toISOString() });
       if (!saved) {
         useStore
           .getState()
@@ -76,9 +80,23 @@ export default function Runs() {
   };
 
   const exportCsv = async (testName: string) => {
+    const { notify } = useStore.getState();
     const run = await dataStore.getTestRun(testName);
+    if (!run) {
+      notify(NotificationType.ERROR, `Cannot export ${testName}: its run record is missing from the data folder.`);
+      await loadRows();
+      return;
+    }
     const csv = await dataStore.readTestCsv(testName);
-    if (run && csv) downloadBlob(`${testName}_export.csv`, buildExportCsv(run, csv));
+    if (csv === null) {
+      // Without its data file the run is no longer downloaded; the data is
+      // still on the machine, so the row offers Download data again.
+      await dataStore.updateTestRun(testName, { dataFilePath: undefined, downloadedAt: undefined });
+      notify(NotificationType.ERROR, `Cannot export ${testName}: its data file is missing. Download it again.`);
+      await loadRows();
+      return;
+    }
+    downloadBlob(`${testName}_export.csv`, buildExportCsv(run, csv));
   };
 
   // Deleting rewrites files in the data folder, which can take seconds; the
@@ -98,8 +116,8 @@ export default function Runs() {
     }
   };
 
-  // Manual resolution for runs stuck in "running" (firmware hang, app reload
-  // mid-test): the automatic completion edge can no longer be observed.
+  // Manual resolution for runs stuck in "running" (a firmware hang, or an
+  // ending the app never heard of): the operator says how the run ended.
   const markRun = async (testName: string, status: 'completed' | 'error') => {
     const saved = await dataStore.updateTestRun(
       testName,
@@ -173,9 +191,23 @@ export default function Runs() {
                     <td className="muted">{r.motionProfileName || '—'}</td>
                     <td className="muted">{new Date(r.startedAt).toLocaleString()}</td>
                     <td>
-                      <span className={`badge ${r.status}`} title={r.errorMessage}>
+                      <span className={`badge ${r.status}`} title={r.errorMessage} data-testid="run-ending">
                         {r.status}
                       </span>
+                      {r.downloaded && (
+                        <span className="badge downloaded" data-testid="run-downloaded">
+                          downloaded
+                        </span>
+                      )}
+                      {!r.downloaded && r.erasedFromMachine && (
+                        <span
+                          className="badge erased"
+                          title="The machine's SD card was erased before this run's data was downloaded, so its data is gone."
+                          data-testid="run-erased"
+                        >
+                          not on the machine
+                        </span>
+                      )}
                       {r.errorMessage && (
                         <div className="run-error" data-testid="run-error">
                           {r.errorMessage}
@@ -183,19 +215,21 @@ export default function Runs() {
                       )}
                     </td>
                     <td className="row">
-                      {r.status === 'downloaded' ? (
+                      {r.downloaded ? (
                         <>
                           <button onClick={() => navigate(`/view/${r.testName}`)}>View</button>
                           <button onClick={() => exportCsv(r.testName)}>Export CSV</button>
                         </>
                       ) : (
                         <>
-                          <button
-                            onClick={() => download(r.testName)}
-                            disabled={!connected || downloadingName === r.testName}
-                          >
-                            {downloadingName === r.testName ? 'Downloading…' : 'Download data'}
-                          </button>
+                          {!r.erasedFromMachine && (
+                            <button
+                              onClick={() => download(r.testName)}
+                              disabled={!connected || downloadingName === r.testName}
+                            >
+                              {downloadingName === r.testName ? 'Downloading…' : 'Download data'}
+                            </button>
+                          )}
                           {r.status === 'running' && (
                             <>
                               <button

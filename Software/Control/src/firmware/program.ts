@@ -98,6 +98,49 @@ export interface ProgramOptions {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** What stopped in each phase, for the operator. */
+function describePhase(phase: ProgramPhase, sentFraction: number): string {
+  switch (phase) {
+    case 'resetting':
+      return 'Resetting the board into its boot loader failed';
+    case 'uploading':
+      return sentFraction < 1 ? `The upload stopped at ${Math.floor(sentFraction * 100)}%` : 'The upload failed';
+    case 'writing':
+      return 'Writing the flash failed';
+    default:
+      return `Programming failed while ${phase}`;
+  }
+}
+
+/** What the operator reads when a run stops: the phase, why, and what the board keeps. */
+function describeStop(phase: ProgramPhase, sentFraction: number, mode: ProgramMode, cause: unknown): string {
+  const reason = cause instanceof Error ? cause.message : String(cause);
+  const what = `${describePhase(phase, sentFraction)}: ${reason}`;
+  // The flash loader erases and programs only once the ROM has the whole image
+  // and its end marker. Once every line of it has gone out, that marker may
+  // have reached the ROM, and the flash may have been written.
+  const untouched = mode === 'flash' && (phase === 'resetting' || (phase === 'uploading' && sentFraction < 1));
+  return untouched ? `${what} Nothing was written to the flash, so the board keeps the firmware it had.` : what;
+}
+
+/**
+ * A programming run that stopped, naming the phase it stopped in: resetting
+ * points at wiring or a busy port, uploading at the link. What stopped it is
+ * the error's `cause`.
+ */
+export class ProgramError extends Error {
+  constructor(
+    readonly phase: ProgramPhase,
+    /** The share of the image sent when it stopped, 0 to 1. */
+    readonly sentFraction: number,
+    mode: ProgramMode,
+    cause: unknown,
+  ) {
+    super(describeStop(phase, sentFraction, mode, cause), { cause });
+    this.name = 'ProgramError';
+  }
+}
+
 export interface ProgramResult {
   /** ROM version character reported during detection ('G' on shipping silicon). */
   romVersion: string;
@@ -118,6 +161,7 @@ export async function programTransport(
   const onEvent = makeLoaderLogger();
   const startedAt = nowMs();
   let phase: ProgramPhase = 'resetting';
+  let sentFraction = 0;
   log.info('start', `programming to ${mode}`, { mode, firmwareBytes: firmware.byteLength });
 
   try {
@@ -133,7 +177,10 @@ export async function programTransport(
       // loadp2 disables the ROM checksum handshake when the payload is the flash
       // stub — the running sum collides with the stub's own header checksum.
       verifyChecksum: mode === 'ram',
-      onProgress: (sent, total) => onProgress?.({ phase: 'uploading', sent, total }),
+      onProgress: (sent, total) => {
+        sentFraction = total > 0 ? sent / total : 0;
+        onProgress?.({ phase: 'uploading', sent, total });
+      },
       onEvent,
       signal,
     });
@@ -171,7 +218,7 @@ export async function programTransport(
       aborted: signal?.aborted ?? false,
       durMs: Math.round(nowMs() - startedAt),
     });
-    throw err;
+    throw new ProgramError(phase, sentFraction, mode, err);
   }
 }
 

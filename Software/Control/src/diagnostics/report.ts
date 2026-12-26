@@ -96,13 +96,9 @@ export async function buildReportPreview(input: ReportInput): Promise<ReportPrev
   // and a checkbox alone is not informed consent for publishing them.
   const disclosures = [`Your browser and OS version (${shortUserAgent(bundle.userAgent)})`];
   if (bundle.device.portLabel) disclosures.push(`The serial adapter's USB id (${bundle.device.portLabel})`);
-  const folders = new Set(
-    bundle.log.entries
-      .filter((e) => e.cat === 'fs' && typeof e.data?.name === 'string')
-      .map((e) => String(e.data?.name)),
-  );
-  if (folders.size > 0) {
-    disclosures.push(`Data folder name${folders.size === 1 ? '' : 's'}: ${[...folders].join(', ')}`);
+  const folders = dataFolderNames(bundle);
+  if (folders.length > 0) {
+    disclosures.push(`Data folder name${folders.length === 1 ? '' : 's'}: ${folders.join(', ')}`);
   }
   if (bundle.serialTail) {
     disclosures.push('Raw bytes exchanged with the machine (no sample values or file contents)');
@@ -116,6 +112,23 @@ export async function buildReportPreview(input: ReportInput): Promise<ReportPrev
     contents,
     disclosures,
   };
+}
+
+/**
+ * The data folder names a report carries, in this session's log and in the
+ * previous session's when it is attached: the storage entries' `folder` field,
+ * each name once, in the order first logged (the previous session's first).
+ */
+export function dataFolderNames(report: {
+  log: { entries: readonly LogEntry[] };
+  previousSession?: { entries: readonly LogEntry[] };
+}): string[] {
+  const names = new Set<string>();
+  for (const e of [...(report.previousSession?.entries ?? []), ...report.log.entries]) {
+    const folder = e.data?.folder;
+    if (e.cat === 'fs' && typeof folder === 'string') names.add(folder);
+  }
+  return [...names];
 }
 
 /**

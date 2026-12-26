@@ -70,6 +70,9 @@ bool dev_nvram_updateChannelData(dev_nvram_channel_t channel, void *data, size_t
 
 // Outputs
 bool dev_nvram_getChannelData(dev_nvram_channel_t channel, void *data, size_t size);
+// True from the moment data is handed over until it is on the SD card. A save
+// that failed is over, so it does not hold this true.
+bool dev_nvram_isSaving(void);
 
 // non thread-safe functions
 dev_nvram_state_t dev_nvram_getState(dev_nvram_channel_t channel);

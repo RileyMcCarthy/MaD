@@ -16,8 +16,9 @@ make p2image      # the MaD image the ISS executes
 
 `make emulator` generates the Rust codec into `Protocol/rust/src/generated`
 (`make protocol`) and then `cargo build`. The image is a runtime input, built
-by `make p2image` (`pio run -e MaD`), the one firmware image, the same one
-the hardware runs. The `playground*`, `e2e*` and `check` targets build it and
+by `make p2image` (`pio run -e MaD -e MaD_debug`): the production image,
+the same one the hardware runs, and the debug build, for the cases that read
+the firmware's log on `P62`. The `playground*`, `e2e*` and `check` targets build it and
 lay out the module's
 flash and card (`make flash-image sd-image`), and the embsim tool builds
 `mad-runner`. SERVO-stall (`e2e-stall`) runs on `mad-hard-stop-cosim.toml`
@@ -25,7 +26,7 @@ flash and card (`make flash-image sd-image`), and the embsim tool builds
 
 | Target | What it does |
 |---|---|
-| `make p2image` | Build the P2 image the ISS executes (`pio run -e MaD`), the one the project files' flash holds |
+| `make p2image` | Build the P2 images the ISS executes: `MaD`, the one the project files' flash holds, and `MaD_debug`, for the cases that read the `P62` log |
 | `make protocol` | Regenerate the Rust protocol types for SIL |
 | `make emulator` | Protocol + the Rust workspace |
 | `make playground` | `mad-playground.toml` under `embsim run`: the machine's project, MaD Control in a **Chrome window on the board's clock**, the app served by its dev server on 5174 (started for you). For a person. |
@@ -47,20 +48,18 @@ flash and card (`make flash-image sd-image`), and the embsim tool builds
 ## The machine's project files
 
 `SIL/mad.toml` is the machine as an embsim project: the Edge carrier as
-drawn (v0.3), the P2-EC32MB module in its socket with the ISS as its
+built, the P2-EC module in its socket with the ISS as its
 processor (`mad-p2iss`), the module's flash and card, the DS2 add-on and the machine on
 the carrier's connectors (embsim `MIGRATING-MAD.md` §1 and §4). The module's
-flash holds the one firmware build (`pio run -e MaD`), whose MAIN channel is
-on `P30`/`P32` at 2,000,000 baud (`HW_pins.h`, `HAL_serial_config.c`). The
+flash holds the production build (`pio run -e MaD`), whose MAIN channel is
+on `P53`/`P55` at 2,000,000 baud (`HW_pins.h`, `HAL_serial_config.c`). The
 flash-boot files put the host on the carrier's **control port `J4`**, through
-`IC2` to `P30`/`P32` (Edge v0.3, MaD #309), USB `0403:6001`, as the app
+`IC2` to `P53`/`P55`, USB `0403:6001`, as the app
 connects on the machine. The serial-boot files put it on the **debug header
 `J1`** (`P62`, `P63` and `GND`; `RESn`, `J1.3`, unwired), where the machine's
 Prop Plug sits, USB `0403:6015`, because the app flashes over `J1`
-(`Software/Control/docs/FLASHING.md`); `P62` also carries the firmware's
-debug log. Until 2026-11-01 the flash-boot files had the host on `J1` with
-the single-port production build (`P2Eval`) in the flash, and nothing on `J4`
-([board design](sil-board-simulation-design.md#the-p2-edge-module-gap)).
+(`Software/Control/docs/FLASHING.md`); `P62` also carries the debug build's
+log ([board design](sil-board-simulation-design.md#the-p2-edge-module-gap)).
 
 | File | The module boots | The host |
 |---|---|---|
@@ -77,20 +76,25 @@ The reflash board's host is on `J1`, the programming port, because that is
 where the app flashes; the firmware it writes answers on `J4`, which that
 board's one Chrome port does not reach. FW1 and COMPAT-reflash therefore
 end with the flash written and the new firmware's boot line,
-`Starting MaD Board <version>`, in the board's log on `P62`
+`Starting MaD Board <version>`, in the board's log on `P62`; so that board
+boots the debug build (`MaD_debug`) and FW1 flashes one, since the production
+image prints nothing there
 (`E2E_BOARD_LOG`, exported by `SIL/scripts/board-route.sh`); the app opens
 nothing after the flash, having held no control port. Reconnecting to the
 new firmware on that board waits on embsim's `chrome-cdp` carrying two
 ports, so a board can have the host on `J1` and `J4`.
 
-Every file takes the carrier as the current drawing has it, not the
-boards as built (the user's decision, 2026-11-01): `mad_edge.net` was
-re-exported from `Hardware/EdgeBoard/KiCad` with KiCad 9's `kicad-cli` on
-2026-11-01, so `IC14`, the isolator between the processor and the servo
-drive, has its drive-side ground pins 9 and 15 on `EN_GND` (MaD #299) and
-the carriage moves. `U25` is drawn as AM26C32IDR and modelled with embsim's
-AM26LV32 (a field override in the netlist); `IC14` is drawn as ISO7741FDWR
-and its symbol's part name places embsim's ISO6741DWR (same pinout). The
+Every file takes the machine's boards as built, never a drawing in progress:
+`mad_edge.net` is the Edge carrier PCBA of the 2023 fab with the owner's
+rework of `IC14`'s ground, exported from `Hardware/EdgeBoard/KiCad` as it
+stood before the v0.3 revision (its header says how), and the module in
+its socket is the one fitted, a plain P2-EC (embsim's `p2-ec`), which
+brings `P53`/`P55` to its fingers. `IC14`, the isolator between the
+processor and the servo drive, has its drive-side ground pins 9 and 15 on
+`EN_GND` (MaD #299), so the carriage moves. `U25` is the AM26LV32IDR,
+`IC14` the ISO6741DWR, and `IC2`'s side on `J4` runs from `J4.1`, the
+adapter's 5 V. `U25`'s enables are `J20`'s `Z` pair, which `JP4` ties on;
+every file closes it. The
 hard-stop file is word for word `mad-cosim.toml` but the machine's
 `hard_stop_mm = 3.0`; `tests/projects.rs` holds it to that.
 Every file takes `JP1`, the enable jumper, on its default pads 1–2, which put `IC14`'s TTL
@@ -112,17 +116,18 @@ firmware booted off the flash and answering the host over `J4` (its version
 and the machine's state, framed by ProtoEmb's framing crate and decoded with
 the generated Rust codec, then the machine reading unfaulted and taking the
 host's request to enable motion); the encoder's pairs with the chip held
-in reset (`SC_ENA` low, `P5` following the drive's ready line); and the
+in reset (`P5` following the drive's ready line); and the
 firmware jogging the carriage
-0.5 mm forward and 0.25 mm back, each to rest within its 8-count parking
-deadband, the drive enabled and `P5` reading the drive's ready line.
+0.5 mm forward and 0.25 mm back, each to rest within its 8-count
+In-Position Window, the drive enabled and `P5` reading the drive's ready line.
 `tests/pty_protocol.rs` runs `mad.toml` live, the command `embsim run
 mad.toml --pty PATH` hands `mad-runner` run in its own process, and reads the
 firmware's version on the PTY before the run's 2 s of board time end.
-`tests/projects.rs` holds the eight files to one another. The same image
-(`make p2image`) runs where a run needs its log on `P62` or its MAIN channel
-on the bare chip's `P30`/`P32`: the `p2core` and `p2iss` suites, and
-`mad-catalog/tests/boot.rs`.
+`tests/projects.rs` holds the eight files to one another. The same images
+(`make p2image`) run where a run needs the firmware's MAIN channel on the bare
+chip's `P53`/`P55` (the production image) or its log on `P62` (the debug
+build, named by each case that reads it): the `p2core` and `p2iss` suites,
+and `mad-catalog/tests/boot.rs`.
 
 ## The board route: the app in Chrome on the board's clock
 
@@ -132,7 +137,7 @@ with MaD Control in the host's Chrome held to the board's clock by embsim's
 
 - **The machine's project**, under `embsim run`: the e2e on `mad-cosim.toml`
   (`make e2e-emulator`, embsim `MIGRATING-MAD.md` step 10), the carrier and
-  the module as drawn, the firmware booted off the module's flash,
+  the module as built, the firmware booted off the module's flash,
   and the node on the carrier's control port `J4`; the scenarios that move
   the carriage on the same file (`make e2e-motion`); SERVO-stall on
   `mad-hard-stop-cosim.toml`, that file with a hard stop on its carriage
@@ -150,7 +155,7 @@ with MaD Control in the host's Chrome held to the board's clock by embsim's
 - **Serial.** Every page's `navigator.serial` is the node's shim, whose one
   port is the board's protocol line, 2,000,000 baud 8N1, granted to every
   origin: on the flash-boot project files the control port `J4` (through
-  `IC2` to `P30`/`P32`), USB `0403:6001`; on the serial-boot files and the
+  `IC2` to `P53`/`P55`), USB `0403:6001`; on the serial-boot files and the
   reflash file `J1` (`P63`/`P62`), USB `0403:6015`, an FTDI FT231X, the chip
   in the Prop Plug. It follows Chrome's rules: a `close()` refused while a stream
   is locked, `NetworkError` on an unplug, a new `SerialPort` and `connect` on
@@ -159,10 +164,11 @@ with MaD Control in the host's Chrome held to the board's clock by embsim's
   Prop Plug's reset stage onto `J1.3`, so there it resets the P2. RTS and a
   break reach nothing.
 - **The host's pins.** On the project, the file's wires: on the flash-boot
-  files to `J4`'s receive and transmit lines (through `IC2` to `P30`/`P32`)
-  and its ground; on the serial-boot files and the reflash file `HOST.TX` to
-  `EDGE.J1.2` (`P63`), `EDGE.J1.1` (`P62`) to `HOST.RX`, `HOST.GND` on
-  `J1.4`; `HOST.VIO` on the adapter's 3.3 V.
+  files to `J4`'s receive and transmit lines (through `IC2` to `P53`/`P55`)
+  and its ground, `HOST.VIO` and `J4.1` on the adapter's 5 V; on the
+  serial-boot files and the reflash file `HOST.TX` to `EDGE.J1.2` (`P63`),
+  `EDGE.J1.1` (`P62`) to `HOST.RX`, `HOST.GND` on `J1.4`, `HOST.VIO` on the
+  adapter's 3.3 V.
 - **What it costs.** The ISS runs at a few percent of real time, so a second
   of the board's time is tens of seconds of the host's. On the project
   (measured, Apple M2, 2026-10-21): each board first boots the firmware off

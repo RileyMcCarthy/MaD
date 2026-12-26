@@ -7,8 +7,10 @@ import {
   sinePeakAcceleration,
   planSigmoid,
   chirpCycles,
+  PREVIEW_MAX_POINTS,
+  WAVE_MAX_CYCLES,
 } from './testProfile';
-import { gcodeLinesToProgram } from './gcode';
+import { expandGcode, gcodeLinesToProgram } from './gcode';
 import { decodeWaveformMove, WaveformShape } from '@/protocol/generated/protoemb';
 import { TestProfile, MoveParameters } from './types';
 
@@ -59,7 +61,7 @@ describe('generateTestGcode', () => {
       },
     },
     () => {
-      const { gcode } = generateTestGcode(base);
+      const { gcode } = generateTestGcode(base, 0);
       const joined = gcode.join('\n');
       expect(gcode[0]).toBe('; Test Profile: T1');
       expect(joined).toContain('G90 ; Set absolute positioning');
@@ -77,12 +79,12 @@ describe('generateTestGcode', () => {
       covers: 'src/domain/testProfile.ts#generateTestGcode',
       given: 'a set that is configured to run twice',
       expect: {
-        'moves-repeated': 'each move in the set appears twice in the program',
+        'moves-repeated': 'each move in the set runs twice',
       },
     },
     () => {
-      const { gcode } = generateTestGcode(base);
-      const linearAbs = gcode.filter((l) => l === 'G1 X5 F2').length;
+      const { gcode } = generateTestGcode(base, 0);
+      const linearAbs = [...expandGcode(gcode)].filter((l) => l === 'G1 X5 F2').length;
       expect(linearAbs).toBe(2); // executions: 2
     },
   );
@@ -98,7 +100,7 @@ describe('generateTestGcode', () => {
       },
     },
     () => {
-      const { time, distance } = generateTestGcode(base);
+      const { time, distance } = generateTestGcode(base, 0);
       expect(time.length).toBe(distance.length);
       for (let i = 1; i < time.length; i++) {
         expect(time[i]).toBeGreaterThanOrEqual(time[i - 1]);
@@ -222,7 +224,7 @@ describe('generateTestGcode — sine', () => {
       },
     },
     () => {
-      const { gcode, distance, time } = generateTestGcode(repeatedSine(3, { amplitude: 5, frequency: 1 }));
+      const { gcode, distance, time } = generateTestGcode(repeatedSine(3, { amplitude: 5, frequency: 1 }), 0);
       const g123 = gcode.filter((l) => /^G123 /.test(l));
       expect(g123.length).toBe(1);
       expect(g123[0]).toMatch(/^G123 A5 F1 C3 W0\b/);
@@ -244,7 +246,7 @@ describe('generateTestGcode — sine', () => {
       },
     },
     () => {
-      const { gcode, distance } = generateTestGcode(repeatedSine(1, { amplitude: -5, frequency: 1 }));
+      const { gcode, distance } = generateTestGcode(repeatedSine(1, { amplitude: -5, frequency: 1 }), 0);
       expect(gcode.find((l) => /^G123 /.test(l))).toMatch(/^G123 A-5 F1 C1 W0\b/);
       expect(Math.min(...distance)).toBeCloseTo(-10, 1);
       expect(Math.max(...distance)).toBeCloseTo(0, 1);
@@ -264,7 +266,7 @@ describe('generateTestGcode — sine', () => {
         moveType: 'math',
         moveParameters: { position: 0, velocity: 0, time: 0, waveform: 'sine', amplitude: 5, frequency: 2 },
       });
-      const g123 = generateTestGcode(prof).gcode.filter((l) => /^G123 /.test(l));
+      const g123 = generateTestGcode(prof, 0).gcode.filter((l) => /^G123 /.test(l));
       expect(g123.length).toBe(2);
       expect(g123.every((l) => /\bC1\b/.test(l))).toBe(true);
     },
@@ -278,7 +280,7 @@ describe('generateTestGcode — sine', () => {
       expect: { 'no-motion': 'the generated program contains no move' },
     },
     () => {
-      const { gcode } = generateTestGcode(waveformProfile({ waveform: 'sine', amplitude: 0, frequency: 1 }));
+      const { gcode } = generateTestGcode(waveformProfile({ waveform: 'sine', amplitude: 0, frequency: 1 }), 0);
       expect(gcode.some((l) => /^G(1|123) /.test(l))).toBe(false);
     },
   );
@@ -296,8 +298,8 @@ describe('generateTestGcode — sine', () => {
       },
     },
     () => {
-      const { gcode } = generateTestGcode(repeatedSine(3, { amplitude: 4, frequency: 1 }));
-      const ops = gcodeLinesToProgram(gcode, 15);
+      const { gcode } = generateTestGcode(repeatedSine(3, { amplitude: 4, frequency: 1 }), 0);
+      const ops = [...gcodeLinesToProgram(gcode, 15)];
       const waveforms = ops.filter((o) => o.kind === 'waveform');
       expect(waveforms.length).toBe(1);
       expect(waveforms[0].buf.length).toBe(21);
@@ -375,6 +377,7 @@ describe('sigmoid move', () => {
     () => {
       const { gcode, time } = generateTestGcode(
         waveformProfile({ waveform: 'sigmoid', position: 20, velocity: 10, acceleration: 50 }),
+        0,
       );
       const moves = gcode
         .filter((l) => /^G1 /.test(l))
@@ -392,13 +395,42 @@ describe('sigmoid move', () => {
 
   behaviour(
     {
+      id: 'profile.sigmoid-from-where-the-sample-is',
+      covers: 'src/domain/testProfile.ts#generateTestGcode',
+      given: 'a sigmoid move to 20 mm at 10 mm/s and 50 mm/s squared, in a test started with the sample at 5 mm',
+      expect: {
+        'never-back': 'every straight move goes forward from 5 mm, none back toward zero length',
+        'planned-over-15': 'the preview takes the time planned for the 15 mm it has to cover',
+        'preview-from-start': 'the preview starts at 5 mm',
+      },
+      why: {
+        'never-back':
+          'the segments are absolute positions, so a curve planned from zero length first drives the sample back to it',
+      },
+    },
+    () => {
+      const { gcode, time, distance } = generateTestGcode(
+        waveformProfile({ waveform: 'sigmoid', position: 20, velocity: 10, acceleration: 50 }),
+        5,
+      );
+      const xs = gcode.filter((l) => /^G1 /.test(l)).map((l) => Number(/X(-?[\d.]+)/.exec(l)![1]));
+      expect(xs[0]).toBeGreaterThan(5);
+      for (let i = 1; i < xs.length; i++) expect(xs[i]).toBeGreaterThan(xs[i - 1]);
+      expect(xs[xs.length - 1]).toBe(20);
+      expect(time[time.length - 1]).toBeCloseTo(planSigmoid(15, 10, 50)!.duration, 3);
+      expect(distance[0]).toBe(5);
+    },
+  );
+
+  behaviour(
+    {
       id: 'profile.sigmoid-without-acceleration',
       covers: 'src/domain/testProfile.ts#generateTestGcode',
       given: 'a sigmoid move with no acceleration',
       expect: { 'no-motion': 'the generated program contains no move' },
     },
     () => {
-      const { gcode } = generateTestGcode(waveformProfile({ waveform: 'sigmoid', position: 20, velocity: 10 }));
+      const { gcode } = generateTestGcode(waveformProfile({ waveform: 'sigmoid', position: 20, velocity: 10 }), 0);
       expect(gcode.some((l) => /^G(1|123) /.test(l))).toBe(false);
     },
   );
@@ -429,7 +461,7 @@ describe('chirp', () => {
       covers: 'src/domain/testProfile.ts#generateTestGcode',
       given: 'a 0.5 mm chirp from 0.1 Hz to 1 Hz over 30 seconds, in a set executed twice',
       expect: {
-        'one-command-each': 'each execution emits its own waveform command with the end frequency, two in all',
+        'one-command-each': 'each execution runs its own waveform command with the end frequency, two in all',
         'uploads': 'the program validates and uploads, each waveform carrying both frequencies',
       },
       why: { 'one-command-each': 'joining two sweeps into one command would make it a different, longer sweep' },
@@ -437,14 +469,118 @@ describe('chirp', () => {
     () => {
       const prof = waveformProfile({ waveform: 'chirp', amplitude: 0.5, frequency: 0.1, endFrequency: 1, duration: 30 });
       prof.sets[0].executions = 2;
-      const { gcode } = generateTestGcode(prof);
-      const g123 = gcode.filter((l) => /^G123 /.test(l));
+      const { gcode } = generateTestGcode(prof, 0);
+      const g123 = [...expandGcode(gcode)].filter((l) => /^G123 /.test(l));
       expect(g123.length).toBe(2);
       expect(g123[0]).toMatch(/^G123 A0\.5 F0\.1 C17 W0 E1\b/);
-      const waves = gcodeLinesToProgram(gcode, 15).filter((o) => o.kind === 'waveform');
+      const waves = [...gcodeLinesToProgram(gcode, 15)].filter((o) => o.kind === 'waveform');
       const wf = decodeWaveformMove(waves[0].buf);
       expect(wf.frequency).toBeCloseTo(0.1, 6);
       expect(wf.endFrequency).toBeCloseTo(1, 6);
+    },
+  );
+});
+
+describe('generateTestGcode — long tests', () => {
+  const g123Cycles = (lines: Iterable<string>) =>
+    [...lines].filter((l) => /^G123 /.test(l)).map((l) => Number(/\bC(\d+)/.exec(l)![1]));
+
+  behaviour(
+    {
+      id: 'profile.repeated-executions-written-once',
+      covers: 'src/domain/testProfile.ts#generateTestGcode',
+      given: 'a set of a straight move to 5 mm, a half-second dwell and a straight move to 2 mm, executed a million times',
+      expect: {
+        'one-block': 'the program holds the three moves once, in a block marked to repeat a million times',
+        'runs-every-execution': 'the program runs the first move a million times',
+        'fast': 'the program and its preview are built in well under 100 milliseconds',
+        'duration': 'the program lasts the first execution, from zero length, plus 999,999 executions from 2 mm',
+        'preview-bounded': 'the preview chart is drawn with at most its fixed number of points, from the start of the test',
+      },
+      why: {
+        'fast': 'building a test costs the same whatever its execution count, so a long fatigue test previews at once',
+      },
+    },
+    () => {
+      const prof: TestProfile = { ...base, sets: [{ ...base.sets[0], executions: 1_000_000 }] };
+      const t0 = performance.now();
+      const { gcode, durationS, time, distance } = generateTestGcode(prof, 0);
+      const took = performance.now() - t0;
+      const moves = gcode.filter((l) => /^(G1|G4) /.test(l));
+      expect(moves).toEqual(['G1 X5 F2', 'G4 P500', 'G1 X2 F4']);
+      expect(gcode).toContain('O1 REPEAT [1000000]');
+      expect(gcode).toContain('O1 ENDREPEAT');
+      let firstMoves = 0;
+      for (const l of expandGcode(gcode)) if (l === 'G1 X5 F2') firstMoves += 1;
+      expect(firstMoves).toBe(1_000_000);
+      expect(took).toBeLessThan(100);
+      expect(durationS).toBeCloseTo(3.75 + 999_999 * 2.75, 6);
+      expect(time.length).toBeLessThanOrEqual(PREVIEW_MAX_POINTS);
+      expect(time.length).toBe(distance.length);
+      expect(time[0]).toBe(0);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'profile.million-sine-cycles-one-wave',
+      covers: 'src/domain/testProfile.ts#generateTestGcode',
+      given: 'a set of one 1 mm, 2 Hz sine executed a million times',
+      expect: {
+        'one-wave': 'the program is one waveform command carrying a million cycles',
+        'fast': 'it is built in well under 100 milliseconds',
+        'duration': 'the program lasts a million cycles at 2 Hz, 500,000 seconds',
+      },
+    },
+    () => {
+      const t0 = performance.now();
+      const { gcode, durationS } = generateTestGcode(repeatedSine(1_000_000, { amplitude: 1, frequency: 2 }), 0);
+      expect(performance.now() - t0).toBeLessThan(100);
+      expect(g123Cycles(gcode)).toEqual([1_000_000]);
+      expect(gcode.some((l) => /REPEAT/.test(l))).toBe(false);
+      expect(durationS).toBeCloseTo(500_000, 6);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'profile.wave-longer-than-one-command',
+      covers: 'src/domain/testProfile.ts#generateTestGcode',
+      given: 'a set of one sine executed more times than one waveform command can carry cycles, plus five',
+      expect: {
+        'split': 'it runs as one full waveform command followed by one of the five remaining cycles',
+        'uploads': 'every waveform command of it encodes for the machine',
+      },
+      why: { 'split': 'a waveform command carries at most the cycles its count field on the wire holds' },
+    },
+    () => {
+      const { gcode } = generateTestGcode(repeatedSine(WAVE_MAX_CYCLES + 5, { amplitude: 1, frequency: 2 }), 0);
+      expect(g123Cycles(expandGcode(gcode))).toEqual([WAVE_MAX_CYCLES, 5]);
+      expect([...gcodeLinesToProgram(gcode, 0)].filter((o) => o.kind === 'waveform')).toHaveLength(2);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'profile.wave-joins-across-executions',
+      covers: 'src/domain/testProfile.ts#generateTestGcode',
+      given: 'a set of a 1 mm, 1 Hz sine, a dwell, and the same sine again, executed four times',
+      expect: {
+        'joined': 'the sine ending one execution and the sine starting the next run as one waveform command of two cycles',
+        'block': 'the joined executions are written once, in a block marked to repeat',
+      },
+      why: {
+        'joined': 'a wave starts at rest at a peak and each whole cycle ends at rest back at that peak, so separate waves would stop there between executions',
+      },
+    },
+    () => {
+      const sine = { moveType: 'math' as const, moveParameters: { position: 0, velocity: 0, time: 0, waveform: 'sine' as const, amplitude: 1, frequency: 1 } };
+      const prof = waveformProfile({});
+      prof.sets[0] = { name: 'S', executions: 4, moves: [sine, { moveType: 'dwell', moveParameters: { position: 0, velocity: 0, time: 100 } }, sine] };
+      const { gcode, durationS } = generateTestGcode(prof, 0);
+      expect(g123Cycles(expandGcode(gcode))).toEqual([1, 2, 2, 2, 1]);
+      expect(gcode.some((l) => /^O\d+ REPEAT \[2\]$/.test(l))).toBe(true);
+      expect(durationS).toBeCloseTo(4 * 2.1, 9);
     },
   );
 });

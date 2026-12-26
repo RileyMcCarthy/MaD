@@ -63,7 +63,7 @@ tell whether it is safe to drive, so motion stays blocked.
 Work through these:
 
 1. **Are you on the control port?** The firmware does not answer on J1 (the
-   Prop Plug). Disconnect and connect to the adapter on P30/P32.
+   Prop Plug). Disconnect and connect to the adapter on J4 (P53/P55).
 2. **Is the machine powered** and past its
    [power-up sequence](../how-it-works/the-machine.md#power-up-sequence)?
 3. **Is the baud rate 2,000,000** on the Connect screen?
@@ -95,7 +95,7 @@ recommended firmware**.
 | It fails during *Uploading…* | Try again. If it keeps failing, power-cycle the machine and reseat the Prop Plug. |
 | It finished, but **Installed** still shows the old version | The write was interrupted, or the app reconnected before the board finished booting. Disconnect, power-cycle the machine, connect on the control port and check again. If it is still old, flash again and leave the machine alone until the status line says it is done. |
 | After flashing: **Connected** but never **Responding** | The app is connected to the programming port. Connect to the control port instead. |
-| A file is refused when picked | It is too large to be a firmware image (the limit is 512 KB). Pick the `.bin` from the release. |
+| A file is refused when picked | It is too large to be a firmware image (the limit is 512 KB), or its first bytes say it is something else (a picture, an archive, a PDF, or the ELF a build makes before its image). Pick the `.bin` from the release, or the build's `program` file. |
 
 ## The machine restarts whenever the app connects
 

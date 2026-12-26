@@ -1,6 +1,6 @@
-//! What the ISS core's pads put on the P2-EC32MB's nets, and when.
+//! What the ISS core's pads put on the P2-EC's nets, and when.
 //!
-//! Each test boots a small program the way `ec32mb_flash_boot.rs` boots the
+//! Each test boots a small program the way `p2ec_flash_boot.rs` boots the
 //! firmware: the module from its vendor netlist, powered from its `J203`
 //! fingers, `S301` set to boot from flash, [`P2IssCore`] in its package,
 //! and the ROM loading stage-1 and the program off the module's flash. A
@@ -27,8 +27,8 @@ use embsim_board::{
     jesd8c01_lvcmos_thresholds, AttachError, Component, ComponentNetIo, DeadBand, DigitalReceiver,
     EndpointRef, Harness, JumperState, Level, PinDecl, Scenario, System,
 };
-use embsim_boards::ec32mb::{Ec32mb, FLASH_SELECT_POLE, FLASH_SELECT_SWITCH, P59_PULL_DOWN_POLE};
 use embsim_boards::p2::{P2Package, P2_RESTART_DELAY_NS};
+use embsim_boards::p2ec::{P2Ec, FLASH_SELECT_POLE, FLASH_SELECT_SWITCH, P59_PULL_DOWN_POLE};
 use embsim_core::virtual_clock;
 use p2iss::{P2IssCore, P2IssHandle};
 use vibes_behaviour::{behaviour, expect, Test};
@@ -149,7 +149,7 @@ struct Run {
 }
 
 /// Boot `payload` off the module's flash with a scope on `probe` (an
-/// endpoint such as `EC32.U100.P60`), until the program writes `B` to its
+/// endpoint such as `P2EC.U100.P60`), until the program writes `B` to its
 /// debug pin.
 fn boot(payload: &[u8], probe: &str) -> Run {
     let _clock = lock_clock();
@@ -159,7 +159,7 @@ fn boot(payload: &[u8], probe: &str) -> Run {
     let core = P2IssCore::with_boot_rom(&rom("rom_booter_v33k.bin"));
     let handle = core.handle();
     let package = P2Package::new(core);
-    let board = Ec32mb::new().with_flash_image(image);
+    let board = P2Ec::new().with_flash_image(image);
     let flash = board.flash_view().expect("a programmed flash has a view");
     let slot = Mutex::new(Some(package));
     let board = board
@@ -177,27 +177,27 @@ fn boot(payload: &[u8], probe: &str) -> Run {
         readings: Arc::clone(&readings),
     };
     let system = System::new()
-        .board("EC32", board)
+        .board("P2EC", board)
         .component("SCOPE", Box::new(scope))
         .harness(
             Harness::new()
                 .connect_str(probe, "SCOPE.A")
                 .expect("the probed pad exists")
-                .power(ep("CARRIER.5V"), ep("EC32.J203.41"), 5.0)
-                .power(ep("CARRIER.5Vb"), ep("EC32.J203.42"), 5.0)
-                .power(ep("CARRIER.GND"), ep("EC32.J203.43"), 0.0)
-                .power(ep("CARRIER.GNDb"), ep("EC32.J203.44"), 0.0)
-                .power(ep("CARRIER.GNDc"), ep("EC32.J203.45"), 0.0),
+                .power(ep("CARRIER.5V"), ep("P2EC.J203.41"), 5.0)
+                .power(ep("CARRIER.5Vb"), ep("P2EC.J203.42"), 5.0)
+                .power(ep("CARRIER.GND"), ep("P2EC.J203.43"), 0.0)
+                .power(ep("CARRIER.GNDb"), ep("P2EC.J203.44"), 0.0)
+                .power(ep("CARRIER.GNDc"), ep("P2EC.J203.45"), 0.0),
         )
         .scenario(
             Scenario::default()
                 .switch(
-                    &format!("EC32.{FLASH_SELECT_SWITCH}"),
+                    &format!("P2EC.{FLASH_SELECT_SWITCH}"),
                     FLASH_SELECT_POLE,
                     JumperState::Closed,
                 )
                 .switch(
-                    &format!("EC32.{FLASH_SELECT_SWITCH}"),
+                    &format!("P2EC.{FLASH_SELECT_SWITCH}"),
                     P59_PULL_DOWN_POLE,
                     JumperState::Closed,
                 ),
@@ -268,7 +268,7 @@ fn every_flash_clock_edge_of_the_boot_lands_on_its_own_instant() {
     behaviour!(Test {
         id: "p2iss.core-edges-at-own-instant",
         covers: Some("SIL/p2iss/src/package.rs#P2IssCore"),
-        given: "the ROM and stage-1 bit-banging the P2-EC32MB's flash to load a small program, \
+        given: "the ROM and stage-1 bit-banging the P2-EC's flash to load a small program, \
                 with a scope on the flash's clock net",
     });
     expect!(
@@ -291,7 +291,7 @@ fn every_flash_clock_edge_of_the_boot_lands_on_its_own_instant() {
     // mov pa, #"B" / wypin pa, #62 / jmp #$: a byte on the debug pin.
     let run = boot(
         &relaunchable(&[0xF607_EC42, 0xFC27_EC3E, 0xFD9F_FFFC]),
-        "EC32.U100.P60",
+        "P2EC.U100.P60",
     );
     let report = &run.report;
     assert!(
@@ -402,7 +402,7 @@ fn a_step_pin_cleared_after_its_train_is_a_plain_pin_again() {
         0xFC2C_843E,
         0xFD9F_FFFC,
     ];
-    let run = boot(&relaunchable(&program), "EC32.U100.P0");
+    let run = boot(&relaunchable(&program), "P2EC.U100.P0");
     let report = &run.report;
     let readings = &run.readings;
     eprintln!("P0: {readings:?}; {report}");
@@ -492,7 +492,7 @@ fn the_sync_serial_clock_runs_on_the_guests_clock_and_a_cleared_clock_pin_is_rel
         0xFC2C_843E,
         0xFD9F_FFFC,
     ];
-    let run = boot(&relaunchable(&program), "EC32.U100.P0");
+    let run = boot(&relaunchable(&program), "P2EC.U100.P0");
     let report = &run.report;
     let readings = &run.readings;
     eprintln!("P0: {readings:?}; {report}");

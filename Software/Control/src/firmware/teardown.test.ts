@@ -210,7 +210,7 @@ describe('detect must not leak bytes into the load', () => {
       // must surface as a rejection.
       await expect(
         programPort(port, Uint8Array.from([1, 2, 3, 4]), { mode: 'ram' }),
-      ).rejects.toMatchObject({ code: 'rejected' });
+      ).rejects.toMatchObject({ phase: 'uploading', cause: expect.objectContaining({ code: 'rejected' }) });
     },
   );
 });

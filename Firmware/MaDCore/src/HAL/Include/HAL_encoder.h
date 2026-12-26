@@ -20,8 +20,6 @@ typedef enum
 typedef struct
 {
     int32_t preset;     // Initial preset value
-    int32_t lo;         // Lower limit
-    int32_t hi;         // Upper limit
     uint8_t pinA;       // Encoder A input pin
     uint8_t pinB;       // Encoder B input pin
 } HAL_encoder_config_S;

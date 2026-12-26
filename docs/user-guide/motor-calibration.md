@@ -29,7 +29,9 @@ fields (and **Write to device**) yourself.
     **Velocity Max**, **Acceleration Max** and **Position Max**. Its longest
     move is a tenth of Position Max, swung half either side of where the
     carriage starts, at up to Velocity Max. The panel shows the distance and
-    speeds before you run it. Leave that much room each way.
+    speeds before you run it. Leave that much room each way, inside the travel
+    too: the machine refuses a move that would end below 0 mm or above
+    Position Max.
 
 ## Before you run it
 
@@ -48,6 +50,11 @@ asks you to write them, restart the machine, and run the check again.
 
 Writing the configuration offers **Reboot now**, which restarts the machine.
 You can also power-cycle it.
+
+Stay on **Settings** while a routine runs. Leaving it (or losing the
+connection) stops the routine and disables motion, so nothing drives the
+carriage while no screen shows it. Enable motion and run it again when you
+are back.
 
 While a routine runs, its button shows the step it is on and the other
 routine is locked:
@@ -82,6 +89,8 @@ It also reports:
   settling against friction. Harsh reversals (a high Acceleration Max) make it
   larger.
 - **Drive lag**: how far behind the pulses the encoder runs at a steady speed.
+  A lag shorter than the time the carriage takes to move one encoder count
+  reads as 0 ms.
 
 The **motion calibration** program ramps at Acceleration Max up to a quarter,
 half, three quarters and all of Velocity Max, each speed out, back and out again

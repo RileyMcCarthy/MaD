@@ -58,6 +58,8 @@ const CONFIG = {
   'Servo Kp (1/s)': 10,
   'Servo Ki (1/s^2)': 0,
   'Drive Enable Active Low': true,
+  'In-Position Window (um)': 1,
+  'Settling Time (ms)': 100,
 } as unknown as MachineConfiguration;
 
 /** 100 steady readings around `meanN`, 1 mN either side. */
@@ -95,6 +97,7 @@ describe('load cell calibration on the configuration screen', () => {
     useStore.setState({
       connection: 'connected',
       config: CONFIG,
+      bootConfig: CONFIG,
       refreshConfig: async () => {},
       machineState: { motionEnabled: false, testRunning: false } as never,
     });
@@ -216,9 +219,8 @@ describe('load cell calibration on the configuration screen', () => {
       type(field('Mass (kg)'), '5');
       await readWith('2. Read with weight', steady(50));
       expect(byTestId('sensitivity-result')).not.toBeNull();
-      act(() =>
-        useStore.setState({ config: { ...CONFIG, 'Load Cell Sensitivity (mV/V)': 2.04 } as MachineConfiguration }),
-      );
+      const restarted = { ...CONFIG, 'Load Cell Sensitivity (mV/V)': 2.04 } as MachineConfiguration;
+      act(() => useStore.setState({ config: restarted, bootConfig: restarted }));
       expect(byTestId('sensitivity-result')).toBeNull();
       expect(button('1. Read unloaded')).toBeDefined();
     },

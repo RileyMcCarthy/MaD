@@ -2,12 +2,16 @@ import { describe, expect } from 'vitest';
 import { behaviour } from '@vibes/behaviour';
 import {
   EMPTY_SAMPLE_PROFILE,
+  motionProfileEntryToSave,
+  nextSetName,
+  parseMotionProfile,
+  parseMotionProfileJson,
   parseMotionSetJson,
   parseSampleProfileJson,
   replaceSetAt,
   sampleProfileNameFromFile,
 } from './profileFiles';
-import type { Set as MotionSet } from './types';
+import type { MotionProfileEntry, Set as MotionSet } from './types';
 
 const SET: MotionSet = {
   name: 'Preload',
@@ -245,6 +249,151 @@ describe('parseMotionSetJson + replaceSetAt (F5)', () => {
     () => {
       expect(() => replaceSetAt([SET], 1, SET)).toThrow(/out of range/);
       expect(() => replaceSetAt([SET], -1, SET)).toThrow(/out of range/);
+    },
+  );
+});
+
+describe('parseMotionProfileJson', () => {
+  const PROFILE = {
+    name: 'Cyclic',
+    description: 'Preload then a sine',
+    sets: [
+      SET,
+      {
+        name: 'Wave',
+        executions: 3,
+        moves: [{ moveType: 'math', moveParameters: { position: 0, velocity: 0, time: 0, waveform: 'sine', amplitude: 1, frequency: 0.5 } }],
+      },
+    ],
+  };
+
+  behaviour(
+    {
+      id: 'profiles.mp-json-round-trips',
+      covers: 'src/domain/profileFiles.ts#parseMotionProfileJson',
+      given: 'the JSON of a saved motion profile with a straight move and a sine wave',
+      expect: {
+        'profile-restored': 'the name, description, every set and every move with its settings come back',
+      },
+    },
+    () => {
+      expect(parseMotionProfileJson(JSON.stringify(PROFILE))).toEqual(PROFILE);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'profiles.mp-malformed-refused',
+      covers: 'src/domain/profileFiles.ts#parseMotionProfileJson',
+      given: 'a motion profile file that is an empty object, has a set without a moves list, or has a move of an unknown kind',
+      expect: {
+        'no-sets-refused': 'a file without a list of sets is refused and says the sets are missing',
+        'set-without-moves-refused': 'a set without a moves list is refused and names the set',
+        'unknown-move-refused': 'a move of an unknown kind is refused and names the set and move',
+      },
+      why: {
+        'no-sets-refused': 'a profile that opens with nothing in place of its sets breaks the editor and the preview',
+      },
+    },
+    () => {
+      expect(() => parseMotionProfileJson('{}')).toThrow(/sets/);
+      expect(() => parseMotionProfileJson(JSON.stringify({ name: 'A', sets: [{ name: 'S', executions: 1 }] }))).toThrow(
+        /set 1.*moves/,
+      );
+      expect(() =>
+        parseMotionProfileJson(
+          JSON.stringify({ name: 'A', sets: [SET, { name: 'S', moves: [{ moveType: 'jump', moveParameters: {} }] }] }),
+        ),
+      ).toThrow(/set 2, move 1/);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'profiles.mp-old-format-refused',
+      covers: 'src/domain/profileFiles.ts#parseMotionProfile',
+      given: 'a saved motion profile with a relative move from the old format',
+      expect: { 'refused-with-reason': 'it is refused, and the reason names the old-format setting it uses' },
+    },
+    () => {
+      const old = {
+        name: 'Old',
+        description: '',
+        sets: [{ name: 'S', executions: 1, moves: [{ moveType: 'linear', absoluteOrRelative: 'relative', moveParameters: { distance: 10, velocity: 5, time: 0 } }] }],
+      };
+      expect(() => parseMotionProfile(old)).toThrow(/absoluteOrRelative/);
+    },
+  );
+});
+
+describe('nextSetName', () => {
+  behaviour(
+    {
+      id: 'profiles.new-set-name-unused',
+      covers: 'src/domain/profileFiles.ts#nextSetName',
+      given: 'a profile whose only set is "Set 2", left after "Set 1" was deleted',
+      expect: { 'unused-name': 'a set added next is named "Set 3", a name no set in the profile has' },
+      why: { 'unused-name': 'sets are saved under their names, so two sets of one name would overwrite each other' },
+    },
+    () => {
+      const only: MotionSet = { name: 'Set 2', executions: 1, moves: [] };
+      expect(nextSetName([only])).toBe('Set 3');
+      expect(nextSetName([])).toBe('Set 1');
+      expect(nextSetName([{ ...only, name: 'Set 1' }])).toBe('Set 2');
+    },
+  );
+});
+
+describe('motionProfileEntryToSave', () => {
+  const saved: MotionProfileEntry = {
+    id: 'kept-id',
+    name: 'Cyclic',
+    description: 'old words',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    profile: { name: 'Cyclic', description: 'old words', sets: [] },
+  };
+
+  behaviour(
+    {
+      id: 'profiles.resave-keeps-identity',
+      covers: 'src/domain/profileFiles.ts#motionProfileEntryToSave',
+      given: 'a saved motion profile opened, its description edited, and saved again under the same name',
+      expect: {
+        'same-id': 'the saved profile keeps the identity it had, so deleting the profile on screen deletes that file',
+        'same-created': 'it keeps the time it was first created',
+        'new-content': 'the file holds the edited description',
+      },
+    },
+    () => {
+      const entry = motionProfileEntryToSave(
+        { name: 'Cyclic', description: 'new words', sets: [] },
+        [saved],
+        'fresh-id',
+        '2026-11-12T00:00:00.000Z',
+      );
+      expect(entry.id).toBe('kept-id');
+      expect(entry.createdAt).toBe('2026-01-01T00:00:00.000Z');
+      expect(entry.description).toBe('new words');
+      expect(entry.profile.description).toBe('new words');
+    },
+  );
+
+  behaviour(
+    {
+      id: 'profiles.new-name-new-identity',
+      covers: 'src/domain/profileFiles.ts#motionProfileEntryToSave',
+      given: 'a motion profile saved under a name no saved profile has',
+      expect: { 'fresh-id': 'it is saved as a new profile, with a new identity and the time of saving' },
+    },
+    () => {
+      const entry = motionProfileEntryToSave(
+        { name: 'Other', description: '', sets: [] },
+        [saved],
+        'fresh-id',
+        '2026-11-12T00:00:00.000Z',
+      );
+      expect(entry.id).toBe('fresh-id');
+      expect(entry.createdAt).toBe('2026-11-12T00:00:00.000Z');
     },
   );
 });

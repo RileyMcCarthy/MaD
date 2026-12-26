@@ -5,7 +5,10 @@
  *
  * Privacy: a field's value is kept only when it is a number, a choice from a
  * list, or a checkbox — the machine settings a reproduction needs. Free text
- * (names, descriptions, the GitHub token) is recorded by length only. A
+ * (names, descriptions, the GitHub token) is recorded by length only. A list
+ * choice is kept by its option value, never its visible text: the app's option
+ * values are fixed keys or stored ids, while the text of a list of saved
+ * profiles is the names and descriptions the user typed. A
  * clicked control is named by its test id or aria label, never by its visible
  * text, which can be a name the user typed.
  */
@@ -30,14 +33,12 @@ export interface EditedField {
   kind: string;
   value: string;
   checked?: boolean;
-  /** The chosen option's text, for a list. */
-  optionText?: string;
 }
 
 /** What an edit is logged as: the value for numbers, lists and checkboxes; otherwise its length. */
 export function recordableEdit(field: EditedField): Record<string, unknown> {
   if (field.kind === 'checkbox' || field.kind === 'radio') return { checked: field.checked === true };
-  if (field.kind === 'select') return { value: clip(field.optionText ?? field.value) };
+  if (field.kind === 'select') return { value: clip(field.value) };
   if (field.kind === 'password' || field.kind === 'file') return { length: field.value.length };
   if (field.kind === 'number' || field.kind === 'range' || NUMBER_TEXT.test(field.value)) {
     return { value: field.value };
@@ -108,7 +109,6 @@ function onChange(event: Event): void {
     kind,
     value: el.value,
     checked: el instanceof HTMLInputElement ? el.checked : undefined,
-    optionText: el instanceof HTMLSelectElement ? el.selectedOptions[0]?.text : undefined,
   };
   const testId = el.getAttribute('data-testid');
   log.info('edit', fieldName(el), { ...recordableEdit(field), ...(testId ? { testId } : {}) });

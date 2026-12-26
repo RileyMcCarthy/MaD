@@ -30,7 +30,10 @@ the messages change in a way the other side could misread.
 Each time the app connects it asks the firmware for its protocol version, and
 until the answer matches its own it **refuses to move the machine**: enable
 motion, jog, home, calibration and running a test are all blocked, and a banner
-on every screen says why. **STOP** and **Disable motion** always work.
+on every screen says why. Anything else whose meaning depends on the protocol
+is refused the same way, with the banner's reason: reading or writing the
+machine configuration, **Zero force**, **Zero length** and **Download data**.
+**STOP** and **Disable motion** always work.
 
 | Verdict | Banner | Motion |
 |---|---|---|
@@ -60,12 +63,29 @@ through the Prop Plug, uploads the image, and waits while the controller writes
 it to its SPI flash. The controller then boots the new firmware, and the app
 reconnects on the control port and checks the protocol again.
 
+The boot loader acknowledges nothing, so the flash counts as written only once
+the board reports a firmware version the image carries (every image carries
+its own). If it reports another version, the screen says the new firmware did
+not reach the board's flash: flash again. A failure during the upload says how
+far it got; the flash is written only after the whole image has arrived, so
+the board then keeps the firmware it had. A flash made with no connection open
+says only that the image was sent: connect to see what the board runs. So does
+a reinstall of the version the board already runs, since the board answers the
+same whether or not the flash was rewritten.
+
 The update is permanent: the controller boots from that flash on every
 power-up.
 
+While a test is running, **Install recommended firmware** and **Write to
+flash** are disabled: flashing restarts the machine, which would end the test.
+Wait for it to finish, or stop it first.
+
 ### A local file
 
-**Use a local file…** picks any image (a development build, for example).
+**Use a local file…** picks any image (a development build, for example,
+including PlatformIO's extensionless `program` file). A file larger than the
+P2's 512 KB of hub RAM, or one whose first bytes say it is something else (a
+picture, an archive, a PDF, an ELF), is refused with the reason.
 **Write to flash** then writes that file. **Install recommended firmware**
 always writes the recommended release, whatever file is picked.
 

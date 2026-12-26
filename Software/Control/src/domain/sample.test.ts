@@ -17,7 +17,7 @@ describe('decodeBinarySampleDataToCSV', () => {
       expect: {
         'header-row': 'the CSV opens with a header naming the time, force, position and setpoint columns',
         'scaled-rows':
-          'each sample decodes to a CSV row in microseconds, millinewtons and micrometres, scaling force and position by a thousand',
+          'each sample decodes to a CSV row in microseconds, millinewtons and nanometres: force scaled by a thousand, position and setpoint by a million',
       },
     },
     () => {
@@ -33,6 +33,86 @@ describe('decodeBinarySampleDataToCSV', () => {
       // row 1: time 1000, force 1.5 N → 1500 mN, position 10.25 mm → 10,250,000 nm
       expect(lines[1]).toBe('1000,1500,10250000,10000000');
       expect(lines[2]).toBe('2000,-2000,11000000,11000000');
+    },
+  );
+
+  behaviour(
+    {
+      id: 'sample.beyond-wire-range-recorded-at-its-end',
+      covers: 'src/domain/sample.ts#decodeBinarySampleDataToCSV',
+      given: 'a recorded sample at -1,000,235 N and -1,001 mm, past the range a recording can carry',
+      expect: {
+        'held-at-limit': 'the CSV row reads -1,000,000 N and -1,000 mm, the ends of the range it passed',
+      },
+      why: {
+        'held-at-limit': 'a value past the range would otherwise be recorded as a reading from the far end of the scale',
+      },
+    },
+    () => {
+      const row = decodeBinarySampleDataToCSV(
+        encodeStoredSample({ force: -1_000_235, position: -1001, time: 0, setpoint: 0 }),
+      )
+        .trim()
+        .split('\n')[1];
+      const [, forceMN, positionNM] = row.split(',').map(Number);
+      expect(forceMN).toBe(-1_000_000_000);
+      expect(positionNM).toBe(-1_000_000_000);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'sample.large-values-recorded-true',
+      covers: 'src/domain/sample.ts#decodeBinarySampleDataToCSV',
+      given: 'a recorded sample at 5,000 N and 750 mm, with its setpoint at -400 mm',
+      expect: {
+        'force-true': 'the CSV row reads 5,000 N to the millinewton',
+        'positions-true': 'the CSV row reads the position and setpoint to the nanometre',
+      },
+      why: {
+        'force-true': 'a load cell well past 100 N, or a gantry with long travel, records what it measured',
+      },
+    },
+    () => {
+      const row = decodeBinarySampleDataToCSV(
+        encodeStoredSample({ force: 5000, position: 750.000001, time: 0, setpoint: -400.000123 }),
+      )
+        .trim()
+        .split('\n')[1];
+      const [, forceMN, positionNM, setpointNM] = row.split(',').map(Number);
+      expect(forceMN).toBe(5_000_000);
+      expect(positionNM).toBe(750_000_001);
+      expect(setpointNM).toBe(-400_000_123);
+    },
+  );
+
+  behaviour(
+    {
+      id: 'sample.time-counts-on-past-the-machine-clock-rollover',
+      covers: 'src/domain/sample.ts#decodeBinarySampleDataToCSV',
+      given:
+        'a recording that runs past 4294.97 seconds, where the machine\'s microsecond clock rolls over to zero',
+      expect: {
+        'time-keeps-rising': 'the time column keeps rising through the rollover, one row after another',
+        'spacing-kept':
+          'each row after the rollover sits as far after the row before it as the machine recorded',
+      },
+      why: {
+        'time-keeps-rising':
+          'the machine stamps each sample with a 32-bit microsecond count from the start of the test',
+      },
+    },
+    () => {
+      const times = [4294966296, 4294967000, 704, 1704];
+      const buf = new Uint8Array(STOREDSAMPLE_WIRE_SIZE * times.length);
+      times.forEach((time, i) => {
+        buf.set(encodeStoredSample({ force: 0, position: 0, time, setpoint: 0 }), i * STOREDSAMPLE_WIRE_SIZE);
+      });
+
+      const rows = decodeBinarySampleDataToCSV(buf).trim().split('\n').slice(1);
+      const csvTimes = rows.map((row) => Number(row.split(',')[0]));
+      expect(csvTimes).toEqual([4294966296, 4294967000, 4294968000, 4294969000]);
+      for (let i = 1; i < csvTimes.length; i++) expect(csvTimes[i]).toBeGreaterThan(csvTimes[i - 1]);
     },
   );
 });

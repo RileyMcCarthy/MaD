@@ -128,6 +128,22 @@ void test_stack_underflow_trips_channel_to_error(void)
     TEST_ASSERT_FALSE(dev_cogManager_isAllRunning());
 }
 
+/* The deepest the COMMUNICATION cog's stack has been seen to go on the board:
+ * a full test_move batch, decoded, appended to the program file, with a
+ * notification raised on the way (the HIL stack report). */
+#define MEASURED_COMMUNICATION_PEAK_BYTES (1764U)
+
+void test_the_communication_stack_holds_its_deepest_handler_with_room(void)
+{
+    VIBES_TEST("cog.communication-stack-has-headroom",
+               "src/DEV/Config/dev_cogManager_config.h#DEV_COGMANAGER_STACK_COMMUNICATION",
+               "the deepest the communication core's stack has been measured to go on the machine, while it takes a full batch of test moves");
+    VIBES_EXPECT_WHY("under-warning-with-margin",
+                     "that depth uses at most 60 percent of the stack the core is given",
+                     "the machine warns the operator at 80 percent, and a handler that grows a little must not reach the warning, or the overrun guard behind it");
+    TEST_ASSERT_TRUE((MEASURED_COMMUNICATION_PEAK_BYTES * 100U) <= (DEV_COGMANAGER_STACK_COMMUNICATION * 60U));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -137,5 +153,6 @@ int main(void)
     RUN_TEST(test_running_stays_running_with_intact_canary);
     RUN_TEST(test_stack_overflow_trips_channel_to_error);
     RUN_TEST(test_stack_underflow_trips_channel_to_error);
+    RUN_TEST(test_the_communication_stack_holds_its_deepest_handler_with_room);
     return UNITY_END();
 }

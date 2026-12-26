@@ -43,8 +43,9 @@ if (!openOk) {
   await writeMsg(C.MSG_WRITE_MOTION_ENABLE, [0x00]); await sleep(150);
   await new Promise((r) => port.close(() => r())); process.exit(2);
 }
+// A batch starts with the program position of its first move (0: the start of the program).
 await writeAck('G90+G4(3s)+G4(2s)+G122', C.MSG_WRITE_TEST_MOVE, Buffer.concat([
-  mv(C.GCode.ABSOLUTE, 0, 0, 0), mv(C.GCode.DWELL, 0, 0, 3000), mv(C.GCode.DWELL, 0, 0, 2000), mv(C.GCode.STOP, 0, 0, 0)]));
+  Buffer.alloc(4), mv(C.GCode.ABSOLUTE, 0, 0, 0), mv(C.GCode.DWELL, 0, 0, 3000), mv(C.GCode.DWELL, 0, 0, 2000), mv(C.GCode.STOP, 0, 0, 0)]));
 console.log('  gcode upload ACKed; flushing writes to SD before run...');
 await sleep(1500);
 

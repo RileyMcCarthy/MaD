@@ -176,9 +176,9 @@ async function seed(page) {
       });
       const runs = [
         mkRun('0004', 'running', false, 1),
-        mkRun('0003', 'downloaded', true, 5),
+        mkRun('0003', 'completed', true, 5),
         mkRun('0002', 'completed', false, 60),
-        mkRun('0001', 'downloaded', true, 1440),
+        mkRun('0001', 'completed', true, 1440),
       ];
       for (const r of runs) await write('testRuns', `${r.testName}.json`, JSON.stringify(r));
       await write('testRuns', '0003.csv', csv);
@@ -269,11 +269,17 @@ async function startMachine(page, config) {
       }
     }, 10);
 
+    // Answered as the firmware answers: refused with its reason code
+    // (MaDProtocol.yaml nack_reasons), or accepted.
+    const MOTION_DISABLED = 0x20;
+    const FAULTED = 0x21;
     const move = (mm, speed) => {
-      if (!useStore.getState().machineState?.motionEnabled) return Promise.resolve(false);
+      if (!useStore.getState().machineState?.motionEnabled) {
+        return Promise.resolve({ outcome: 'refused', reason: MOTION_DISABLED });
+      }
       sim.speed = Math.min(Math.abs(speed), config['Velocity Max (mm/s)']);
       sim.target += mm;
-      return Promise.resolve(true);
+      return Promise.resolve({ outcome: 'accepted' });
     };
     deviceClient.manualMove = move;
     deviceClient.openLoopMove = move;
@@ -283,13 +289,13 @@ async function startMachine(page, config) {
       useStore.setState({
         machineState: { ...s, motionEnabled: enabled && !faulted, faultedReason: enabled ? s.faultedReason : 0 },
       });
-      return Promise.resolve(!enabled || !faulted);
+      return Promise.resolve(enabled && faulted ? { outcome: 'refused', reason: FAULTED } : { outcome: 'accepted' });
     };
     useStore.setState({
       refreshConfig: async () => {},
       saveConfig: async (c) => {
         useStore.setState({ config: c });
-        return true;
+        return { outcome: 'accepted' };
       },
     });
   }, config);
@@ -334,7 +340,7 @@ const DISCONNECTED = {
   config: null,
 };
 
-const FAULTS = ['COG', 'WATCHDOG', 'ESD_POWER', 'ESD_SWITCH', 'ESD_UPPER', 'ESD_LOWER', 'SERVO_COMMUNICATION', 'FORCE_GAUGE_COMMUNICATION', 'SERVO_STALL', 'FORCE_OVERLOAD'];
+const FAULTS = ['COG', 'WATCHDOG', 'ESD_POWER', 'ESD_SWITCH', 'ESD_UPPER', 'ESD_LOWER', 'SERVO_COMMUNICATION', 'FORCE_GAUGE_COMMUNICATION', 'SERVO_STALL', 'FORCE_OVERLOAD', 'SERVO_SETTLING_TIMEOUT'];
 const RESTRICTIONS = ['SAMPLE_LENGTH', 'SAMPLE_TENSION', 'MACHINE_TENSION', 'UPPER_ENDSTOP', 'LOWER_ENDSTOP', 'DOOR'];
 const slug = (s) => s.toLowerCase().replace(/_/g, '-');
 

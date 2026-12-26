@@ -35,7 +35,7 @@ console 62/63), and a host request gets a structured reply:
 That is the capability SIL tests need. The SD card model completes the CMD0 /
 CMD8 handshake with a correct R7 and serves blocks, so the firmware mounts a
 FAT16 image (`p2iss`'s `sdimage::mad_card` builds one;
-`p2iss/tests/ec32mb_sd_mount.rs`). On a blank card it takes its documented
+`p2iss/tests/p2ec_sd_mount.rs`). On a blank card it takes its documented
 mount-failure path and runs on failsafe records, as in the console above.
 
 ## Design

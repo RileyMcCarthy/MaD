@@ -14,7 +14,7 @@ shown in the
 [embsim README](https://github.com/RileyMcCarthy/embsim/blob/main/README.md#what-a-new-project-provides).
 
 MaD's core is the instruction-set simulator in `SIL/p2iss`. In MaD's project
-files (`SIL/mad.toml` and its twins) it sits in the P2-EC32MB's package as
+files (`SIL/mad.toml` and its twins) it sits in the P2-EC's package as
 the `mad-p2iss` core, the carrier, the add-on and the machine are kinds of
 `SIL/mad-catalog`, and the host is a `host-serial` (a PTY) or a `chrome-cdp`
 (the host's Chrome on the board's clock) on the carrier's control port `J4`

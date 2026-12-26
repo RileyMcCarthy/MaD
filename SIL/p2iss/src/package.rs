@@ -2,7 +2,7 @@
 //!
 //! [`P2IssCore`] is the [`p2core::Machine`], on the crate's `NetPins` bus,
 //! as an [`embsim_boards::p2::P2Core`], so it fills a module's processor
-//! slot (`U100` on the P2-EC32MB) inside [`embsim_boards::p2::P2Package`]. The package declares the 86 pins, holds
+//! slot (`U100` on the P2-EC) inside [`embsim_boards::p2::P2Package`]. The package declares the 86 pins, holds
 //! the core until the chip can run (its START gate), and hands it
 //! [`P2Pads`]; the core takes all 64 pads and reads every one.
 //!
@@ -24,7 +24,7 @@
 //! A pad whose published drive is strong (under [`WEAK_DRIVE_OHMS`]) reads
 //! its own `OUT`; every other pad reads its net (`p2core::Board::sensed`,
 //! the strong-mask rule). Nothing straps a pin from here: the board's
-//! resistors and switches do (`S301` on the P2-EC32MB).
+//! resistors and switches do (`S301` on the P2-EC).
 //!
 //! Two known gaps. The pads ignore `P_INVERT_OUTPUT` in a logic-mode word
 //! (`BankSupplies::pad_drive` reads only the drive fields), so the 15 kΩ
@@ -1441,7 +1441,7 @@ impl NetPins {
 ///
 /// It boots the way silicon does: the 16 KB boot ROM at the top of hub,
 /// cog 0 running it, and everything else arriving over the pads — on the
-/// P2-EC32MB, stage-1 and the program off the module's flash, as the
+/// P2-EC, stage-1 and the program off the module's flash, as the
 /// module's `S301` straps say. There is no way to put a program straight
 /// into hub RAM.
 pub struct P2IssCore {

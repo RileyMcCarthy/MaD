@@ -10,6 +10,10 @@ import {
   STOREDSAMPLE_WIRE_SIZE,
 } from '@/protocol/generated/protoemb';
 
+/** The machine stamps a stored sample with a 32-bit microsecond count, which
+ *  rolls over to zero every 2^32 µs (about 71.6 minutes). */
+const SAMPLE_CLOCK_PERIOD_US = 2 ** 32;
+
 /**
  * Decode a buffer of binary `StoredSample` structs into a CSV string.
  * Columns mirror the firmware sample frame: time_us, force_mN, position_nm,
@@ -19,20 +23,29 @@ import {
  * column could not express what the machine actually measures — it collapsed
  * 8192 distinguishable states per mm onto 1000, and the servo's own accuracy
  * (~0.07 um) sat entirely inside one column step.
+ *
+ * time_us counts from the start of the test for the whole recording. The
+ * samples are in time order, so a stamp smaller than the one before it is the
+ * machine clock rolling over, and every later stamp is one clock period on.
  */
 export function decodeBinarySampleDataToCSV(data: Uint8Array): string {
   const lines: string[] = ['time_us,force_mN,position_nm,setpoint_nm'];
   const numSamples = Math.floor(data.length / STOREDSAMPLE_WIRE_SIZE);
+  let rollovers = 0;
+  let previousStamp = 0;
 
   for (let i = 0; i < numSamples; i++) {
     const offset = i * STOREDSAMPLE_WIRE_SIZE;
     const sample = decodeStoredSample(
       data.subarray(offset, offset + STOREDSAMPLE_WIRE_SIZE),
     );
+    if (sample.time < previousStamp) rollovers += 1;
+    previousStamp = sample.time;
+    const timeUs = sample.time + rollovers * SAMPLE_CLOCK_PERIOD_US;
     const forceMN = Math.round(sample.force * 1000);
     const positionNM = Math.round(sample.position * 1_000_000);
     const setpointNM = Math.round(sample.setpoint * 1_000_000);
-    lines.push(`${sample.time},${forceMN},${positionNM},${setpointNM}`);
+    lines.push(`${timeUs},${forceMN},${positionNM},${setpointNM}`);
   }
 
   return `${lines.join('\n')}\n`;

@@ -1,6 +1,6 @@
 import { describe, expect } from 'vitest';
 import { behaviour } from '@vibes/behaviour';
-import { ByteRing, BYTE_RING_CAPACITY, CHUNK_META_CAPACITY, failedPayload } from './byteRing';
+import { ByteRing, BYTE_RING_CAPACITY, CHUNK_META_CAPACITY, failedPayload, snapshotInSlices } from './byteRing';
 
 /** Decode a snapshot chunk's base64 payload back to bytes. */
 function decode(b64: string): Uint8Array {
@@ -540,6 +540,39 @@ describe('failedPayload', () => {
       const out = failedPayload(Uint8Array.of(0x00, 0x7b, 0xff));
       expect(out.bytes).toBe(3);
       expect(out.payloadHex).toBe('00 7b ff');
+    },
+  );
+});
+
+describe('ByteRing — handing the window over', () => {
+  behaviour(
+    {
+      id: 'diag.byte-window-is-raw-bytes',
+      covers: 'src/diagnostics/byteRing.ts#ByteRing.window',
+      given: 'a ring holding a full window of thousands of chunks, one of them clipped by the wrap',
+      expect: {
+        'no-text': 'the window handed over is the resident bytes and per-chunk numbers only, with no text built',
+        'same-capture': 'turning it into the report form gives exactly the capture the ring itself reports',
+      },
+      why: {
+        'no-text':
+          'the ring lives beside the serial read loop: building a megabyte of text there stalled the live samples for two seconds',
+      },
+    },
+    async () => {
+      const ring = new ByteRing(4096, 1024);
+      for (let i = 0; i < 3000; i++) ring.push(i % 3 === 0 ? 'tx' : 'rx', seq(i, 1 + (i % 7)));
+
+      const raw = ring.window();
+      expect(Object.values(raw).some((v) => typeof v === 'string')).toBe(false);
+      expect(raw.bytes.length).toBe(raw.len.reduce((n, l) => n + l, 0));
+
+      let yields = 0;
+      const sliced = await snapshotInSlices(raw, 100, async () => {
+        yields += 1;
+      });
+      expect(sliced).toEqual(ring.snapshot());
+      expect(yields).toBeGreaterThan(1);
     },
   );
 });

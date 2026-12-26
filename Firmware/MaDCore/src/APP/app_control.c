@@ -18,7 +18,9 @@
 #include "watchdog.h"
 
 #include "HAL_GPIO.h"
+#include "HAL_chargePump.h"
 #include "HAL_lock.h"
+#include "HAL_time.h"
 #include <string.h>
 /**********************************************************************
  * Constants
@@ -32,6 +34,11 @@
  * legitimately runs the cell to its full scale, and with margin left for the
  * distance the carriage takes to stop. */
 #define APP_CONTROL_OVERLOAD_PERCENT 120
+
+/* How long after the charge pump starts -- and with it the contactor that
+ * powers the drive -- the drive is given to report ready before a not-ready
+ * input is a fault. A placeholder until a drive's start-up is measured. */
+#define APP_CONTROL_SERVO_READY_TIME_MS (2000U)
 
 /*********************************************************************
  * Macros
@@ -61,10 +68,13 @@ typedef struct
 
 typedef struct
 {
+    /* mN: |machine force| past this is the MACHINE_TENSION restriction. */
     int32_t maxMachineTension;
     /* mN: |machine force| past this is FORCE_OVERLOAD. Zero when the profile
      * gives no capacity to judge against, which switches the check off. */
     int32_t overloadForce;
+    /* How the drive's ready output is wired (servoReadyInput). */
+    app_control_servoReadyInput_E servoReadyInput;
 } app_control_nvram_S;
 
 typedef struct
@@ -77,7 +87,7 @@ typedef struct
 
     bool motionEnabled;
     bool testRunning;
-    /* Sticky, for the faults that latch (app_control.h): one seen while motion
+    /* Sticky, for every fault (app_control.h): one seen while motion
      * is enabled stops the machine and stays reported until the operator
      * disables motion. See processFaults for why they cannot self-clear. */
     bool latched[APP_CONTROL_FAULT_COUNT];
@@ -86,6 +96,10 @@ typedef struct
 
     app_control_state_E state;
     app_control_nvram_S nvram;
+    /* When the charge pump last started feeding, powering the drive; held
+     * only while it feeds (drivePowered). */
+    uint32_t drivePoweredMs;
+    bool drivePowered;
 
 
     int32_t lock;
@@ -111,9 +125,13 @@ static app_control_data_S app_control_data;
  * it. Here the three inputs come first and ESD_POWER is what is left when
  * none of them explains the lost power.
  *
+ * A drive that is not ready comes after the emergency-stop chain, which takes
+ * its power, and before the stall it causes.
+ *
  * An overloaded cell comes before the stall it may also cause, and after the
  * gauge's own link: a gauge that has stopped answering has no reading to be
- * overloaded by. */
+ * overloaded by. A settling timeout comes last: an axis that has stalled does
+ * not settle either. */
 static const app_control_fault_E app_control_faultPriority[] = {
     APP_CONTROL_FAULT_COG,
     APP_CONTROL_FAULT_WATCHDOG,
@@ -121,10 +139,12 @@ static const app_control_fault_E app_control_faultPriority[] = {
     APP_CONTROL_FAULT_ESD_UPPER,
     APP_CONTROL_FAULT_ESD_LOWER,
     APP_CONTROL_FAULT_ESD_POWER,
+    APP_CONTROL_FAULT_SERVO_NOT_READY,
     APP_CONTROL_FAULT_SERVO_COMMUNICATION,
     APP_CONTROL_FAULT_FORCE_GAUGE_COMMUNICATION,
     APP_CONTROL_FAULT_FORCE_OVERLOAD,
     APP_CONTROL_FAULT_SERVO_STALL,
+    APP_CONTROL_FAULT_SERVO_SETTLING_TIMEOUT,
 };
 #define APP_CONTROL_FAULT_PRIORITY_COUNT (sizeof(app_control_faultPriority) / sizeof(app_control_faultPriority[0]))
 /**********************************************************************
@@ -135,7 +155,9 @@ static void app_control_private_processRequests(void);
 static app_control_fault_E app_control_private_processFaults(void);
 static app_control_restriction_E app_control_private_processRestrictions(void);
 static app_control_state_E app_control_private_getDesiredState(void);
+static void app_control_private_driveChargePump(void);
 static bool app_control_private_latching(app_control_fault_E fault, bool live);
+static bool app_control_private_servoNotReady(void);
 
 /**********************************************************************
  * Private Function Definitions
@@ -169,8 +191,8 @@ static void app_control_private_processRequests(void)
     APP_CONTROL_LOCK_REL();
 }
 
-/* One of the faults that latch (app_control.h). `live` is its cause, read this
- * tick. Returns whether the fault stands: its cause is present, or it was
+/* A fault's latch (app_control.h). `live` is its cause, read this tick.
+ * Returns whether the fault stands: its cause is present, or it was
  * while motion was enabled and nobody has acknowledged it since.
  *
  * Latching only while motion is ENABLED is what makes the acknowledgement take
@@ -188,116 +210,99 @@ static bool app_control_private_latching(app_control_fault_E fault, bool live)
 }
 
 
+/* The drive's ready output reads not ready, judged only where it means
+ * something: the input is wired, and the drive has been powered for its
+ * start-up time. */
+static bool app_control_private_servoNotReady(void)
+{
+    bool notReady = false;
+    if ((app_control_data.nvram.servoReadyInput != APP_CONTROL_SERVO_READY_NOT_WIRED) &&
+        app_control_data.drivePowered &&
+        ((HAL_time_getMs() - app_control_data.drivePoweredMs) >= APP_CONTROL_SERVO_READY_TIME_MS))
+    {
+        const bool high = HAL_GPIO_getActive(HAL_GPIO_SERVO_RDY);
+        const bool ready = (app_control_data.nvram.servoReadyInput == APP_CONTROL_SERVO_READY_WHEN_HIGH) ? high
+                                                                                                         : (high == false);
+        notReady = (ready == false);
+    }
+    return notReady;
+}
+
 static app_control_fault_E app_control_private_processFaults(void)
 {
-    app_control_data.fault[APP_CONTROL_FAULT_COG] = dev_cogManager_isAllRunning() == false;
-    app_control_data.fault[APP_CONTROL_FAULT_WATCHDOG] = watchdog_isAllAlive() == false;
-    /* The emergency-stop inputs LATCH (app_control_private_latching). The
-     * request for motion outlives a fault, so one recomputed from the live
-     * input alone would let the machine come back by itself the moment the
-     * emergency stop was released or its circuit reset -- and a press shorter
-     * than the host's state poll would stop a test and leave no reason behind. */
-    app_control_data.fault[APP_CONTROL_FAULT_ESD_POWER] =
-        app_control_private_latching(APP_CONTROL_FAULT_ESD_POWER, HAL_GPIO_getActive(HAL_GPIO_ESD_POWER));
-    app_control_data.fault[APP_CONTROL_FAULT_ESD_SWITCH] =
-        app_control_private_latching(APP_CONTROL_FAULT_ESD_SWITCH, HAL_GPIO_getActive(HAL_GPIO_ESD_SWITCH));
-    app_control_data.fault[APP_CONTROL_FAULT_ESD_UPPER] =
-        app_control_private_latching(APP_CONTROL_FAULT_ESD_UPPER, HAL_GPIO_getActive(HAL_GPIO_ESD_UPPER));
-    app_control_data.fault[APP_CONTROL_FAULT_ESD_LOWER] =
-        app_control_private_latching(APP_CONTROL_FAULT_ESD_LOWER, HAL_GPIO_getActive(HAL_GPIO_ESD_LOWER));
-    /* The MOTOR cog runs dev_servo. Asked directly rather than through a local
-     * `actuator_*` macro: app_motion.c already owns that abstraction, and a
-     * second copy here bought one call site an alias that hid what it reads.
-     *
-     * What it reads is LIVENESS, not communication, whatever the fault is
-     * called: `out.ready` means "the control loop has ticked" (dev_servo.c --
-     * false until the cog has run, set true each tick, and still true while the
-     * servo is disabled, because the loop is what keeps ticking). No UART, no
-     * request, no reply that can land a cycle late. One false reading means the
-     * loop has stopped, so this is instantaneous like the watchdog above it. */
-    const bool motorLoopAlive = dev_servo_isReady(DEV_SERVO_CHANNEL_MAIN);
-    app_control_data.fault[APP_CONTROL_FAULT_SERVO_COMMUNICATION] = (motorLoopAlive == false);
-    /* No window here either. dev_forceGauge now reports ready as ALIVE rather
-     * than "fresh sample this tick": a missed reply keeps it ready while the
-     * driver re-reads, and it goes un-ready only once the driver has spent its
-     * retry budget and torn the ADC down. The debounce this used to carry was
-     * APP guessing at a duration the driver already knew -- 20 ms for the read
-     * plus four 10 ms retries -- so the knowledge now lives where it belongs
-     * and the fault is event-driven instead of timed. */
-    app_control_data.fault[APP_CONTROL_FAULT_FORCE_GAUGE_COMMUNICATION] =
-        (dev_forceGauge_isReady(DEV_FORCEGAUGE_CHANNEL_MAIN) == false);
+    bool live[APP_CONTROL_FAULT_COUNT] = {false};
 
-    /* A stall is the encoder not following where the driver is driving it
-     * -- a following error past the hard ceiling, or held in the soft band
-     * too long, or too little encoder travel for the step pulses sent (see
-     * dev_servo.h). It is a mechanical fault, so unlike the
-     * liveness faults above it LATCHES until the operator acknowledges it by
-     * disabling motion.
-     *
-     * It has to. Disabling motion is exactly what clears dev_servo's stall
-     * flag -- the driver stops commanding velocity and drops its verdict -- so a
-     * fault recomputed from the live flag would disable the machine, watch its
-     * own cause disappear, clear, re-enable and drive into the same jam moments
-     * later, indefinitely.
-     *
-     * A stall reported while motion is off is not a fault at all -- nothing is
-     * being driven -- so only the latch is reported, never the live flag. */
-    (void)app_control_private_latching(APP_CONTROL_FAULT_SERVO_STALL,
-                                       dev_servo_isStalled(DEV_SERVO_CHANNEL_MAIN));
-    app_control_data.fault[APP_CONTROL_FAULT_SERVO_STALL] =
-        app_control_data.latched[APP_CONTROL_FAULT_SERVO_STALL];
-
+    live[APP_CONTROL_FAULT_COG] = dev_cogManager_isAllRunning() == false;
+    live[APP_CONTROL_FAULT_WATCHDOG] = watchdog_isAllAlive() == false;
+    live[APP_CONTROL_FAULT_ESD_POWER] = HAL_GPIO_getActive(HAL_GPIO_ESD_POWER);
+    live[APP_CONTROL_FAULT_ESD_SWITCH] = HAL_GPIO_getActive(HAL_GPIO_ESD_SWITCH);
+    live[APP_CONTROL_FAULT_ESD_UPPER] = HAL_GPIO_getActive(HAL_GPIO_ESD_UPPER);
+    live[APP_CONTROL_FAULT_ESD_LOWER] = HAL_GPIO_getActive(HAL_GPIO_ESD_LOWER);
+    /* What SERVO_COMMUNICATION reads is the MOTOR cog's liveness, whatever the
+     * fault is called: dev_servo's ready means "the control loop has ticked",
+     * and it stays true while the servo is disabled, because the loop keeps
+     * ticking. One false reading means the loop has stopped. */
+    live[APP_CONTROL_FAULT_SERVO_COMMUNICATION] = dev_servo_isReady(DEV_SERVO_CHANNEL_MAIN) == false;
+    /* dev_forceGauge reports ready as alive: a missed reply keeps it ready
+     * while the driver re-reads, and it goes unready only once the driver has
+     * spent its retries and torn the ADC down. */
+    live[APP_CONTROL_FAULT_FORCE_GAUGE_COMMUNICATION] = dev_forceGauge_isReady(DEV_FORCEGAUGE_CHANNEL_MAIN) == false;
     /* Overload: the load cell past its capacity by the overload margin, in
-     * either direction, in any state -- a jog can crush a cell as surely as a
-     * test can. It is judged on the machine's own force, since the sample
-     * frame's zero is wherever the operator last set it. The check is off
-     * while the profile gives no capacity (overloadForce 0).
-     *
-     * It latches for the reason the stall does: stopping the drive lets the
-     * load relax, so the reading that raised the fault is gone a moment after
-     * the fault has acted. */
+     * either direction, in any state (a jog can crush a cell as surely as a
+     * test can), judged on the machine's own force, since the sample frame's
+     * zero is wherever the operator last set it. Off while the profile gives
+     * no capacity (overloadForce 0). */
     const int32_t machineForce = app_gauge_getForce(APP_GAUGE_COORD_MACHINE);
-    const bool overloaded = (app_control_data.nvram.overloadForce > 0) &&
-                            ((machineForce > app_control_data.nvram.overloadForce) ||
-                             (machineForce < -app_control_data.nvram.overloadForce));
-    app_control_data.fault[APP_CONTROL_FAULT_FORCE_OVERLOAD] =
-        app_control_private_latching(APP_CONTROL_FAULT_FORCE_OVERLOAD, overloaded);
+    live[APP_CONTROL_FAULT_FORCE_OVERLOAD] = (app_control_data.nvram.overloadForce > 0) &&
+                                             ((machineForce > app_control_data.nvram.overloadForce) ||
+                                              (machineForce < -app_control_data.nvram.overloadForce));
+    /* A stall (the encoder not following where the drive is driving it, see
+     * dev_servo.h) and a settling timeout (the axis not in position within the
+     * Settling Time) describe the axis being driven. With motion off nothing is
+     * driven, so neither is a fault then. */
+    live[APP_CONTROL_FAULT_SERVO_STALL] = app_control_data.motionEnabled && dev_servo_isStalled(DEV_SERVO_CHANNEL_MAIN);
+    live[APP_CONTROL_FAULT_SERVO_SETTLING_TIMEOUT] =
+        app_control_data.motionEnabled && dev_servo_isSettlingTimedOut(DEV_SERVO_CHANNEL_MAIN);
+    /* The drive is powered through the charge pump's contactor, so it can only
+     * be ready while motion is allowed, and it takes a moment to come up. */
+    live[APP_CONTROL_FAULT_SERVO_NOT_READY] = app_control_private_servoNotReady();
 
-    /* The first active fault in the reporting order is the reason. */
-    app_control_fault_E fault = APP_CONTROL_FAULT_NONE;
+    /* Every fault latches (app_control.h). The request for motion outlives a
+     * fault, so a fault that went away by itself would switch the drive back
+     * on with nobody asking: an emergency stop released, a gauge plugged back
+     * in, a core restarted. Several causes also vanish because the fault
+     * acted: disabling the drive clears dev_servo's stall and settling
+     * verdicts and lets an overloaded cell relax. The first active fault in
+     * the reporting order is the reason. */
+    app_control_fault_E reason = APP_CONTROL_FAULT_NONE;
     for (uint32_t index = 0U; index < APP_CONTROL_FAULT_PRIORITY_COUNT; index++)
     {
-        if (app_control_data.fault[app_control_faultPriority[index]])
+        const app_control_fault_E fault = app_control_faultPriority[index];
+        app_control_data.fault[fault] = app_control_private_latching(fault, live[fault]);
+        if (app_control_data.fault[fault] && (reason == APP_CONTROL_FAULT_NONE))
         {
-            fault = app_control_faultPriority[index];
-            break;
+            reason = fault;
         }
     }
 
-    return fault;
+    return reason;
 }
 
 static app_control_restriction_E app_control_private_processRestrictions(void)
 {
-    if (app_control_data.testRunning)
-    {
-        /* Sample limits live on app_monitor (maxForce mN, maxDisplacement mm).
-         * Mirror its exceeded flags into control restrictions so the state
-         * machine can drop into RESTRICTED and limit speed. */
-        app_control_data.restriction[APP_CONTROL_RESTRICTION_SAMPLE_TENSION] =
-            app_monitor_isForceExceeded();
-        app_control_data.restriction[APP_CONTROL_RESTRICTION_SAMPLE_LENGTH] =
-            app_monitor_isDisplacementExceeded();
-    }
-    else
-    {
-        // Do not check sample conditions unless test is running
-        app_control_data.restriction[APP_CONTROL_RESTRICTION_SAMPLE_LENGTH] = false;
-        app_control_data.restriction[APP_CONTROL_RESTRICTION_SAMPLE_TENSION] = false;
-    }
+    /* The sample profile on the machine is the active one from the moment it
+     * is written: app_monitor checks its limits (maxForce mN, maxDisplacement
+     * nm) continuously, and a limit passed restricts jogs as surely as a
+     * test's moves. A test past one also ends (app_testManagement). */
+    app_control_data.restriction[APP_CONTROL_RESTRICTION_SAMPLE_TENSION] = app_monitor_isForceExceeded();
+    app_control_data.restriction[APP_CONTROL_RESTRICTION_SAMPLE_LENGTH] = app_monitor_isDisplacementExceeded();
 
+    /* Tensile Force Max bounds the force's magnitude: compression past -max
+     * restricts as tension past +max does. */
+    const int32_t machineForce = app_gauge_getForce(APP_GAUGE_COORD_MACHINE);
     app_control_data.restriction[APP_CONTROL_RESTRICTION_MACHINE_TENSION] =
-        (app_gauge_getForce(APP_GAUGE_COORD_MACHINE) > app_control_data.nvram.maxMachineTension);
+        (machineForce > app_control_data.nvram.maxMachineTension) ||
+        (machineForce < -app_control_data.nvram.maxMachineTension);
     app_control_data.restriction[APP_CONTROL_RESTRICTION_UPPER_ENDSTOP] = HAL_GPIO_getActive(HAL_GPIO_ENDSTOP_UPPER);
     app_control_data.restriction[APP_CONTROL_RESTRICTION_LOWER_ENDSTOP] = HAL_GPIO_getActive(HAL_GPIO_ENDSTOP_LOWER);
     app_control_data.restriction[APP_CONTROL_RESTRICTION_DOOR] = HAL_GPIO_getActive(HAL_GPIO_ENDSTOP_DOOR);
@@ -369,6 +374,28 @@ static void app_control_private_setOutput(void)
     }
     APP_CONTROL_LOCK_REL();
 }
+/* The drive's charge pump runs exactly while motion is allowed, so the safety
+ * contactor drops on motion off, on any fault -- a dead or unresponsive cog
+ * and a starved watchdog among them -- and, because each feed lasts only
+ * `holdMs`, when this cog itself stops getting here. Called on this cog, with
+ * no lock held: the pump is this cog's alone. */
+static void app_control_private_driveChargePump(void)
+{
+    if (app_control_data.state == APP_CONTROL_STATE_DISABLED)
+    {
+        HAL_chargePump_stop();
+        app_control_data.drivePowered = false;
+    }
+    else
+    {
+        HAL_chargePump_feed();
+        if (app_control_data.drivePowered == false)
+        {
+            app_control_data.drivePowered = true;
+            app_control_data.drivePoweredMs = HAL_time_getMs();
+        }
+    }
+}
 /**********************************************************************
  * Public Function Definitions
  **********************************************************************/
@@ -380,6 +407,16 @@ void app_control_init(int lock)
     MachineProfile machineProfile;
     (void)dev_nvram_getChannelData(DEV_NVRAM_CHANNEL_MACHINE_PROFILE, &machineProfile, sizeof(MachineProfile));
     app_control_data.nvram.maxMachineTension = machineProfile.maxForceTensile;
+    /* Anything but the two wired settings is the input ignored, as a profile
+     * from before the setting existed reads (0). */
+    app_control_data.nvram.servoReadyInput = APP_CONTROL_SERVO_READY_NOT_WIRED;
+    if ((machineProfile.servoReadyInput == (int)APP_CONTROL_SERVO_READY_WHEN_HIGH) ||
+        (machineProfile.servoReadyInput == (int)APP_CONTROL_SERVO_READY_WHEN_LOW))
+    {
+        app_control_data.nvram.servoReadyInput = (app_control_servoReadyInput_E)machineProfile.servoReadyInput;
+    }
+    app_control_data.drivePowered = false;
+    app_control_data.drivePoweredMs = 0U;
     /* int64 intermediate: a 20 kN cell is 20,000,000 mN, and that times 120
      * is past int32. One expression and no ternary around it, which is the
      * 64-bit form flexcc compiles. */
@@ -389,6 +426,7 @@ void app_control_init(int lock)
         app_control_data.nvram.overloadForce =
             (int32_t)(((int64_t)machineProfile.loadCellCapacity * APP_CONTROL_OVERLOAD_PERCENT) / 100);
     }
+    HAL_chargePump_init();
 }
 
 void app_control_run(void)
@@ -408,6 +446,7 @@ void app_control_run(void)
     app_control_data.restrictedReason = app_control_private_processRestrictions();
     app_control_data.state = app_control_private_getDesiredState();
     app_control_private_setOutput();
+    app_control_private_driveChargePump();
 }
 
 bool app_control_motionEnabled(void)

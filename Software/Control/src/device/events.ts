@@ -14,6 +14,8 @@ import {
   FirmwareVersion,
   DeviceInfo,
   Notification,
+  SdCardEraseStatus,
+  ProgramCheck,
 } from '@/domain';
 
 export type DeviceEvent =
@@ -28,12 +30,29 @@ export type DeviceEvent =
   | { kind: 'sampleProfile'; data: SampleProfile }
   | { kind: 'firmwareVersion'; data: FirmwareVersion }
   | { kind: 'deviceInfo'; data: DeviceInfo }
+  | { kind: 'sdCardEraseStatus'; data: SdCardEraseStatus }
+  | { kind: 'programCheck'; data: ProgramCheck }
   | { kind: 'notification'; data: Notification }
   /** `reason` is the device's code for a refusal (`success: false`); see nackReason.ts. */
   | { kind: 'ack'; command: number; success: boolean; reason?: number }
   | { kind: 'data'; command: number; payload: Uint8Array }
   | { kind: 'timeout' }
   | { kind: 'error'; message: string };
+
+/**
+ * How a command to the machine ended.
+ *
+ * - `accepted`: the machine acknowledged it.
+ * - `refused`: the machine refused it; `reason` is its code (see nackReason.ts).
+ * - `unanswered`: no answer came in time, or the link was lost, so whether the
+ *   machine acted on it is unknown.
+ * - `withheld`: the app did not send it, for the reason in `why`.
+ */
+export type CommandResult =
+  | { outcome: 'accepted' }
+  | { outcome: 'refused'; reason?: number }
+  | { outcome: 'unanswered' }
+  | { outcome: 'withheld'; why: string };
 
 /** A batch of events delivered to the main thread per poll tick. */
 export type DeviceEventSink = (events: DeviceEvent[]) => void;

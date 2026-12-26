@@ -88,4 +88,33 @@ describe('trackUserActions click names', () => {
       ]);
     },
   );
+
+  behaviour(
+    {
+      id: 'diag.action-edit-hides-saved-names',
+      covers: 'src/diagnostics/actions.ts#trackUserActions',
+      given: 'a saved motion profile picked from a list that shows the name and description the user typed',
+      expect: {
+        'text-absent': 'neither the name nor the description appears anywhere in the logged entry',
+        'id-kept': 'the choice is recorded by the stored id of the profile picked',
+      },
+      why: { 'text-absent': 'the report becomes a public issue, and a list of saved profiles shows what the user wrote' },
+    },
+    () => {
+      document.body.innerHTML =
+        '<select><option value="">Load saved profile…</option>' +
+        '<option value="6f1c2b8e">HIL-LIN \u2014 HILSECRET456</option></select>';
+      const seen: LogEntry[] = [];
+      const stop = subscribeLog((e) => {
+        if (e.cat === 'ui') seen.push(e);
+      });
+      const select = document.querySelector('select')!;
+      select.value = '6f1c2b8e';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      stop();
+      expect(seen).toHaveLength(1);
+      expect(JSON.stringify(seen[0])).not.toMatch(/HIL-LIN|HILSECRET456/);
+      expect(seen[0].data).toEqual({ value: '6f1c2b8e' });
+    },
+  );
 });

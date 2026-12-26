@@ -3,8 +3,8 @@
  * Extracted from run-all.mjs so unit tests can exercise them without starting
  * Playwright. Used by control-e2e-sil scenarios (WAVE-*, TC1 path length).
  *
- * waveformWindow: widest-oscillation window (max total variation on a fixed
- * time grid) of duration cycles/frequency.
+ * waveformWindow: the commanded wave, a stretch of duration cycles/frequency
+ * that starts still, ends where it started and travels the most in between.
  * resampledPathMm: path length on a 50 ms grid, trimming teardown by
  * displacement from the resting position.
  */
@@ -201,6 +201,64 @@ export function waveformWindow(posMm, tS, { cycles, frequencyHz, amplitudeMm }) 
   return { p: posMm.slice(a, b + 1), t: tS.slice(a, b + 1), waveDurS };
 }
 
+/**
+ * Whether the firmware will run a waveform on a machine whose profile allows
+ * `maxVelMmS` and `maxAccelMmS2`, mirroring dev_servo_private_solveTraverse
+ * (Firmware/MaDCore/src/DEV/dev_servo.c) for an unskewed, undwelt wave: each
+ * traverse covers 2A in half a period. A sine needs 2*pi*f*A of rate and
+ * (2*pi*f)^2*A of acceleration; a triangle is a trapezoid of rate, feasible
+ * when a*tau^2 >= 8A with its cruise rate within the limit. Returns
+ * `{ ok, why }`.
+ */
+export function waveformFeasible({ shape, amplitudeMm: A, frequencyHz: f }, { maxVelMmS, maxAccelMmS2 }) {
+  const tau = 1 / (2 * f);
+  if (shape === 'triangle') {
+    const k = (8 * A) / (maxAccelMmS2 * tau * tau);
+    if (k > 1) return { ok: false, why: `a triangle of ${A} mm at ${f} Hz needs more than ${maxAccelMmS2} mm/s^2` };
+    const r = 0.5 * (1 - Math.sqrt(1 - k));
+    const cruise = maxAccelMmS2 * tau * r;
+    return cruise > maxVelMmS
+      ? { ok: false, why: `its cruise of ${cruise.toFixed(1)} mm/s exceeds ${maxVelMmS} mm/s` }
+      : { ok: true, why: '' };
+  }
+  const vel = Math.PI * A / tau;
+  const acc = Math.PI * Math.PI * A / (tau * tau);
+  if (vel > maxVelMmS) return { ok: false, why: `its peak rate ${vel.toFixed(1)} mm/s exceeds ${maxVelMmS} mm/s` };
+  if (acc > maxAccelMmS2) return { ok: false, why: `its peak acceleration ${acc.toFixed(0)} mm/s^2 exceeds ${maxAccelMmS2} mm/s^2` };
+  return { ok: true, why: '' };
+}
+
+/**
+ * The fundamental of a triangle traverse whose corners are rounded by the
+ * acceleration limit, as a share of its amplitude: 8/pi^2 = 0.811 with no
+ * limit, rising toward a sine's 1.000 as the ramps take more of each
+ * traverse. The firmware plans exactly this trapezoid of rate (see
+ * waveformFeasible), so it is what the machine should record.
+ */
+export function triangleFundamentalRatio({ amplitudeMm: A, frequencyHz: f }, maxAccelMmS2, n = 4000) {
+  const T = 1 / f;
+  const h = T / 2;
+  const disc = h * h - (8 * A) / maxAccelMmS2;
+  if (disc < 0) return NaN;
+  const v = (h - Math.sqrt(disc)) / (2 / maxAccelMmS2);
+  const ta = v / maxAccelMmS2;
+  const half = (t) => {
+    if (t < ta) return -A + 0.5 * maxAccelMmS2 * t * t;
+    if (t < h - ta) return -A + 0.5 * maxAccelMmS2 * ta * ta + v * (t - ta);
+    const r = h - t;
+    return A - 0.5 * maxAccelMmS2 * r * r;
+  };
+  let c = 0;
+  let s = 0;
+  for (let i = 0; i < n; i++) {
+    const t = (i * T) / n;
+    const x = t < h ? half(t) : -half(t - h);
+    c += x * Math.cos((2 * Math.PI * i) / n);
+    s += x * Math.sin((2 * Math.PI * i) / n);
+  }
+  return Math.hypot((2 * c) / n, (2 * s) / n) / A;
+}
+
 export function assertSineMatch(series, { amplitudeMm, frequencyHz, cycles, centreMm }, label) {
   assert(series && series.pos.length > 40, `${label}: enough samples (${series?.pos.length})`);
   const posMm = series.pos.map((p) => p / 1000);
@@ -360,7 +418,7 @@ export function sineFollowWindow(timeUs, setpointUm, { cycles, frequencyHz, ampl
 }
 
 /** Peak-to-peak + cycle count for triangle (and other non-sine) waveforms. */
-export function assertWaveformExcursion(series, { amplitudeMm, cycles, frequencyHz }, label) {
+export function assertWaveformExcursion(series, { amplitudeMm, cycles, frequencyHz, maxAccelMmS2 }, label) {
   assert(series && series.pos.length > 40, `${label}: enough samples (${series?.pos.length})`);
   const allPosMm = series.pos.map((v) => v / 1000);
   const tS = series.time.map((v) => v / 1e6);
@@ -430,6 +488,19 @@ export function assertWaveformExcursion(series, { amplitudeMm, cycles, frequency
   }
   const fundamental = Math.hypot(Sc / Scc2, Ss / Sss2);
   const ratio = fundamental / amplitudeMm;
+  // Given the machine's acceleration limit the shape is known exactly: the
+  // trapezoid of rate the firmware plans. A low limit rounds the corners far
+  // enough toward a sine (0.948 for 4 mm at 1 Hz at 200 mm/s^2) that the
+  // fixed band below would call a correct triangle wrong.
+  const expected = maxAccelMmS2 > 0 ? triangleFundamentalRatio({ amplitudeMm, frequencyHz }, maxAccelMmS2) : NaN;
+  if (Number.isFinite(expected)) {
+    assert(
+      Math.abs(ratio - expected) < 0.03 && ratio < 0.985,
+      `${label}: fundamental/peak = ${ratio.toFixed(3)} — the triangle the firmware plans at ` +
+        `${maxAccelMmS2} mm/s^2 gives ${expected.toFixed(3)}, a sine would be 1.000`,
+    );
+    return;
+  }
   assert(
     ratio > 0.7 && ratio < 0.92,
     `${label}: fundamental/peak = ${ratio.toFixed(3)} — a triangle traverse is 8/pi²=0.811, ` +

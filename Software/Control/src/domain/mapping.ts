@@ -11,6 +11,10 @@ import {
   SampleProfile as ProtoSampleProfile,
   NotificationType as ProtoNotificationType,
   Notification as ProtoNotification,
+  SdCardEraseState as ProtoSdCardEraseState,
+  SdCardEraseStatus as ProtoSdCardEraseStatus,
+  ProgramFault as ProtoProgramFault,
+  ProgramCheck as ProtoProgramCheck,
 } from '@/protocol/generated/protoemb';
 import {
   SampleData,
@@ -18,9 +22,12 @@ import {
   FaultedReason,
   RestrictedReason,
   MachineConfiguration,
+  DriveReadyInput,
   SampleProfile,
   Notification,
   NotificationType,
+  SdCardEraseStatus,
+  ProgramCheck,
 } from './types';
 
 export function sampleToShared(sample: ProtoSample): SampleData {
@@ -65,6 +72,9 @@ export function configToShared(
     'Servo Kp (1/s)': config.servoKp,
     'Servo Ki (1/s^2)': config.servoKi,
     'Drive Enable Active Low': config.servoEnableActiveLow !== 0,
+    'In-Position Window (um)': config.servoInPositionWindow,
+    'Settling Time (ms)': config.servoSettlingTime,
+    'Drive Ready Input': config.servoReadyInput as unknown as DriveReadyInput,
   };
 }
 
@@ -89,6 +99,9 @@ export function configFromShared(
     servoKp: config['Servo Kp (1/s)'],
     servoKi: config['Servo Ki (1/s^2)'],
     servoEnableActiveLow: config['Drive Enable Active Low'] ? 1 : 0,
+    servoInPositionWindow: config['In-Position Window (um)'],
+    servoSettlingTime: config['Settling Time (ms)'],
+    servoReadyInput: config['Drive Ready Input'] as unknown as ProtoMachineConfiguration['servoReadyInput'],
   };
 }
 
@@ -103,6 +116,29 @@ export function sampleProfileToShared(
     sampleThickness: profile.sampleThickness,
     serial: '', // UI-only field, not on the wire
   };
+}
+
+const SD_CARD_ERASE_STATES: Record<ProtoSdCardEraseState, SdCardEraseStatus['state']> = {
+  [ProtoSdCardEraseState.IDLE]: 'idle',
+  [ProtoSdCardEraseState.ERASING]: 'erasing',
+  [ProtoSdCardEraseState.DONE]: 'done',
+  [ProtoSdCardEraseState.FAILED]: 'failed',
+};
+
+export function sdCardEraseStatusToShared(status: ProtoSdCardEraseStatus): SdCardEraseStatus {
+  return { state: SD_CARD_ERASE_STATES[status.state], filesRemoved: status.filesRemoved };
+}
+
+const PROGRAM_FAULTS: Record<ProtoProgramFault, ProgramCheck['fault']> = {
+  [ProtoProgramFault.NONE]: 'none',
+  [ProtoProgramFault.NO_SPEED]: 'no-speed',
+  [ProtoProgramFault.OUTSIDE_TRAVEL]: 'outside-travel',
+  [ProtoProgramFault.WAVEFORM]: 'waveform',
+  [ProtoProgramFault.WAVEFORM_SHAPE]: 'waveform-shape',
+};
+
+export function programCheckToShared(check: ProtoProgramCheck): ProgramCheck {
+  return { fault: PROGRAM_FAULTS[check.fault] ?? 'none', record: check.record };
 }
 
 export function sampleProfileFromShared(

@@ -40,6 +40,8 @@ export enum FaultedReason {
   FORCE_GAUGE_COMMUNICATION,
   SERVO_STALL,
   FORCE_OVERLOAD,
+  SERVO_SETTLING_TIMEOUT,
+  SERVO_NOT_READY,
   /* Domain-only, past the end of the wire enum: the app sets this when the
    * user disables the machine, and the firmware never sends it. It therefore
    * has to stay LAST -- a new wire variant takes the next ordinal, and if
@@ -56,6 +58,13 @@ export enum RestrictedReason {
   UPPER_ENDSTOP,
   LOWER_ENDSTOP,
   DOOR,
+}
+
+/** How the drive's ready output (SERVO_RDY) is wired; mirrors the wire's DriveReadyInput. */
+export enum DriveReadyInput {
+  NOT_WIRED,
+  READY_WHEN_HIGH,
+  READY_WHEN_LOW,
 }
 
 export interface MachineState {
@@ -81,7 +90,8 @@ export interface MachineConfiguration {
   'Homing Offset (mm)': number;
   'Jaw Offset (mm)': number;
   /* Speed ceiling while the machine is RESTRICTED -- on an endstop, with the
-   * door open, or over a tension limit. Zero means no ceiling. */
+   * door open, or past a force or length limit. Zero holds the machine still
+   * while it is restricted. */
   'Restricted Velocity (mm/s)': number;
   /** Servo loop proportional gain (1/s). */
   'Servo Kp (1/s)': number;
@@ -91,6 +101,15 @@ export interface MachineConfiguration {
    *  (high) enables, the DMM DYN4's default; true = energized disables, as
    *  on most stepper drivers. A property of the drive, not the board. */
   'Drive Enable Active Low': boolean;
+  /** How close the axis must be to its target to count as arrived; the servo
+   *  holds still inside it (whole micrometres, at least two encoder counts). */
+  'In-Position Window (um)': number;
+  /** How long the axis may take to come inside the window once a move's
+   *  trajectory has reached its target; longer faults the machine. */
+  'Settling Time (ms)': number;
+  /** How the drive's ready output is wired: not wired (ignored), or which
+   *  level means ready. Wired and not ready faults the machine. */
+  'Drive Ready Input': DriveReadyInput;
 }
 
 export interface FirmwareVersion {
@@ -100,6 +119,32 @@ export interface FirmwareVersion {
 /** The compatibility handshake's reply: the protocol version the firmware speaks. */
 export interface DeviceInfo {
   protocolVersion: number;
+}
+
+/**
+ * Where the erase of the machine's SD card stands: none since the machine
+ * started, under way, done, or stopped at a file or folder the card would not
+ * remove (the card still works).
+ */
+export interface SdCardEraseStatus {
+  state: 'idle' | 'erasing' | 'done' | 'failed';
+  /** Files the erase has removed so far: recordings and programs. */
+  filesRemoved: number;
+}
+
+/**
+ * The machine's check of a test program before the test moves: the rule the
+ * first offending record breaks, or `none` when every record passed (or no
+ * program has been checked since the machine started).
+ *  - `no-speed`: a move at speed 0 (an F of 0, or a G28 with Restricted Velocity 0).
+ *  - `outside-travel`: a move that would leave the travel, 0 to Position Max.
+ *  - `waveform`: a waveform too fast for the machine or the sample.
+ *  - `waveform-shape`: a waveform of a shape the firmware does not know.
+ */
+export interface ProgramCheck {
+  fault: 'none' | 'no-speed' | 'outside-travel' | 'waveform' | 'waveform-shape';
+  /** The offending record, counted from 0 in the order the program runs. */
+  record: number;
 }
 
 /**
@@ -195,11 +240,30 @@ export interface TestRunEntry {
   gcode: string[];
   gaugeLengthMm?: number;
   initialMachinePositionMm?: number;
+  /**
+   * The configuration the machine ran the test with, as it reported it when
+   * the run started. Absent when that was not known: a configuration had been
+   * written since the machine started, which it does not run until it
+   * restarts.
+   */
+  machineConfiguration?: MachineConfiguration;
   startedAt: string;
   completedAt?: string;
-  status: 'running' | 'completed' | 'downloaded' | 'error';
-  /** Relative path of the CSV inside the data folder (e.g. `testRuns/000123.csv`). */
+  /** How the run ended (or that it has not yet): kept whatever happens to its data. */
+  status: 'running' | 'completed' | 'error';
+  /**
+   * Relative path of the CSV inside the data folder (e.g. `testRuns/000123.csv`):
+   * set once the recorded data is downloaded, which is what makes a run
+   * downloaded.
+   */
   dataFilePath?: string;
+  /** When the data was downloaded, for a run downloaded since that time was kept. */
+  downloadedAt?: string;
+  /**
+   * When the machine's SD card was erased with this run's data not downloaded:
+   * from then on its data is nowhere, so it can no longer be downloaded.
+   */
+  erasedFromMachineAt?: string;
   /** Why the run is in error, shown in the history. */
   errorMessage?: string;
 }
