@@ -126,6 +126,7 @@ import {
   BRIDGE_URL,
   PROG_BRIDGE_URL,
 } from './fixtures.mjs';
+import { regressionScenarios } from './regressions.mjs';
 import { inPosition, profileDiff, readProfile, withMachine, writeProfile } from './hil-profile.mjs';
 import {
   reboot as hilReboot,
@@ -234,6 +235,8 @@ const MOVES = new Set([
   'D2-settled-jog', 'D3+SR-slack', ...MATRIX.M9_force_slack.map((cell) => cell.id),
   'P1-precision', 'BB-back-to-back', 'TM-busy-restart', 'TM-manual-gate', 'TM-run-during-jog', 'SERVO-stall', 'CAL1',
   'COMPAT-ok-motion',
+  'REG-travel', 'REG-zero-speed', 'REG-sample-velocity', 'REG-sample-displacement', 'REG-second-start',
+  'REG-stop-upload', 'REG-disable-upload', 'REG-run-endings',
 ]);
 
 // What the machine's project cannot do (SIL/mad-cosim.toml), each with
@@ -4510,6 +4513,7 @@ const HIL_HELPERS = {
   BRIDGE_URL,
   PROG_BRIDGE_URL,
 };
+scenarios.push(...regressionScenarios(HIL_HELPERS));
 scenarios.push(...hilScenarios(HIL_HELPERS).map((s) => ({ ...s, hilOnly: true })));
 
 /**

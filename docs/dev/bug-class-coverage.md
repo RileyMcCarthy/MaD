@@ -32,12 +32,14 @@ they are guarded today. Update it when you add a new class or close a gap.
 | **Motion precision / tracking** | async stepper drift; fractional mm | SIL settled jog; WASM D2-settled-jog; fractional profile | **M8** jog matrix; **M10** waveform matrix |
 | **Force model (slack→tension)** | slack-zone zero force | `D3+SR-slack` | **M9** mid-slack / past-slack cells |
 | **Link loss / reconnect** | status stuck; crash on drop | `B5-reconnect` | **M11** idle + mid-test drop |
+| **Operator actions at the wrong moment** (second start, STOP or Disable motion mid-upload, a jog off the travel, a link dropped mid-test) | the bench suite's BUG-1, 2, 4, 6, 7, 17, 18, 20, 21 (`e2e/hil/bugs.json`) | WASM e2e `REG-second-start`, `REG-stop-upload`, `REG-disable-upload`, `REG-travel`, `REG-zero-speed`, `REG-run-endings` (`e2e/regressions.mjs`) | the bench suite's `HIL-*` scenarios |
+| **Sample limits applied as set** | Max velocity ignored, Max displacement rounded to whole mm (BUG-10, 16) | WASM e2e `REG-sample-velocity`, `REG-sample-displacement` | firmware monitor limit tests |
 | **Host reliability (worker / storage)** | poisoned WASM; index drop under concurrent write | `session.test.ts` crash fanout + recreate; `DataStore.test.ts` mutex + rebuildIndex | **M7** sessionPolicy; single-in-flight op mutex |
 
 **Where the WASM e2e guards that move the carriage run.** The e2e runs on the
 machine's project (`SIL/mad-cosim.toml`): `TM-busy-restart`,
 `TM-manual-gate`, `D2-settled-jog`, `D3+SR-slack`, the M8, M9, M10 and M12
-cells and the M11 mid-test drop among them (`e2e/run-all.mjs`, `MOVES`;
+cells, the M11 mid-test drop and the `REG-` scenarios among them (`e2e/run-all.mjs`, `MOVES`;
 `node e2e/run-all.mjs --list --moves`), run by `cd SIL && make e2e-motion`:
 the nightly runs them all, and each PR runs G2+G3+H2+I. SERVO-stall is
 skipped there (`PROJECT_CANNOT`), since nothing stops that board's carriage:
