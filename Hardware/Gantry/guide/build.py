@@ -694,12 +694,8 @@ class Guide:
         t = self.f["totals"]
         boards = [r for r in self.f["records"] if is_board(r)]
         tools = self.build["tools"]
-        checks = Counter(x["when"] for r in self.records.values() for x in r["checks"])
-        arriving = sum(1 for r in self.records.values() if any(x["when"] == "on arrival" for x in r["checks"]))
-        pinned = [self.links.sections[k]["tag"] for k in ("firmware", "madcontrol") if k in self.links.sections]
-        first = self.chapters[0]
         todo = [
-            ("order", "Order the bought parts", f"{counted(len(orders(self.f)), 'order')}, {money(t['machine'])} priced",
+            ("order", "Order the parts", f"{counted(len(orders(self.f)), 'order')}, {money(t['machine'])} priced",
              "Buy", html("buy.md")),
             ("boards", "Order the two boards", ", ".join(self.labels[r["id"]] for r in boards),
              "The boards", f"{html('buy.md')}#{BOARDS}"),
@@ -708,16 +704,7 @@ class Guide:
              "Print", html("print.md")),
             ("tools", "Gather the tools",
              f"{counted(len(tools), 'tool')}; {sum(1 for x in tools.values() if x['record'])} you may need to buy",
-             "Tools", html("tools.md")),
-            ("software", "Get the firmware and MaD Control", ", ".join(pinned) or "not pinned in this preview",
-             "Versions", f"index.html#{anchor(VERSIONS)}"),
-            ("arrival", "Check each box as it arrives",
-             f"{counted(checks['on arrival'], 'check')} on {counted(arriving, 'part')}",
-             "Checks on arrival", f"{html('checks.md')}#{anchor('on arrival')}"),
-            ("bench", "Test these before you wire them", counted(checks["on arrival, before wiring"], "check"),
-             "Checks before wiring", f"{html('checks.md')}#{anchor('on arrival, before wiring')}"),
-            ("early", "Start with chapter 1 a day early", "the paint has to dry",
-             first["title"], html(chapter_page(first["key"])))]
+             "Tools", html("tools.md"))]
         items = [f'<li id="start-{k}"><label><input type="checkbox" class="mad-tick" data-tick="start-{k}"> {escape(what)}</label>: '
                  f'{escape(shown)}. <a href="{link}">{escape(label)}</a></li>' for k, what, shown, label, link in todo]
         return "\n".join(["# Before you start", "", "Tick these off; each links to its detail.", "",

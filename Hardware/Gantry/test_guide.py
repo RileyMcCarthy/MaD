@@ -8,8 +8,8 @@ side its parts go on from.
 
 The site gives each chapter a page with one card and one 3D stage per step. A card lists what its step fits, a
 stage plays its step's parts in the order they are fitted, the first page lists every part with the cards that
-use it, and "Before you start" is a checklist that leads to the pages for buying, printing, the tools and the
-checks. Each part is ordered from its one seller in that seller's units with the buy list's totals, the workshop
+use it, and "Before you start" is a checklist that leads to the pages for buying, printing and the tools.
+Each part is ordered from its one seller in that seller's units with the buy list's totals, the workshop
 is kept out of both, Amazon is only ever a search, and no link of the site is broken.
 
 The site build needs GitBuilding (guide/requirements.txt; GITBUILDING names the executable): without it those
@@ -59,9 +59,7 @@ ACTS = ("tnuts", "nuts", "parts", "screws", "cables")                          #
 SIDE_ON = 1e-6                # a view looks from a side when it looks this much along it
 TIE = "tie_100"               # the record of the tie a step closes at a station
 # What "Before you start" lists, in order: (its key, the page its one link opens).
-TODO = (("order", "buy.html"), ("boards", f"buy.html#{GB.BOARDS}"), ("print", "print.html"), ("tools", "tools.html"),
-        ("software", "index.html#versions"), ("arrival", "checks.html#on-arrival"),
-        ("bench", "checks.html#on-arrival-before-wiring"), ("early", f"ch-{B.BUILD[0].key}.html"))
+TODO = (("order", "buy.html"), ("boards", f"buy.html#{GB.BOARDS}"), ("print", "print.html"), ("tools", "tools.html"))
 
 
 @pytest.fixture(scope="module")
@@ -1380,10 +1378,9 @@ def _counted(n: int, what: str) -> str:
 
 
 def test_before_you_start_is_a_checklist(site, facts, guide, L):
-    """One sentence, then eight things to do, in order: each one line with a tick box of its own and one link, to
+    """One sentence, then four things to do, in order: each one line with a tick box of its own and one link, to
     the page that has its detail. The line gives the number that matters, counted here from the model and the buy
-    list: the orders and their total, the two boards, the printed parts and their files, the tools, the checks.
-    A released guide names the pinned firmware and app."""
+    list: the orders and their total, the two boards, the printed parts and their files, the tools."""
     text = (site / "start.html").read_text()
     head, items = re.search(r'<h1 id="before-you-start">[^<]*</h1>(.*?)<ol class="mad-todo">(.*?)</ol>', text, re.S).groups()
     (sentence,) = re.findall(r"<p>(.*?)</p>", head, re.S)
@@ -1392,24 +1389,15 @@ def test_before_you_start_is_a_checklist(site, facts, guide, L):
     assert [key for key, _ in lines] == [f"start-{key}" for key, _ in TODO]
     counts = VE.bought_counts(L)
     orders = sum(1 for rows in VE.shop_lists().values() if any(r.id not in GB.BOARD_FILES for r in rows))
-    checks = Counter(c.when for r in S.RECORDS for c in r.checks)
-    on_arrival = sum(1 for r in S.RECORDS if any(c.when == "on arrival" for c in r.checks))
     tools = facts["build"]["tools"]
     shown = [f"{_counted(orders, 'order')}, {GB.money(VE.build_costs(counts)[0])} priced",
              ", ".join(guide.labels[k] for k in GB.BOARD_FILES),
              f"{sum(p['qty'] for p in facts['printed'])} parts from {_counted(len(facts['printed']), 'file')}",
-             f"{_counted(len(tools), 'tool')}; {sum(1 for t in tools.values() if t['record'])} you may need to buy",
-             "not pinned in this preview",
-             f"{_counted(checks['on arrival'], 'check')} on {_counted(on_arrival, 'part')}",
-             _counted(checks["on arrival, before wiring"], "check"),
-             "the paint has to dry"]
+             f"{_counted(len(tools), 'tool')}; {sum(1 for t in tools.values() if t['record'])} you may need to buy"]
     for (key, line), (_, target), says in zip(lines, TODO, shown, strict=True):
         assert re.findall(r"<input[^>]*>", line) == [f'<input type="checkbox" class="mad-tick" data-tick="{key}">'], key
         assert re.findall(r'<a href="([^"]+)"', line) == [target] and _resolves(site, site / "start.html", target), key
         assert f": {says}. <a" in line, key
-    pinned = {"machine": "machine-v9.9",
-              "sections": {k: {"tag": f"{k}-v9.9", "url": "https://example.org"} for k in ("firmware", "madcontrol")}}
-    assert "firmware-v9.9, madcontrol-v9.9" in GB.Guide(facts, pinned).start_page()
 
 
 class _Cells(HTMLParser):
