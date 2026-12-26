@@ -54,7 +54,7 @@ uploads the folder.
 On the computer wired to the bench:
 
 1. Install the tools the build needs:
-   - Node 20;
+   - Node 24;
    - PlatformIO with the Propeller 2 platform;
    - Rust with `wasm32-unknown-unknown` and `wasm-pack`;
    - Python 3 with the ProtoEmb requirements;

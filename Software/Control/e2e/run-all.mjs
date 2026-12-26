@@ -4695,7 +4695,8 @@ async function main() {
   // `--list`: the ids SCENARIOS selects (all of them without it), in the
   // suite's order, one a line: FW-ISS only on the ROM board, FW1 only on the
   // reflash board, BUNDLE-live only
-  // on the built bundle, and each left out otherwise. What this board cannot
+  // on the built bundle, the real machine's own (`hilOnly`) only with
+  // E2E_ROUTE=hil, and each left out otherwise. What this board cannot
   // run is left out too, and said on stderr with why. `--board-free` lists
   // only the scenarios that need no board. `--cannot` lists only those the
   // project cannot run (`PROJECT_CANNOT`), whatever the route. `--moves`
@@ -4713,6 +4714,7 @@ async function main() {
     for (const s of scenarios) {
       if (
         onThisBoard(s.id) &&
+        (!s.hilOnly || HIL) &&
         (s.id !== 'BUNDLE-live' || APP_IS_BUNDLE) &&
         (!only || only.has(s.id)) &&
         (!boardFreeOnly || boardFree(s.id)) &&

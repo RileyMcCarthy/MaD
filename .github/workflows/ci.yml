@@ -114,7 +114,7 @@ jobs:
           submodules: recursive
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: Software/Control/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
@@ -208,7 +208,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
       - name: Install TypeScript (cross-language conformance leg)
         run: npm install -g typescript
       - name: Install Python test deps (pyyaml, jinja2, pytest)
@@ -248,7 +248,7 @@ jobs:
             Protocol/ProtoEmb/runtime
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
       - name: Install libudev (serialport build dependency on Linux)
         run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config
       - name: Install Python deps (generator + pytest)
@@ -320,7 +320,7 @@ jobs:
           submodules: recursive
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: Software/Control/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
@@ -462,7 +462,7 @@ jobs:
           submodules: recursive
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: Software/Control/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
@@ -791,7 +791,7 @@ jobs:
           submodules: recursive
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
@@ -1409,7 +1409,7 @@ jobs:
       - run: git submodule update --init Vibes
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
 
       # The firmware suite has a macOS-only twin, native_test_noasan, because
       # AddressSanitizer will not initialise on that host. Collecting locally
@@ -1570,7 +1570,7 @@ jobs:
       - run: git submodule update --init Vibes
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
       - name: Build Vibes
         working-directory: Vibes
         run: npm ci --no-audit --no-fund && npm run build
