@@ -4,7 +4,7 @@
     python -m guide.build --out OUT                     # a preview from this commit (collects the facts first)
 
 OUT/project is the GitBuilding project, OUT/project/_site the site. Every link in it is relative, so the
-same files serve from /MaD/build/ and from /MaD/build/vX.Y/.
+same files serve from /MaD/build/ and from /MaD/build/preview/.
 
 The manifest pins one release per section (a machine release); without one the guide is a preview
 from the commit the facts came from, and says so on every page:
@@ -54,29 +54,21 @@ OUT = ' target="_blank" rel="noopener"'      # a link out of the guide opens bes
 SHOW = '<button type="button" class="mad-show-button" title="Show this part in the 3D view">Show</button>'
 START_PAGE = "start.md"
 # README sections the guide carries in its own pages.
-CARRIED = {"assembly-order": "index.md", "printed-parts": "print.md", "arrival-checks": "checks.md"}
-CHECK_SOURCES = "**Check sources**"
-PRINT_SETTINGS = "**Settings.**"   # the README's list of slicer settings, which the Print page puts first
+CARRIED = {"assembly-order": "index.md", "arrival-checks": "checks.md"}
+PRINT_SETTINGS = "**Settings.**"   # the README's list of slicer settings: the Print page gives each one's bold lead
 IMAGES = "assets/readme"       # the README's pictures, in the site
 FACING = "Front is the side the grips are on; left and right are as you face it."
-# When a check is done, in the order the checks page gives them, each with what the page says under its heading.
-WHENS = {"before ordering": "Read these on the seller's page or the maker's drawing before you order.",
-         "on arrival": "Do these as each part comes out of its box.",
-         "on arrival, before wiring": "Do these on the bench, before the part is wired.",
-         "on arrival, after the cut": "Do these once the part is cut.",
-         "after assembly": "Do these on the finished machine."}
-BEFORE_USE = ("on arrival, before wiring", "on arrival, after the cut")   # checks a chapter's kit list carries
-AFTER_ASSEMBLY = "after assembly"
+# The checks the checks page gives, in its order: those done on a part as it arrives. A part's sheet has every check.
+ON_ARRIVAL = ("on arrival", "on arrival, before wiring")
 MODELLED = "; modelled as "    # where a check's accepted range names the model's parameter
 SIDE_MIN = 0.3                 # a view is "from the left" or "from above" when this much of its direction is that way
 COLOURS = "; colours, "        # where a run's wire, in the cut list, goes on to its cores' colours
-HARNESS_WORDS = ("A saddle is a printed bar with a window under it: a tie goes through the window and round the bar "
-                 "and the cable. A bridge is such a bar standing under a notch in a tray's wall. "
-                 "[The harness](#the-harness) gives the rules the routes follow.")
+HARNESS_NOTES = ("Junction X1",)                  # the README's notes under the cut list that its page carries
+HARNESS_COLUMNS = ("Run", "What", "From", "To", "Connectors", "Wire", "Cut (mm)")    # the cut list's columns its page gives
 KIT_TITLE = "### Parts"        # the heading over GitBuilding's list of a chapter's parts, inside the chapter's kit list
 BY_THE_METRE = re.compile(r"[\d.]+ m\b")     # a record's quantity that is a length of wire, not a count
 BOARDS = "boards"              # the Buy page's boards step
-VERSIONS = "Versions"          # the first page's table of pinned releases
+VERSIONS = "Versions"          # the first page's table of pinned releases, in a released guide
 # Each project board's files in a boards release: the release's assets whose names start with its KiCad project's.
 BOARD_FILES = {"edge_board": "MaD_Edge", "ds2_addon": "DS2_Addon"}
 THREE_FILES = (("build/three.module.min.js", "three.module.min.js"),
@@ -316,13 +308,22 @@ class Guide:
         self.pages = self.view_pages()
 
     def about(self) -> str:
-        """What the machine is: the README's first section."""
-        return self.readme["what-the-machine-does"]["text"].strip()
+        """What the machine is: the first sentence of the README's first section."""
+        return re.match(r"[^.]*\.", self.readme["what-the-machine-does"]["text"].strip()).group(0)
+
+    def print_settings(self) -> list[str]:
+        """The slicer settings: the bold lead of each line of the README's list of them."""
+        block = next(b for b in self.f["print"].split("\n\n") if b.startswith(PRINT_SETTINGS))
+        lines = [x for x in block.splitlines() if x.startswith("- ")]
+        leads = [m.group(1).rstrip(".:") for x in lines if (m := re.match(r"- \*\*(.+?)\*\*", x))]
+        if len(leads) != len(lines):
+            raise ValueError("a print setting of the README does not start with its setting in bold")
+        return leads
 
     def reference_pages(self) -> list[str]:
         """The README sections the guide's words link to and its steps cite, in the README's order: each is a
         guide page."""
-        words = [self.about(), self.f["print"], self.f["harness"], self.check_sources(), *(c["intro"] for c in self.chapters)]
+        words = [self.f["harness"], *(c["intro"] for c in self.chapters)]
         wanted = set().union(*map(anchors, words)) | {anchor(s["see"]) for s in self.steps.values() if s["see"]}
         return [a for a, sec in self.readme.items()
                 if a not in CARRIED and (a in wanted or wanted & set(sec["subs"]))]
@@ -334,11 +335,11 @@ class Guide:
     def chapter_title(self, c: dict) -> str:
         return f"{self.chapters.index(c) + 1}. {c['title']}"
 
-    def step_ref(self, step: str | None, md: bool = False) -> tuple[str, str]:
-        """(label, link from the site's root) of a step; of the start page for what is used before the first. The
-        link is to the built page, or from a Markdown page (md) to its source."""
+    def step_ref(self, step: str | None) -> tuple[str, str]:
+        """(label, link from the site's root to the built page) of a step; of the start page for what is used
+        before the first."""
         target = START_PAGE if step is None else f"{chapter_page(self.steps[step]['chapter'])}#{step}"
-        return "Before you start" if step is None else self.steps[step]["number"], target if md else html(target)
+        return "Before you start" if step is None else self.steps[step]["number"], html(target)
 
     def used_at(self, kind: str, key: str) -> list[str | None]:
         """The steps that use a record or printed part, in order: a tool's are the steps that take it in hand;
@@ -349,11 +350,11 @@ class Guide:
         before = [None] if self.build["before"][kind].get(key) else []
         return before + [k for k in self.order if self.steps[k][kind].get(key)]
 
-    def step_links(self, kind: str, key: str, up: str = "", md: bool = False) -> str:
-        """The steps that use a record or printed part, as Markdown links: from a Markdown page (md), or from a
-        part sheet `up` below the site's root (to the built page)."""
+    def step_links(self, kind: str, key: str, up: str) -> str:
+        """The steps that use a record or printed part, as Markdown links from a part sheet `up` below the site's
+        root."""
         def one(step: str | None) -> str:
-            label, link = self.step_ref(step, md)
+            label, link = self.step_ref(step)
             return f"[{label.lower() if step is None else 'step ' + label}]({up}{link})"
         return ", ".join(one(s) for s in self.used_at(kind, key))
 
@@ -385,11 +386,9 @@ class Guide:
         return refs, ['<div class="mad-qty" hidden>', "", *[f"* {q}" for q in qty], "", "</div>"] if qty else []
 
     def overview(self) -> str:
-        rows = ["| Section | Version | Released |", "|---|---|---|"]
-        for key, name in SECTIONS.items():
-            s = self.links.sections.get(key)
-            rows.append(f"| {name} | [{s['tag']}]({s['url']}) | {s.get('date', '')} |" if s else
-                        f"| {name} | not pinned: [its releases]({self.links.releases(key)}) | |")
+        versions = [f"| {name} | [{s['tag']}]({s['url']}) | {s.get('date', '')} |"
+                    for key, name in SECTIONS.items() if (s := self.links.sections.get(key))]
+        pinned = [f"## {VERSIONS}", "", "| Section | Version | Released |", "|---|---|---|", *versions, ""] if versions else []
         first = self.chapters[0]
         chapters = [f'1. [{c["title"]}]({chapter_page(c["key"])}){{step}}: {counted(len(c["steps"]), "step")} '
                     f'<span class="mad-progress" data-chapter="{c["key"]}"></span>' for c in self.chapters]
@@ -397,24 +396,18 @@ class Guide:
         t = self.f["totals"]
         return "\n".join([
             *refs, "", f"# {TITLE}", "", self.version_note(), "",
-            readme_md(self.about(), self.links), "", FACING, "",
+            self.about(), "",
             f'<p class="mad-start"><a class="mad-button" href="{html(chapter_page(first["key"]))}">Start building: '
             f'{escape(first["title"])}</a> <a class="mad-button mad-continue" href="{html(chapter_page(first["key"]))}" hidden>'
-            f'Continue</a> <a href="{html(START_PAGE)}">Before you start: order, print and gather</a></p>', "",
-            "## The chapters", "",
-            f"{counted(len(self.order), 'step')} in {counted(len(self.chapters), 'chapter')}. A step is one action; a "
-            "chapter is one sitting.", "", *chapters, "",
-            "## Every part", "",
-            "Every part of the machine, in 3D and as a list. Click a part in the view to find it in the list; click "
-            "a row to see where the part is. Each row links the steps that fit it and where to buy it.", "",
+            f'Continue</a> <a href="{html(START_PAGE)}">Before you start</a></p>', "",
+            "## The chapters", "", FACING, "", *chapters, "",
+            "## Every part", "", "Click a part or a row to find it in the other.", "",
             f'<div class="mad-explorer">{view_div("index", self.pages["index"])}{self.bom_block()}</div>', "",
             "## Buying", "",
-            f"The [Buy](buy.md) page orders everything, one step per seller; the same list as a plain page and CSV "
-            f"is the [bill of materials]{{BOM}}. The priced lines come to {money(t['machine'])}; "
-            f"shipping, tax, the boards and the optional [workshop](workshop.md) (the filament, tools and supplies you "
-            f"may already own: {self.workshop_total()}) are not in it.",
-            "", "The harness: [cut list](harness.md).", "",
-            f"## {VERSIONS}", "", "\n".join(rows), "", *qty, ""])
+            f"- [Buy](buy.md): {money(t['machine'])} priced, before shipping, tax and the boards",
+            "- [Bill of materials]{BOM}",
+            "- [Harness cut list](harness.md)", "",
+            *pinned, *qty, ""])
 
     # the parts, as the first page lists them and the 3D views name them
     def item_index(self) -> dict[str, dict]:
@@ -565,40 +558,18 @@ class Guide:
         links.append('<a href="index.html">All parts</a>')
         return f'<nav class="mad-steps-nav" aria-label="Chapters">{"".join(links)}</nav>'
 
-    def first_use(self, c: dict) -> list[str]:
-        """The records this chapter is the first to use."""
-        k = self.chapters.index(c)
-        earlier = set(self.build["before"]["records"]).union(
-            *(self.steps[s]["records"] for prior in self.chapters[:k] for s in prior["steps"]))
-        return list(dict.fromkeys(r for s in c["steps"] for r in self.steps[s]["records"] if r not in earlier))
-
-    def checks_first(self, c: dict) -> list[tuple[dict, dict]]:
-        """(record, check) of the checks to do before this chapter's work: those done before wiring or after the
-        cut on a part the chapter is the first to use, and in the last chapter those done after assembly. A check
-        one of the chapter's steps carries is on that step's card."""
-        carried = {(x["record"], x["what"]) for s in c["steps"] for x in self.steps[s]["checks"]}
-        last = c is self.chapters[-1]
-        mine = [(self.records[r], x) for r in self.first_use(c) for x in self.records[r]["checks"] if x["when"] in BEFORE_USE]
-        mine += [(r, x) for r in self.records.values() for x in r["checks"] if last and x["when"] == AFTER_ASSEMBLY]
-        return [(r, x) for r, x in mine if (r["id"], x["what"]) not in carried]
-
     def kit_list(self, c: dict, parts: bool) -> list[str]:
         """A chapter's kit list, folded shut under one line that says how much is in it: GitBuilding's list of
-        the chapter's parts (where it has any), its tools, and the checks to do first."""
+        the chapter's parts (where it has any) and its tools."""
         steps = [self.steps[k] for k in c["steps"]]
         kinds = len({k for s in steps for k in (*s["records"], *s["printed"])})
         tools = list(dict.fromkeys(t for s in steps for t in s["tools"]))
-        checks = self.checks_first(c)
-        holds = [counted(kinds, "kind") + " of part"] * bool(kinds) + [counted(len(tools), "tool")] * bool(tools) + [
-            counted(len(checks), "check") + " to do first"] * bool(checks)
+        holds = [counted(kinds, "part")] * bool(kinds) + [counted(len(tools), "tool")] * bool(tools)
         out = ['<details class="mad-kit" markdown="1">', f"<summary>For this chapter: {', '.join(holds)}</summary>", ""]
         if parts:
             out += ["{{BOM}}", ""]
         if tools:
             out += ["**Tools:** " + "; ".join(f"[{self.build['tools'][t]['name']}](tools.md#{tool_anchor(t)})" for t in tools) + ".", ""]
-        if checks:
-            out += ["**Check first:**", ""] + [
-                f"- [{self.labels[r['id']]}](checks.md#{anchor(x['when'])}), {x['when']}: {check_text(x)}" for r, x in checks] + [""]
         return [*out, "</details>", ""]
 
     def chip(self, item: str, qty: float | None = None, said: str = "") -> str:
@@ -617,26 +588,25 @@ class Guide:
             return f'<a class="mad-tool" data-tool="{tool_id}" href="{sheet}">{escape(t["name"])}</a>'
         return f'<span class="mad-tool" data-tool="{tool_id}">{escape(t["name"])}</span>'
 
-    def cut_line(self, run: str, made: bool, ended: bool) -> str:
-        """A run on a step's card: its name, linked to its row of the cut list. The step that cuts it adds its wire
-        and its length (each piece's, where it is several); that step and any that fits one of its ends add where it
-        goes and its cores' colours in the order of those terminals."""
+    def cut_line(self, run: str, made: bool) -> str:
+        """A run on the card of a step that cuts it or fits one of its ends: its name, linked to its row of the cut
+        list, where it goes and its cores' colours in the order of those terminals. The step that cuts it gives its
+        wire and its length first (each piece's, where it is several)."""
         row, more = self.runs[run], self.f["runs"][run]
         said = []
         if made:
             pieces = f", as pieces of {listed([str(p) for p in more['pieces']])} mm in the order of its terminals" * bool(more["pieces"])
             said.append(f"{row['Wire'].split(COLOURS)[0]}, cut {row['Cut (mm)']} mm{pieces}")
-        if made or ended:
-            said.append(f"From {row['From']} to {row['To']}")
-            if more["colours"]:
-                said.append(f"Colours, in the order of those terminals: {', '.join(more['colours'])}")
+        said.append(f"From {row['From']} to {row['To']}")
+        if more["colours"]:
+            said.append(f"Colours in that order: {', '.join(more['colours'])}")
         return (f'<p data-run="{run}"><a href="{html("harness.md")}#{run_anchor(run)}">{run}</a> '
                 f'{escape(row["What"])}{"".join(f". {escape(sentence(s))[:-1]}" for s in said)}.</p>')
 
     def card(self, key: str) -> str:
         """A step's card, one line of HTML: its tick, number and action, what it takes (a chip per record and
-        printed part it fits or uses up, then its tools), its ruler marks, its runs' rows of the cut list, its checks, its warnings,
-        how to tell it is done, and the README section that gives the reason."""
+        printed part it fits or uses up, then its tools), its ruler marks, the cut list's row of each run it cuts or
+        ends, its warnings, and how to tell it is done."""
         s = self.steps[key]
         chips = [self.chip(record_key(k), n, f"{self.amount(k, n)} of" if k in self.metres else f"{n} ×")
                  for k, n in s["records"].items()]
@@ -650,22 +620,14 @@ class Guide:
             out.append(f'<div class="mad-need">{" ".join(chips + tools)}</div>')
         if s["marks"]:
             out.append(f'<p class="mad-marks"><span class="mad-label">Marks:</span> {escape("; ".join(s["marks"]))}.</p>')
-        runs = list(dict.fromkeys(s["make"] + s["lay"]))
-        ended = {end.partition(":")[0].strip() for end in s["ends"]}
+        runs = cut_runs(s)
         if runs:
-            out.append(f'<div class="mad-cut">{"".join(self.cut_line(r, r in s["make"], r in ended) for r in runs)}</div>')
-        if s["checks"]:
-            checks = "".join(f'<p><span class="mad-label">Check</span> <a href="Parts/{x["record"]}.html">'
-                             f'{escape(self.labels[x["record"]])}</a>: {escape(check_text(x))}</p>' for x in s["checks"])
-            out.append(f'<div class="mad-check">{checks}</div>')
+            out.append(f'<div class="mad-cut">{"".join(self.cut_line(r, r in s["make"]) for r in runs)}</div>')
         if s["warn"]:
             warn = "".join(f'<p><span class="mad-label">Take care:</span> {escape(w)}</p>' for w in s["warn"])
             out.append(f'<div class="mad-warn">{warn}</div>')
         if s["done"]:
             out.append(f'<p class="mad-done"><span class="mad-label">Done:</span> {escape(s["done"])}</p>')
-        if s["see"]:
-            why = html(self.links.local[anchor(s["see"])])
-            out.append(f'<p class="mad-see"><span class="mad-label">Why:</span> <a href="{why}">{escape(s["see"])}</a></p>')
         return f'<li class="mad-card" id="{key}" data-step="{key}">{"".join(out)}</li>'
 
     def chapter_md(self, c: dict) -> str:
@@ -683,7 +645,7 @@ class Guide:
         """Under a chapter's last card: the chapter that follows, by name, or that the build is done."""
         k = self.chapters.index(c)
         if k + 1 == len(self.chapters):
-            return '<p class="mad-onward">That was the last chapter: the machine is built. <a href="index.html">All parts</a></p>'
+            return '<p class="mad-onward">The machine is built. <a href="index.html">All parts</a></p>'
         after = self.chapters[k + 1]
         return (f'<p class="mad-onward">Next: <a href="{html(chapter_page(after["key"]))}">'
                 f'{escape(self.chapter_title(after))}</a></p>')
@@ -712,24 +674,18 @@ class Guide:
 
     def print_page(self) -> str:
         prints = sorted(self.printed.values(), key=lambda p: p["title"])
-        table = ["| Part | Qty | Colour | Released in | Files |", "|---|---|---|---|---|"]
+        table = ["| Part | Qty | Colour | Files |", "|---|---|---|---|"]
         for p in prints:
             stl, step = self.links.printed_file(p, "stl"), self.links.printed_file(p, "step")
-            table.append(f"| [{self.labels[p['name']]}] | {p['qty']} | {p['colour']} | "
-                         f"{p['release']['title'] if p['release'] else ''} | [STL]({stl[1]}) · [STEP]({step[1]}) |")
-        blocks = self.f["print"].split("\n\n")
-        settings = [b for b in blocks if b.startswith(PRINT_SETTINGS)]
-        rest = "\n\n".join(b for b in blocks if not b.startswith(PRINT_SETTINGS))
+            table.append(f"| [{self.labels[p['name']]}] | {p['qty']} | {p['colour']} | [STL]({stl[1]}) · [STEP]({step[1]}) |")
         return "\n".join([
             *[f"[{self.labels[k]}]:Printed.yaml#{k}" for k in self.printed], "", "# Print the parts", "",
-            "Print every part first: nothing printed waits for a bought part. The [Buy](buy.md) page has the print "
-            "files as one kit and as the released batches.", "",
-            *[readme_md(b, self.links) for b in settings], "", "## Every printed part", "", *table, "",
-            "## What is printed, and why so", "", readme_md(rest, self.links), ""])
+            "Print every part before you start.", "",
+            *[f"- {x}" for x in self.print_settings()], "", *table, ""])
 
     def tools_page(self) -> str:
-        """Every tool a step names or a screw implies: the steps that use it, and where it comes from if it is
-        bought for this build or printed."""
+        """Every tool a step names or a screw implies, and where it comes from if it is bought for this build or
+        printed."""
         def source(tool: dict) -> str:
             if tool["record"]:
                 r = self.records[tool["record"]]
@@ -741,47 +697,34 @@ class Guide:
         tools = self.build["tools"]
         refs = [f"[{self.labels[t['record']]}]:Parts.yaml#{t['record']}" for t in tools.values() if t["record"]]
         refs += [f"[{self.labels[t['printed']]}]:Printed.yaml#{t['printed']}" for t in tools.values() if t["printed"]]
-        rows = [f'| <a id="{tool_anchor(k)}"></a>{cell(tool["name"])} | '
-                f'{", ".join("[{}]({})".format(*self.step_ref(s, md=True)) for s in tool["steps"])} | {source(tool)} |'
-                for k, tool in tools.items()]
+        rows = [f'| <a id="{tool_anchor(k)}"></a>{cell(tool["name"])} | {source(tool)} |' for k, tool in tools.items()]
         return "\n".join([*refs, "", "# Tools", "",
-                          "Every tool the build uses, with the steps that use it. The ones with a seller are in the "
-                          "optional [workshop](workshop.md) list: buy only what you do not already have. The printed "
-                          "ones are on the [Print](print.md) page.", "",
-                          "| Tool | Used at | Where to get it |", "|---|---|---|", *rows, ""])
+                          "Buy only the tools you do not have.", "",
+                          "| Tool | Where to get it |", "|---|---|", *rows, ""])
 
     def checks_page(self) -> str:
-        """Every check of every bought part, by when it is done, then by part."""
-        when = {x["when"] for r in self.records.values() for x in r["checks"]}
-        if when - set(WHENS):
-            raise ValueError(f"checks done at a time the checks page has no section for: {sorted(when - set(WHENS))}")
-        out = [*[f"[{self.labels[k]}]:Parts.yaml#{k}" for k, r in self.records.items() if r["checks"]], "",
-               "# Checks", "", '<a id="arrival-checks"></a>What to measure or read on each bought part, when to do '
-               "it, what is accepted, and what to do with a part outside that.", ""]
-        for w, lead in WHENS.items():
-            mine = [(r, [x for x in r["checks"] if x["when"] == w]) for r in self.records.values()]
-            mine = [(r, checks) for r, checks in mine if checks]
-            if not mine:
-                continue
-            out += [f"## {w[:1].upper() + w[1:]}", "", lead, ""]
-            for r, checks in mine:
-                out += [f"**[{self.labels[r['id']]}]**", "", "| Check | How | Accepted | Outside it |", "|---|---|---|---|",
-                        *[f"| {cell(x['what'])} | {cell(x['how'])} | {cell(accepted(x))} | {cell(x['outside'])} |" for x in checks], ""]
+        """The checks to do on the bought parts as they arrive, by when, then by part: what, how and what is
+        accepted. What to do with a part outside it is on the part's sheet."""
+        out = [*[f"[{self.labels[k]}]:Parts.yaml#{k}" for k, r in self.records.items()
+                 if any(x["when"] in ON_ARRIVAL for x in r["checks"])], "",
+               "# Checks", "", '<a id="arrival-checks"></a>Check each part as it arrives.', ""]
+        for w in ON_ARRIVAL:
+            out += [f"## {w[:1].upper() + w[1:]}", ""]
+            for r in self.records.values():
+                if checks := [x for x in r["checks"] if x["when"] == w]:
+                    out += [f"**[{self.labels[r['id']]}]**", "", "| Check | How | Accepted |", "|---|---|---|",
+                            *[f"| {cell(x['what'])} | {cell(x['how'])} | {cell(accepted(x))} |" for x in checks], ""]
         return "\n".join(out)
 
     def buy_page(self) -> str:
         t = self.f["totals"]
         out = [f"[{self.labels[k]}]:Parts.yaml#{k}" for k in self.records] + [
                "", "# Buy the parts", "", self.version_note(), "",
-               "One order per seller. Prices are what each seller's page showed on the date its sheet gives: read "
-               "them again before ordering.", "",
+               "One order per seller; read each price again before you order.", "",
                f"- The machine, priced lines: **{money(t['machine'])}**",
-               f"- Not in it: shipping, tax, the boards ({', '.join(t['unpriced'])}: the PCB house quotes them), and the "
-               "[workshop](workshop.md): the filament, tools and supplies you may already own. It is optional: buy "
-               f"only what you do not already have ({self.workshop_total()}).", "",
-               readme_md(self.check_sources(), self.links), "",
-               f"Before you order, do the [checks to do before ordering](checks.md#{anchor('before ordering')}). When "
-               f"the parts come, do the [checks on arrival](checks.md#{anchor('on arrival')}).", ""]
+               f"- Not in it: shipping, tax, the boards and the [workshop](workshop.md) list ({money(t['workshop'])}): "
+               "buy only what you do not already have",
+               f"- [Checks on arrival](checks.md#{anchor(ON_ARRIVAL[0])})", ""]
         return "\n".join(out + self.order_steps(orders(self.f)))
 
     def order_steps(self, shops: dict[str, list]) -> list[str]:
@@ -802,16 +745,12 @@ class Guide:
                 (self.out / "assets" / "buy" / name).write_text(digikey_csv(dk))
                 links = "".join(f'<li><a href="{escape(u)}" target="_blank" rel="noopener">Part numbers {a} to {b}</a></li>'
                                 for a, b, u in fastadd_links(dk))
-                out += ["One press puts every part number in a new Digi-Key cart, each with its quantity in Digi-Key's "
-                        "units and MaD as its customer reference. Check the cart before ordering.", "",
-                        fastadd_form(dk), "",
-                        "If the button does not work, open these links in order: the first starts a new cart, each "
-                        "next one adds to it.", "", f'<ol class="mad-fastadd">{links}</ol>', "",
-                        f"Or upload [{name}](assets/buy/{name}) to Digi-Key's cart (Cart, then Upload a file; map the "
-                        "three columns).", ""]
+                out += [fastadd_form(dk), "",
+                        "If the button does not work, open these links in order:", "",
+                        f'<ol class="mad-fastadd">{links}</ol>', "",
+                        f"Or upload [{name}](assets/buy/{name}) to Digi-Key's cart.", ""]
             elif shop == MCMASTER:
-                out += ["Paste these into McMaster-Carr's order pad (Order, then Paste products and quantities): "
-                        "part number and how many of its units, one per line.", "",
+                out += ["Paste these into McMaster-Carr's order pad:", "",
                         f'<div class="mad-paste"><pre>{escape(mcmaster_paste(lines))}</pre>'
                         '<button type="button">Copy</button></div>', ""]
             else:
@@ -829,10 +768,7 @@ class Guide:
                 out.append(row)
             out.append("")
         n += 1
-        out += self.boards_step(n) + self.prints_step(n + 1) + [
-            f"## {n + 2}. The harness", "", "Wire, housings, contacts and ties are in the lists above. Cut the runs "
-            "from the [cut list](harness.md).", ""]
-        return out
+        return out + self.boards_step(n) + self.prints_step(n + 1)
 
     def seller_md(self, s: dict | None, r: dict) -> str:
         """A seller as a link, with its part number where it has one."""
@@ -851,36 +787,28 @@ class Guide:
         return [f"**Its files:** the {BOARD_FILES[r['id']]} Gerber, BOM and placement files in the "
                 f"[boards release]({self.links.releases('boards')})."]
 
-    def workshop_total(self) -> str:
-        """The workshop's subtotal in a phrase."""
-        return f"{money(self.f['totals']['workshop'])} for every line"
-
     def workshop_page(self) -> str:
-        """The filament, tools and supplies a builder may already own: optional, in no machine total, with their
-        own subtotal."""
+        """The filament, tools and supplies a builder may already own, with their own subtotal."""
         rows = [self.records[k] for k in self.f["workshop"]]
         t = self.f["totals"]
         out = [*[f"[{self.labels[r['id']]}]:Parts.yaml#{r['id']}" for r in rows], "",
                "# Workshop and things you may own", "",
-               "The filament, tools and supplies the build needs that you may already have. This list is optional: "
-               "buy only what you do not already have. It is in no machine total and in no seller's order list.", "",
-               "| Part | Qty | Seller | Part number | Order | Line | Used at |",
-               "|---|---|---|---|---|---|---|"]
+               "Buy only what you do not already have.", "",
+               "| Part | Qty | Seller | Part number | Order | Line |",
+               "|---|---|---|---|---|---|"]
         for r in rows:
             s = r["primary"]
             seller, url = source_link(s, r)
             out.append(f"| [{self.labels[r['id']]}] | {cell(r['qty'] or r['qty_buy'])} | [{seller}]({url}) | "
-                       f"{cell(s['seller_pn'])} | {cell(s['order'])} | {money(s['cost'])} | "
-                       f"{self.step_links('records', r['id'], md=True)} |")
+                       f"{cell(s['seller_pn'])} | {cell(s['order'])} | {money(s['cost'])} |")
         return "\n".join(out + ["", f"Workshop subtotal, every line: **{money(t['workshop'])}**.", ""])
 
     def boards_step(self, n: int) -> list[str]:
         boards = [r for r in self.f["records"] if is_board(r)]
         projects = self.links.manifest.get("pcb_projects", {})
         out = [f'<a id="{BOARDS}"></a>', "", f"## {n}. The boards: {', '.join(self.labels[r['id']] for r in boards)}", "",
-               "Each board is made from this project's files by a PCB house that builds and assembles boards "
-               "(PCBWay or JLCPCB): upload its Gerber zip, its BOM and its placement file, and order the "
-               "assembled board. The house's smallest panel is the order (usually 5).", ""]
+               "Upload each board's Gerber zip, BOM and placement file to a PCB house that assembles boards "
+               "(PCBWay or JLCPCB), and order it assembled.", ""]
         for r in boards:
             link = projects.get(r["id"], "")
             out.append(f"- [{self.labels[r['id']]}]: " + (f"[order it from its shared project]({link}). " if link else "") +
@@ -892,11 +820,7 @@ class Guide:
         projects = [f"[{k}]({v})" for k, v in sorted(assets.items()) if k.endswith(".3mf")]
         zips = [f"[{k}]({v})" for k, v in sorted(assets.items()) if k.endswith(".zip")]
         mw = self.links.manifest.get("makerworld", "")
-        petg = [r for r in self.f["records"] if r["id"].startswith("petg_")]
-        out = [f"## {n}. The printed parts", "",
-               f"Print them yourself (filament: {', '.join(self.labels[r['id']] for r in petg)}, in the optional "
-               "[workshop](workshop.md) list), or have a print service print the files. Every part and its file: "
-               "[Print](print.md).", ""]
+        out = [f"## {n}. The printed parts", "", "Print them, or have them printed: [Print](print.md).", ""]
         if mw:
             out += [f"- MakerWorld: [the project]({mw})"]
         out += [f"- Bambu Studio projects: {', '.join(projects)}" if projects else
@@ -905,18 +829,16 @@ class Guide:
             out += [f"- Every part as STL or STEP: {', '.join(zips)}"]
         return out + [""]
 
-    def check_sources(self) -> str:
-        """The README's paragraph on re-reading each seller's page before ordering."""
-        text = self.readme["what-to-buy"]["text"]
-        return next(p for p in text.split("\n\n") if p.startswith(CHECK_SOURCES))
-
     def harness_page(self) -> str:
-        table = re.sub(r"^\| (W\w+) \|", lambda m: f'| <a id="{run_anchor(m.group(1))}"></a>{m.group(1)} |',
-                       self.f["harness"], flags=re.M)
-        after = self.f["harness_notes"]
-        return "\n".join(["# Harness cut list", "", "Every run of the harness: what it joins, its wire, its "
-                          "connectors, where it is tied and how long to cut it. " + readme_md(HARNESS_WORDS, self.links), "",
-                          readme_md(table, self.links), "", readme_md(after, self.links), ""])
+        """The cut list: each run's row without its route and tie stations, which the steps and their views give."""
+        head, _, *runs = ([c.strip() for c in line.strip().strip("|").split(" | ")] for line in self.f["harness"].splitlines())
+        keep = [head.index(name) for name in HARNESS_COLUMNS]
+        table = ["| " + " | ".join(HARNESS_COLUMNS) + " |", "|" + "---|" * len(keep)] + [
+            f'| <a id="{run_anchor(row[0])}"></a>' + " | ".join(row[k] for k in keep) + " |" for row in runs]
+        notes = {s.partition("\n")[0]: s for s in re.split(r"^## ", self.f["harness_notes"], flags=re.M)[1:]}
+        after = "\n".join(f"## {notes[title]}" for title in HARNESS_NOTES)
+        return "\n".join(["# Harness cut list", "", "Every run, with its wire and its cut length.", "",
+                          readme_md("\n".join(table), self.links), "", readme_md(after, self.links), ""])
 
     def reference_page(self, a: str) -> str:
         sec = self.readme[a]
@@ -943,8 +865,8 @@ class Guide:
             if text:
                 out += [f"**{label}.** {text}", ""]
         if r["id"] in self.f["workshop"]:
-            out += ["**In the workshop list:** optional, for a builder who does not already have it; in no machine "
-                    "total ([the workshop](../workshop.html)).", ""]
+            out += ["**In the workshop list:** for a builder who does not already have it; in no machine total "
+                    "([the workshop](../workshop.html)).", ""]
         if used := self.step_links("records", r["id"], "../"):
             out += [("**Used at:** " if r["id"] in self.f["workshop"] else "**Fitted at:** ") + used, ""]
         out += self.in_the_model(record_key(r["id"]))
@@ -1060,9 +982,7 @@ class Guide:
             shutil.copy(HERE.parent / path, out / IMAGES / Path(path).name)
 
     def page_info(self) -> dict:
-        m = self.links.manifest
-        return {"machine": m.get("machine", ""), "preview": self.links.preview, "commit": self.f["commit"]["sha"],
-                "notes": f"https://github.com/{REPO}/releases/tag/"}
+        return {"preview": self.links.preview, "commit": self.f["commit"]["sha"]}
 
 
 def sentence(text: str) -> str:
@@ -1093,6 +1013,11 @@ def category(group: str) -> str:
     return re.sub(r"\W+", "_", group.lower())
 
 
+def cut_runs(step: dict) -> list[str]:
+    """The runs a step's card gives the cut list's row of: those it cuts, then those it fits an end of."""
+    return list(dict.fromkeys(step["make"] + [end.partition(":")[0].strip() for end in step["ends"]]))
+
+
 def run_anchor(run: str) -> str:
     return f"run-{run.lower()}"
 
@@ -1106,10 +1031,14 @@ def accepted(check: dict) -> str:
     return check["accepted"].split(MODELLED)[0]
 
 
+def check_line(check: dict) -> str:
+    """A check as a step's card gives it: what, what is accepted, and how."""
+    return f"{sentence(check['what'])} Accepted: {sentence(accepted(check))} How: {sentence(check['how'])}"
+
+
 def check_text(check: dict) -> str:
-    """A check in one line: what, what is accepted, how, and what to do with a part outside it."""
-    return (f"{sentence(check['what'])} Accepted: {sentence(accepted(check))} How: {sentence(check['how'])} "
-            f"Outside it: {sentence(check['outside'])}")
+    """A check in full, as its part's sheet gives it: with what to do with a part outside it."""
+    return f"{check_line(check)} Outside it: {sentence(check['outside'])}"
 
 
 def cut_list(table: str) -> dict[str, dict[str, str]]:

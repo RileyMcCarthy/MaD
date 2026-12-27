@@ -95,7 +95,7 @@ The 0.25 mm2 hook-up wire is bought as one 25 ft (7.62 m) length of each colour.
 
 ## Junction X1
 
-Eight Wago 221-413 in the holder in the rear-right bay. Cells count from the -X end, front row first; a Wago's three entries (ports) count from the -X end too. A core comes along the holder's shelf, is tied in the slot beside its Wago's column and goes down into its port. Three links (run W11c) join SW a to SW b and 0 V a to 0 V b and 0 V c.
+Eight Wago 221-413 in the holder in the rear-right bay. Cells count from the left end, front row first; a Wago's three entries (ports) count from the left end too. A core comes along the holder's shelf, is tied in the slot beside its Wago's column and goes down into its port. Three links (run W11c) join SW a to SW b and 0 V a to 0 V b and 0 V c.
 
 | Cell | Joint | Port 0 | Port 1 | Port 2 |
 |---|---|---|---|---|

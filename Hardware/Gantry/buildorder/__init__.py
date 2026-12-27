@@ -1,15 +1,15 @@
-"""The order the machine is built in: 20 chapters of steps, one action each.
+"""The order the machine is built in: 16 chapters of steps, one job each.
 
     .venv/bin/python -m buildorder                  # the outline: chapter, number, key, action
     .venv/bin/python -m guide.resolve --chapter KEY  # a chapter's steps with what each fits, from the model
 
     model.py        the dataclasses (Pick, Step, Chapter, Tool) and the pure functions over a build
-    frame.py        chapters 1-4    (prepare, skeleton, plinth, rail)
-    drive.py        chapters 5-6    (drive, belt)
-    loadtrain.py    chapters 7-11   (lower grip, upper grip, head, head cables, limit switches)
-    electronics.py  chapters 12-13  (the two rear bays and the controls)
-    harness.py      chapters 14-17  (cutting the leads, the drive side, the loops and host ports, power)
-    finish.py       chapters 18-20  (first power, close it up, calibrate)
+    frame.py        chapters 1-3    (the cuts, skeleton, plinth and rail)
+    drive.py        chapters 4-5    (drive, belt)
+    loadtrain.py    chapters 6-8    (grips and load cell, head, limit switches)
+    electronics.py  chapters 9-10   (the two rear bays and the controls)
+    harness.py      chapters 11-13  (the drive side, the loops and host ports, power)
+    finish.py       chapters 14-16  (first power, close it up, calibrate)
 
 BUILD is the chapters in order. The README's "Assembly order", the guide's pages and 3D views, and the order the
 reach tests assume (tools/accesscheck.py) are all read from it: a part is fitted where its step says, a screw,
@@ -45,7 +45,6 @@ TOOLS: dict[str, Tool] = {
     "dial-indicator": Tool("Dial indicator on a stand"),
     "hacksaw": Tool("Hacksaw"),
     "file": Tool("Flat file"),
-    "stone": Tool("Sharpening stone"),
     "cut-off-disc": Tool("Rotary tool with an abrasive cut-off disc"),
     "drill-5.5": Tool("Drill with a 5.5 mm bit"),
     "countersink": Tool("90° countersink"),
@@ -75,7 +74,6 @@ FIELDS: dict[str, str] = {
     "strip_back_start": "where the back piece starts above the column's foot, mm",
     "strip_left_start": "where the lower left piece starts above the column's foot, mm",
     "rail_top_below": "the rail's top end below the column's top, mm",
-    "rail_top_above": "the rail's top end above the column's foot, mm",
     "roller_esd_lo": "the lower ESD switch's roller above the column's foot, mm",
     "roller_soft_lo": "the lower soft switch's roller above the column's foot, mm",
     "roller_soft_hi": "the upper soft switch's roller above the column's foot, mm",

@@ -33,7 +33,7 @@ that mounts its body, and on its bench from the step that fits it.
 add() also gives every step of facts["build"]["steps"] what its 3D view needs beside the ways:
 
 - "laid": where each node lies when the step is bench work on several loose bodies (the five brackets to
-  degrease, the four lids that take their nuts): {node: the offset from its place in the machine} that sets the
+  paint, the four lids that take their nuts): {node: the offset from its place in the machine} that sets the
   bodies side by side on one plane, GAP apart, in the grid that takes the least room. Empty where the bench holds
   one body, and on the machine.
 - "view": the unit direction from the work to the camera. It is tried like a way: of the sides a camera can
@@ -102,6 +102,7 @@ BELOW_ROOM = 150.0             # machine that stands this far above the lowest p
 SIGHTS = 48                    # lines of sight tried per node of a step ...
 SIGHTS_MOST = 480              # ... and per step at most
 SIGHT = 2500.0                 # a line of sight is this long: out of the machine from anywhere in it
+CANCEL = 1e-6                  # a step's ways cancel where their mean is shorter than this: it goes on from all round
 # What a side scores: the share of the work seen from it, of the most any side sees (a screw's shank is seen from
 # none, so its head counts for the whole of it); how far it looks along the way the work goes on (the sides that
 # look from behind it are not tried at all where a builder can look from in front); how far
@@ -432,7 +433,7 @@ def way_on(facts: dict, key: str) -> np.ndarray | None:
     if not ways:
         return None
     mean = np.mean(ways, axis=0)
-    return unit(mean) if np.linalg.norm(mean) > 0.3 else None
+    return unit(mean) if np.linalg.norm(mean) > CANCEL else None
 
 
 def views(facts: dict, solids: Solids) -> None:

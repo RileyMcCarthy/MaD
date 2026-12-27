@@ -1,6 +1,7 @@
 """The build's steps (buildorder) as data: every rule a step has to meet before the model is asked anything.
 
-No model is built here. The rules about words run per chapter, so `-k drive` checks one chapter's steps; the rules
+No model is built here. A step is one job: a part, or the parts that go on together, with their fasteners and
+T-nuts. The rules about words run per chapter, so `-k drive` checks one chapter's steps; the rules
 about the build as a whole (keys, bench work, tools, fields) run once. No rule has an exemption list: where one
 fails, the step is fixed.
 
@@ -31,7 +32,6 @@ TYPED_COUNT = re.compile(r"\d\s*×")                          # a count: the car
 MODEL_AXIS = re.compile(r"(?<!\w)[±+−-][XYZ](?!\w)")         # −X, +X, ±Y
 MODEL_COORDINATE = re.compile(r"\b[xyz] ?[±+−-] ?\d")        # x −160, y ±160
 SENTENCE_END_INSIDE = re.compile(r"[.!?]\s")
-HARDWARE_GROUPS = ("Fasteners", "Nuts and washers")          # sourcing groups of the parts that are only fasteners
 
 CHAPTERS = pytest.mark.parametrize("chapter", B.BUILD, ids=[c.key for c in B.BUILD])
 
@@ -97,9 +97,10 @@ def test_every_step_shows_something(chapter):
 
 
 @CHAPTERS
-def test_a_step_the_view_cannot_show_says_when_it_is_done(chapter):
-    """A step that fits no part, puts no fastener in and lays no cable has a done line."""
-    assert _named(chapter.steps, lambda s: not (s.fits or s.hw or s.lay) and not s.done) == []
+def test_a_step_on_the_machine_that_the_view_cannot_show_says_when_it_is_done(chapter):
+    """A step on the machine that fits no part, puts no fastener in and lays no cable is a test or a setting: it has
+    a done line, with the value that passes. Bench work says what it makes in its sentence."""
+    assert _named(chapter.steps, lambda s: not (s.fits or s.hw or s.lay or s.bench) and not s.done) == []
 
 
 # --- what the words and fields refer to ---------------------------------------------------------------------------
@@ -145,11 +146,6 @@ def _records(name: str) -> set[str]:
     return {rid for rid, _ in VE.VITAMIN_RECORDS.get(name, ())}
 
 
-def _only_hardware(name: str) -> bool:
-    """The part is nothing but fasteners, nuts or washers (a grip's washers, the DIN rail's washer stacks)."""
-    return bool(_records(name)) and all(S.record(rid).group in HARDWARE_GROUPS for rid in _records(name))
-
-
 def _one_kind(names) -> bool:
     """The parts are the same part in several places (one name but for its place), or copies of one sourcing record."""
     names = list(names)
@@ -188,21 +184,23 @@ def test_every_body_worked_on_at_the_bench_reaches_the_machine_afterwards():
     assert late == {}
 
 
-def test_a_bench_step_works_on_parts_of_one_kind():
-    assert _named(B.steps(), lambda s: s.bench and not _one_kind(s.on)) == []
+def test_a_bench_step_works_on_bodies_of_one_kind():
+    """The bodies a bench step comes to are of one kind; a part it fits may carry the next it fits (the feet go on
+    the trays and the pads on the feet)."""
+    assert _named(B.steps(), lambda s: s.bench and not _one_kind(n for n in s.on if n not in s.fits)) == []
 
 
 @CHAPTERS
-def test_a_step_fits_one_kind_of_part(chapter):
-    """Not counting the parts that are only fasteners, nuts or washers."""
-    assert _named(chapter.steps, lambda s: not _one_kind(n for n in s.fits if not _only_hardware(n))) == []
+def test_a_step_with_marks_sets_tnuts(chapter):
+    assert _named((s for s in chapter.steps if s.marks), lambda s: not any(p.kind == "tnuts" for p in s.hw)) == []
 
 
 @CHAPTERS
-def test_a_step_with_marks_sets_tnuts_and_fits_none_of_their_parts(chapter):
-    marked = [s for s in chapter.steps if s.marks]
-    assert _named(marked, lambda s: not any(p.kind == "tnuts" for p in s.hw)) == []
-    assert _named(marked, lambda s: {o for p in s.hw if p.kind == "tnuts" for o in p.owners} & set(s.fits)) == []
+def test_a_tnut_is_set_no_later_than_the_step_that_fits_its_part(chapter):
+    """A step sets a part's T-nuts on its own, or sets them and fits the part: never after it."""
+    late = {s.key: owner for s in chapter.steps for p in s.hw if p.kind == "tnuts" for owner in p.owners
+            if B.rank(s.key) > B.rank(B.fitted_at(owner).key)}
+    assert late == {}
 
 
 # --- the functions over the build --------------------------------------------------------------------------------

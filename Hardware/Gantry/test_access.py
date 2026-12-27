@@ -65,10 +65,10 @@ class Fitted:
         on its tip)."""
         return self._of(row, "head", NUT_KINDS)[0][1]
 
-    def tnut(self, row) -> B.Step:
-        """The step that puts a T-nut row's nut in its slot."""
-        ((_, step),) = self._of(row, "entry", ("tnuts",))
-        return step
+    def tnut(self, row) -> tuple[R.Solid, B.Step]:
+        """A T-nut row's nut and the step that puts it in its slot."""
+        (found,) = self._of(row, "entry", ("tnuts",))
+        return found
 
     def screws(self, key: str) -> set[tuple[str, str]]:
         """(the part that lists it, its size) of every screw a step puts in."""
@@ -196,14 +196,19 @@ def test_every_tnut_drops_into_an_open_mouth(access):
 def test_no_tnut_goes_in_after_a_part_that_covers_its_mouth(access, fitted):
     """A T-nut is put in at a step before the one that mounts any part that covers its mouth, and a
     T-nut of an extrusion whose slots are all loaded before one part closes them (SLOTS_LOADED)
-    before that part's.
+    before that part's. The one cover that may come at the T-nut's own step is a part that reaches the
+    machine on the part the T-nut holds (the carriage, on the rail): that step sets the nut, then fits
+    the part onto it.
 
     Requirement 20 (reach, in the order it is built)."""
     late = []
     for r in access["tnuts"]:
+        nut, step = fitted.tnut(r)
         covers = {k for k, v in r["covered_later_mm3"].items() if v > AC.FLAG_MM3 or v < 0}
         covers |= {AC.SLOTS_LOADED[r["extrusion"]]} if r["extrusion"] in AC.SLOTS_LOADED else set()
-        late += _late(fitted.tnut(r), {c: B.mounted_at(c) for c in covers})
+        rides = {c for c in covers if c != nut.owner and B.root(c) == nut.owner}
+        late += _late(step, {c: B.mounted_at(c) for c in covers - rides})
+        late += [(step.key, c, B.mounted_at(c).key) for c in rides if B.rank(step.key) > B.rank(B.mounted_at(c).key)]
     assert sorted(set(late)) == []
 
 

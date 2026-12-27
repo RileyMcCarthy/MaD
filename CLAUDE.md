@@ -154,8 +154,8 @@ git tag frame-v1.0.0 && git push --tags      # Frame release (STL, STEP, Bambu p
 ```
 
 **Machine releases** (`machine-vX.Y`) are what a builder builds: `machine/machine.yml`
-pins one release of each section, and the build guide on Pages (`/MaD/build/vX.Y/`,
-every version kept; `/MaD/build/` opens the latest) is built from exactly those.
+pins one release of each section, and the build guide on Pages (`/MaD/build/`, the
+latest machine release's only) is built from exactly those.
 Release the sections first; then set `version` and the pins in `machine/machine.yml`,
 check them, merge, and tag the merged commit:
 ```bash

@@ -1,4 +1,4 @@
-"""What a build is made of: chapters of steps, each step one action, and what follows from their order.
+"""What a build is made of: chapters of steps, each step one job, and what follows from their order.
 
 A step names the parts it fits, the fasteners it puts in (its picks), the cables it makes and lays, the core ends
 it terminates and the ties it closes, and the words a builder reads. Everything here is plain data and pure

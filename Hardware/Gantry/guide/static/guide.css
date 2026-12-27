@@ -134,7 +134,8 @@ body:has(.mad-cards) .page-content { padding-top: 4px; }
   .wrapper:has(> .mad-cards) .mad-info { height: 6.5em; }
 }
 
-/* A step's card: its tick, its number and what to do, then what it takes and what to watch for. The active card,
+/* A step's card: its tick, its number and what to do, then what it takes (with a small link to the reason at the
+   row's end) and what to watch for. The active card,
    the one the view shows, is marked down its left edge */
 .wrapper ol.mad-cards { list-style: none; margin: 1em 0; padding: 0 0 50vh; }
 .mad-card { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 6px 10px; align-items: start;
@@ -158,11 +159,10 @@ a.mad-chip.mad-on { border-color: var(--mad-accent); box-shadow: inset 0 0 0 1px
 .mad-tool, a.mad-tool, a.mad-tool:hover { border-style: dashed; color: var(--mad-muted); text-decoration: none; }
 a.mad-tool { cursor: pointer; }
 .mad-label { font-weight: bold; }
-.mad-marks, .mad-cut, .mad-done, .mad-see, .mad-card .mad-check { font-size: 0.92em; }
-.mad-cut, .mad-card .mad-check { padding: 6px 10px; border-radius: 4px; background: var(--mad-sunken); }
-.mad-cut p + p, .mad-card .mad-check p + p, .mad-warn p + p { margin-top: 4px; }
+.mad-marks, .mad-cut, .mad-done { font-size: 0.92em; }
+.mad-cut { padding: 6px 10px; border-radius: 4px; background: var(--mad-sunken); }
+.mad-cut p + p, .mad-warn p + p { margin-top: 4px; }
 .mad-warn { padding: 6px 10px; border-left: 3px solid var(--mad-old-line); border-radius: 4px; background: var(--mad-old); font-size: 0.95em; }
-.mad-see { color: var(--mad-muted); }
 
 /* Before you start: the list of what to do first, each with its tick */
 .wrapper ol.mad-todo { list-style: none; margin: 1em 0; padding: 0; }
@@ -239,8 +239,6 @@ a.mad-button, a.mad-button:hover { color: #1a1a1a; }
 
 /* The version bar */
 .mad-version { padding: 6px 14px; font-size: 0.9em; background: var(--mad-note); border-bottom: 1px solid var(--mad-note-line); }
-.mad-version.old { background: var(--mad-old); border-bottom-color: var(--mad-old-line); }
-.mad-version select { margin-left: 8px; }
 
 /* On paper: a chapter is its cards as a tick list, without the view, the menu or the links round the page */
 @media print {
@@ -252,7 +250,7 @@ a.mad-button, a.mad-button:hover { color: #1a1a1a; }
   .mad-card, .mad-card[aria-current] { break-inside: avoid; margin: 0; padding: 6px 0; border: 0; border-bottom: 1px solid #999;
     border-radius: 0; background: none; }
   .mad-card > .mad-tick { appearance: none; border: 1.5px solid #000; border-radius: 2px; }
-  a.mad-chip, .mad-tool, .mad-cut, .mad-card .mad-check, .mad-warn { background: none; }
+  a.mad-chip, .mad-tool, .mad-cut, .mad-warn { background: none; }
 }
 
 /* Under a chapter's last card: the chapter that follows, by name. */

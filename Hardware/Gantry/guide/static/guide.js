@@ -1,6 +1,6 @@
 // The guide's own script, on every page: the 3D view (the whole machine beside the list of every part on the first
 // page; one step's parts coming together on a chapter's page), the step cards and their ticks, the copy buttons, and
-// the version picker.
+// a preview's note that it is not a release.
 //
 // assets/model.json (guide/build.py) says what each step's view shows, from which side, and when each node moves:
 // this script only interpolates. A chapter's view has one stage per step, each on its own clock from 0 (apart) to 1
@@ -45,10 +45,8 @@ function tag(name, props = {}, ...children) {
   return el;
 }
 
-function link(text, href, title) {
-  const a = tag("a", { href, textContent: text });
-  if (title) a.title = title;
-  return a;
+function link(text, href) {
+  return tag("a", { href, textContent: text });
 }
 
 const outLink = (text, href) => Object.assign(link(text, href), { target: "_blank", rel: "noopener" });
@@ -454,7 +452,7 @@ async function mount(el, data) {
   // --- what a click says
   function describe(title, what, items, cut) {
     const head = tag("p", {}, tag("strong", { textContent: title }), what ? ` ${what}` : "");
-    if (cut) head.append(" ", link("Its row of the cut list", root + cut));
+    if (cut) head.append(" ", link("Cut list", root + cut));
     info.replaceChildren(head, tag("ul", {}, ...items.map(([key, count]) => itemLine(data, key, count))));
   }
   // The picked part's own lines are marked: its rows of the first page's list, its chips on the active card.
@@ -468,7 +466,7 @@ async function mount(el, data) {
   function unpick() {
     state.picked = new Set();
     const seen = stage()?.seen;
-    info.textContent = `${seen ? `The view opens from ${seen}. ` : ""}Click a part to see what it is and where to get it.`;
+    info.textContent = `${seen ? `Seen from ${seen}. ` : ""}Click a part to see what it is.`;
     markLines([]);
   }
   function pickNode(name) {
@@ -617,7 +615,7 @@ async function views(cards) {
     if (cards) chapter(view, data, cards);
   } catch (error) {
     console.error(error);
-    el.querySelector(".mad-info").textContent = "The 3D view could not be shown here. The parts list and the steps do not need it.";
+    el.querySelector(".mad-info").textContent = "The 3D view could not be shown here.";
   }
 }
 
@@ -630,58 +628,13 @@ function copyButtons() {
   );
 }
 
-// The Pages site writes versions.json into each copy of the guide: {"latest": "v1.1", "versions": [{"id", "path"}]},
-// each path relative to that copy. A copy that is not the latest says so, and links the release notes of every
-// machine release after it. The picker and "Read the latest" open the same page in the other copy, or that copy's
-// first page where it has no such page.
-const versionKey = (id) => id.replace(/^v/, "").split(".").map(Number);
-const newer = (a, b) => {
-  const [x, y] = [versionKey(a), versionKey(b)];
-  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
-  return false;
-};
-
-async function samePageIn(path) {
-  const copy = new URL(path, root).href;
-  const here = location.href.slice(root.length);
-  const target = copy + here;
-  const res = await fetch(target.split("#")[0], { method: "HEAD" }).catch(() => null);
-  return res && res.ok ? target : copy;
-}
-
-async function versions() {
+// A guide built from a commit, not from a machine release, says so on every page.
+async function previewNote() {
   const me = await fetch(root + "assets/guide.json").then((r) => r.json());
+  if (!me.preview) return;
   const bar = document.createElement("div");
   bar.className = "mad-version";
-  if (me.preview) {
-    bar.textContent = me.commit ? `Preview from commit ${me.commit.slice(0, 10)}, not a release.` : "Preview, not a release.";
-    document.body.prepend(bar);
-    return;
-  }
-  const res = await fetch(root + "versions.json").catch(() => null);
-  if (!res || !res.ok) return;
-  const all = await res.json();
-  const mine = me.machine.replace(/^machine-/, "");
-  const select = document.createElement("select");
-  select.setAttribute("aria-label", "Machine version");
-  for (const v of all.versions) select.add(new Option(`Machine ${v.id}`, v.path, false, v.id === mine));
-  select.addEventListener("change", async () => (location.href = await samePageIn(select.value)));
-  if (mine !== all.latest) {
-    const latest = all.versions.find((v) => v.id === all.latest);
-    bar.append(`You are reading the guide for machine ${mine}; the latest is ${all.latest}. `);
-    if (latest) {
-      const a = link("Read the latest", await samePageIn(latest.path));
-      bar.append(a, " · ");
-    }
-    const since = all.versions.filter((v) => newer(v.id, mine)).sort((a, b) => (newer(a.id, b.id) ? 1 : -1));
-    bar.append("What changed: ");
-    since.forEach((v, i) => {
-      bar.append(link(v.id, `${me.notes}machine-${v.id}`, `The release notes of machine ${v.id}`));
-      bar.append(i < since.length - 1 ? ", " : " ");
-    });
-    bar.classList.add("old");
-  }
-  bar.append(select);
+  bar.textContent = me.commit ? `Preview from commit ${me.commit.slice(0, 10)}, not a release.` : "Preview, not a release.";
   document.body.prepend(bar);
 }
 
@@ -690,4 +643,4 @@ fitView();
 views(cardList());
 if (document.querySelector(".mad-progress")) model().then(progress);
 copyButtons();
-versions().catch(() => {});
+previewNote().catch(() => {});

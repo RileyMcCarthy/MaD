@@ -25,6 +25,7 @@ import shutil
 import subprocess
 from collections import Counter, defaultdict
 from dataclasses import replace
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -135,6 +136,15 @@ def _stands_by(part: str, other: str) -> B.Step:
     """The step from which `part` stands beside `other`: the one that fits it, where the two are parts of one
     body; otherwise the one that puts its body on the machine."""
     return B.fitted_at(part) if B.root(part) == B.root(other) else B.mounted_at(part)
+
+
+def _goes_on_after(part: str, owner: str, step: B.Step) -> bool:
+    """`part` comes to stand by `owner` after the screws `step` fits `owner` with: at a later step, or later in
+    that step's own `fits` than `owner` (a step fits its parts in the order it lists them, each with its screws)."""
+    at = _stands_by(part, owner)
+    if at.key != step.key:
+        return B.rank(step.key) < B.rank(at.key)
+    return owner in step.fits and part in step.fits and step.fits.index(owner) < step.fits.index(part)
 
 
 # --- the steps ------------------------------------------------------------------------------------
@@ -251,12 +261,12 @@ def test_no_fastener_goes_in_before_the_part_it_goes_into(placed):
 def test_a_screw_goes_in_before_the_parts_its_drivers_way_was_cleared_of(screws):
     """A screw's `before` names parts the driver check leaves out of its way because they are fitted after it. A
     name stands for every part whose name ends with it (both grips have a knob): one of them comes to stand by
-    the screw's part at a later step than the screw's."""
+    the screw's part after the screw is in, at a later step or later in the screw's own step."""
     parts = B.machine_order()
     early = set()
     for s, step in screws.items():
         for name in s.fastener.before:
-            later = [p for p in parts if AC._covers(p, (name,)) and B.rank(step.key) < B.rank(_stands_by(p, s.owner).key)]
+            later = [p for p in parts if AC._covers(p, (name,)) and _goes_on_after(p, s.owner, step)]
             if not later:
                 early.add((step.key, s.lister, name))
     assert sorted(early) == []
@@ -281,8 +291,8 @@ def test_a_screw_goes_in_on_the_bench_only_where_it_has_to(screws, L):
 
 
 def test_every_cable_is_made_once_and_laid_before_it_is_closed_in(by_name, solids):
-    """Every run of the harness is laid by a step. A run cut from stock is made by exactly one step, before the
-    first that lays it; a cable that comes on its device is made by none. Every run is laid before the first lid
+    """Every run of the harness is laid by a step. A run cut from stock is made by exactly one step, no later than
+    the first that lays it; a cable that comes on its device is made by none. Every run is laid before the first lid
     goes on, and a run the cable cover closes in (seen along the way the cover goes on, the cover hides part of
     it) is first laid before the cover."""
     made, laid = defaultdict(list), defaultdict(list)
@@ -295,7 +305,7 @@ def test_every_cable_is_made_once_and_laid_before_it_is_closed_in(by_name, solid
     for r in harness.RUNS:
         assert laid[r.id], r.id
         assert len(made[r.id]) == (1 if r.wire in harness.BUY else 0), r.id
-        assert all(at < laid[r.id][0] for at in made[r.id]), r.id
+        assert all(at <= laid[r.id][0] for at in made[r.id]), r.id
         assert laid[r.id][-1] < first_lid, r.id
     off = by_name[CABLE_COVER]["fit"]
     assert off["dist"]
@@ -407,8 +417,7 @@ def test_a_group_in_the_3d_view_lists_what_it_is_made_of(facts, L):
 
 def test_a_group_says_at_which_step_each_of_its_parts_goes_in(facts, placed):
     """A fastener node's parts go in where the picks place them: the node says of each of its parts at which step,
-    and it is first shown at the earliest of them (a knob bolt's square nut goes into its wall before the nut on
-    its tip). Put in on a bench, it reaches the machine with the part it was put into."""
+    and it is first shown at the earliest of them. Put in on a bench, it reaches the machine with the part it was put into."""
     want = Counter((s.record, step.key) for s, step in placed.items())
     got = Counter()
     for n in facts["nodes"]:
@@ -420,7 +429,6 @@ def test_a_group_says_at_which_step_each_of_its_parts_goes_in(facts, placed):
         assert n["mount"] == (B.mounted_at(n["seat"]).key if B.step(n["step"]).bench else n["step"]), n["name"]
         assert n["body"] == B.root(n["seat"]) and _there(B.step(n["step"]), n["seat"]), n["name"]
     assert got == want
-    assert any(key != n["step"] for n in facts["nodes"] for at in n["fitted"].values() for key in at)
 
 
 def test_no_screw_goes_in_before_a_part_it_holds(facts, by_name, hardware, solids):
@@ -648,7 +656,7 @@ def test_a_step_is_seen_from_the_side_its_parts_go_on_from(facts, by_name, solid
         if float(way @ np.array(step["view"])) <= SIDE_ON and any(float(way @ d) > SIDE_ON for d in allowed):
             behind.append(key)
     assert behind == []
-    assert tried > 100
+    assert tried > len(facts["build"]["steps"]) // 3
 
 
 def test_loose_bodies_on_a_bench_lie_side_by_side(facts, solids):
@@ -774,7 +782,6 @@ def test_the_fields_are_the_models(facts, L):
         "strip_back_start": f"{runs['back'][0][0]:.0f}",
         "strip_left_start": f"{runs['nx'][0][0]:.0f}",
         "rail_top_below": f"{round(L.column_h - P.RAIL_TOP_Z, 1):g}",
-        "rail_top_above": f"{round(P.RAIL_TOP_Z, 1):g}",
         **{f"roller_{which}": f"{round(L.switch_z(which), 1):g}" for which in endstops.ORDER},
     }
     assert facts["build"]["fields"] == want
@@ -903,7 +910,7 @@ def test_the_digikey_order_carries_every_line_in_digikeys_units(site, facts):
 
 def test_the_buy_pages_totals_are_the_buy_lists(site, L):
     """The machine's total and every shop's subtotal are viewer_export's (the README's), and the workshop is a page
-    of its own with its subtotal, optional and in no machine total."""
+    of its own with its subtotal, in no machine total."""
     counts = VE.bought_counts(L)
     total, _ = VE.build_costs(counts)
     buy = (site / "buy.html").read_text()
@@ -917,7 +924,7 @@ def test_the_buy_pages_totals_are_the_buy_lists(site, L):
     every = GB.money(VE.workshop_cost(counts))
     assert f"Workshop subtotal, every line: <strong>{every}</strong>." in workshop
     assert every in buy
-    assert "buy only what you do not already have" in workshop and "buy only what you do not already have" in buy
+    assert "Buy only what you do not already have." in workshop and "buy only what you do not already have" in buy
     for r in VE.workshop():
         assert f"Parts/{r.id}.html" in workshop, r.id
     assert all(r.group != S.WORKSHOP for rows in VE.shop_lists().values() for r in rows)
@@ -1035,7 +1042,7 @@ def _rows(path: Path) -> _Rows:
 
 class _Cards(HTMLParser):
     """A chapter page's cards, in order: per card its id, step and tick, its chips (item, count, sheet), its tools,
-    its links, and its words by the class of each element that holds them."""
+    the runs its cut lines are of, and its words by the class of each element that holds them."""
 
     def __init__(self):
         super().__init__()
@@ -1048,7 +1055,7 @@ class _Cards(HTMLParser):
         cls = a.get("class", "")
         if tag == "li" and cls == "mad-card":
             self._card = {"id": a.get("id"), "step": a.get("data-step"), "tick": None, "chips": [], "tools": [],
-                          "links": [], "text": defaultdict(str)}
+                          "runs": [], "text": defaultdict(str)}
             self.cards.append(self._card)
             self._open = []
         elif self._card is not None and tag == "input":
@@ -1059,8 +1066,8 @@ class _Cards(HTMLParser):
                 self._card["chips"].append((a["data-item"], a.get("data-qty"), a["href"]))
             if cls == "mad-tool":
                 self._card["tools"].append(a["data-tool"])
-            if tag == "a":
-                self._card["links"].append(a["href"])
+            if "data-run" in a:
+                self._card["runs"].append(a["data-run"])
 
     def handle_endtag(self, tag):
         if self._card is not None and tag == "li":
@@ -1113,7 +1120,11 @@ def test_every_mark_in_the_pages_names_something_in_the_model(site, facts, model
 def test_a_card_lists_what_its_step_fits(site, facts, guide):
     """Every card carries its step's number and sentence; a chip with its count for each bought and printed part
     the step takes, linked to that part's sheet, and one without a count for what it uses again; the step's
-    tools; its ruler marks, its warnings, how to tell it is done and the section that gives the reason."""
+    tools; its ruler marks; the cut list's row of each run it cuts or fits an end of, and of no other; its warnings
+    and how to tell it is done. A card holds nothing else: no check and no reason. Each check a step does is on its
+    part's sheet in full, with what to do with a part outside it."""
+    classes = {"mad-card", "mad-num", "mad-do", "mad-need", "mad-chip", "mad-n", "mad-tool", "mad-marks", "mad-cut",
+               "mad-warn", "mad-done", "mad-label"}
     for c, path in _chapter_pages(site, facts):
         for card in _cards(path):
             step = facts["build"]["steps"][card["step"]]
@@ -1130,12 +1141,13 @@ def test_a_card_lists_what_its_step_fits(site, facts, guide):
                 assert sheet == f"{'Parts' if kind == 'r' else 'Printed'}/{ident}.html", (card["step"], item)
             assert card["tools"] == step["tools"], card["step"]
             assert [t for t in step["tools"] if guide.build["tools"][t]["name"] not in text["mad-tool"]] == [], card["step"]
+            runs = list(dict.fromkeys(step["make"] + [end.partition(":")[0].strip() for end in step["ends"]]))
             said = {"mad-marks": step["marks"], "mad-warn": step["warn"], "mad-done": [step["done"]] * bool(step["done"]),
-                    "mad-see": [step["see"]] * bool(step["see"]), "mad-check": [GB.check_text(x) for x in step["checks"]],
-                    "mad-cut": list(dict.fromkeys(step["make"] + step["lay"]))}
+                    "mad-cut": runs}
             for cls, words in said.items():
                 assert bool(words) == (cls in text) and all(w in text.get(cls, "") for w in words), (card["step"], cls)
-            assert "modelled as" not in text.get("mad-check", ""), card["step"]
+            assert card["runs"] == runs, card["step"]
+            assert set(text) <= classes, (card["step"], sorted(set(text) - classes))
 
 
 def test_each_chapter_has_one_stage_per_step_and_every_node_is_in_one_stage(model, facts, by_name):
@@ -1290,9 +1302,8 @@ def test_each_view_is_in_its_page_before_the_script_runs(site, model):
 
 
 def test_the_readme_sections_the_steps_cite_are_guide_pages(site, facts, guide):
-    """No step sends the builder out of the guide for its reason: every section a step cites, and every section a
-    chapter's intro links, is on a page of the guide, and the step's card links it there. No page links the README
-    for a section the guide carries."""
+    """Every section a step cites, and every section a chapter's intro links, is a reference page of the guide. No
+    page links the README for a section the guide carries."""
     steps = facts["build"]["steps"]
     cited = {GB.anchor(s["see"]) for s in steps.values() if s["see"]}
     cited |= set().union(*(GB.anchors(c["intro"]) for c in facts["build"]["chapters"]))
@@ -1301,10 +1312,6 @@ def test_the_readme_sections_the_steps_cite_are_guide_pages(site, facts, guide):
         assert _resolves(site, site / "index.html", GB.html(guide.links.local[a])), a
     for a in guide.reference:
         assert (site / "readme" / f"{a}.html").exists(), a
-    for c, path in _chapter_pages(site, facts):
-        for card in _cards(path):
-            see = steps[card["step"]]["see"]
-            assert not see or GB.html(guide.links.local[GB.anchor(see)]) in card["links"], card["step"]
     out = []
     for page in site.rglob("*.html"):
         out += [u for u in _parse(page).links if "/README.md#" in u and u.split("#")[1] in guide.links.local]
@@ -1365,12 +1372,16 @@ def test_the_first_page_lists_every_part_with_its_step_and_where_to_get_it(site,
     assert f'<a class="mad-button" href="ch-{first["key"]}.html">Start building: {first["title"]}</a>' in home
     assert re.search(rf'<a class="mad-button mad-continue" href="ch-{first["key"]}\.html" hidden>Continue</a>', home)
     assert '<a href="start.html">Before you start' in home
-    places = [home.index(mark) for mark in ('class="mad-start"', "The chapters</h2>", 'class="mad-explorer"', "Versions</h2>")]
+    places = [home.index(mark) for mark in ('class="mad-start"', "The chapters</h2>", 'class="mad-explorer"')]
     assert places == sorted(places)
+    assert f"{GB.VERSIONS}</h2>" not in home
+    pinned = {"machine": "machine-v9.9", "sections": {"frame": {"tag": "frame-v9.9", "url": "https://example.org/f", "date": "2026-01-02"}}}
+    released = GB.Guide(facts, pinned).overview()
+    assert f"## {GB.VERSIONS}" in released and "| Frame | [frame-v9.9](https://example.org/f) | 2026-01-02 |" in released
+    assert [name for name in GB.SECTIONS.values() if f"| {name} |" in released] == ["Frame"]
     listed = re.findall(r'<li><a href="(ch-[\w-]+)\.html"[^>]*>([^<]+)</a>: (\d+) steps? '
                         r'<span class="mad-progress" data-chapter="([\w-]+)"></span></li>', home)
     assert listed == [(f"ch-{c['key']}", c["title"], str(len(c["steps"])), c["key"]) for c in build["chapters"]]
-    assert f"{len(build['steps'])} steps in {len(build['chapters'])} chapters" in home
 
 
 def _counted(n: int, what: str) -> str:
@@ -1445,10 +1456,11 @@ def _table_rows(path: Path) -> list[dict]:
     return p.rows
 
 
-def test_the_checks_page_has_every_check_once(site):
-    """Every check of every bought part is a row: under the heading for when it is done, in its part's table, with
-    how it is done, what is accepted and what to do with a part outside that. The page gives the sections in the
-    order the checks are done, carries the README's anchor for them, and names no parameter of the model."""
+def test_the_checks_page_has_every_arrival_check_once(site):
+    """Every check done on a bought part as it arrives is a row: under the heading for when it is done, in its
+    part's table, with how it is done and what is accepted. The page gives those sections in the order the checks
+    are done, carries the README's anchor for them, and names no parameter of the model. Every check of every
+    part, whenever it is done, is on the part's sheet in full, with what to do with a part outside it."""
     path = site / "checks.html"
     text = path.read_text()
 
@@ -1456,28 +1468,32 @@ def test_the_checks_page_has_every_check_once(site):
         return " ".join(GB.cell(words).split())
 
     got = Counter((row["under"], row["over"], *(" ".join(c["text"].split()) for c in row["cells"])) for row in _table_rows(path))
-    want = Counter((GB.anchor(c.when), f"Parts/{r.id}.html", said(c.what), said(c.how), said(VE.accepted_text(replace(c, param=""))),
-                    said(c.outside)) for r in S.RECORDS for c in r.checks)
+    want = Counter((GB.anchor(c.when), f"Parts/{r.id}.html", said(c.what), said(c.how), said(VE.accepted_text(replace(c, param=""))))
+                   for r in S.RECORDS for c in r.checks if c.when in GB.ON_ARRIVAL)
     assert got == want
     assert max(got.values()) == 1
-    done_at = {c.when for r in S.RECORDS for c in r.checks}
-    assert re.findall(r'<h2 id="([\w-]+)">', text) == [GB.anchor(w) for w in S.WHENS if w in done_at]
+    assert set(GB.ON_ARRIVAL) < set(S.WHENS)
+    assert re.findall(r'<h2 id="([\w-]+)">', text) == [GB.anchor(w) for w in S.WHENS if w in GB.ON_ARRIVAL]
     assert 'id="arrival-checks"' in text and "modelled as" not in text
 
 
-def test_the_tools_page_names_every_tool_with_its_steps(site, facts):
-    """One row per tool the build uses, in buildorder's order: its name, a link to each card that takes it, by the
-    step's number, and where it comes from: its sheet and its seller for one that is bought for this build, its
-    sheet for one that is printed."""
+def test_every_check_is_on_its_parts_sheet(site, facts):
+    for r in facts["records"]:
+        if r["checks"]:
+            sheet = unescape(re.sub(r"<[^>]+>", "", (site / "Parts" / f"{r['id']}.html").read_text()))
+            assert [x["what"] for x in r["checks"] if GB.check_text(x) not in sheet] == [], r["id"]
+
+
+def test_the_tools_page_names_every_tool_and_where_it_comes_from(site, facts):
+    """One row per tool the build uses, in buildorder's order: its name and where it comes from: its sheet and its
+    seller for one that is bought for this build, its sheet for one that is printed."""
     build = facts["build"]
     records = {r["id"]: r for r in facts["records"]}
     rows = _table_rows(site / "tools.html")
     assert [row["cells"][0]["ids"] for row in rows] == [[GB.tool_anchor(k)] for k in build["tools"]]
     for row, (key, tool) in zip(rows, build["tools"].items()):
-        name, used, source = row["cells"]
+        name, source = row["cells"]
         assert name["text"].strip() == tool["name"], key
-        assert used["links"] == [f"ch-{build['steps'][s]['chapter']}.html#{s}" for s in tool["steps"]], key
-        assert [t.strip() for t in used["text"].split(",")] == [build["steps"][s]["number"] for s in tool["steps"]], key
         if tool["record"]:
             _, url = GB.source_link(records[tool["record"]]["primary"], records[tool["record"]])
             assert source["links"] == [f"Parts/{tool['record']}.html", *([url] if url else [])], key

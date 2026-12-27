@@ -20,11 +20,13 @@ on:
     paths:
       - 'Hardware/Gantry/**'
       - 'Hardware/DS2Addon/KICAD/**'
+      - 'machine/**'
       - '.github/workflows/gantry-prints.yml'
   pull_request:
     paths:
       - 'Hardware/Gantry/**'
       - 'Hardware/DS2Addon/KICAD/**'
+      - 'machine/**'
       - '.github/workflows/gantry-prints.yml'
   workflow_dispatch:
 
@@ -60,6 +62,9 @@ jobs:
 
       - name: Test the build's steps, the guide, the release tool and the buy list
         run: python -m pytest test_buildorder.py test_guide.py test_release.py test_sourcing.py -q
+
+      - name: Test the site's /build/ folder and the machine release notes
+        run: python -m pytest ../../machine -q
 
   prints:
     runs-on: ubuntu-24.04

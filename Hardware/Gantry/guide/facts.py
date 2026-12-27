@@ -216,7 +216,6 @@ def fields(L) -> dict[str, str]:
         "strip_back_start": f"{back[0]:.0f}",
         "strip_left_start": f"{lower[0]:.0f}",
         "rail_top_below": _mm(L.column_h - P.RAIL_TOP_Z),
-        "rail_top_above": _mm(P.RAIL_TOP_Z),
         **{f"roller_{which}": _mm(L.switch_z(which)) for which in endstops.ORDER},
     }
 

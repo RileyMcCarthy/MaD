@@ -187,15 +187,16 @@ https://rileymccarthy.github.io/MaD/app/vX.Y.Z/    → one release, exactly as i
   `release-app` runs only on `madcontrol-v*` tags, so no app is rebuilt.
 - **Releases from before 0.4.0 carry no build** and are not hosted.
 
-- **The build guide is served beside the app.** `/build/` redirects to the
-  latest machine release's guide, `/build/vX.Y/` keeps each one as it shipped,
-  and `/build/preview/` is the guide from `main`. A `machine-vX.Y` tag runs the
+- **The build guide is served beside the app.** `/build/` is the latest
+  machine release's guide, the only one on the site, and `/build/preview/` is
+  the guide from `main`. A `machine-vX.Y` tag runs the
   `release-machine` job: it checks `machine/machine.yml`'s pins
   (`machine/release.py check --tag`), builds the guide from exactly those
   releases, attaches it as `mad-build-guide-vX.Y.zip` and asks `main` to
-  redeploy; every deploy re-assembles `/build/` from those zips and the newest
-  `build-guide-preview` artifact of `gantry-prints.yml` on `main`
-  (`machine/assemble_pages.py`).
+  redeploy; every deploy unpacks the latest release's zip at `/build/` and the
+  newest `build-guide-preview` artifact of `gantry-prints.yml` on `main` under
+  it (`machine/assemble_pages.py`). Earlier machine releases stay on GitHub,
+  each with its guide as a zip.
 
 !!! note "One-time setup"
     In the repo, set **Settings → Pages → Source = GitHub Actions** so the
