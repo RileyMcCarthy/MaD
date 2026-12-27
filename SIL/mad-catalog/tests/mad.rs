@@ -1666,24 +1666,40 @@ fn the_firmware_jogs_the_carriage() {
 // The firmware's limits: travel, overload, the emergency stop
 // ============================================================
 
+/// The card in the module's socket.
+#[derive(Default)]
+struct Card {
+    /// What it holds, in place of the card `make sd-image` writes.
+    image: Option<Vec<u8>>,
+    /// How long it is busy after each block it takes, as the `sd-card` kind's
+    /// `write_busy` is written; none when it is not given.
+    write_busy: Option<&'static str>,
+}
+
 /// The machine's project with the firmware booted and motion enabled, as
 /// [`the_firmware_jogs_the_carriage`] brings it up: the rig, the host's
-/// port, and the instant the drive's enable input read high. `card`, when
-/// given, is the card in the module's socket in place of the one `make
-/// sd-image` writes; `machine` sets options of the machine's kind
-/// (`machine.rs`, "Options"). `None`, having said why, without the program.
+/// port, and the instant the drive's enable input read high. `machine` sets
+/// options of the machine's kind (`machine.rs`, "Options"). `None`, having
+/// said why, without the program.
 fn booted_with_motion(
     case: &str,
     bench: Bench,
-    card: Option<Vec<u8>>,
+    card: Card,
     machine: &[(&str, f64)],
 ) -> Option<(Rig, HostPort, u64)> {
     let (dir, program) = images(case)?;
-    if let Some(card) = card {
-        std::fs::write(dir.join("build").join("sd.img"), card).expect("sd.img is writable");
+    if let Some(image) = card.image {
+        std::fs::write(dir.join("build").join("sd.img"), image).expect("sd.img is writable");
+    }
+    let mut text = mad_toml();
+    if let Some(busy) = card.write_busy {
+        let image = "image = \"build/sd.img\"\n";
+        text = replaced(&text, image, &format!("{image}write_busy = \"{busy}\"\n"));
     }
     let pty = dir.join("host.pty");
-    let mut project = load(&dir);
+    let mut project = Project::parse(&text)
+        .expect("mad.toml is a project")
+        .relative_to(&dir);
     project
         .set_component_option("HOST", "path", pty.to_str().expect("UTF-8"))
         .expect("the file has a HOST");
@@ -1853,7 +1869,7 @@ fn the_firmware_holds_the_carriage_to_the_upper_travel_limit_and_homes_off_it() 
          would be out by the 3 mm the full-speed jog overran"
     );
     let Some((mut rig, mut host, enabled_at)) =
-        booted_with_motion("upper-limit", Bench::default(), None, &[])
+        booted_with_motion("upper-limit", Bench::default(), Card::default(), &[])
     else {
         return;
     };
@@ -1982,12 +1998,15 @@ impl Profile {
 }
 
 /// The card `make sd-image` writes, with `profile` as its `profile.bin`.
-fn card_with_profile(profile: &Profile) -> Vec<u8> {
+fn card_with_profile(profile: &Profile) -> Card {
     let mut root = p2iss::sdimage::Dir::new();
     root.dir("test");
     root.dir("gcode");
     root.file("profile.bin", profile.to_bytes());
-    p2iss::sdimage::build(CARD_BYTES, &root).expect("the card image builds")
+    Card {
+        image: Some(p2iss::sdimage::build(CARD_BYTES, &root).expect("the card image builds")),
+        ..Card::default()
+    }
 }
 
 /// The load cell's rated capacity in the overload case's profile, 2 N, and
@@ -2039,10 +2058,10 @@ fn the_firmware_faults_when_a_jog_overloads_the_load_cell() {
     let Some((mut rig, mut host, enabled_at)) = booted_with_motion(
         "overload",
         Bench::default(),
-        Some(card_with_profile(&Profile {
+        card_with_profile(&Profile {
             capacity_mn: RATED_MN,
             ..Profile::default()
-        })),
+        }),
         &[],
     ) else {
         return;
@@ -2142,7 +2161,7 @@ fn an_emergency_stop_holds_the_machine_off_until_it_is_acknowledged() {
     let Some((mut rig, mut host, enabled_at)) = booted_with_motion(
         "emergency-stop",
         Bench::default().component("ESTOP", pressed_and_released, "OUT", "EDGE.J13.2"),
-        None,
+        Card::default(),
         &[],
     ) else {
         return;
@@ -2280,11 +2299,11 @@ fn a_restricted_machine_holds_every_motion_to_its_restricted_velocity() {
     let Some((mut rig, mut host, enabled_at)) = booted_with_motion(
         "restricted-velocity",
         Bench::default(),
-        Some(card_with_profile(&Profile {
+        card_with_profile(&Profile {
             tension_max_mn: TENSION_MAX_MN,
             restricted_mm_s: RESTRICTED_MM_S,
             ..Profile::default()
-        })),
+        }),
         &[],
     ) else {
         return;
@@ -2463,10 +2482,10 @@ fn a_machine_without_an_encoder_scale_refuses_a_jog_and_a_test() {
     let Some((mut rig, mut host, enabled_at)) = booted_with_motion(
         "unusable-profile",
         Bench::default(),
-        Some(card_with_profile(&Profile {
+        card_with_profile(&Profile {
             encoder_per_mm: 0,
             ..Profile::default()
-        })),
+        }),
         &[],
     ) else {
         return;
@@ -2520,6 +2539,42 @@ const STAIR_STEP_UM: i32 = 25;
 const STAIR_UM_S: i32 = 10_000;
 const BATCH_RECORDS: usize = 32;
 
+/// The records of a staircase of `steps`.
+fn stairs(steps: i32) -> Vec<protocol::Move> {
+    let mut program = vec![record(protocol::GCode::Incremental, 0, 0)];
+    program
+        .extend((0..steps).map(|_| record(protocol::GCode::LinearMove, STAIR_STEP_UM, STAIR_UM_S)));
+    program.push(record(protocol::GCode::Stop, 0, 0));
+    program
+}
+
+/// Run the uploaded staircase: the encoder's count when the carriage has come
+/// to rest after it.
+fn run_stairs(rig: &mut Rig, host: &mut HostPort, at: u64) -> i64 {
+    let (started, at) = start_test(rig, host, "stairs", at);
+    assert_eq!(started, Ok(()), "the test start at {at} ns");
+    let (_, at) = until_state(rig, host, at, |state| state.test_running);
+    let (_, at) = until_state(rig, host, at, |state| !state.test_running);
+    let (rest, rest_at) = until_rest(rig, JOG_WAIT_NS, REST_NS, at);
+    let _ = writeln!(
+        std::io::stderr(),
+        "the program came to {rest} counts at {rest_at} ns; {}",
+        rig.summary("MACHINE")
+    );
+    rest
+}
+
+/// The carriage climbed a staircase of `steps` from `start` to `rest` once.
+fn assert_climbed_once(steps: i32, start: i64, rest: i64) {
+    let target = start + counts(f64::from(steps * STAIR_STEP_UM) / 1_000.0);
+    let step_counts = counts(f64::from(STAIR_STEP_UM) / 1_000.0);
+    assert!(
+        (rest - target).abs() < step_counts / 2,
+        "the program ended at {rest} counts, against {target}: {:+.1} steps",
+        (rest - target) as f64 / step_counts as f64
+    );
+}
+
 #[test]
 fn a_program_sent_again_runs_each_move_once() {
     behaviour!(Test {
@@ -2536,15 +2591,11 @@ fn a_program_sent_again_runs_each_move_once() {
          acknowledgement was lost; the machine stores only the moves it does not hold yet"
     );
     let Some((mut rig, mut host, enabled_at)) =
-        booted_with_motion("resent-upload", Bench::default(), None, &[])
+        booted_with_motion("resent-upload", Bench::default(), Card::default(), &[])
     else {
         return;
     };
-    let mut program = vec![record(protocol::GCode::Incremental, 0, 0)];
-    program.extend(
-        (0..STAIR_STEPS).map(|_| record(protocol::GCode::LinearMove, STAIR_STEP_UM, STAIR_UM_S)),
-    );
-    program.push(record(protocol::GCode::Stop, 0, 0));
+    let program = stairs(STAIR_STEPS);
     let (first, second) = program.split_at(BATCH_RECORDS);
     let second = batch(BATCH_RECORDS as u32, second);
 
@@ -2567,25 +2618,87 @@ fn a_program_sent_again_runs_each_move_once() {
         assert_eq!(outcome, Ok(()), "the upload at {answered} ns");
         at = answered;
     }
-    let (started, at) = start_test(&mut rig, &mut host, "stairs", at);
-    assert_eq!(started, Ok(()), "the test start at {at} ns");
-    let (_, at) = until_state(&mut rig, &mut host, at, |state| state.test_running);
-    let (_, at) = until_state(&mut rig, &mut host, at, |state| !state.test_running);
-    let (rest, rest_at) = until_rest(&mut rig, JOG_WAIT_NS, REST_NS, at);
-    let _ = writeln!(
-        std::io::stderr(),
-        "the program ran from {start} counts to {rest} at {rest_at} ns; {}",
-        rig.summary("MACHINE")
+    let rest = run_stairs(&mut rig, &mut host, at);
+    rig.finish();
+    assert_climbed_once(STAIR_STEPS, start, rest);
+}
+
+/// The staircase for the slow card: four batches, twice what the firmware
+/// queues for the card.
+const LONG_STAIR_STEPS: i32 = 126;
+
+/// How long the slow card is busy after each block it takes: a batch arrives
+/// in far less. The firmware's driver waits up to 500 ms for one.
+const SLOW_CARD_BUSY: &str = "100ms";
+
+/// How long the host waits before it sends a refused batch again, and how
+/// many times it does.
+const RESEND_NS: u64 = 50_000_000;
+const RESENDS: usize = 100;
+
+#[test]
+fn a_program_a_slow_card_holds_up_runs_each_move_once() {
+    behaviour!(Test {
+        id: "mad-project.slow-card-program-runs-each-move-once",
+        covers: Some("SIL/mad.toml"),
+        given: "the machine's project file with motion enabled and an SD card that takes 100 ms \
+                to write each block; a host uploads 126 relative steps of 25 um in four batches, \
+                sending a refused batch again until it is taken, and runs the program",
+    });
+    expect!(
+        "queue-fills",
+        "a batch is refused because the machine's queue of moves for the card is full"
     );
+    expect!(
+        "each-move-once",
+        "the carriage comes to rest 126 steps from where it started",
+        "the machine keeps the moves of a refused batch that fitted, and skips them when the \
+         batch comes again"
+    );
+    let Some((mut rig, mut host, enabled_at)) = booted_with_motion(
+        "slow-card",
+        Bench::default(),
+        Card {
+            write_busy: Some(SLOW_CARD_BUSY),
+            ..Card::default()
+        },
+        &[],
+    ) else {
+        return;
+    };
+    let mut upload = vec![b"stairs".to_vec()];
+    for (index, records) in stairs(LONG_STAIR_STEPS).chunks(BATCH_RECORDS).enumerate() {
+        upload.push(batch((index * BATCH_RECORDS) as u32, records));
+    }
+
+    let start = rig.encoder_count();
+    let mut at = enabled_at;
+    let mut refusals = Vec::new();
+    for data in upload {
+        loop {
+            let (outcome, answered) = write_outcome(
+                &mut rig,
+                &mut host,
+                protocol::MSG_WRITE_TEST_MOVE,
+                &data,
+                at,
+            );
+            at = answered;
+            let Err(reason) = outcome else { break };
+            refusals.push(reason);
+            assert!(refusals.len() < RESENDS, "still refused: {refusals:?}");
+            step_until(&mut rig, &mut at, answered + RESEND_NS);
+        }
+    }
+    let rest = run_stairs(&mut rig, &mut host, at);
     rig.finish();
 
-    let target = start + counts(f64::from(STAIR_STEPS * STAIR_STEP_UM) / 1_000.0);
-    let step_counts = counts(f64::from(STAIR_STEP_UM) / 1_000.0);
+    assert!(!refusals.is_empty(), "the queue never filled");
     assert!(
-        (rest - target).abs() < step_counts / 2,
-        "the program ended at {rest} counts, against {target}: {:+.1} steps",
-        (rest - target) as f64 / step_counts as f64
+        refusals.iter().all(|&reason| reason == "SD_QUEUE_FULL"),
+        "refused for {refusals:?}"
     );
+    assert_climbed_once(LONG_STAIR_STEPS, start, rest);
 }
 
 // ============================================================
@@ -2647,11 +2760,11 @@ fn the_firmware_jogs_the_carriage_on_the_belts_encoder() {
     let Some((mut rig, mut host, enabled_at)) = booted_with_motion(
         "belt-encoder",
         Bench::default(),
-        Some(card_with_profile(&Profile {
+        card_with_profile(&Profile {
             encoder_per_mm: BELT_COUNTS_PER_MM,
             drive_per_mm: BELT_STEPS_PER_MM,
             ..Profile::default()
-        })),
+        }),
         &[
             ("encoder_counts_per_mm", f64::from(BELT_COUNTS_PER_MM)),
             ("drive_steps_per_mm", f64::from(BELT_STEPS_PER_MM)),
