@@ -1,7 +1,12 @@
 name: CI
 
 on:
+  # Every merge to main that touches a component, so main itself has a result:
+  # a PR is tested against the main it started from, not the one it lands on.
+  # `branches` is what makes branch pushes count, since a push trigger with
+  # `tags` alone runs for tags only. The path filter does not apply to tags.
   push:
+    branches: [main]
     paths:
       - 'Software/**'
       - 'Firmware/**'
@@ -16,6 +21,7 @@ on:
       # pages.yml, so a broken nav/link fails the PR instead of the deploy.
       - 'docs/**'
       - 'mkdocs.yml'
+      - '.github/workflows/ci.yml'
     tags:
       - 'firmware-v*'
       - 'boards-v*'
