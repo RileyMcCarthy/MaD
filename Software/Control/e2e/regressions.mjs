@@ -70,6 +70,18 @@ const runEnded = (page, timeoutMs) =>
     return run?.phase === 'ended' || run?.phase === 'failed' ? run : null;
   }, timeoutMs);
 
+/**
+ * Wait until a run other than `prevRunName` is followed and over, and return
+ * it: until the app follows the new run, it still holds the one before it.
+ */
+const newRunEnded = async (page, prevRunName, timeoutMs) => {
+  await until(page, 'the new run to be followed', async () => {
+    const followed = await followedRun(page);
+    return followed !== null && followed.testName !== prevRunName;
+  });
+  return runEnded(page, timeoutMs);
+};
+
 const runningOnMachine = (page) =>
   until(page, 'the machine to report the test running', async () => (await machineState(page))?.testRunning);
 
@@ -113,12 +125,7 @@ export function regressionScenarios(H) {
   const aFreshTestRuns = async (page, name) => {
     await select(page, name, [linear(2, 10)]);
     const { prevRunName } = await startRun(page);
-    // Until the app follows the new run, it still holds the one before it.
-    await until(page, 'the next test to be followed', async () => {
-      const followed = await followedRun(page);
-      return followed !== null && followed.testName !== prevRunName;
-    });
-    const run = await runEnded(page, RUN_WAIT_MS);
+    const run = await newRunEnded(page, prevRunName, RUN_WAIT_MS);
     assert(run.phase === 'ended' && run.ending.status === 'completed', `the next test completes: ${JSON.stringify(run)}`);
     const at = await machineMm(page);
     assert(Math.abs(at - 2) < 0.05, `the next test ran its own 2 mm program: the carriage is at ${at.toFixed(3)} mm`);
@@ -282,6 +289,31 @@ export function regressionScenarios(H) {
           // The app reads the machine's state once a second.
           assert(tookMs < 2000, `motion went off ${tookMs.toFixed(0)} ms after Disable motion`);
         });
+      }),
+    },
+    {
+      id: 'REG-refused-start',
+      name: 'A start the app refuses leaves motion as it was: off when it was off, on when it was on',
+      run: onMachine(async (page) => {
+        // No move record can carry 5000 mm/s, so the program is refused before any of it is sent.
+        await select(page, 'Unsendable', [linear(1, 5000)]);
+        for (const on of [false, true]) {
+          if ((await machineState(page))?.motionEnabled !== on) {
+            await press(page.getByRole('button', { name: on ? 'Enable motion' : 'Disable motion' }));
+          }
+          await until(page, `motion to be ${on ? 'on' : 'off'}`, async () => (await machineState(page))?.motionEnabled === on);
+          const before = await machineMm(page);
+          const { prevRunName } = await startRun(page);
+          const run = await newRunEnded(page, prevRunName);
+          assert(run.phase === 'failed', `the start is refused: ${JSON.stringify(run)}`);
+          // The app reads the machine's state once a second: let it read twice.
+          await waitPageTime(page, 2200);
+          const state = await machineState(page);
+          assert(state?.motionEnabled === on, `motion is ${on ? 'still on' : 'off again'} after the refusal: ${JSON.stringify(state)}`);
+          assert(!state.testRunning, 'no test is running on the machine');
+          const after = await machineMm(page);
+          assert(Math.abs(after - before) < 0.005, `nothing moved: ${before} → ${after} mm`);
+        }
       }),
     },
     {

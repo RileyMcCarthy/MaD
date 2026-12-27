@@ -62,7 +62,13 @@
 //!   that and the drive is disabled. An emergency stop, its loop closed from
 //!   the bench for 200 ms (the machine's kind cannot press one), holds the
 //!   machine off after it is released, until a request for motion off
-//!   acknowledges it.
+//!   acknowledges it. A jog that takes the force past Tensile Force Max is
+//!   held to Restricted Velocity from there on, homing after it too, and a
+//!   waveform faster than that is refused.
+//! - **What the firmware refuses, and what it keeps.** On a card whose
+//!   profile has no encoder scale, a jog and a test start are refused,
+//!   naming the profile. A program whose upload was sent again after part or
+//!   all of it was stored runs each of its moves once.
 //!
 //! Stepped (`TESTING.md` rule 9): the clock stepped before the project
 //! builds (the converter's protocol thread joins it as an actor), the
@@ -705,17 +711,29 @@ impl HostPort {
         })
     }
 
-    /// Whether the firmware acknowledged (`true`) or refused (`false`) the
-    /// write of `command`, in its first answer after the requests from the
-    /// `since`-th on.
-    fn acknowledged(&self, command: u8, since: usize) -> Option<bool> {
-        self.first(since, |frame| match frame {
-            ParsedFrame::Ack(answered) if answered == command => Some(true),
-            ParsedFrame::Nack {
-                command: answered, ..
-            } if answered == command => Some(false),
-            _ => None,
-        })
+    /// The firmware's first answer to the write of `command` after the
+    /// requests from the `since`-th on.
+    fn outcome(&self, command: u8, since: usize) -> Option<Outcome> {
+        self.first(since, |frame| outcome_of(&frame, command))
+    }
+}
+
+/// How the firmware answered a write: acknowledged, or refused with a reason
+/// (`protocol::NACK_REASONS`, by name).
+type Outcome = Result<(), &'static str>;
+
+/// `frame` as the answer to a write of `command`, if it is one.
+fn outcome_of(frame: &ParsedFrame, command: u8) -> Option<Outcome> {
+    match *frame {
+        ParsedFrame::Ack(answered) if answered == command => Some(Ok(())),
+        ParsedFrame::Nack {
+            command: answered,
+            reason,
+        } if answered == command => Some(Err(protocol::NACK_REASONS
+            .iter()
+            .find(|(code, ..)| *code == reason)
+            .map_or("a reason the protocol does not name", |(_, name, _)| name))),
+        _ => None,
     }
 }
 
@@ -813,14 +831,26 @@ fn settled(rig: &mut Rig, host: &mut HostPort, at: u64) -> (protocol::MachineSta
 /// most [`ANSWER_WAIT_NS`] from `at` for its answer: whether it
 /// acknowledged the write, and the instant it answered.
 fn write(rig: &mut Rig, host: &mut HostPort, command: u8, data: &[u8], at: u64) -> (bool, u64) {
+    let (outcome, at) = write_outcome(rig, host, command, data, at);
+    (outcome.is_ok(), at)
+}
+
+/// [`write`], with the reason of a refusal.
+fn write_outcome(
+    rig: &mut Rig,
+    host: &mut HostPort,
+    command: u8,
+    data: &[u8],
+    at: u64,
+) -> (Outcome, u64) {
     let first = at;
     let since = host.sent.len();
     let mut at = at;
     host.write(command, data);
     loop {
         step(rig, &mut at);
-        if let Some(acknowledged) = host.acknowledged(command, since) {
-            return (acknowledged, at);
+        if let Some(outcome) = host.outcome(command, since) {
+            return (outcome, at);
         }
         assert!(
             at - first < ANSWER_WAIT_NS,
@@ -1401,6 +1431,27 @@ fn until_level(rig: &mut Rig, net: &str, level: Level, at: u64) -> u64 {
     at
 }
 
+/// A move record: `g` to (or by) `x` micrometres at `f` micrometres a second.
+fn record(g: protocol::GCode, x: i32, f: i32) -> protocol::Move {
+    protocol::Move { g, x, f, p: 0 }
+}
+
+/// Send a jog of `um` at `um_s` as the app does, both writes acknowledged:
+/// the instant the second was.
+fn send_jog(rig: &mut Rig, host: &mut HostPort, um: i32, um_s: i32, at: u64) -> u64 {
+    let mut at = at;
+    for mv in [
+        record(protocol::GCode::Incremental, 0, 0),
+        record(protocol::GCode::RapidMove, um, um_s),
+    ] {
+        let (acknowledged, answered) =
+            write(rig, host, protocol::MSG_WRITE_MANUAL_MOVE, &mv.encode(), at);
+        assert!(acknowledged, "the firmware refused {mv:?} at {answered} ns");
+        at = answered;
+    }
+    at
+}
+
 /// Jog the carriage by `um` as the app does, both writes acknowledged, and
 /// step the board until the encoder comes to rest: its count, and the
 /// instant.
@@ -1432,18 +1483,15 @@ fn jog_resting(
     rest_ns: u64,
     at: u64,
 ) -> (i64, u64) {
-    let mut at = at;
-    for (g, x, f) in [
-        (protocol::GCode::Incremental, 0, 0),
-        (protocol::GCode::RapidMove, um, um_s),
-    ] {
-        let mv = protocol::Move { g, x, f, p: 0 };
-        let (acknowledged, answered) =
-            write(rig, host, protocol::MSG_WRITE_MANUAL_MOVE, &mv.encode(), at);
-        assert!(acknowledged, "the firmware refused {mv:?} at {answered} ns");
-        at = answered;
-    }
+    let at = send_jog(rig, host, um, um_s, at);
+    until_rest(rig, wait_ns, rest_ns, at)
+}
+
+/// Step the board from `at` until the encoder has held one count for
+/// `rest_ns`, for at most `wait_ns`: the count, and the instant.
+fn until_rest(rig: &mut Rig, wait_ns: u64, rest_ns: u64, at: u64) -> (i64, u64) {
     let first = at;
+    let mut at = at;
     let (mut count, mut since) = (rig.encoder_count(), at);
     loop {
         step(rig, &mut at);
@@ -1455,7 +1503,7 @@ fn jog_resting(
         }
         assert!(
             at - first < wait_ns,
-            "the carriage was still moving {} ns after the jog of {um} um: {}",
+            "the carriage was still moving after {} ns: {}",
             at - first,
             rig.summary("MACHINE")
         );
@@ -1870,50 +1918,75 @@ fn the_firmware_holds_the_carriage_to_the_upper_travel_limit_and_homes_off_it() 
 /// (`dev_nvram_config.c`), millinewtons.
 const FAILSAFE_CAPACITY_MN: i32 = 100_000;
 
-/// A machine profile as the firmware keeps it on the card (`profile.bin`,
-/// the raw `MachineProfile` of `dev_nvram_machineProfile.h`: 20 bytes of
-/// name, then 18 little-endian 32-bit integers): the failsafe profile of
-/// `dev_nvram_config.c` with the encoder's and the drive's scales as given,
-/// and the load cell's capacity and its rated output at that capacity both
-/// scaled to `capacity_mn`: the same cell, so the force reads true, rated
-/// lower.
-fn profile(encoder_per_mm: i32, drive_per_mm: i32, capacity_mn: i32) -> Vec<u8> {
-    const FAILSAFE_SENSITIVITY_NV_V: i64 = -4_868_009;
-    let sensitivity = (FAILSAFE_SENSITIVITY_NV_V * i64::from(capacity_mn)
-        / i64::from(FAILSAFE_CAPACITY_MN)) as i32;
-    let mut record = vec![0u8; 20];
-    record[..3].copy_from_slice(b"SIL");
-    for field in [
-        encoder_per_mm, // encoderStepsPerMM
-        drive_per_mm,   // servoStepsPerMM
-        capacity_mn,    // loadCellCapacity, mN
-        sensitivity,    // loadCellSensitivity, nV/V at capacity
-        0,              // loadCellZeroBalance
-        100,            // maxPosition, mm
-        50,             // maxVelocity, mm/s
-        600,            // maxAcceleration, mm/s²
-        5_000,          // maxForceTensile, mN
-        10,             // homingVelocity, mm/s
-        5,              // homingOffset, mm
-        25,             // jawOffset, mm
-        50,             // restrictedVelocity, mm/s: Velocity Max, never slower
-        8_000,          // servoKp
-        0,              // servoKi
-        0,              // servoEnableActiveLow
-        1,              // servoInPositionWindow, µm
-        1_000,          // servoSettlingTime, ms
-    ] {
-        record.extend_from_slice(&i32::to_le_bytes(field));
+/// What a case's machine profile sets apart from the firmware's failsafe
+/// profile (`dev_nvram_config.c`), whose figures are the defaults here but
+/// for Restricted Velocity.
+struct Profile {
+    encoder_per_mm: i32,
+    drive_per_mm: i32,
+    /// The load cell's rated capacity, mN. Its rated output scales with it:
+    /// the same cell, so the force reads true, rated lower.
+    capacity_mn: i32,
+    /// Tensile Force Max, mN: the force past which the machine is restricted.
+    tension_max_mn: i32,
+    /// Restricted Velocity, mm/s. Velocity Max by default: never slower.
+    restricted_mm_s: i32,
+}
+
+impl Default for Profile {
+    fn default() -> Self {
+        Self {
+            encoder_per_mm: 8_192,
+            drive_per_mm: 8_192,
+            capacity_mn: FAILSAFE_CAPACITY_MN,
+            tension_max_mn: 5_000,
+            restricted_mm_s: 50,
+        }
     }
-    record
+}
+
+impl Profile {
+    /// The profile as the firmware keeps it on the card (`profile.bin`, the
+    /// raw `MachineProfile` of `dev_nvram_machineProfile.h`: 20 bytes of
+    /// name, then 18 little-endian 32-bit integers).
+    fn to_bytes(&self) -> Vec<u8> {
+        const FAILSAFE_SENSITIVITY_NV_V: i64 = -4_868_009;
+        let sensitivity = (FAILSAFE_SENSITIVITY_NV_V * i64::from(self.capacity_mn)
+            / i64::from(FAILSAFE_CAPACITY_MN)) as i32;
+        let mut record = vec![0u8; 20];
+        record[..3].copy_from_slice(b"SIL");
+        for field in [
+            self.encoder_per_mm,  // encoderStepsPerMM
+            self.drive_per_mm,    // servoStepsPerMM
+            self.capacity_mn,     // loadCellCapacity, mN
+            sensitivity,          // loadCellSensitivity, nV/V at capacity
+            0,                    // loadCellZeroBalance
+            100,                  // maxPosition, mm
+            50,                   // maxVelocity, mm/s
+            600,                  // maxAcceleration, mm/s²
+            self.tension_max_mn,  // maxForceTensile, mN
+            10,                   // homingVelocity, mm/s
+            5,                    // homingOffset, mm
+            25,                   // jawOffset, mm
+            self.restricted_mm_s, // restrictedVelocity, mm/s
+            8_000,                // servoKp
+            0,                    // servoKi
+            0,                    // servoEnableActiveLow
+            1,                    // servoInPositionWindow, µm
+            1_000,                // servoSettlingTime, ms
+        ] {
+            record.extend_from_slice(&i32::to_le_bytes(field));
+        }
+        record
+    }
 }
 
 /// The card `make sd-image` writes, with `profile` as its `profile.bin`.
-fn card_with_profile(profile: Vec<u8>) -> Vec<u8> {
+fn card_with_profile(profile: &Profile) -> Vec<u8> {
     let mut root = p2iss::sdimage::Dir::new();
     root.dir("test");
     root.dir("gcode");
-    root.file("profile.bin", profile);
+    root.file("profile.bin", profile.to_bytes());
     p2iss::sdimage::build(CARD_BYTES, &root).expect("the card image builds")
 }
 
@@ -1966,7 +2039,10 @@ fn the_firmware_faults_when_a_jog_overloads_the_load_cell() {
     let Some((mut rig, mut host, enabled_at)) = booted_with_motion(
         "overload",
         Bench::default(),
-        Some(card_with_profile(profile(8_192, 8_192, RATED_MN))),
+        Some(card_with_profile(&Profile {
+            capacity_mn: RATED_MN,
+            ..Profile::default()
+        })),
         &[],
     ) else {
         return;
@@ -2131,6 +2207,388 @@ fn an_emergency_stop_holds_the_machine_off_until_it_is_acknowledged() {
 }
 
 // ============================================================
+// Restricted Velocity
+// ============================================================
+
+/// The restricted case's Tensile Force Max, which the reference sample
+/// passes at 18.4 mm (15 mm of grip slack, then 5 N over 85 mm), and its
+/// Restricted Velocity. Homing Velocity stays 10 mm/s.
+const TENSION_MAX_MN: i32 = 200;
+const RESTRICTED_MM_S: i32 = 2;
+
+/// The jog across that force: 30 mm at 40 mm/s, so the carriage is at speed
+/// when the machine is restricted and has 10 mm left to crawl.
+const ACROSS_THE_LIMIT_UM: i32 = 30_000;
+const ACROSS_THE_LIMIT_UM_S: i32 = 40_000;
+
+/// How long a move is given to reach its speed, or to brake to a lower one,
+/// before that speed is measured (the servo's Kp of 8 /s closes on a new
+/// speed with a 125 ms time constant), and the time it is measured over.
+const SPEED_SETTLE_NS: u64 = 700_000_000;
+const SPEED_OVER_NS: u64 = 300_000_000;
+
+/// The waveform sent while restricted: a 2 mm, 0.5 Hz sine, whose 6.3 mm/s
+/// peak is within the machine's 50 mm/s and past the restricted 2 mm/s.
+const WAVE_AMPLITUDE_TENTH_UM: i32 = 20_000;
+const WAVE_FREQUENCY_UHZ: i32 = 500_000;
+
+/// The carriage's speed over [`SPEED_OVER_NS`] from `at`, mm/s, positive as
+/// the jaws part.
+fn speed(rig: &mut Rig, at: &mut u64) -> f64 {
+    let (from, since) = (rig.encoder_count(), *at);
+    step_until(rig, at, since + SPEED_OVER_NS);
+    let mm = (rig.encoder_count() - from) as f64 / COUNTS_PER_MM as f64;
+    mm / ((*at - since) as f64 / 1e9)
+}
+
+/// Turn motion off, which drops the move under way, and on again.
+fn drop_the_move(rig: &mut Rig, host: &mut HostPort, at: u64) -> u64 {
+    let (off, at) = write(rig, host, protocol::MSG_WRITE_MOTION_ENABLE, &[0], at);
+    assert!(off, "the firmware refused motion off at {at} ns");
+    let at = until_level(rig, SC_ENA, Level::Low, at);
+    let (on, at) = enable_motion(rig, host, at);
+    assert!(on, "the firmware refused motion on at {at} ns");
+    until_level(rig, SC_ENA, Level::High, at)
+}
+
+#[test]
+fn a_restricted_machine_holds_every_motion_to_its_restricted_velocity() {
+    behaviour!(Test {
+        id: "mad-project.restricted-velocity-holds-every-motion",
+        covers: Some("SIL/mad.toml"),
+        given: "the machine's project file with a Tensile Force Max of 0.2 N, a Restricted \
+                Velocity of 2 mm/s and a Homing Velocity of 10 mm/s; a host jogs into the \
+                sample at 40 mm/s, past 0.2 N, then runs a test of one sine that peaks at \
+                6.3 mm/s, then homes",
+    });
+    expect!(
+        "move-under-way",
+        "the jog slows to 2 mm/s once the force passes 0.2 N",
+        "the restriction caps the actuator, so it holds the move already running as well as \
+         the next one"
+    );
+    expect!(
+        "waveform-refused",
+        "the sine is refused with a message naming Restricted Velocity, and the carriage \
+         stays where it is",
+        "a waveform run slower than it was written is a different test"
+    );
+    expect!(
+        "homing",
+        "homing sets off toward the upper end stop at 2 mm/s"
+    );
+    let Some((mut rig, mut host, enabled_at)) = booted_with_motion(
+        "restricted-velocity",
+        Bench::default(),
+        Some(card_with_profile(&Profile {
+            tension_max_mn: TENSION_MAX_MN,
+            restricted_mm_s: RESTRICTED_MM_S,
+            ..Profile::default()
+        })),
+        &[],
+    ) else {
+        return;
+    };
+
+    let sent_at = send_jog(
+        &mut rig,
+        &mut host,
+        ACROSS_THE_LIMIT_UM,
+        ACROSS_THE_LIMIT_UM_S,
+        enabled_at,
+    );
+    let (restricted, mut at) = until_state(&mut rig, &mut host, sent_at, |state| {
+        state.restricted_reason == protocol::RestrictedReason::MachineTension
+    });
+    let reached = rig.encoder_count();
+    let steady_at = at + SPEED_SETTLE_NS;
+    step_until(&mut rig, &mut at, steady_at);
+    let jogging = speed(&mut rig, &mut at);
+
+    let at = drop_the_move(&mut rig, &mut host, at);
+    let wave = protocol::WaveformMove {
+        shape: 0,
+        amplitude: WAVE_AMPLITUDE_TENTH_UM,
+        frequency: WAVE_FREQUENCY_UHZ,
+        cycles: 1,
+        dwell_high: 0,
+        dwell_low: 0,
+        skew_per_mille: 500,
+        end_frequency: 0,
+    };
+    let mut upload = 0u32.to_le_bytes().to_vec();
+    upload.extend_from_slice(&wave.encode());
+    let at = [
+        (protocol::MSG_WRITE_TEST_MOVE, b"wave01".to_vec()),
+        (protocol::MSG_WRITE_TEST_WAVEFORM, upload),
+        (
+            protocol::MSG_WRITE_TEST_MOVE,
+            batch(1, &[record(protocol::GCode::Stop, 0, 0)]),
+        ),
+    ]
+    .iter()
+    .fold(at, |at, (command, data)| {
+        let (outcome, at) = write_outcome(&mut rig, &mut host, *command, data, at);
+        assert_eq!(outcome, Ok(()), "the upload's write {command} at {at} ns");
+        at
+    });
+    let (rest, rest_at) = until_rest(&mut rig, JOG_WAIT_NS, REST_NS, at);
+    let (started, mut at) = start_test(&mut rig, &mut host, "wave01", rest_at);
+    let mut strayed = 0;
+    let until = at + 1_000_000_000;
+    while at < until {
+        step(&mut rig, &mut at);
+        strayed = strayed.max((rig.encoder_count() - rest).abs());
+    }
+    let refusal = b"Waveform refused: too fast for Restricted Velocity";
+    let told = host
+        .received()
+        .windows(refusal.len())
+        .any(|window| window == refusal);
+
+    let at = drop_the_move(&mut rig, &mut host, at);
+    let (acknowledged, mut at) = write(
+        &mut rig,
+        &mut host,
+        protocol::MSG_WRITE_MANUAL_MOVE,
+        &record(protocol::GCode::Home, 0, 0).encode(),
+        at,
+    );
+    assert!(acknowledged, "the firmware refused to home at {at} ns");
+    let steady_at = at + SPEED_SETTLE_NS;
+    step_until(&mut rig, &mut at, steady_at);
+    let homing = speed(&mut rig, &mut at);
+    let (state, state_at) = read_state(&mut rig, &mut host, at);
+    let _ = writeln!(
+        std::io::stderr(),
+        "restricted at {reached} counts, {restricted:?}; the jog then at {jogging:.3} mm/s; \
+         the waveform's test start {started:?}, its refusal told: {told}, strayed {strayed} \
+         counts from {rest}; homing at {homing:.3} mm/s; {state:?} at {state_at} ns; {}",
+        rig.summary("MACHINE")
+    );
+    rig.finish();
+
+    let cap = f64::from(RESTRICTED_MM_S);
+    assert!(
+        (jogging - cap).abs() < 0.1,
+        "the jog under way runs at {jogging:.3} mm/s once restricted, against {cap}"
+    );
+    assert_eq!(started, Ok(()), "the waveform's test start");
+    assert!(
+        told,
+        "no message named Restricted Velocity for the waveform"
+    );
+    assert!(
+        strayed <= IN_POSITION_WINDOW_COUNTS,
+        "the refused waveform moved the carriage {strayed} counts"
+    );
+    assert!(
+        (homing + cap).abs() < 0.1,
+        "homing runs at {homing:.3} mm/s while restricted, against -{cap}"
+    );
+    assert!(
+        state.restricted_reason == protocol::RestrictedReason::MachineTension,
+        "the machine was still restricted while homing was measured: {state:?}"
+    );
+}
+
+// ============================================================
+// An unusable profile, and an upload sent again
+// ============================================================
+
+/// The upload of `records` at program position `first`: a TEST_MOVE batch.
+fn batch(first: u32, records: &[protocol::Move]) -> Vec<u8> {
+    let mut bytes = first.to_le_bytes().to_vec();
+    for record in records {
+        bytes.extend_from_slice(&record.encode());
+    }
+    bytes
+}
+
+/// Ask the firmware to run the uploaded program `id` as a test: its answer,
+/// and the instant it came.
+fn start_test(rig: &mut Rig, host: &mut HostPort, id: &str, at: u64) -> (Outcome, u64) {
+    let run = protocol::TestRun {
+        gcode_id: id.to_owned(),
+        test_data_id: id.to_owned(),
+    };
+    write_outcome(rig, host, protocol::MSG_WRITE_TEST_RUN, &run.encode(), at)
+}
+
+/// Read the state from `at` until `wanted` takes it, for at most
+/// [`STATE_WAIT_NS`]: the reading, and its instant.
+const STATE_WAIT_NS: u64 = 3_000_000_000;
+fn until_state(
+    rig: &mut Rig,
+    host: &mut HostPort,
+    at: u64,
+    wanted: impl Fn(&protocol::MachineState) -> bool,
+) -> (protocol::MachineState, u64) {
+    let first = at;
+    let mut at = at;
+    loop {
+        let (state, read_at) = read_state(rig, host, at);
+        at = read_at;
+        if wanted(&state) {
+            return (state, at);
+        }
+        assert!(
+            at - first < STATE_WAIT_NS,
+            "the state waited for never came: {state:?} at {at} ns"
+        );
+    }
+}
+
+/// How long the carriage is watched for a move the firmware refused.
+const REFUSED_WATCH_NS: u64 = 300_000_000;
+
+#[test]
+fn a_machine_without_an_encoder_scale_refuses_a_jog_and_a_test() {
+    behaviour!(Test {
+        id: "mad-project.unusable-profile-refuses-motion",
+        covers: Some("SIL/mad.toml"),
+        given: "the machine's project file with a card whose machine profile has an encoder \
+                scale of 0, motion enabled; a host uploads a 1 mm program, starts it, and \
+                jogs 1 mm",
+    });
+    expect!(
+        "test-refused",
+        "the test start is refused, naming the machine profile, and no test is running",
+        "a test accepted on a machine that takes no move would wait for ever"
+    );
+    expect!(
+        "jog-refused",
+        "the jog is refused, naming the machine profile, and the carriage stays where it is"
+    );
+    let Some((mut rig, mut host, enabled_at)) = booted_with_motion(
+        "unusable-profile",
+        Bench::default(),
+        Some(card_with_profile(&Profile {
+            encoder_per_mm: 0,
+            ..Profile::default()
+        })),
+        &[],
+    ) else {
+        return;
+    };
+    let start = rig.encoder_count();
+    let program = [
+        record(protocol::GCode::LinearMove, 1_000, JOG_SPEED_UM_S),
+        record(protocol::GCode::Stop, 0, 0),
+    ];
+    let mut at = enabled_at;
+    for data in [b"noscal".to_vec(), batch(0, &program)] {
+        let (outcome, answered) = write_outcome(
+            &mut rig,
+            &mut host,
+            protocol::MSG_WRITE_TEST_MOVE,
+            &data,
+            at,
+        );
+        assert_eq!(outcome, Ok(()), "the upload at {answered} ns");
+        at = answered;
+    }
+    let (test, tested_at) = start_test(&mut rig, &mut host, "noscal", at);
+    let (jog, jogged_at) = write_outcome(
+        &mut rig,
+        &mut host,
+        protocol::MSG_WRITE_MANUAL_MOVE,
+        &program[0].encode(),
+        tested_at,
+    );
+    let mut at = jogged_at;
+    step_until(&mut rig, &mut at, jogged_at + REFUSED_WATCH_NS);
+    let (state, _) = read_state(&mut rig, &mut host, at);
+    let moved = rig.encoder_count() - start;
+    let _ = writeln!(
+        std::io::stderr(),
+        "the test start {test:?}, the jog {jog:?}; {state:?}, moved {moved} counts"
+    );
+    rig.finish();
+
+    assert_eq!(test, Err("PROFILE_INVALID"), "the test start");
+    assert_eq!(jog, Err("PROFILE_INVALID"), "the jog");
+    assert!(!state.test_running, "the state after both: {state:?}");
+    assert!(moved == 0, "the carriage moved {moved} counts");
+}
+
+/// The staircase sent again: 62 steps of 25 µm between a switch to relative
+/// moves and the program's end, two batches of 32 records as the app sends
+/// them. A relative move that runs twice leaves the carriage a step further.
+const STAIR_STEPS: i32 = 62;
+const STAIR_STEP_UM: i32 = 25;
+const STAIR_UM_S: i32 = 10_000;
+const BATCH_RECORDS: usize = 32;
+
+#[test]
+fn a_program_sent_again_runs_each_move_once() {
+    behaviour!(Test {
+        id: "mad-project.resent-upload-runs-each-move-once",
+        covers: Some("SIL/mad.toml"),
+        given: "the machine's project file with motion enabled; a host uploads 62 relative \
+                steps of 25 um in two batches, the first sent whole after its first half was \
+                stored and the second sent twice, and runs the program",
+    });
+    expect!(
+        "each-move-once",
+        "the carriage comes to rest 62 steps from where it started",
+        "a batch comes again when the card's queue filled part-way through it, or when its \
+         acknowledgement was lost; the machine stores only the moves it does not hold yet"
+    );
+    let Some((mut rig, mut host, enabled_at)) =
+        booted_with_motion("resent-upload", Bench::default(), None, &[])
+    else {
+        return;
+    };
+    let mut program = vec![record(protocol::GCode::Incremental, 0, 0)];
+    program.extend(
+        (0..STAIR_STEPS).map(|_| record(protocol::GCode::LinearMove, STAIR_STEP_UM, STAIR_UM_S)),
+    );
+    program.push(record(protocol::GCode::Stop, 0, 0));
+    let (first, second) = program.split_at(BATCH_RECORDS);
+    let second = batch(BATCH_RECORDS as u32, second);
+
+    let start = rig.encoder_count();
+    let mut at = enabled_at;
+    for data in [
+        b"stairs".to_vec(),
+        batch(0, &first[..BATCH_RECORDS / 2]),
+        batch(0, first),
+        second.clone(),
+        second,
+    ] {
+        let (outcome, answered) = write_outcome(
+            &mut rig,
+            &mut host,
+            protocol::MSG_WRITE_TEST_MOVE,
+            &data,
+            at,
+        );
+        assert_eq!(outcome, Ok(()), "the upload at {answered} ns");
+        at = answered;
+    }
+    let (started, at) = start_test(&mut rig, &mut host, "stairs", at);
+    assert_eq!(started, Ok(()), "the test start at {at} ns");
+    let (_, at) = until_state(&mut rig, &mut host, at, |state| state.test_running);
+    let (_, at) = until_state(&mut rig, &mut host, at, |state| !state.test_running);
+    let (rest, rest_at) = until_rest(&mut rig, JOG_WAIT_NS, REST_NS, at);
+    let _ = writeln!(
+        std::io::stderr(),
+        "the program ran from {start} counts to {rest} at {rest_at} ns; {}",
+        rig.summary("MACHINE")
+    );
+    rig.finish();
+
+    let target = start + counts(f64::from(STAIR_STEPS * STAIR_STEP_UM) / 1_000.0);
+    let step_counts = counts(f64::from(STAIR_STEP_UM) / 1_000.0);
+    assert!(
+        (rest - target).abs() < step_counts / 2,
+        "the program ended at {rest} counts, against {target}: {:+.1} steps",
+        (rest - target) as f64 / step_counts as f64
+    );
+}
+
+// ============================================================
 // The machine's own scales
 // ============================================================
 
@@ -2189,11 +2647,11 @@ fn the_firmware_jogs_the_carriage_on_the_belts_encoder() {
     let Some((mut rig, mut host, enabled_at)) = booted_with_motion(
         "belt-encoder",
         Bench::default(),
-        Some(card_with_profile(profile(
-            BELT_COUNTS_PER_MM,
-            BELT_STEPS_PER_MM,
-            FAILSAFE_CAPACITY_MN,
-        ))),
+        Some(card_with_profile(&Profile {
+            encoder_per_mm: BELT_COUNTS_PER_MM,
+            drive_per_mm: BELT_STEPS_PER_MM,
+            ..Profile::default()
+        })),
         &[
             ("encoder_counts_per_mm", f64::from(BELT_COUNTS_PER_MM)),
             ("drive_steps_per_mm", f64::from(BELT_STEPS_PER_MM)),

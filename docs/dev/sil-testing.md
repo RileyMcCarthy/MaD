@@ -120,6 +120,10 @@ in reset (`P5` following the drive's ready line); and the
 firmware jogging the carriage
 0.5 mm forward and 0.25 mm back, each to rest within its 8-count
 In-Position Window, the drive enabled and `P5` reading the drive's ready line.
+A case can boot on a machine profile of its own (`card_with_profile`): the
+load cell's overload, Restricted Velocity and a profile without an encoder
+scale are tested that way, the last being one the firmware would refuse to
+save.
 `tests/pty_protocol.rs` runs `mad.toml` live, the command `embsim run
 mad.toml --pty PATH` hands `mad-runner` run in its own process, and reads the
 firmware's version on the PTY before the run's 2 s of board time end.
