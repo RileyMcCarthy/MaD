@@ -2641,9 +2641,9 @@ fn a_program_a_slow_card_holds_up_runs_each_move_once() {
     behaviour!(Test {
         id: "mad-project.slow-card-program-runs-each-move-once",
         covers: Some("SIL/mad.toml"),
-        given: "the machine's project file with motion enabled and an SD card that takes 100 ms \
-                to write each block; a host uploads 126 relative steps of 25 um in four batches, \
-                sending a refused batch again until it is taken, and runs the program",
+        given: "a machine whose SD card takes 100 ms to write each block; a host uploads 126 \
+                relative steps of 25 um, sending a refused batch again until it is taken, and \
+                runs the program",
     });
     expect!(
         "queue-fills",
