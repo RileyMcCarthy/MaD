@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
- * How the Control screen's readouts look once the machine stops sending
- * readings, and again when it resumes. The store is set directly; the device
- * client is never reached, and the charts and test runner are left out.
+ * The Control screen's readouts: the value each one shows, and how they look
+ * once the machine stops sending readings, and again when it resumes. The
+ * store is set directly; the device client is never reached, and the charts
+ * and test runner are left out.
  */
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -31,6 +32,13 @@ const READING = {
 } as SampleData;
 
 const readouts = () => [...document.querySelectorAll<HTMLElement>('.readout')];
+/** The value a readout shows, by its label. */
+const shown = (label: string) =>
+  parseFloat(
+    readouts()
+      .find((r) => r.textContent?.includes(label))
+      ?.textContent?.replace(label, '') ?? '',
+  );
 const note = () => document.querySelector<HTMLElement>('[data-testid="readouts-stale"]');
 
 let root: Root | undefined;
@@ -83,5 +91,44 @@ behaviour(
     expect(readouts().some((r) => r.classList.contains('stale'))).toBe(false);
     expect(readouts()[0].getAttribute('aria-describedby')).toBeNull();
     expect(note()?.textContent).toBe('');
+  },
+);
+
+behaviour(
+  {
+    id: 'ui.readouts-name-what-they-show',
+    covers: 'src/ui/screens/Control.tsx#Control',
+    given: 'a move to 40 mm under way, its trajectory at 31 mm and the encoder at 30.5 mm, on a sample gripped at 10 mm and carrying 12 N of the 12.5 N on the load cell',
+    expect: {
+      'machine-force': 'Machine Force reads 12.5 N, the load on the cell',
+      'machine-position': 'Machine Position reads 30.5 mm, where the encoder is',
+      'machine-setpoint': 'Machine Setpoint reads 31 mm, where the trajectory is now',
+      'machine-target': 'Machine Target reads 40 mm, where the move ends',
+      'sample-force': 'Sample Force reads 12 N',
+      'sample-position': 'Sample Position reads 20.5 mm',
+    },
+    why: {
+      'machine-setpoint': 'the gap between it and Machine Position is how far the carriage trails its trajectory',
+    },
+  },
+  () => {
+    act(() =>
+      useStore.setState({
+        latestSample: {
+          'Machine Force (N)': 12.5,
+          'Machine Position (mm)': 30.5,
+          'Machine Commanded (mm)': 31,
+          'Machine Setpoint (mm)': 40,
+          'Sample Force (N)': 12,
+          'Sample Position (mm)': 20.5,
+        } as SampleData,
+      }),
+    );
+    expect(shown('Machine Force')).toBe(12.5);
+    expect(shown('Machine Position')).toBe(30.5);
+    expect(shown('Machine Setpoint')).toBe(31);
+    expect(shown('Machine Target')).toBe(40);
+    expect(shown('Sample Force')).toBe(12);
+    expect(shown('Sample Position')).toBe(20.5);
   },
 );
