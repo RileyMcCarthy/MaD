@@ -144,7 +144,7 @@ mkdocs serve     # http://127.0.0.1:8000
 
 ## CI/CD & releases
 
-GitHub Actions builds and tests on every push/PR (`.github/workflows/ci.yml`) and
+GitHub Actions builds and tests every PR and merge to main (`.github/workflows/ci.yml`) and
 deploys the docs + app to GitHub Pages (`.github/workflows/pages.yml`). Releases
 are cut with version tags:
 

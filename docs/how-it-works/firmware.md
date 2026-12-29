@@ -207,18 +207,19 @@ or a disable request) and the queue is emptied and the stepper stopped.
 ### In position and settling
 
 `dev_servo` reports a position move as arrived (`dev_servo_atTarget`) once its
-trajectory has come to rest on the target and the encoder is within the
+trajectory has come to rest on the target and the encoder has stayed within the
 profile's **In-Position Window** (`servoInPositionWindow`, µm, converted to
-whole encoder counts and floored at two). It then parks: no pulses, the
-setpoint snapped to the target; an encoder that leaves the window re-engages
-the loop. `app_motion` starts a dwell, a waveform, homing or the end of a
+whole encoder counts and floored at two) for 20 ms, so a carriage that only
+crosses the window as it overshoots has not arrived. While the encoder is inside,
+the loop parks: no pulses, the setpoint snapped to the target; an encoder that
+leaves the window re-engages the loop. `app_motion` starts a dwell, a waveform, homing or the end of a
 program only once the move before it is in position. A move staged behind the
 running one (look-ahead) takes over the moment the trajectory reaches its
 target, so junctions are not judged.
 
 From the tick the trajectory reaches its target, the encoder has the profile's
 **Settling Time** (`servoSettlingTime`, ms) to be inside the window. The clock
-restarts whenever it is back inside, so an overshoot that settles in time, or a
+holds while it is inside and restarts once the axis is in position, so an overshoot that settles in time, or a
 later disturbance that does, raises nothing. Outside for longer latches a
 settling timeout; `app_control` reports it as `SERVO_SETTLING_TIMEOUT`, which
 disables motion and empties the queue, and a motion-disable request clears it.

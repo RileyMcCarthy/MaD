@@ -161,16 +161,17 @@ typedef struct
     int32_t maxAccel;          /* counts/s^2 — trajectory accel/decel limit */
     /* IN POSITION. A position move, or a waveform's return to rest, is in
      * position once its trajectory has reached the target and the encoder
-     * is within inPositionWindow of it; the loop then parks: no pulses, the
-     * setpoint snapped to the target. An encoder that leaves the window
-     * re-engages the loop.
+     * has stayed within inPositionWindow of it for 20 ms: an overshooting
+     * carriage that only crosses the window is not in position. The loop
+     * parks while the encoder is inside: no pulses, the setpoint snapped to
+     * the target. An encoder that leaves the window re-engages the loop.
      *
      * SETTLING. From the tick the trajectory reaches its target, the encoder
      * may be outside the window for settlingTimeUs: an overshoot at the stop,
      * or the last of the lag, that comes back inside in that time is normal.
-     * Outside for longer -- consecutively, the clock restarting each time
-     * the encoder is back inside -- the settling timeout LATCHES, as a stall
-     * does (dev_servo_isSettlingTimedOut). Moves that hand over at speed
+     * Outside for longer in all -- the clock holding while the encoder is
+     * inside, and restarting once the axis is in position -- the settling
+     * timeout LATCHES, as a stall does (dev_servo_isSettlingTimedOut). Moves that hand over at speed
      * never come to rest on their target, so only the last one is judged;
      * the hold a drive starts in, before any move, is not judged at all.
      *

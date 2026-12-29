@@ -384,13 +384,16 @@ bool IO_ADS122U04_receiveConversion(IO_ADS122U04_channel_E channel, int32_t *sig
         // drain any bytes left over from a previous timed-out request
     }
     IO_ADS122U04_sendCommand(channel, IO_ADS122U04_CMD_RDATA);
-    const bool valid = HAL_serial_recieveDataTimeout(IO_ADS122U04_channelConfig[channel].serialChannel, &bval[0], 3, timeout_ms);
+    if (HAL_serial_recieveDataTimeout(IO_ADS122U04_channelConfig[channel].serialChannel, &bval[0], 3, timeout_ms) == false)
+    {
+        return false;
+    }
     // 24-bit two's complement, LSB first on the wire; sign-extend to 32 bits
     const int32_t counts = ((int32_t)(((uint32_t)bval[2] << 24) | ((uint32_t)bval[1] << 16) | ((uint32_t)bval[0] << 8))) >> 8;
     // ratiometric (VREF = excitation): signal[nV/V] = counts * 1e9 / (gain * 2^23)
     const int32_t gain = 1 << ((IO_ADS122U04_channelConfig[channel].configRegister[IO_ADS122U04_CONFIG_REGISTER_0] >> 1) & 0x7);
     *signal_nVV = lib_utility_muldiv64_signed(counts, 1000000000, gain << 23);
-    return valid;
+    return true;
 }
 
 /**********************************************************************

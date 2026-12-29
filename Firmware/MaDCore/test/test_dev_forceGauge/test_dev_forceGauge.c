@@ -160,6 +160,25 @@ void test_a_single_missed_reply_keeps_the_load_cell_ready(void)
     TEST_ASSERT_EQUAL_UINT32(held, dev_forceGauge_getIndex(CH));
 }
 
+void test_a_missed_reply_is_not_a_reading(void)
+{
+    VIBES_TEST("load-cell.missed-reply-is-no-reading",
+               "src/DEV/dev_forceGauge.c#dev_forceGauge_run",
+               "a load cell reading 5 newtons that then misses one answer");
+    VIBES_EXPECT_WHY("force-held",
+                     "the force stays at the last good reading",
+                     "a force made up from a missing answer can read as an overloaded load cell, which stops the machine");
+    VIBES_EXPECT("not-a-new-sample", "the sample index does not advance, so nothing is recorded for the miss");
+    d_signal_nVV = 100000; /* 5000 mN */
+    dev_forceGauge_run();
+    const uint32_t index = dev_forceGauge_getIndex(CH);
+    d_responding = false;
+    d_signal_nVV = 8000000; /* 400 N */
+    dev_forceGauge_run();
+    TEST_ASSERT_EQUAL_INT32(5000, dev_forceGauge_getForce(CH));
+    TEST_ASSERT_EQUAL_UINT32(index, dev_forceGauge_getIndex(CH));
+}
+
 void test_error_recovers_to_running(void)
 {
     VIBES_TEST("load-cell.error-recovers",
@@ -314,6 +333,7 @@ int main(void)
     RUN_TEST(test_zero_sensitivity_yields_zero_force);
     RUN_TEST(test_index_increments_each_running_cycle);
     RUN_TEST(test_a_single_missed_reply_keeps_the_load_cell_ready);
+    RUN_TEST(test_a_missed_reply_is_not_a_reading);
     RUN_TEST(test_error_recovers_to_running);
     RUN_TEST(test_a_load_cell_that_never_answers_becomes_unready);
     RUN_TEST(test_error_retry_exhaustion_reinits_and_stops_adc);

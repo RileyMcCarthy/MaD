@@ -231,9 +231,11 @@ void test_receiveConversion_reports_timeout(void)
                "src/IO/IO_ADS122U04.c#IO_ADS122U04_receiveConversion",
                "a load-cell ADC conversion that never arrives");
     VIBES_EXPECT("reading-failed", "the machine reports the reading as failed");
+    VIBES_EXPECT("no-signal", "no signal is given, and the previous reading stands");
     d_convOk = false;
-    int32_t signal_nVV = 0;
+    int32_t signal_nVV = 1234;
     TEST_ASSERT_FALSE(IO_ADS122U04_receiveConversion(CH, &signal_nVV, 1000));
+    TEST_ASSERT_EQUAL_INT32(1234, signal_nVV);
 }
 
 /* Manual-read framing only stays aligned if leftovers from a previous, timed-out
