@@ -427,7 +427,7 @@ Envelopes:
   - J17 (ESD_POWER) from TB6600 V+ through 1 kΩ 0.5 W;
   - J13 (ESD_A) from SW through E-stop NC2 and 1 kΩ 0.5 W;
   - J14 and J15 are the soft limits;
-  - DOOR gets a shorting plug (on v0.1 it is at pad J14, because the silkscreen is swapped);
+  - DOOR gets a shorting plug (J14, printed `DOOR` on the board; the schematic's names for J14 and J16 are swapped);
   - J11/J12 per open question 4.
 - 0 V and earth: star point in RR, made of brick -V (earthed), Edge GND, TB6600 GND and the frame bond in RL.
 - Cable routes:
@@ -624,7 +624,7 @@ The two buttons, rocker, relay, fuse terminal, inlet, brackets, feet and end cap
 2. **Power entry.** Use the external Mean Well GST120A24-R7B with a locking 4-pin Kycon DIN inlet, so only 24 V is inside the box? The alternative is the P1M barrel-plug version, which is cheaper but can pull out mid-test. An internal mains PSU is ruled out for a PETG box. *Default: R7B with the DIN inlet.*
 3. **Motor-power latch.** Use a 2-pole Finder 38.52 that holds itself on, plus a blue RESET, so releasing the E-stop never restarts the motor? The alternative is a simpler relay with no latch, where power returns as soon as the E-stop is released; I don't recommend it. *Default: latching with RESET.*
 4. **ESD limit switches.** The KW12 switches have only one contact each, so each can feed the relay coil chain or a board input, not both. *Default: wire the upper and lower ESD switches into the coil chain only. Firmware sees the whole chain through J17 (ESD_POWER), and J11/J12 are tied to their "healthy" level (check the polarity first).* The alternative is two-circuit switches, so the firmware can tell which end tripped.
-5. **Door or guard.** *Default: no door in v1, with a shorting plug on DOOR (pad J14 on v0.1, because the silkscreen is swapped).* A clear PC shield hinged on the -X slot with a reed switch can come later, once the firmware actually acts on DOOR.
+5. **Door or guard.** *Default: no door in v1, with a shorting plug on DOOR (J14, printed `DOOR` on the board; the schematic's names for J14 and J16 are swapped).* A clear PC shield hinged on the -X slot with a reed switch can come later, once the firmware actually acts on DOOR.
 6. **Power rocker position.** *Default: front-left bevel, next to RESET.* Every latched fault currently needs a reboot. The alternative is the rear face, which gives a cleaner front.
 7. **Plinth size.** *Default: 350 x 350 x 99 mm.* Going to 320 x 320 saves about 0.3 kg of PETG and some print time, but tip force falls to about 12–13 N without ballast, and the Edge board no longer fits a quadrant (it needs a 148.5 mm interior).
 8. **Load cell range.** *Default: keep the 10 kg cell in this CAD stage, and buy a 2 kg (about 20 N) cell in the same 80 x 12.7 x 12.7 TAL220 body so no geometry changes.* It gives about 5x the signal and about ±10 mN non-linearity. Confirm the body size before buying.

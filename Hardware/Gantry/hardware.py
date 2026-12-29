@@ -125,6 +125,17 @@ def _m3_nut() -> Part:
     return bar & extrude(Polygon(*plan, align=None), amount=up + under + 2.0, dir=(0, 0, 1), both=True)
 
 
+def key(f: Fastener) -> float | None:
+    """The hex key a screw takes, across flats in mm: the size's own (params.KEY) for a socket head; the smaller
+    one a countersunk (ISO 10642) or flanged button (ISO 7380-2) head takes; None for a hex-head knob bolt, which
+    is pressed into its knob."""
+    if is_hex_head(f):
+        return None
+    if f.countersunk or f.button_flange:
+        return {"M5": 3.0}[f.size]
+    return P.KEY[f.size]
+
+
 def record_id(f: Fastener) -> str:
     """The sourcing record (sourcing.BY_ID) of the screw f is: size, length and head kind."""
     stem = f"{f.size.lower()}x{f.length:g}"

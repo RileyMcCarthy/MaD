@@ -484,10 +484,10 @@ def test_the_readme_carries_the_models_fastener_table_buy_list_and_harness_table
 
 
 def test_the_readmes_prose_quotes_the_models_numbers(L, printed):
-    """The hand-written half of the README names numbers too: the cover strips' lengths, the
-    print plates, the switch brackets' ranges, the carriage's margin, the kinds of screw and the
-    lengths of the motor's leads and the encoder's cord. Each is formatted from the model here
-    and must be found there.
+    """The README's sentences name numbers too: the cover strips' lengths (in the step of the
+    Assembly order that cuts them), and in its hand-written half the print plates, the switch
+    brackets' ranges, the carriage's margin, the kinds of screw and the lengths of the motor's
+    leads and the encoder's cord. Each is formatted from the model here and must be found there.
 
     Requirement 55 (one description per part)."""
     import harness
@@ -501,7 +501,7 @@ def test_the_readmes_prose_quotes_the_models_numbers(L, printed):
     w = LT.carriage_weight()
     quoted = [
         f"front {mm['front'][0]} and {mm['front'][1]} mm (below and above the rail), back {mm['back'][0]}, "
-        f"−X {mm['nx'][0]} and {mm['nx'][1]}, +X {mm['px'][0]}",
+        f"left {mm['nx'][0]} and {mm['nx'][1]}, right {mm['px'][0]}",
         f"{sum(len(b) for b in beds)} parts on {len(beds)} beds",
         f"Each slides over {ranges[0][1] - ranges[0][0]:.0f} mm",
         *[f"{lo:.1f}–{hi:.1f}" for lo, hi in ranges],

@@ -33,9 +33,9 @@ Each step uses the datum the chain table names.
 4. **Cell.** On the bench, run both countersunk M5 down to their seats in the saddle.
 5. **Upper grip.** Push it back against the cell's end face while tightening its two M4. Fit its jaw, guide pins, tie screws and knob afterwards, or before.
 6. **Saddle.** Put its T-nuts in the arm's slots first: its front wall closes the ring over the arm's cut end. Slide it on from the front until it meets the column, then bring it forward 0.8 mm (1 mm between its front wall and the arm's end), both M5 loose.
-7. **Gauge.** Clamp the gauge in the lower grip. Jog up to the top soft limit; the gauge rides into the open upper grip. Close the upper knob.
+7. **Gauge.** Clamp the gauge in the lower grip. Raise the carriage by hand until the jaw tips are 13.8 mm apart, where the top soft limit will be; the gauge rides into the open upper grip. Close the upper knob.
 8. **Set.** Tighten the strap's M5, then the rear M5. Both pull in Z only, so the saddle does not move.
-9. **Check.** Open the upper knob, jog down 20 mm and back up: the gauge should enter the upper grip without touching either side. Take it out. The head cap goes on last, after the cables and the cable cover.
+9. **Check.** Open the upper knob, lower the carriage 20 mm and raise it again: the gauge should enter the upper grip without touching either side. Take it out. The head cap goes on last, after the cables and the cable cover.
 10. **Travel** (requirement 40). Dial indicator on the carriage against the column's side face over the whole travel: 0.1 mm.
 
 ## How three requirements are met

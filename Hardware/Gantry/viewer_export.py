@@ -1,12 +1,14 @@
 """Export the assembly for the web viewer: one GLB node per part, plus the numbers, the part
 metadata and the buy list the page shows. The README carries the same buy list and fastener
 table, and docs/where_to_buy.md every source, the order list per shop and the totals, all generated from
-sourcing.py's records with the quantities the model counts.
+sourcing.py's records with the quantities the model counts. The README's "Assembly order" and its table of
+tools are the build guide's chapters and steps (buildorder) as plain text, with what the model says each step takes.
 
     .venv/bin/python viewer_export.py          # -> viewer/machine.glb, viewer/data.json
     .venv/bin/python viewer_export.py --bom    # the fastener table as Markdown (README, "Fasteners")
     .venv/bin/python viewer_export.py --buy    # the buy list as Markdown (README, "What to buy")
-    .venv/bin/python viewer_export.py --readme # write the README's tables between their markers, and docs/where_to_buy.md
+    .venv/bin/python viewer_export.py --readme # write the README's tables and its assembly order between their markers,
+                                               # and docs/where_to_buy.md
 """
 
 import json
@@ -244,11 +246,11 @@ WIRE_STEP = 0.5            # ... rounded up to this, metres
 TIE_SPARE = 1.5            # zip ties to buy over the tie points the harness uses: some are cut and redone
 ZIP_TIED = ("tie saddle", "tie arch")     # the kinds of station (harness.Station.kind) a zip tie closes
 # Bought parts the model neither draws nor counts: what goes outside the machine, the threadlocker, the
-# sense resistor W11f's heat-shrink covers, the heat-shrink itself, and every workshop line. Their
-# quantity is the record's own.
+# sense resistor W11f's heat-shrink covers, the Edge's four shunts, the heat-shrink itself, and every workshop
+# line. Their quantity is the record's own.
 NOT_DRAWN = ("brick_24v", "mains_cord", "usb_c_cable", "usb_microb_cable", "jumper_ribbon", "threadlocker", "r_2k2",
-             "heat_shrink_kit", "heat_shrink_white", "petg_charcoal", "petg_light", "paint_black", "drill_3_1", "drill_3_0",
-             "crimper_contacts", "crimper_terminals", "crimper_ferrule")
+             "shunt_254", "heat_shrink_kit", "heat_shrink_white", "petg_charcoal", "petg_light", "paint_black",
+             "drill_3_1", "drill_3_0", "crimper_contacts", "crimper_terminals", "crimper_ferrule")
 TABLED = ("Fasteners", "Nuts and washers")       # the groups the fastener table carries, with where each goes
 
 
@@ -431,8 +433,10 @@ def _sentence(text: str) -> str:
 
 
 def accepted_text(c) -> str:
+    """What a check accepts, as a sentence says it: the one value, "595 or 600", "3 to 15", "at most 7"."""
     if isinstance(c.accepted, frozenset):
-        return "one of " + ", ".join(f"{v:g}" if isinstance(v, float) else str(v) for v in sorted(c.accepted, key=str))
+        values = [f"{v:g}" if isinstance(v, float) else str(v) for v in sorted(c.accepted, key=str)]
+        return " or ".join([", ".join(values[:-1]), values[-1]]) if len(values) > 1 else values[0]
     lo, hi = c.accepted
     if lo is not None and hi is not None:
         rng = f"{lo:g} to {hi:g}" if lo != hi else f"{lo:g}"
@@ -621,17 +625,85 @@ def buy_rows(L, counts: Counter) -> list[dict]:
             for r in S.RECORDS]
 
 
+STEP_INDENT = "    "            # a line under a numbered step, inside its list item
+WORKSHOP_HEADING = "Workshop and things you may own"       # the README sections a tool comes from
+PRINTED_HEADING = "Printed parts"
+
+
+def chip_names(facts: dict) -> dict[str, str]:
+    """{record id or printed part: its name as the guide's cards give it}."""
+    from guide import build
+    bought = {r["id"]: r["name"] for r in facts["records"]}
+    printed = {p["name"]: f"{p['title']}, printed" if p["title"] in bought.values() else p["title"] for p in facts["printed"]}
+    return build.labels(bought | printed)
+
+
+def step_takes(step: dict, names: dict[str, str]) -> list[str]:
+    """What a step takes, as its card's chips give it: each bought part with its count (wire by the metre), each
+    printed part, then what it uses again without a count."""
+    wire = set(WIRE_RECORDS.values())
+    out = [f"{n:.2f} m of {names[k]}" if k in wire else f"{n:g} × {names[k]}" for k, n in step["records"].items()]
+    out += [f"{n:g} × {names[k]}" for k, n in step["printed"].items()]
+    return out + [names[k] for k in step["uses"] if k not in step["records"]]
+
+
+def anchor(heading: str) -> str:
+    """A heading's anchor, as GitHub makes it."""
+    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
+
+
+def assembly_markdown(facts: dict) -> str:
+    """The README's "Assembly order": the guide's chapters and steps (guide.facts' "build") as plain text. A
+    chapter is a heading, its intro and its tools; a step is a numbered line with what it takes and its ruler
+    marks in brackets, and under it its warnings, how to tell it is done and the section that gives the reason."""
+    build = facts["build"]
+    names = chip_names(facts)
+    out = []
+    for k, chapter in enumerate(build["chapters"], start=1):
+        steps = [build["steps"][key] for key in chapter["steps"]]
+        tools = dict.fromkeys(t for s in steps for t in s["tools"])
+        out += [f"### {k}. {chapter['title']}", "", chapter["intro"], ""]
+        if tools:
+            out += ["Tools: " + "; ".join(build["tools"][t]["name"] for t in tools) + ".", ""]
+        for n, s in enumerate(steps, start=1):
+            takes = step_takes(s, names) + ["marks: " + "; ".join(s["marks"])] * bool(s["marks"])
+            out.append(f"{n}. {s['do']}" + (f" ({'; '.join(takes)})" if takes else ""))
+            out += [f"{STEP_INDENT}- Take care: {w}" for w in s["warn"]]
+            if s["done"]:
+                out.append(f"{STEP_INDENT}- Done: {s['done']}")
+            if s["see"]:
+                out.append(f"{STEP_INDENT}- Why: [{s['see']}](#{anchor(s['see'])})")
+        out.append("")
+    return "\n".join(out[:-1])
+
+
+def tools_markdown(facts: dict) -> str:
+    """The README's table of tools: every tool a step names or a screw's head implies, the steps that use it, and
+    where it comes from if it is bought for this build or printed."""
+    build = facts["build"]
+    names = chip_names(facts)
+    out = ["| Tool | Steps | Where to get it |", "|---|---|---|"]
+    for tool in build["tools"].values():
+        source = (f"[Workshop](#{anchor(WORKSHOP_HEADING)}): {names[tool['record']]}" if tool["record"]
+                  else f"[Printed](#{anchor(PRINTED_HEADING)}): {names[tool['printed']]}" if tool["printed"] else "")
+        out.append(f"| {_md(tool['name'])} | {', '.join(build['steps'][s]['number'] for s in tool['steps'])} | {_md(source)} |")
+    return "\n".join(out)
+
+
 def write_readme_tables(L=None) -> None:
-    """Replace the README's fastener table, buy list, arrival checks, build totals, workshop list and harness table (between
-    the `<!-- tag:begin -->` / `<!-- tag:end -->` markers) with the model's, and write
-    docs/where_to_buy.md."""
+    """Replace the README's fastener table, buy list, arrival checks, build totals, workshop list, harness table,
+    assembly order and table of tools (between the `<!-- tag:begin -->` / `<!-- tag:end -->` markers) with the
+    model's, and write docs/where_to_buy.md."""
+    from guide import facts as guide_facts
     L = L or A.layout()
     counts = bought_counts(L)
+    built, _ = guide_facts.collect(L)
     readme = Path(__file__).parent / "README.md"
     text = readme.read_text()
     for tag, body in (("fasteners", bom_markdown(L, counts)), ("buy", buy_markdown(counts)), ("checks", checks_markdown()),
                       ("totals", totals_markdown(counts)), ("workshop", workshop_markdown(counts)),
-                      ("harness", harness.table(L))):
+                      ("harness", harness.table(L)), ("assembly", assembly_markdown(built)),
+                      ("tools", tools_markdown(built))):
         a, b = f"<!-- {tag}:begin -->", f"<!-- {tag}:end -->"
         i, j = text.index(a) + len(a), text.index(b)
         text = text[:i] + "\n" + body + "\n" + text[j:]

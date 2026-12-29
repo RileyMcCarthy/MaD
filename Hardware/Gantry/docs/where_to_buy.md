@@ -38,8 +38,8 @@ Check:
 
 Check:
 - across the slot, turned (at most 16; modelled as TNUT[1]): on arrival. Fit one in the slot: the head must turn without touching the webs. Outside it: File the head's two long corners until it turns.
-- one turns under the hooks of a scrap of the profile and pulls up tight on an M5 x 16 (one of turns and pulls up): on arrival. Fit one before using the rest. Outside it: It will not turn: file the head's two long corners; it rides up on a hook: return the pack.
-- under one tray, before the rest: dropped in, turned under the hooks and left at its mark, it is still there when the tray goes on and its screw catches (one of stays at its mark): on arrival. Fit-test one at a front tray's beam screw. Outside it: It slides off its mark: hold each at its mark with a strip of masking tape across the slot mouth until its screw catches.
+- one turns under the hooks of a scrap of the profile and pulls up tight on an M5 x 16 (turns and pulls up): on arrival. Fit one before using the rest. Outside it: It will not turn: file the head's two long corners; it rides up on a hook: return the pack.
+- under one tray, before the rest: dropped in, turned under the hooks and left at its mark, it is still there when the tray goes on and its screw catches (stays at its mark): on arrival. Fit-test one at a front tray's beam screw. Outside it: It slides off its mark: hold each at its mark with a strip of masking tape across the slot mouth until its screw catches.
 
 ### T-nut, slot 8, M5, short roll-in with spring leaf
 
@@ -87,7 +87,7 @@ Not this: 20-series M3 T-nut (10 x 6); spring-ball T-nut (McMaster-Carr's M3 one
 
 Check:
 - leg thickness (a 4-5 mm cast bracket needs a washer and another screw length) (6; modelled as BRACKET_T): on arrival. Calipers. Outside it: A thinner leg: an M5 washer under each head, and check the screw still takes 5 mm of thread in its T-nut.
-- every bracket that shows is black: down the lids' cut-outs at the column's foot, and the arm's beside the cable cover (one of black): after assembly. Look down the lids' cut-outs and along the cable cover. Outside it: A bright one shows: take it off, degrease it and spray it with the matte black enamel (paint_black).
+- every bracket that shows is black: down the lids' cut-outs at the column's foot, and the arm's beside the cable cover (black): after assembly. Look down the lids' cut-outs and along the cable cover. Outside it: A bright one shows: take it off, degrease it and spray it with the matte black enamel (paint_black).
 
 ### 1018 cold-finished steel flat 5/8 x 1-1/2 in, 2 ft
 
@@ -147,17 +147,17 @@ Check:
 | seller | [Zyltech](https://www.zyltech.com/zyltech-mgn12-h-type-linear-rail-with-single-or-double-carriage-block/) | HW-MGN12 | 1000 mm rail and one MGN12H block |  | 2026-12-01 | $62.45 for 1000 mm and one block | 7 | 'grade C', H and N +/- 40 microns, hole spacing 25, block '27x45mm', M3 on 20 x 20 |
 
 Check:
-- hole pitch (Zyltech states 25) (one of 25): on arrival. Tape along ten holes. Outside it: Another pitch does not meet the rail jig's holes: return it.
+- hole pitch (Zyltech states 25) (25): on arrival. Tape along ten holes. Outside it: Another pitch does not meet the rail jig's holes: return it.
 - rail width (no seller states it; the rail jig's channel is 12.05) (11.95 to 12.05; modelled as RAIL_W): on arrival. Calipers at three places along the rail. Outside it: Narrower it rattles in the jig, wider it binds: return it.
 - rail height (no seller states it; the rail jig's channel is 8.5 deep) (at most 8.5; modelled as RAIL_H): on arrival. Calipers from the rail's back to its top. Outside it: Taller: the jig does not seat over it: return it.
 - block height, the rail's back to the block's top face (Zyltech states 13 +/- 0.04) (12.96 to 13.04; modelled as CAR_H): on arrival. Calipers, the block on the rail. Outside it: Outside: the block is not to its seller's figure: return it.
-- rail length as cut from the 1000 mm rail, its end holes the same distance from each end (one of 595, 600): on arrival, after the cut. Keep 24 holes and mark each cut 12.5 past the last hole kept at that end; cut with an abrasive disc, the block off and the rail cooled, and stone the cut ends. Outside it: A cut off its mark: cut again at 10 past the end holes, to 595.
+- rail length as cut from the 1000 mm rail, its end holes the same distance from each end (595 or 600): on arrival, after the cut. Keep 24 holes and mark each cut 12.5 past the last hole kept at that end; cut with an abrasive disc, the block off and the rail cooled, and stone the cut ends. Outside it: A cut off its mark: cut again at 10 past the end holes, to 595.
 - rail counterbore depth, at least RAIL_CBORE_MIN (else M3 x 14 on the rail) (at least 4; modelled as RAIL_CBORE[1]): on arrival. Depth gauge. Outside it: Shallower: use M3 x 14 on the rail (the M3 x 12 row's check says the same).
 - block length over its end seals (Zyltech states 45) (44 to 52; modelled as CAR_L): on arrival. Calipers; 4 x M3 on 20 x 20. Outside it: A shorter block (MGN12C, 34.7) does not carry the plate's lip land: return it.
 - the block's steel body between its plastic end caps (the plate's 30 mm lip land bears on it, 1 mm in from each end) (at least 32): on arrival. Calipers along the block's side. Outside it: Shorter: the land meets an end cap, not steel: return it.
 - block rock on a dial indicator (at most 0.01; modelled as CAR_ROCK_MAX): on arrival. The block on the rail, the indicator on its top face near one end, then near one side, then on its side face near one end; at each, rock the block by hand both ways and read the whole swing. Outside it: More rock: return it; the joint table and the alignment figures assume this.
-- an M3 x 8 through the plate does not bottom in the block (one of clears): on arrival. Try one. Outside it: It bottoms: put an M3 washer under each of the four heads.
-- the block runs the whole rail by hand with no gritty spot, and no ball falls out (one of smooth): on arrival. Slide it end to end; keep it on the rail. Outside it: Gritty or losing balls: return it.
+- an M3 x 8 through the plate does not bottom in the block (clears): on arrival. Try one. Outside it: It bottoms: put an M3 washer under each of the four heads.
+- the block runs the whole rail by hand with no gritty spot, and no ball falls out (smooth): on arrival. Slide it end to end; keep it on the rail. Outside it: Gritty or losing balls: return it.
 
 ### NEMA 17 stepper LDO-42STH40-1684AC (1.8 deg, 40 mm, 1.68 A, 0.45 N.m, 5 mm shaft)
 
@@ -165,7 +165,7 @@ Check:
 - **Quantity:** 1
 - **Also accepted:** 17HS4401: 1.7 A, 0.40 N.m: fits, stalls the belt at 26 N
 - **Named exception.** Neither sells a NEMA 17 inside the drive's torque-per-amp band (NEMA_KT_RANGE 0.235-0.27 N.m/A): McMaster's 6627T67 has a 4.5 mm D shaft and 0.50 N.m; Digi-Key's Pololu 2267 (2183-2267-ND) gives 0.216 N.m/A, 300 mm leads and no published detent torque, so the carriage-holding margin could not be checked (2026-11-29). The drive is built round this motor.
-- **Note:** Fit socket down; leads leave one side at the rear.
+- **Note:** Fit socket down; leads leave one side at the rear. The drawing's lead is 500 +/- 20 mm of UL1007 24 AWG. The maker's drawing read is the -AC(VRN)'s: its shaft's flat is 15 mm long from the tip and ends 9 mm from the motor's face. Measure yours; the drive pulley's grub sits 6 mm from the face, so the flat is filed on to 4 mm from it.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -180,8 +180,9 @@ Check:
 - rated current (NEMA_RATED_MIN) (at least 1.6; modelled as NEMA_RATED_A): before ordering. The maker's data. Outside it: Buy the part by another listing.
 - phase resistance (NEMA_R_MAX) (at most 2; modelled as NEMA_R_PHASE): before ordering. The maker's data. Outside it: Buy the part by another listing.
 - each lead's diameter over its insulation (at most 1.6; modelled as MOTOR_LEAD_D): on arrival. Calipers. Outside it: A fatter lead: open the grommet's slit with a knife.
-- each lead's gauge, printed on its insulation: 24 AWG takes the 0.25 mm2 ferrules at the driver, 22 AWG the 0.34 (four of each are on the buy list) (one of 22 AWG, 24 AWG): on arrival. Read the print on a lead. Outside it: Another gauge: solder a 22 AWG hook-up tail to each lead under heat-shrink in the rear-right bay and put the 0.34 mm2 ferrules on the tails.
+- each lead's gauge, printed on its insulation: 24 AWG takes the 0.25 mm2 ferrules at the driver, 22 AWG the 0.34 (four of each are on the buy list) (22 AWG or 24 AWG): on arrival. Read the print on a lead. Outside it: Another gauge: solder a 22 AWG hook-up tail to each lead under heat-shrink in the rear-right bay and put the 0.34 mm2 ferrules on the tails.
 - the leads' length as they come (at least 380): on arrival. Tape measure. Outside it: Shorter: solder a 22 AWG hook-up extension to each lead under heat-shrink in the rear-right bay and put the 0.34 mm2 ferrules on the extensions.
+- each coil's resistance, lead to lead: black to green and red to blue on the maker's drawing (A BLK, C GRN; B RED, D BLU), and no reading from one pair to the other (1.3 to 2; modelled as NEMA_R_PHASE): on arrival, before wiring. Multimeter. Outside it: Other colours: the two leads that read together are one coil; land one pair on A+ and A-, the other on B+ and B-. No reading on a pair: return it.
 
 Not this: LDO-42STH40-1684AC (RSS9T) pinion version.
 
@@ -191,15 +192,16 @@ Not this: LDO-42STH40-1684AC (RSS9T) pinion version.
 - **Drawing:** https://www.mcmaster.com/3682N1 (read 2026-11-29)
 - **Quantity:** 1; 1 x 2,000 mm length
 - **Also accepted:** Gates PowerGrip 2GT LL-2GT-6: the belt the clamp's teeth are drawn to
+- **Note:** Cut to 1,326 mm (663 teeth), between two teeth: the two spans and half a turn of each pulley, less the 8 mm between its ends on the carriage's ear.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
 | seller | [McMaster-Carr](https://www.mcmaster.com/3682N1) | 3682N1 | 2,000 mm length | 1 x 2,000 mm length | 2026-11-29 | $15.08 for 2,000 mm | not confirmed | choose the 2,000 mm length |
 
 Check:
-- pitch (one of 2): before ordering. The listing. Outside it: Buy the part by another listing.
-- width (one of 6): before ordering. The listing. Outside it: Buy the part by another listing.
-- a piece meshes in the carriage clamp's teeth and the clamp closes on it (McMaster gives no thickness; the clamp is drawn to Gates' 1.38) (one of closes): on arrival. Lay a 60 mm piece in the clamp and draw its screws down. Outside it: It rides on the teeth or the clamp will not close: use the Gates LL-2GT-6.
+- pitch (2): before ordering. The listing. Outside it: Buy the part by another listing.
+- width (6): before ordering. The listing. Outside it: Buy the part by another listing.
+- a piece meshes in the carriage clamp's teeth and the clamp closes on it (McMaster gives no thickness; the clamp is drawn to Gates' 1.38) (closes): on arrival. Lay a 60 mm piece in the clamp and draw its screws down. Outside it: It rides on the teeth or the clamp will not close: use the Gates LL-2GT-6.
 
 Not this: steel-cored PU belt; MXL, T2 or HTD belt.
 
@@ -215,7 +217,7 @@ Not this: steel-cored PU belt; MXL, T2 or HTD belt.
 Check:
 - hub length (16 mm overall) (at most 7; modelled as PULLEY_HUB_L_MAX): on arrival. Calipers. Outside it: A longer hub: turn the pulley hub outward, or shorten the hub with a file.
 - flange diameter (at most 18; modelled as PULLEY_FLANGE_D_MAX): on arrival. Calipers. Outside it: A larger flange rubs the guard: use the listed pulley.
-- grub screws M3 (an M4 grub needs a 2 mm key not in the tool list) (one of M3): on arrival. Try the 1.5 mm key. Outside it: M4 grubs: add a 2 mm hex key.
+- grub screws M3 (an M4 grub takes the 2 mm key) (M3): on arrival. Try the 1.5 mm key. Outside it: M4 grubs: use the 2 mm hex key.
 
 ### 625ZZ bearing (5 x 16 x 5, two metal shields)
 
@@ -240,7 +242,7 @@ Not this: F625ZZ (flanged); 625-2RS (sealed).
 
 Check:
 - cut length (43 to 45): on arrival. Cut and deburr. Outside it: Cut it again: shorter leaves the coupler too little shaft, longer touches the encoder's spigot.
-- slides into the bearings by hand (one of slides): on arrival. Try it. Outside it: Polish the shaft with fine paper in a drill until it slides.
+- slides into the bearings by hand (slides): on arrival. Try it. Outside it: Polish the shaft with fine paper in a drill until it slides.
 
 ### Flexible clamping shaft coupler 5 x 6 mm, aluminium, 16-26 mm diameter, 20-28 mm long
 
@@ -248,7 +250,7 @@ Check:
 - **Quantity:** 1
 - **Also accepted:** Ruland PSMR19-6-5-A: four-beam, 19.1 x 22.9: grips 6.4 of the shortest encoder shaft
 - **Also accepted:** McMaster-Carr 2463K4: clamp-on, 20 x 28
-- **Note:** Centre it between the shaft ends.
+- **Note:** Centre it between the shaft ends. Its set screw takes a 2 mm hex key (goBILDA, of its flexible clamping couplers).
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -258,6 +260,7 @@ Check:
 - diameter (at most 26; modelled as COUPLER_D): on arrival. Calipers. Outside it: A fatter coupling touches the pod: return it.
 - length (20 to 28; modelled as COUPLER_L): on arrival. Calipers. Outside it: Shorter or longer: it must still grip 6 mm of each shaft between the plate and the bracket; else return it.
 - each clamp grips 6 mm or more of its shaft, the shafts' ends clear of each other (at least 6): on arrival. Slide it onto both shafts on the bench and look through its slot. Outside it: Less: return it.
+- the hex key its two clamp screws take (the maker publishes none) (2 mm, 2.5 mm or 3 mm): on arrival. Try the 2, 2.5 and 3 mm keys. Outside it: Another key: add it to the tools.
 
 Not this: jaw coupling; 5 x 6.35 mm coupling.
 
@@ -273,26 +276,28 @@ Not this: jaw coupling; 5 x 6.35 mm coupling.
 | second seller | [Amazon](https://www.amazon.com/dp/B0FP59FRDJ) | B0FP59FRDJ | each |  | not re-read |  | not confirmed | WWZMDiB E38S6G5-600B-G24N; not opened here |
 
 Check:
-- open collector (not voltage or push-pull) (one of NPN open collector): on arrival, before wiring. Measure A and B with the pull-ups off before plugging in. Outside it: A push-pull or voltage output: do not plug it in; return it.
+- open collector (not voltage or push-pull) (NPN open collector): on arrival, before wiring. Unplugged from the Edge and fed 5 V, a meter from A to 0 V while the shaft turns: with no pull-up it reads low or drifts, never a firm high; with a 2.2 to 10 kohm resistor from A to +5 V it switches between 0 and 5 V. The same on B. Outside it: A push-pull or voltage output: do not plug it in; return it.
+- the cord's core colours for +V, 0 V, A and B, on the label on its body (no maker's sheet gives them, and they differ between batches) (labelled): on arrival, before wiring. Read the label. Outside it: No label: do not power it; ask the seller for the wiring, or return it.
 - body diameter (at most 39; modelled as ENC_BODY_D_MAX): on arrival. Calipers. Outside it: A fatter body does not enter the pod: run without the pod, or return it.
 - body length (at most 36.5; modelled as ENC_BODY_L_MAX): on arrival. Calipers. Outside it: A longer body touches the pod's end: run without the pod, or return it.
 - shaft length (12.5 to 15; modelled as ENC_SHAFT_L): on arrival. Calipers. Outside it: Shorter: move the coupler toward the encoder until it grips 6 mm; longer than 15: cut the shaft back.
-- pulses per revolution (400 P/R: set 40 counts/mm) (one of 400, 600): before ordering. The listing. Outside it: Buy the part by another listing.
+- pulses per revolution (400 P/R: set 40 counts/mm) (400 or 600): before ordering. The listing. Outside it: Buy the part by another listing.
 - cord diameter (the cord runs uncut to the Edge board) (at most 7; modelled as ENC_LEAD_D_MAX): on arrival. Calipers. Outside it: A fatter cord does not lie under the cable cover and the slot strip: return it.
-- each core's gauge: 26 to 30 AWG takes the Molex 43030-0010 contacts at J20 (one of 26 AWG, 28 AWG, 30 AWG): on arrival. Read the print on the cord's jacket; with none, calipers across a stripped core's twisted strands (26 AWG is about 0.5 mm, 24 AWG about 0.6). Outside it: 24 to 20 AWG: crimp its four cores at J20 in Molex 43030-0007, of which the order has spares.
+- each core's gauge: 26 to 30 AWG takes the Molex 43030-0010 contacts at J20 (26 AWG, 28 AWG or 30 AWG): on arrival. Read the print on the cord's jacket; with none, calipers across a stripped core's twisted strands (26 AWG is about 0.5 mm, 24 AWG about 0.6). Outside it: 24 to 20 AWG: crimp its four cores at J20 in Molex 43030-0007, of which the order has spares.
 - the gland's tip above the body's side (3 to 15; modelled as ENC_OUTLET_H): on arrival. Calipers from the body's side to the end of the gland. Outside it: Longer: the cord's turn presses the pod's corner; run without the pod, or set ENC_OUTLET_H_RANGE and print the pod and the turret again.
 - the gland's centre from the body's rear end (5 to 17; modelled as ENC_OUTLET_IN): on arrival. Calipers from the rear end to the gland's middle. Outside it: The cord misses the plate's ladder: tie it to the nearest rung with two ties end to end, or set ENC_OUTLET_IN_RANGE and print the plate and the pod again.
 - the gland's hex across flats (at most 13; modelled as ENC_GLAND_AF): on arrival. Calipers. Outside it: A larger hex touches the pod: run without the pod.
 - the mounting face is flat from the plate's 33.4 bore out to this diameter (the clamp ring holds the plate's rim against it) (at least 36): on arrival. A straight edge across the face. Outside it: A step or a wide chamfer inside it: scrape the plate's bore edge until the body's rim seats flat all round.
 - the cord's length as it comes (it runs uncut to the Edge board) (at least 1060): on arrival. Tape measure. Outside it: Shorter: join it to shielded 6 x 28 in the rear-left bay, drain to drain, and sleeve each joint.
-- lead leaves the side (one of side): before ordering. The listing's photo. Outside it: Buy the part by another listing.
-- counts cleanly on the 5 V rail (rated 5-24 V; it runs from the drive side's 5 V module): with SC_5V measured 4.75-5.25 V at J21.1 and the encoder on J25 (VIN from the DC-DC), turn the shaft slowly by hand one way, then back. A (J20.1) and B (J20.3) at the Edge input both switch on every count and the count returns to where it started (one of counts cleanly): on arrival. On the bench, before it goes in the pod: the Edge, the 5 V DC-DC and the encoder wired as the harness has them, the count read in the app. Outside it: Buy a Mean Well SPBW03F-12 (24 to 12 V 3 W SIP8, Digi-Key 1866-4803-ND), lay it in the carrier's empty front pocket and feed J25.1 and J25.3 from it in place of the 5 V pair.
+- lead leaves the side (side): before ordering. The listing's photo. Outside it: Buy the part by another listing.
+- counts cleanly on the 5 V rail (rated 5-24 V; it runs from the drive side's 5 V module): with SC_5V measured 4.75-5.25 V at J21.1 and the encoder on J25 (VIN from the DC-DC), turn the shaft slowly by hand one way, then back. A (J20.1) and B (J20.3) at the Edge input both switch on every count and the count returns to where it started (counts cleanly): on arrival. On the bench, before it goes in the pod: the Edge, the 5 V DC-DC and the encoder wired as the harness has them, the count read in the app. Outside it: Buy a Mean Well SPBW03F-12 (24 to 12 V 3 W SIP8, Digi-Key 1866-4803-ND), lay it in the carrier's empty front pocket and feed J25.1 and J25.3 from it in place of the 5 V pair.
 
 ### Omron SS-01GL2 roller-lever microswitch, SPDT, solder terminals
 
 - **Defined by:** Omron (Aratas) SS-01GL2 (Omron / Aratas SS-01GL2)
 - **Quantity:** 4
 - **Also accepted:** SS-5GL2: same body, 5 A contact
+- **Note:** Three solder tabs, marked on the case. C to NC is closed with the roller free and opens when it is pressed: a meter shows which. NO stays bare.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -310,6 +315,7 @@ Not this: KW12-3 clone outside the operating window.
 
 - **Defined by:** HT Sensor TAL220 10 kg (sold as SparkFun SEN-13329) (HT Sensor TAL220 10 kg)
 - **Quantity:** 1
+- **Note:** Leads, from the maker's datasheet: red excitation +, black excitation -, green signal +, white signal -. Safe overload 120 % of full scale, along its one load axis; it has no side-load rating.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -317,7 +323,7 @@ Not this: KW12-3 clone outside the operating window.
 
 Check:
 - bar length (80; modelled as CELL_L): on arrival. Calipers. Outside it: A 75 mm bar's holes miss the plate: return it.
-- an M4 pair and an M5 pair, both threaded, 5 and 20 mm from the ends (one of M4 + M5 threaded): on arrival. Try the screws. Outside it: Plain holes: return it (nothing here taps a thread).
+- an M4 pair and an M5 pair, both threaded, 5 and 20 mm from the ends (M4 + M5 threaded): on arrival. Try the screws. Outside it: Plain holes: return it (nothing here taps a thread).
 - the four leads' length as they come (at least 180): on arrival. Tape measure. Outside it: Shorter: the DS2 board's header is out of reach; solder 28 AWG tails on and sleeve the joints.
 
 Not this: 75 mm bars; TAL220B.
@@ -361,6 +367,17 @@ Check:
 
 Not this: P2-EC32MB (its PSRAM takes P40-P57 and cannot carry the P53/P55 control port).
 
+### Shunt, 2.54 mm, 2-way (Edge JP1, JP2, JP3, JP6)
+
+- **Defined by:** Sullins SPC02SYAN (Sullins SPC02SYAN)
+- **Quantity:** 4
+- **Also accepted:** HCTL HC-JP254-1-65-CL-B-G0: the Edge BOM's rows SH1-SH4 (LCSC C5380290)
+- **Note:** The Edge's BOM lists them with no footprint, so the PCB house does not fit them and may not send them.
+
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| seller | [Digi-Key](https://www.digikey.com/en/products/detail/sullins-connector-solutions/SPC02SYAN/76375) | S9001-ND | each |  | 2026-12-29 | $0.10 each | 1,160,331 |  |
+
 ### TB6600 stepper driver module, DFRobot DRI0043
 
 - **Defined by:** DFRobot DRI0043 (TB67S109AFTG; 96 x 71 x 37 over terminals) (DFRobot DRI0043)
@@ -375,8 +392,8 @@ Not this: P2-EC32MB (its PSRAM takes P40-P57 and cannot carry the P53/P55 contro
 Check:
 - length, fins the long way (the bay's end posts stand 0.5 off each end) (at most 97; modelled as DRIVER_L): on arrival. Calipers. Outside it: Longer: pare the two end posts of the bay until it drops in.
 - height over the fins and the cover (at most 38.5; modelled as DRIVER_H): on arrival. Calipers. Outside it: Taller: it stands nearer the lid; check the lid seats before screwing it down.
-- all terminals on one long face; a 0.5 A row on the case table (one of one face): on arrival. Look. Outside it: Terminals on two faces: the bay has one terminal lane; use the DFRobot.
-- terminals facing you, fins down: which end of the row the six signal terminals (ENA, DIR, PUL) are at, the motor's four and the supply's two beside them (one of signal east, signal west): on arrival, before wiring. Read the case's legend: signal on the left is the model's 'signal west', on the right 'signal east'; tie each run to the driver on that order's saddles (README, 'Laying it'). Outside it: The signal block between the other two: the bay's saddles are laid for neither order; use the DFRobot.
+- all terminals on one long face; a 0.5 A row on the case table (one face): on arrival. Look. Outside it: Terminals on two faces: the bay has one terminal lane; use the DFRobot.
+- terminals facing you, fins down: which end of the row the six signal terminals (ENA, DIR, PUL) are at, the motor's four and the supply's two beside them (signal east or signal west): on arrival, before wiring. Read the case's legend: signal on the left is the model's 'signal west', on the right 'signal east'; tie each run to the driver on that order's saddles (README, 'Laying it'). Outside it: The signal block between the other two: the bay's saddles are laid for neither order; use the DFRobot.
 
 ## Power
 
@@ -394,7 +411,7 @@ Check:
 - lead diameter (its mouth saddle's tie grips 4.5 to 6.0) (4.5 to 6; modelled as BRICK_LEAD[0]): on arrival. Calipers. Outside it: Thinner: a turn of tape under the tie; fatter: use a 3.6 mm tie.
 - plug body length with its strain relief (at most 52; modelled as PLUG_24V_L): on arrival. Calipers. Outside it: Longer: the plug still mates but its lead turns tighter than 4 x its diameter; leave the foot hood off, or use the listed brick.
 - plug overmold diameter (at most 16; modelled as PLUG_24V_D): on arrival. Calipers. Outside it: Fatter: it does not enter the jack's pocket; use the listed brick.
-- 24 V, centre positive, LPS / Class 2 (one of 24 V centre positive): before ordering. The label. Outside it: Buy the part by another listing.
+- 24 V, centre positive, LPS / Class 2 (24 V centre positive): before ordering. The label. Outside it: Buy the part by another listing.
 
 Not this: GST60A24-P1JR (right-angled plug).
 
@@ -424,13 +441,13 @@ Check:
 
 Check:
 - depth behind the panel's rear face, contact blocks on (at most 55; modelled as BUTTON_BEHIND): on arrival. Calipers. Outside it: Deeper: it does not fit the bay; return it.
-- the NC block (1-2) and the NO block (3-4) sit side by side in the first tier (one of one tier): on arrival. Look behind the base. Outside it: One block behind the other: move it beside the first, or return the unit.
+- the NC block (1-2) and the NO block (3-4) sit side by side in the first tier (one tier): on arrival. Look behind the base. Outside it: One block behind the other: move it beside the first, or return the unit.
 - body behind the panel, across its terminal screws (McMaster-Carr's drawing: 30.2) (at most 32; modelled as BUTTON_BODY[0]): on arrival. Calipers. Outside it: Wider: it meets the bay's wall; return it.
 - body behind the panel, along its terminal row (McMaster-Carr's drawing: 42.9) (at most 44; modelled as BUTTON_BODY[1]): on arrival. Calipers. Outside it: Longer: it meets the bay's floor; return it.
-- its anti-rotation lug, if it has one, enters the bevel's notch (3.2 wide, 24.1 across) (one of enters): on arrival. Offer the unit to the hole, lug down the slant. Outside it: It does not enter: return it.
-- the yellow ZBY9101 legend lies under the head's collar in front of the panel, clamped all round (one of clamped): on arrival. Fit the E-stop with the legend through the bevel. Outside it: The collar does not cover its bore: use McMaster-Carr's 6741K72 yellow 'Emergency Stop' label (2-3/8 in, adhesive backed) round the collar in its place.
-- the UL Recognized Component mark (a backward 'RU') or the UL Listing mark on the body or on the contact blocks (one of UL, UR): on arrival. Look. Outside it: No mark: return it.
-- pressed, the motor's power drops and the E-stop sense (J13) reads pressed; released, the motor stays unpowered until RESET (one of latches): after assembly. Press the E-stop with the motor holding; read J13 in the app; twist to release; try to jog; press RESET; jog again. Outside it: The motor runs before RESET, or J13 does not change: switch off at the rocker and check the blocks' wiring against the relay chain.
+- its anti-rotation lug, if it has one, enters the bevel's notch (3.2 wide, 24.1 across) (enters): on arrival. Offer the unit to the hole, lug down the slant. Outside it: It does not enter: return it.
+- the yellow ZBY9101 legend lies under the head's collar in front of the panel, clamped all round (clamped): on arrival. Fit the E-stop with the legend through the bevel. Outside it: The collar does not cover its bore: use McMaster-Carr's 6741K72 yellow 'Emergency Stop' label (2-3/8 in, adhesive backed) round the collar in its place.
+- the UL Recognized Component mark (a backward 'RU') or the UL Listing mark on the body or on the contact blocks (UL or UR): on arrival. Look. Outside it: No mark: return it.
+- pressed, the motor's power drops and the E-stop sense (J13) reads pressed; released, the motor stays unpowered until RESET (latches): after assembly. Press the E-stop with the motor holding; read J13 in the app; twist to release; try to jog; press RESET; jog again. Outside it: The motor runs before RESET, or J13 does not change: switch off at the rocker and check the blocks' wiring against the relay chain.
 
 ### Schneider ZBY9101 yellow 60 mm legend
 
@@ -460,10 +477,10 @@ Check:
 - bezel diameter on the panel (the re-arm label begins 16.25 from the button's axis) (27.5 to 32; modelled as RESET_BEZEL_D): on arrival. Calipers. Outside it: Smaller: the hole's flat roof corners show, print a trim ring; larger: it covers the debossed re-arm label, return it.
 - body behind the panel, across its terminal screws (McMaster-Carr's drawing: 30.2) (at most 32; modelled as BUTTON_BODY[0]): on arrival. Calipers. Outside it: Wider: it meets the bay's wall; return it.
 - body behind the panel, along its terminal row (McMaster-Carr's drawing: 42.9) (at most 44; modelled as BUTTON_BODY[1]): on arrival. Calipers. Outside it: Longer: it meets the bay's floor; return it.
-- its anti-rotation lug, if it has one, enters the bevel's notch (3.2 wide, 24.1 across) (one of enters): on arrival. Offer the unit to the hole, lug down the slant. Outside it: It does not enter: return it.
-- the UL Recognized Component mark (a backward 'RU') or the UL Listing mark on the body or the contact block (one of UL, UR): on arrival. Look. Outside it: No mark: return it.
-- the maker's name on the body or the contact block, and a UL file under that maker for the unit on UL Product iQ (McMaster-Carr's page names neither) (one of traced): on arrival. Read the name; search UL Product iQ for the maker and the series. Outside it: No maker's name or no UL file found: return it.
-- after the E-stop is pressed and released, the motor stays unpowered until RESET is pressed (a RESET stuck closed would defeat K1's latch) (one of stays off): after assembly. Press and release the E-stop; try to jog; press RESET; jog again. Outside it: The motor runs before RESET: switch off at the rocker and replace the button.
+- its anti-rotation lug, if it has one, enters the bevel's notch (3.2 wide, 24.1 across) (enters): on arrival. Offer the unit to the hole, lug down the slant. Outside it: It does not enter: return it.
+- the UL Recognized Component mark (a backward 'RU') or the UL Listing mark on the body or the contact block (UL or UR): on arrival. Look. Outside it: No mark: return it.
+- the maker's name on the body or the contact block, and a UL file under that maker for the unit on UL Product iQ (McMaster-Carr's page names neither) (traced): on arrival. Read the name; search UL Product iQ for the maker and the series. Outside it: No maker's name or no UL file found: return it.
+- after the E-stop is pressed and released, the motor stays unpowered until RESET is pressed (a RESET stuck closed would defeat K1's latch) (stays off): after assembly. Press and release the E-stop; try to jog; press RESET; jog again. Outside it: The motor runs before RESET: switch off at the rocker and replace the button.
 
 ### E-Switch RA1113112R rocker switch (power)
 
@@ -483,7 +500,9 @@ Check:
 ### Finder 38.52.7.024.0050 relay (K1)
 
 - **Defined by:** Finder 38.52.7.024.0050 (Finder 38.52.7.024.0050)
+- **Drawing:** https://cdn.findernet.com/app/uploads/S38EN.pdf (read 2026-12-29)
 - **Quantity:** 1
+- **Note:** Box clamps: strip 10 mm, 0.5 N.m, two conductors of up to 1.5 mm2 in one terminal. Contact terminals at one end, A1 over A2 at the other. Coil 19.5 mA.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -499,7 +518,7 @@ Check:
 | seller | [Digi-Key](https://www.digikey.com/en/products/result?keywords=277-1207639-ND) | 277-1207639-ND | 250 mm length |  | 2026-11-29 | $4.79 each | 2,190 | Phoenix Contact 1207639 NS 35/7,5 PERF |
 
 Check:
-- slots 6.3 x 18 on a 25 mm pitch, else drill two holes 25 apart (one of 25): on arrival. Calipers. Outside it: Another pitch: drill two 3.4 mm holes 25 apart in the rail's web.
+- slots 6.3 x 18 on a 25 mm pitch, else drill two holes 25 apart (25): on arrival. Calipers. Outside it: Another pitch: drill two 3.4 mm holes 25 apart in the rail's web.
 
 ### Fuse terminal 5 x 20 for DIN rail, Phoenix UT 4-HESI (5X20), not LED
 
@@ -522,7 +541,7 @@ Not this: UT 4-HESI LED variants.
 | seller | [Digi-Key](https://www.digikey.com/en/products/result?keywords=F1754-ND) | F1754-ND | each |  | 2026-11-29 | $1.56 each | 12,793 | read once, not re-read |
 
 Check:
-- end cap reads T, not F (one of T): on arrival, before wiring. Read the cap. Outside it: A fast (F) fuse blows on the driver's inrush: get the T.
+- end cap reads T, not F (T): on arrival, before wiring. Read the cap. Outside it: A fast (F) fuse blows on the driver's inrush: get the T.
 
 ### Fuse 5 x 20 mm T2A 250 V (F2)
 
@@ -534,7 +553,7 @@ Check:
 | seller | [Digi-Key](https://www.digikey.com/en/products/result?keywords=F1746-ND) | F1746-ND | each |  | 2026-11-29 | $1.56 each | 13,782 | read once, not re-read |
 
 Check:
-- end cap reads T, not F (one of T): on arrival, before wiring. Read the cap. Outside it: A fast (F) fuse blows on the DC-DC's inrush: get the T.
+- end cap reads T, not F (T): on arrival, before wiring. Read the cap. Outside it: A fast (F) fuse blows on the DC-DC's inrush: get the T.
 
 ### Resistor 2.2 ohm 3 W wirewound, non-flammable (inrush)
 
@@ -577,7 +596,7 @@ Check:
 - body thickness (at most 9.7; modelled as DCDC_5V[1]): on arrival. Calipers. Outside it: Use one of the three listed makers' parts.
 - body height (at most 11.6; modelled as DCDC_5V[2]): on arrival. Calipers. Outside it: Use one of the three listed makers' parts.
 - pin row from the marked face (3.2 to 3.5; modelled as DCDC_PIN_ROW): on arrival. Calipers. Outside it: Use one of the three listed makers' parts: the pins would miss their leads' lane.
-- output on the bench (4.75 to 5.25): on arrival, before wiring. Meter at 24 V in. Outside it: The line driver and the encoder are at risk: do not wire it in; return it.
+- output on the bench (4.75 to 5.25): on arrival, before wiring. The brick in the loose jack, a clip lead from the jack's + lug to pin 2 and from its 0 V lug to pin 1, a meter from pin 6 to pin 7. Outside it: The line driver and the encoder are at risk: do not wire it in; return it.
 
 ### WAGO 221-413 lever connector
 
@@ -610,7 +629,7 @@ Check:
 - board thickness (the board lies component face down on two rails, so this only moves its bare face) (1.44 to 1.76; modelled as CTRL_ADAPTER[2]): on arrival. Calipers. Outside it: It will not slide into its grooves: pare the grooves' upper lips.
 - the USB-C shell's middle over the component face (1.43 to 2.03; modelled as USB_C_AXIS_ABOVE_PCB): on arrival. Calipers: half the shell's height from the board. Outside it: The plug meets the window's edge: file that edge of the usb_plate's window.
 - the shell's mouth past the board's edge (0.74 to 1.04; modelled as USB_C_MOUTH[0]): on arrival. Calipers. Outside it: Shorter: the socket stands further behind its window and the plug still mates; longer: pare the bar behind the board by the difference.
-- nothing on the component face within 0.7 mm of either long edge (the rails lie there) (one of clear): on arrival. Look. Outside it: A part there: nick the rail under it with a knife.
+- nothing on the component face within 0.7 mm of either long edge (the rails lie there) (clear): on arrival. Look. Outside it: A part there: nick the rail under it with a knife.
 
 ### Parallax Prop Plug 32201 Rev E (Micro-B) (PROG)
 
@@ -626,8 +645,8 @@ Check:
 - height over all, board and connectors (3.5 to 5; modelled as PROP_PLUG_OVER_ALL[0]): on arrival. Calipers. Outside it: Taller: pare the pocket's floor under the connectors.
 - the Micro-B shell's middle over the component face (0.95 to 1.55; modelled as MICROB_AXIS_ABOVE_PCB): on arrival. Calipers: half the shell's height from the board. Outside it: The plug meets the window's edge: file that edge of the usb_plate's window.
 - the shell's mouth past the board's edge (0.7 to 1.6; modelled as MICROB_MOUTH[0]): on arrival. Calipers. Outside it: Longer: pare the bar behind the board by the difference.
-- nothing on the component face within 0.7 mm of either long edge (the rails lie there) (one of clear): on arrival. Look. Outside it: A part there: nick the rail under it with a knife.
-- Rev E, Micro-B; read the 4-way pin order and mark G (one of Rev E): on arrival, before wiring. Look. Outside it: An older revision (Mini-B) does not fit the window: get Rev E.
+- nothing on the component face within 0.7 mm of either long edge (the rails lie there) (clear): on arrival. Look. Outside it: A part there: nick the rail under it with a knife.
+- Rev E, Micro-B; one end way of its 4-way socket is printed VSS: mark that way (Rev E): on arrival, before wiring. Look. Outside it: An older revision (Mini-B) does not fit the window: get Rev E.
 
 ### Male/male jumper ribbon, 2.54 mm, 28 AWG, 300 mm (W12d: 4 ways)
 
@@ -673,7 +692,7 @@ Not this: UL 1007 24 AWG (1.5 mm over the insulation); silicone wire.
 ### Hook-up wire UL1007 22 AWG stranded, red and black
 
 - **Defined by:** Adafruit 3068 (red) and 2976 (black) 22 AWG stranded hook-up wire, 25 ft spools: UL AWM 1007, 300 V, 80 C, 1.6 OD (Adafruit's page) (Adafruit 3068 + 2976)
-- **Quantity:** 3.5 m (2.8 m cut); 1 pair of 25 ft spools, one red and one black
+- **Quantity:** 4 m (3.0 m cut); 1 pair of 25 ft spools, one red and one black
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -849,7 +868,7 @@ Not this: 0.020 in tab quick-connect; barrel-insulated quick-connect.
 ### Ferrule DIN 46228-4, 0.34 mm2 (22 AWG)
 
 - **Defined by:** DIN 46228-4 insulated, 0.34 mm2 (Phoenix Contact 3203066)
-- **Quantity:** 7
+- **Quantity:** 9
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -1005,7 +1024,7 @@ Check:
 | seller | [McMaster-Carr](https://www.mcmaster.com/91595A138) | 91595A138 | pack of 25 | 1 x pack of 25 | 2026-11-29 | $12.05 per pack of 25 | not confirmed | 52100 steel, HRC 52, bright |
 
 Check:
-- black: blacken a bright pin before it is pressed in (degrease, then cold blue: the black paint record's named alternative for bare steel) (one of black): on arrival. Look: no bright steel at the jaw faces. Outside it: Bright: cold-blue it before pressing it in.
+- black: blacken a bright pin before it is pressed in (degrease, then cold blue: the black paint record's named alternative for bare steel) (black): on arrival. Look: no bright steel at the jaw faces. Outside it: Bright: cold-blue it before pressing it in.
 
 Not this: DIN 7 soft dowel.
 
@@ -1068,7 +1087,7 @@ Check:
 | seller | [McMaster-Carr](https://www.mcmaster.com/91280A338) | 91280A338 | pack of 50 | 1 x pack of 50 | 2026-11-29 | $10.87 per pack of 50 | not confirmed | zinc-plated, 10 AF x 4 |
 
 Check:
-- fully threaded (one of full thread): before ordering. The listing. Outside it: Buy the part by another listing.
+- fully threaded (full thread): before ordering. The listing. Outside it: Buy the part by another listing.
 
 ## Nuts and washers
 
@@ -1361,7 +1380,7 @@ Grouped by shop. The workshop is in none of the lists.
 | M3 washer 9 x 0.8 (DIN rail screws) | McMaster-Carr | 91116A120 | 1 x pack of 100 | $4.81 |
 | M5 serrated washer | McMaster-Carr | 93925A420 | 1 x pack of 100 | $4.38 |
 
-### Digi-Key: 49 lines, $535.84 priced
+### Digi-Key: 50 lines, $536.88 priced
 
 | What | Seller | Part number | Order | Line |
 |---|---|---|---|---|
@@ -1375,6 +1394,7 @@ Grouped by shop. The workshop is in none of the lists.
 | Omron SS-01GL2 roller-lever microswitch, SPDT, solder terminals | Digi-Key | 39-SS-01GL2-ND | 4 | $18.88 |
 | Bar load cell HT Sensor TAL220, 10 kg, 80 x 12.7 x 12.7 | Digi-Key | 1568-13329-ND | 1 | $15.10 |
 | Parallax P2 Edge module P2-EC (plain; NOT the P2-EC32MB) | Digi-Key | 149-P2-EC-ND | 1 | $79.16 |
+| Shunt, 2.54 mm, 2-way (Edge JP1, JP2, JP3, JP6) | Digi-Key | S9001-ND | 4 | $0.40 |
 | TB6600 stepper driver module, DFRobot DRI0043 | Digi-Key | DRI0043-ND | 1 | $20.00 |
 | Mean Well GST60A24-P1J, 24 V 60 W brick, LPS, 5.5 x 2.1 barrel plug | Digi-Key | 1866-2152-ND | 1 | $19.40 |
 | Panel DC jack Same Sky PJ-005A, 2.0 mm pin, 5/16-32 bushing, with nut and washer | Digi-Key | CP-5-ND | 1 | $3.13 |
@@ -1409,7 +1429,7 @@ Grouped by shop. The workshop is in none of the lists.
 | Quick-connect receptacle 0.187 x 0.032 in, fully insulated, 22-18 AWG, red | Digi-Key | A27806CT-ND | 2 | $0.62 |
 | Butt splice 22-16 AWG, red | Digi-Key | A1069-ND | 2 | $2.62 |
 | Ferrule DIN 46228-4, 0.25 mm2 (24 AWG), yellow | Digi-Key | 277-2183-ND | 19 | $6.08 |
-| Ferrule DIN 46228-4, 0.34 mm2 (22 AWG) | Digi-Key | 277-2160-ND | 7 | $2.24 |
+| Ferrule DIN 46228-4, 0.34 mm2 (22 AWG) | Digi-Key | 277-2160-ND | 9 | $2.88 |
 | Ferrule DIN 46228-4, 0.75 mm2 (18 AWG) | Digi-Key | 277-2186-ND | 7 | $1.26 |
 | Heat-shrink 2:1 polyolefin, black, 3/64 to 1/4 in, five sizes | Digi-Key | Q2F2-KIT-ND + Q2F3-KIT-ND + Q2F4-KIT-ND + Q2F6-KIT-ND + Q2F7-KIT-ND | 1 x set of five refill packs | $9.18 |
 | Ring terminal #10 / M5, 22-18 AWG, red | Digi-Key | 298-10080-ND | 1 | $0.79 |
@@ -1438,7 +1458,7 @@ Grouped by shop. The workshop is in none of the lists.
 
 ## Totals
 
-- **The machine, the priced lines:** $1,127.33
+- **The machine, the priced lines:** $1,128.37
 - **Workshop, optional, not in it:** $279.55 if every line is bought
 
 That is not the whole cost of a machine. Not in it: shipping and tax, the workshop (the filament, tools and supplies a builder may already own: buy only what you do not already have), and the lines with no price to add (MaD Edge v0.3 board; DS2 Addon board: the project boards are quoted by the PCB house that builds them).

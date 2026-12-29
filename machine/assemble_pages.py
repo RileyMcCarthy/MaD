@@ -1,20 +1,17 @@
-"""Assemble the public site's /build/ folder from the machine releases' build guides.
+"""Assemble the public site's /build/ folder: the latest machine release's build guide.
 
-    site/build/v<X.Y>/            each machine release's guide, unpacked from its mad-build-guide-v<X.Y>.zip
-    site/build/v<X.Y>/versions.json   { latest, versions: [{ id, path }] }, paths relative to that copy: the
-                                  guide's version picker and its "not the latest" banner (guide/static/guide.js)
-    site/build/versions.json      { latest, versions: [{ id, path, publishedAt }] }, newest first
-    site/build/index.html         redirects to the latest release, keeping the page and anchor
-    site/build/preview/           the guide built from main, when given: marked on every page as not a release
+    site/build/            the latest machine release's guide, unpacked from its mad-build-guide-v<X.Y>.zip
+    site/build/preview/    the guide built from main, when given: marked on every page as not a release
 
-Each guide is built once, when its machine-v* tag is pushed (pages.yml, release-machine), so a change to the
-generator or the model never changes a published guide; a deploy only re-assembles what was released.
+The guide is built once, when its machine-v* tag is pushed (pages.yml, release-machine), so a change to the
+generator or the model never changes the published guide; a deploy only unpacks what was released. Earlier
+machine releases stay on GitHub, each with its guide as a zip; the site does not serve them.
 
     python machine/assemble_pages.py --out site/build [--preview DIR]          # from GitHub (gh, GH_TOKEN)
     python machine/assemble_pages.py --out /tmp/build --zip-dir /tmp/zips      # local dry run
 
-With --zip-dir the releases are read from mad-build-guide-v*.zip files in that folder instead of GitHub.
-With no release, /build/ is the preview; with neither, a page that says no guide is released yet.
+With --zip-dir the release is the newest mad-build-guide-v*.zip in that folder instead of GitHub's.
+With no release, /build/ opens the preview; with neither, a page that says no guide is released yet.
 """
 
 from __future__ import annotations
@@ -28,20 +25,13 @@ import subprocess
 import sys
 import tempfile
 import zipfile
-from dataclasses import dataclass
 from html import escape
 from pathlib import Path
 
 REPO = os.environ.get("GITHUB_REPOSITORY", "RileyMcCarthy/MaD")
 TAG = "machine-"
 ZIP = re.compile(r"^mad-build-guide-(v\d+(?:\.\d+)*)\.zip$")
-
-
-@dataclass
-class Release:
-    version: str               # v0.1
-    published_at: str | None
-    zip: Path
+PREVIEW = "preview"
 
 
 def zip_name(version: str) -> str:
@@ -52,25 +42,25 @@ def version_key(version: str) -> tuple[int, ...]:
     return tuple(int(p) for p in version.removeprefix("v").split("."))
 
 
-def releases_from_github(work: Path) -> list[Release]:
+def latest_from_github(work: Path) -> Path | None:
+    """The guide zip of the newest published machine release that carries one, downloaded into `work`."""
     run = subprocess.run(["gh", "api", "--paginate", "--slurp", f"repos/{REPO}/releases?per_page=100"],
                          capture_output=True, text=True, check=True)
-    out = []
-    for r in (r for page in json.loads(run.stdout) for r in page):
-        if r["draft"] or r["prerelease"] or not r["tag_name"].startswith(TAG):
-            continue
-        version = r["tag_name"].removeprefix(TAG)
-        if not any(a["name"] == zip_name(version) for a in r["assets"]):
-            continue
-        subprocess.run(["gh", "release", "download", r["tag_name"], "-R", REPO, "-p", zip_name(version),
-                        "-D", str(work), "--clobber"], check=True)
-        out.append(Release(version, r["published_at"], work / zip_name(version)))
-    return out
+    versions = [r["tag_name"].removeprefix(TAG) for page in json.loads(run.stdout) for r in page
+                if r["tag_name"].startswith(TAG) and not r["draft"] and not r["prerelease"]
+                and any(a["name"] == zip_name(r["tag_name"].removeprefix(TAG)) for a in r["assets"])]
+    if not versions:
+        return None
+    latest = max(versions, key=version_key)
+    subprocess.run(["gh", "release", "download", TAG + latest, "-R", REPO, "-p", zip_name(latest),
+                    "-D", str(work), "--clobber"], check=True)
+    return work / zip_name(latest)
 
 
-def releases_from_dir(folder: Path) -> list[Release]:
-    return [Release(m.group(1), None, folder / m.group(0))
-            for m in (ZIP.match(p.name) for p in sorted(folder.iterdir())) if m]
+def latest_from_dir(folder: Path) -> Path | None:
+    """The newest mad-build-guide-v*.zip in `folder`."""
+    found = {m.group(1): p for p in folder.iterdir() if (m := ZIP.match(p.name))}
+    return found[max(found, key=version_key)] if found else None
 
 
 def redirect_page(target: str, label: str) -> str:
@@ -108,49 +98,40 @@ def none_page() -> str:
 """
 
 
-def unpack(zip_path: Path, folder: Path) -> None:
-    folder.mkdir(parents=True)
-    with zipfile.ZipFile(zip_path) as z:
-        z.extractall(folder)
-
-
-def assemble(out: Path, releases: list[Release], preview: Path | None, log=print) -> None:
-    releases = sorted(releases, key=lambda r: version_key(r.version), reverse=True)
+def assemble(out: Path, guide: Path | None, preview: Path | None, log=print) -> None:
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    for r in releases:
-        unpack(r.zip, out / r.version)
-        log(f"[assemble] build/{r.version}/ <- {r.zip.name}")
+    if guide is not None:
+        with zipfile.ZipFile(guide) as z:
+            z.extractall(out)
+        if not (out / "index.html").exists():
+            sys.exit(f"{guide.name} holds no index.html: not a built guide")
+        if (out / PREVIEW).exists():
+            sys.exit(f"{guide.name} holds a {PREVIEW}/ folder, which is where the site serves main's preview")
+        log(f"[assemble] build/ <- {guide.name}")
+    elif preview is not None:
+        (out / "index.html").write_text(redirect_page(f"{PREVIEW}/", "the preview from main"))
+        log("[assemble] no machine release: /build/ opens the preview")
+    else:
+        (out / "index.html").write_text(none_page())
+        log("[assemble] no machine release: /build/ says none is released")
     if preview is not None:
-        shutil.copytree(preview, out / "preview")
-        log(f"[assemble] build/preview/ <- {preview}")
-    if not releases:
-        (out / "index.html").write_text(redirect_page("preview/", "the preview from main") if preview else none_page())
-        log("[assemble] no machine release: /build/ " + ("opens the preview" if preview else "says none is released"))
-        return
-    latest = releases[0].version
-    for r in releases:
-        mine = {"latest": latest, "versions": [{"id": o.version, "path": f"../{o.version}/"} for o in releases]}
-        (out / r.version / "versions.json").write_text(json.dumps(mine, indent=1))
-    top = {"latest": latest, "versions": [{"id": r.version, "path": f"{r.version}/", "publishedAt": r.published_at}
-                                          for r in releases]}
-    (out / "versions.json").write_text(json.dumps(top, indent=1))
-    (out / "index.html").write_text(redirect_page(f"{latest}/", f"machine {latest}"))
-    log(f"[assemble] latest machine {latest}; {len(releases)} release(s)")
+        shutil.copytree(preview, out / PREVIEW)
+        log(f"[assemble] build/{PREVIEW}/ <- {preview}")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, required=True, help="the folder to (re)create as the site's /build/")
-    ap.add_argument("--zip-dir", type=Path, help="read the releases from this folder instead of GitHub")
+    ap.add_argument("--zip-dir", type=Path, help="read the release from this folder instead of GitHub")
     ap.add_argument("--preview", type=Path, help="the guide built from main (a site folder), served at /build/preview/")
     args = ap.parse_args()
     if args.preview is not None and not (args.preview / "index.html").exists():
         sys.exit(f"{args.preview} holds no index.html: not a built guide")
     with tempfile.TemporaryDirectory() as work:
-        releases = releases_from_dir(args.zip_dir) if args.zip_dir else releases_from_github(Path(work))
-        assemble(args.out.resolve(), releases, args.preview)
+        guide = latest_from_dir(args.zip_dir) if args.zip_dir else latest_from_github(Path(work))
+        assemble(args.out.resolve(), guide, args.preview)
 
 
 if __name__ == "__main__":

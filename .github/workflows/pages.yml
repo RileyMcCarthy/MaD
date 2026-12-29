@@ -1,12 +1,11 @@
 name: Deploy docs + MaD Control + build guide (GitHub Pages)
 
 # One Pages deployment serves the documentation site, every MaD Control
-# release and every machine release's build guide side by side:
+# release and the latest machine release's build guide side by side:
 #   https://<owner>.github.io/<repo>/              docs (MkDocs Material, from main)
 #   https://<owner>.github.io/<repo>/app/          redirects to the latest release
 #   https://<owner>.github.io/<repo>/app/vX.Y.Z/   one release, frozen as it shipped
-#   https://<owner>.github.io/<repo>/build/        redirects to the latest machine release's guide
-#   https://<owner>.github.io/<repo>/build/vX.Y/   one machine release's guide, frozen as it shipped
+#   https://<owner>.github.io/<repo>/build/        the latest machine release's guide, as it shipped
 #   https://<owner>.github.io/<repo>/build/preview/ the guide from main (gantry-prints.yml), not a release
 #
 # A release is built once, when its madcontrol-vX.Y.Z tag is pushed: the
@@ -17,10 +16,11 @@ name: Deploy docs + MaD Control + build guide (GitHub Pages)
 # only accepts main, so the tag job asks main to redeploy rather than deploying
 # itself. Cut releases with Software/Control/scripts/release.sh.
 #
-# The build guide follows the same pattern: a machine-vX.Y tag (machine/machine.yml
-# pins one release of each section) builds the guide once, from exactly those
-# releases, and attaches it as mad-build-guide-vX.Y.zip; every deploy
-# re-assembles /build/ from those zips (machine/assemble_pages.py).
+# The build guide is built once too: a machine-vX.Y tag (machine/machine.yml
+# pins one release of each section) builds it from exactly those releases and
+# attaches it as mad-build-guide-vX.Y.zip; every deploy unpacks the latest
+# release's zip at /build/ (machine/assemble_pages.py). Earlier machine
+# releases stay on GitHub; the site does not serve their guides.
 on:
   push:
     branches: [main]
@@ -150,7 +150,7 @@ jobs:
         run: gh workflow run pages.yml --repo "${{ github.repository }}" --ref main
 
   # Tag-only: check machine/machine.yml's pins, build the guide from exactly
-  # those releases for /<repo>/build/vX.Y/, publish it as the machine release,
+  # those releases, publish it as the machine release,
   # then have main redeploy the site with it.
   release-machine:
     name: GitHub Release (machine)
@@ -199,7 +199,7 @@ jobs:
       - name: Resolve the pins (the guide's manifest) and fetch the frame release's guide inputs
         run: python machine/release.py resolve --out "$WORK"
 
-      - name: Build the guide for its release folder
+      - name: Build the guide
         working-directory: Hardware/Gantry
         run: |
           python -m guide.build --facts "$WORK/facts" --manifest "$WORK/machine.json" --out "$WORK/guide"
@@ -280,12 +280,11 @@ jobs:
             unzip -q "$RUNNER_TEMP/preview.zip" -d "$RUNNER_TEMP/preview"
             echo "args=--preview $RUNNER_TEMP/preview" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::no build guide preview from main; /build/ serves the machine releases only"
+            echo "::warning::no build guide preview from main; /build/ serves the latest machine release only"
           fi
 
-      # Every machine release's guide, the redirect to the latest, versions.json
-      # (the guides' version picker) and the preview.
-      - name: Assemble the build guides under /build
+      # The latest machine release's guide, and the preview under it.
+      - name: Assemble the build guide under /build
         env:
           GH_TOKEN: ${{ github.token }}
         run: python machine/assemble_pages.py --out site/build ${{ steps.preview.outputs.args }}

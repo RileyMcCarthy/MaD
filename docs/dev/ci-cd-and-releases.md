@@ -189,15 +189,16 @@ https://rileymccarthy.github.io/MaD/app/vX.Y.Z/    → one release, exactly as i
   `release-app` runs only on `madcontrol-v*` tags, so no app is rebuilt.
 - **Releases from before 0.4.0 carry no build** and are not hosted.
 
-- **The build guide is served beside the app.** `/build/` redirects to the
-  latest machine release's guide, `/build/vX.Y/` keeps each one as it shipped,
-  and `/build/preview/` is the guide from `main`. A `machine-vX.Y` tag runs the
+- **The build guide is served beside the app.** `/build/` is the latest
+  machine release's guide, the only one on the site, and `/build/preview/` is
+  the guide from `main`. A `machine-vX.Y` tag runs the
   `release-machine` job: it checks `machine/machine.yml`'s pins
   (`machine/release.py check --tag`), builds the guide from exactly those
   releases, attaches it as `mad-build-guide-vX.Y.zip` and asks `main` to
-  redeploy; every deploy re-assembles `/build/` from those zips and the newest
-  `build-guide-preview` artifact of `gantry-prints.yml` on `main`
-  (`machine/assemble_pages.py`).
+  redeploy; every deploy unpacks the latest release's zip at `/build/` and the
+  newest `build-guide-preview` artifact of `gantry-prints.yml` on `main` under
+  it (`machine/assemble_pages.py`). Earlier machine releases stay on GitHub,
+  each with its guide as a zip.
 
 !!! note "One-time setup"
     In the repo, set **Settings → Pages → Source = GitHub Actions** so the
@@ -210,7 +211,7 @@ draws it), or the workflow itself; and on a `frame-v*` tag.
 
 | Job | Runs when | What it does |
 |---|---|---|
-| `tests` | every run | `test_guide.py`, `test_release.py` and `test_sourcing.py`: the guide's steps, counts, links and order buttons, the release tool's plate plan, and the buy list. The whole gantry suite (about 40 minutes) is not run here |
+| `tests` | every run | `test_buildorder.py`, `test_guide.py`, `test_release.py` and `test_sourcing.py`: the rules every step of the build meets, the guide's steps, counts, links and order buttons, the release tool's plate plan, and the buy list. The whole gantry suite (about 40 minutes) is not run here |
 | `prints` | every run | Every printed part as STL and STEP, and the Bambu Studio projects (`tools/release.py`) |
 | `guide` | every run | `viewer_export.py`, then the guide's inputs (`guide.facts`: `facts.json`, `guide.glb`), the order files (`guide.orders`) and a preview guide (`guide.build`, marked as not a release), uploaded as `build-guide-preview` and `build-guide-inputs` |
 | `redeploy-pages` | `main` | Dispatches `pages.yml`, so `/build/preview/` is current |

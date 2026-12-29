@@ -423,9 +423,17 @@ RECORDS: tuple[Record, ...] = (
                       "and put the 0.34 mm2 ferrules on the tails"),
                 Check("the leads' length as they come", "", (380.0, None), "on arrival", "tape measure",
                       "shorter: solder a 22 AWG hook-up extension to each lead under heat-shrink in the rear-right bay "
-                      "and put the 0.34 mm2 ferrules on the extensions")),
+                      "and put the 0.34 mm2 ferrules on the extensions"),
+                Check("each coil's resistance, lead to lead: black to green and red to blue on the maker's drawing (A BLK, "
+                      "C GRN; B RED, D BLU), and no reading from one pair to the other", "NEMA_R_PHASE", (1.3, 2.0),
+                      "on arrival, before wiring", "multimeter",
+                      "other colours: the two leads that read together are one coil; land one pair on A+ and A-, the "
+                      "other on B+ and B-. No reading on a pair: return it")),
         not_this=("LDO-42STH40-1684AC (RSS9T) pinion version",), verified="datasheet",
-        note="Fit socket down; leads leave one side at the rear."),
+        note="Fit socket down; leads leave one side at the rear. The drawing's lead is 500 +/- 20 mm of UL1007 24 AWG. "
+             "The maker's drawing read is the -AC(VRN)'s: its shaft's flat is 15 mm long from the tip and ends 9 mm "
+             "from the motor's face. Measure yours; the drive pulley's grub sits 6 mm from the face, so the flat is "
+             "filed on to 4 mm from it."),
     Record(
         "belt_gt2", "Motion", "GT2 (2GT) open belt, 2 mm pitch, 6 mm wide, fibreglass cord, 2,000 mm", "catalogue",
         "McMaster-Carr 3682N1 cut-to-length GT belt, trade number LL2MR06 (2MGT, 6 mm, neoprene, fibreglass cord, "
@@ -441,7 +449,9 @@ RECORDS: tuple[Record, ...] = (
                       "thickness; the clamp is drawn to Gates' 1.38)", "", frozenset({"closes"}), "on arrival",
                       "lay a 60 mm piece in the clamp and draw its screws down",
                       "it rides on the teeth or the clamp will not close: use the Gates LL-2GT-6")),
-        not_this=("steel-cored PU belt", "MXL, T2 or HTD belt"), verified="distributor page"),
+        not_this=("steel-cored PU belt", "MXL, T2 or HTD belt"), verified="distributor page",
+        note="Cut to 1,326 mm (663 teeth), between two teeth: the two spans and half a turn of each pulley, less the "
+             "8 mm between its ends on the carriage's ear."),
     Record(
         "pulley_gt2_20t", "Motion", "GT2 (2GT) pulley, 20 teeth, 5 mm bore, 6 mm belt, two flanges, hub with set screws",
         "standard", "GT2 20T 5 mm bore 6 mm belt, two flanges", maker="Olimex", maker_pn="GT2-5T20-6MM",
@@ -453,9 +463,9 @@ RECORDS: tuple[Record, ...] = (
                       "a longer hub: turn the pulley hub outward, or shorten the hub with a file"),
                 Check("flange diameter", "PULLEY_FLANGE_D_MAX", (None, 18.0), "on arrival", "calipers",
                       "a larger flange rubs the guard: use the listed pulley"),
-                Check("grub screws M3 (an M4 grub needs a 2 mm key not in the tool list)", "", frozenset({"M3"}),
+                Check("grub screws M3 (an M4 grub takes the 2 mm key)", "", frozenset({"M3"}),
                       "on arrival", "try the 1.5 mm key",
-                      "M4 grubs: add a 2 mm hex key")),
+                      "M4 grubs: use the 2 mm hex key")),
         verified="distributor page"),
     Record(
         "bearing_625zz", "Motion", "625ZZ bearing (5 x 16 x 5, two metal shields)", "standard", "ISO 15 625-2Z",
@@ -492,9 +502,13 @@ RECORDS: tuple[Record, ...] = (
                       " return it"),
                 Check("each clamp grips 6 mm or more of its shaft, the shafts' ends clear of each other", "",
                       (6.0, None), "on arrival", "slide it onto both shafts on the bench and look through its slot",
-                      "less: return it")),
+                      "less: return it"),
+                Check("the hex key its two clamp screws take (the maker publishes none)", "",
+                      frozenset({"2 mm", "2.5 mm", "3 mm"}), "on arrival", "try the 2, 2.5 and 3 mm keys",
+                      "another key: add it to the tools")),
         not_this=("jaw coupling", "5 x 6.35 mm coupling"), verified="distributor page",
-        note="Centre it between the shaft ends."),
+        note="Centre it between the shaft ends. Its set screw takes a 2 mm hex key (goBILDA, of its flexible clamping "
+             "couplers)."),
     Record(
         "encoder", "Motion", "38 mm incremental encoder, 6 mm shaft, 600 P/R, A and B, NPN open collector, 5-24 V", "maker_pn",
         "trade model E38S6G5-600B-G24N; catalogue part RobotShop RB-Smh-06 (ShangHai Mujie)", maker="ShangHai Mujie",
@@ -512,8 +526,14 @@ RECORDS: tuple[Record, ...] = (
                   "https://www.dfrobot.com/product-1601.html), is 5 V only and does not publish its shaft datum, gland or "
                   "cord, and the pod and the plate are built round those (2026-11-29).",
         checks=(Check("open collector (not voltage or push-pull)", "", frozenset({"NPN open collector"}), "on arrival, before wiring",
-                      "measure A and B with the pull-ups off before plugging in",
+                      "unplugged from the Edge and fed 5 V, a meter from A to 0 V while the shaft turns: with no pull-up it reads "
+                      "low or drifts, never a firm high; with a 2.2 to 10 kohm resistor from A to +5 V it switches "
+                      "between 0 and 5 V. The same on B",
                       "a push-pull or voltage output: do not plug it in; return it"),
+                Check("the cord's core colours for +V, 0 V, A and B, on the label on its body (no maker's sheet gives "
+                      "them, and they differ between batches)", "", frozenset({"labelled"}), "on arrival, before wiring",
+                      "read the label",
+                      "no label: do not power it; ask the seller for the wiring, or return it"),
                 Check("body diameter", "ENC_BODY_D_MAX", (None, 39.0), "on arrival", "calipers",
                       "a fatter body does not enter the pod: run without the pod, or return it"),
                 Check("body length", "ENC_BODY_L_MAX", (None, 36.5), "on arrival", "calipers",
@@ -571,7 +591,9 @@ RECORDS: tuple[Record, ...] = (
                 Check("free position, hole centre line to roller crown", "SW_FP", (None, 19.3), "on arrival",
                       "calipers",
                       "a lever that stands further out is pressed at rest: use the Omron")),
-        not_this=("KW12-3 clone outside the operating window",), verified="datasheet"),
+        not_this=("KW12-3 clone outside the operating window",), verified="datasheet",
+        note="Three solder tabs, marked on the case. C to NC is closed with the roller free and opens when it is "
+             "pressed: a meter shows which. NO stays bare."),
 
     # --- Force ---------------------------------------------------------------------------
     Record(
@@ -587,7 +609,9 @@ RECORDS: tuple[Record, ...] = (
                       "plain holes: return it (nothing here taps a thread)"),
                 Check("the four leads' length as they come", "", (180.0, None), "on arrival", "tape measure",
                       "shorter: the DS2 board's header is out of reach; solder 28 AWG tails on and sleeve the joints")),
-        not_this=("75 mm bars", "TAL220B"), verified="datasheet"),
+        not_this=("75 mm bars", "TAL220B"), verified="datasheet",
+        note="Leads, from the maker's datasheet: red excitation +, black excitation -, green signal +, white signal -. "
+             "Safe overload 120 % of full scale, along its one load axis; it has no side-load rating."),
 
     # --- Electronics ---------------------------------------------------------------------
     Record(
@@ -614,6 +638,15 @@ RECORDS: tuple[Record, ...] = (
         not_this=("P2-EC32MB (its PSRAM takes P40-P57 and cannot carry the P53/P55 control port)",),
         verified="distributor page",
         note="One maker: if Parallax stops, the P2 has no second maker and the firmware cannot move."),
+    Record(
+        "shunt_254", "Electronics", "Shunt, 2.54 mm, 2-way (Edge JP1, JP2, JP3, JP6)", "maker_pn", "Sullins SPC02SYAN",
+        maker="Sullins", maker_pn="SPC02SYAN",
+        equivalents=(Equivalent("HCTL HC-JP254-1-65-CL-B-G0", "the Edge BOM's rows SH1-SH4 (LCSC C5380290)"),),
+        qty_buy="4",
+        primary=digikey("S9001-ND", "https://www.digikey.com/en/products/detail/sullins-connector-solutions/SPC02SYAN/76375",
+                        "$0.10 each", "1,160,331", read="2026-12-29"),
+        verified="distributor page",
+        note="The Edge's BOM lists them with no footprint, so the PCB house does not fit them and may not send them."),
     Record(
         "driver_tb6600", "Electronics", "TB6600 stepper driver module, DFRobot DRI0043", "maker_pn",
         "DFRobot DRI0043 (TB67S109AFTG; 96 x 71 x 37 over terminals)", maker="DFRobot", maker_pn="DRI0043",
@@ -782,7 +815,9 @@ RECORDS: tuple[Record, ...] = (
         primary=digikey("2066-38.52.7.024.0050-ND",
                         "https://www.digikey.com/en/products/detail/finder-relays-inc/38-52-7-024-0050/10055815",
                         "$24.69 each", "789", notes="read once, not re-read"),
-        verified="distributor page"),
+        drawing="https://cdn.findernet.com/app/uploads/S38EN.pdf", drawing_read="2026-12-29", verified="datasheet",
+        note="Box clamps: strip 10 mm, 0.5 N.m, two conductors of up to 1.5 mm2 in one terminal. Contact terminals at one "
+             "end, A1 over A2 at the other. Coil 19.5 mA."),
     Record(
         "din_rail", "Power", "TS35 x 7.5 slotted DIN rail, 45 mm", "standard", "IEC / EN 60715 TH 35-7.5, slotted, 1 mm steel",
         qty_buy="cut 45 mm from a 250 mm length", used_by=("DIN_RAIL", "DIN_RAIL_SCREW_X", "DIN_RAIL_SLOT"),
@@ -844,7 +879,9 @@ RECORDS: tuple[Record, ...] = (
                       "use one of the three listed makers' parts"),
                 Check("pin row from the marked face", "DCDC_PIN_ROW", (3.2, 3.5), "on arrival", "calipers",
                       "use one of the three listed makers' parts: the pins would miss their leads' lane"),
-                Check("output on the bench", "", (4.75, 5.25), "on arrival, before wiring", "meter at 24 V in",
+                Check("output on the bench", "", (4.75, 5.25), "on arrival, before wiring",
+                      "the brick in the loose jack, a clip lead from the jack's + lug to pin 2 and from its 0 V lug to "
+                      "pin 1, a meter from pin 6 to pin 7",
                       "the line driver and the encoder are at risk: do not wire it in; return it")),
         verified="datasheet",
         note="The one module on the drive side: 5 V into J21.1 for the line driver and into J25.1 for the encoder."),
@@ -899,8 +936,8 @@ RECORDS: tuple[Record, ...] = (
                 Check("nothing on the component face within 0.7 mm of either long edge (the rails lie there)", "",
                       frozenset({"clear"}), "on arrival", "look",
                       "a part there: nick the rail under it with a knife"),
-                Check("Rev E, Micro-B; read the 4-way pin order and mark G", "", frozenset({"Rev E"}), "on arrival, before wiring",
-                      "look",
+                Check("Rev E, Micro-B; one end way of its 4-way socket is printed VSS: mark that way", "",
+                      frozenset({"Rev E"}), "on arrival, before wiring", "look",
                       "an older revision (Mini-B) does not fit the window: get Rev E")),
         verified="distributor page"),
     Record(

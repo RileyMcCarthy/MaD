@@ -23,13 +23,8 @@ A **machine release** (`machine-vX.Y`) picks one release of each to build
 together, and the build guide is built from exactly those. Build to a
 machine release, not to the newest release of each part.
 
-- [build/](https://rileymccarthy.github.io/MaD/build/) opens the guide for the
-  latest machine release.
-- Every machine release keeps its own guide, as it was released, at
-  `build/vX.Y/`. If you built an earlier version, its guide stays there: the
-  version menu at the top of each page lists them all and opens the same page
-  in the version you pick. An older guide says which version is the latest and
-  links the notes of every release since yours (what changed).
+- [build/](https://rileymccarthy.github.io/MaD/build/) is the guide for the
+  latest machine release. The site serves only that one.
 - The [machine releases](https://github.com/RileyMcCarthy/MaD/releases?q=machine-v&expanded=true)
   list what changed in each part since the release before, and carry the guide
   as a zip, the order files and the list of releases it pins.

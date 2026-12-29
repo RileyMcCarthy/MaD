@@ -3,7 +3,7 @@
 #
 # `version` is the machine release this file describes. Tagging a commit machine-<version> releases it
 # (pages.yml, release-machine): the job checks every pinned release, builds the build guide from exactly
-# those, and attaches the guide to the machine release; the site serves it at /MaD/build/<version>/.
+# those, and attaches the guide to the machine release; the site serves the latest release's at /MaD/build/.
 # Sections keep releasing on their own tags; a new section release reaches builders when a machine
 # release pins it. See docs/build-your-own/index.md and CLAUDE.md (CI/CD & Releases).
 version: v0.2

@@ -142,12 +142,11 @@ def resolve(m: dict, out: Path) -> None:
 # --- notes ---------------------------------------------------------------------------------------
 def notes(m: dict) -> str:
     version = m["version"]
-    url = f"{site()}{version}/"
     earlier = [r for r in machine_releases() if version_key(r["tag_name"].removeprefix(TAG)) < version_key(version)]
     prev_tag = earlier[0]["tag_name"] if earlier else None
     prev = manifest_at(prev_tag) if prev_tag else None
-    lines = [f"The build guide for machine **{version}**: {url}", "",
-             f"({site()} always opens the latest machine release; every release stays at its own address.)", "",
+    lines = [f"Machine **{version}**. The build guide: {site()} (the site serves the latest machine release's "
+             "guide; this release's own is the zip attached here).", "",
              "| Section | This release |" + (f" {prev_tag.removeprefix(TAG)} |" if prev else ""),
              "|---|---|" + ("---|" if prev else "")]
     changed = []
@@ -166,9 +165,7 @@ def notes(m: dict) -> str:
     if not prev:
         lines += ["The first machine release.", ""]
     elif changed:
-        lines += [f"## Changed since {prev_tag.removeprefix(TAG)}", "", *changed, "",
-                  "A machine built to the earlier release keeps its own guide at "
-                  f"{site()}{prev_tag.removeprefix(TAG)}/.", ""]
+        lines += [f"## Changed since {prev_tag.removeprefix(TAG)}", "", *changed, ""]
     else:
         lines += [f"No section changed since {prev_tag.removeprefix(TAG)}; the guide itself did.", ""]
     lines += ["The files attached here: the guide as a static site (unzip and open index.html), the manifest, "
