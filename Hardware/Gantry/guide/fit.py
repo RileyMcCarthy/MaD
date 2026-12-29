@@ -73,6 +73,7 @@ FITTED_FROM: dict[str, tuple[int, int, int]] = {
     "mgn_carriage": (0, 0, 1),                           # the block slides on and off the rail's end
     "drive_pulley": (-1, 0, 0),                          # onto the motor's shaft, after the motor is on its plate
     "estop": SQUARE_TO_BEVEL, "rocker": SQUARE_TO_BEVEL, "reset_button": SQUARE_TO_BEVEL,
+    "wago_holder": (0, 0, 1),                            # set down, then slid 4 mm back under the lid screws' pads
 }
 # Parts with no single way in, shown in place: the cover strip is pressed in along each slot; the grommet is slipped
 # round the motor's leads through its slit; a grip's washers go one under each tie screw's head and one into each
