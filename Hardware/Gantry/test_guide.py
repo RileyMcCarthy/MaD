@@ -772,7 +772,8 @@ def test_marks_are_the_models(facts, placed, statics):
 
 def test_the_fields_are_the_models(facts, L):
     """Each number a step's words take from the model is formatted from the model here and is the one the facts
-    fill in: the six cover-strip pieces, where two of them start, the rail's top end, each switch's roller."""
+    fill in: the six cover-strip pieces, where two of them start, the rail's top end, the jaw tips' gap with the
+    gauge in, each switch's roller."""
     runs = frame.slot_cover_runs(L)
     assert {face: len(pieces) for face, pieces in runs.items()} == {"front": 2, "back": 1, "nx": 2, "px": 1}
     mm = {face: [f"{b - a:.0f}" for a, b in pieces] for face, pieces in runs.items()}
@@ -782,6 +783,7 @@ def test_the_fields_are_the_models(facts, L):
         "strip_back_start": f"{runs['back'][0][0]:.0f}",
         "strip_left_start": f"{runs['nx'][0][0]:.0f}",
         "rail_top_below": f"{round(L.column_h - P.RAIL_TOP_Z, 1):g}",
+        "gauge_gap": f"{round(P.JAW_CLEAR + P.SW_STACK + P.SW_COAST, 1):g}",
         **{f"roller_{which}": f"{round(L.switch_z(which), 1):g}" for which in endstops.ORDER},
     }
     assert facts["build"]["fields"] == want

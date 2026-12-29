@@ -246,11 +246,11 @@ WIRE_STEP = 0.5            # ... rounded up to this, metres
 TIE_SPARE = 1.5            # zip ties to buy over the tie points the harness uses: some are cut and redone
 ZIP_TIED = ("tie saddle", "tie arch")     # the kinds of station (harness.Station.kind) a zip tie closes
 # Bought parts the model neither draws nor counts: what goes outside the machine, the threadlocker, the
-# sense resistor W11f's heat-shrink covers, the heat-shrink itself, and every workshop line. Their
-# quantity is the record's own.
+# sense resistor W11f's heat-shrink covers, the Edge's four shunts, the heat-shrink itself, and every workshop
+# line. Their quantity is the record's own.
 NOT_DRAWN = ("brick_24v", "mains_cord", "usb_c_cable", "usb_microb_cable", "jumper_ribbon", "threadlocker", "r_2k2",
-             "heat_shrink_kit", "heat_shrink_white", "petg_charcoal", "petg_light", "paint_black", "drill_3_1", "drill_3_0",
-             "crimper_contacts", "crimper_terminals", "crimper_ferrule")
+             "shunt_254", "heat_shrink_kit", "heat_shrink_white", "petg_charcoal", "petg_light", "paint_black",
+             "drill_3_1", "drill_3_0", "crimper_contacts", "crimper_terminals", "crimper_ferrule")
 TABLED = ("Fasteners", "Nuts and washers")       # the groups the fastener table carries, with where each goes
 
 

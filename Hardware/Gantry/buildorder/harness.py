@@ -25,14 +25,15 @@ DRIVE_SIDE = Chapter(
              "Tie the force cable under the encoder's cord on the rear-left tray's fin and crimp the force cable "
              "into J9's housing, the drain in pin 6.",
              lay=FROM_COLUMN, ends=("W4: Edge J9",), ties=("RL-Q",), tools=("wire-strippers", "crimper-contacts"),
-             warn=("Go by the colours you wrote down at J1.",
+             warn=("RX and TX cross: J1's RX core goes to J9 pin 4, its TX core to pin 2.",
                    "Every later run crosses the rear spoke over these two."),
              see="The drive side"),
         Step("cord-plug",
              "Strip the cord's jacket to 7 mm past the fin and crimp its A, B and 0 V cores into J20's housing, "
              "the drain in way 6.",
              lay=("W2",), ends=("W2: Edge J20",), tools=("wire-strippers", "crimper-contacts"),
-             checks=("encoder: open collector",),
+             checks=("encoder: open collector", "encoder: the cord's core colours"),
+             warn=("Find A, B, 0 V and +V by the label on the encoder's body.",),
              see="The drive side"),
         Step("encoder-5v-plug",
              "Lay W11g from the carrier along the bay's walls to J21 and crimp its green and white with the cord's "
@@ -48,8 +49,8 @@ DRIVE_SIDE = Chapter(
              warn=("Leave its six ferrules free of the driver.",),
              see="The drive side"),
         Step("sense-pair-lay",
-             "Cut W11f, solder the 2.2 kΩ resistor into its red core under heat-shrink, lay it from the driver "
-             "with W10 over the spoke and crimp it into J17's housing.",
+             "Cut W11f, solder the 2.2 kΩ resistor into its red core's driver end under heat-shrink, lay it with W10 "
+             "over the spoke and crimp it into J17's housing.",
              make=("W11f",), lay=("W11f",), ends=("W11f: ferrule", "W11f: Edge J17"),
              uses=(*FLAG, "r_2k2", "heat_shrink_kit"),
              tools=(*CUT, "crimper-ferrule", "soldering-iron", "crimper-contacts"),
@@ -84,7 +85,7 @@ LOOPS = Chapter(
              tools=("crimper-contacts",),
              warn=("W11h's black links J5 to J13, its green J6 to J16, its first white J7 to J15, its red and "
                    "last white J8 to J14.",
-                   "Go by the J numbers: J14's silkscreen reads ENDUpper and J16's reads Door."),
+                   "The board prints DOOR beside J14 and UPPER beside J16, next to it."),
              see="What the firmware senses"),
         Step("ctrl-lead-lay",
              "Lay W12b from the host-port block's right end, under the block's arm, to the post behind J4 and "
@@ -96,6 +97,7 @@ LOOPS = Chapter(
              "into J1's housing.",
              lay=("W12d",), ends=("W12d",), ties=("TB-RL-E2",),
              tools=("side-cutters", "wire-strippers", "crimper-contacts"),
+             warn=("The marked way goes in J1's pin 4, the end marked G, away from the square pad.",),
              see="The two USB ports"),
     ))
 
@@ -112,10 +114,11 @@ POWER = Chapter(
              tools=(*CUT, "crimper-ferrule", "crimper-terminals", "screwdriver"),
              see="Power"),
         Step("logic-cores-lay",
-             "Lay W11c's cores along the shelf: F2 to X1's SW, K1 21 to N3, K1 A2 to 0 V, and the link from K1 24 "
-             "to A1.",
+             "Lay W11c's cores along the shelf: F2 to X1's SW, K1 21 to N3, K1 A2 to 0 V, and the link along K1's side "
+             "from 24 toward A1.",
              lay=("W11c",), ties=("RR-E1", "RR-F8"), tools=("screwdriver",),
-             warn=("Go by the numbers printed on K1.",),
+             warn=("Go by the numbers printed on K1.",
+                   "Leave the link's A1 end bare and free.",),
              see="The relay chain"),
         Step("supply-cores-lay",
              "Lay W11a from the jack, + to F1, one 0 V into X1 and the other to the driver's GND with W11f's black, "
@@ -132,6 +135,8 @@ POWER = Chapter(
              "front notches, green into X1's N3, black into K1's A1.",
              make=("W7",), lay=("W7",), ends=("W7",), ties=("FL-F1", "FL-F2", "TB-FL-a", "RR-N3"),
              uses=FLAG, tools=(*CUT, "crimper-ferrule", "screwdriver"),
+             warn=("Trim the link at A1 and ferrule it before it goes in the clamp with W7's black.",),
+             done="Both ferrules hold a pull with A1 at 0.5 N·m.",
              see="The relay chain"),
         Step("rocker-pair-lay",
              "Lay W8 from the jack through the front notches and along the rear-left bay's wall to the rocker's "
@@ -156,8 +161,11 @@ POWER = Chapter(
              "Tie the motor's leads to the lead arm and lay them along the cross beam, in over the notch "
              "bridge and down the upright saddle to the driver's motor terminals.",
              lay=("W1",), ends=("W1",), ties=("MOTOR-ARM", "TB-RR-Sa", "RR-S1", "RR-S2"),
-             tools=("wire-strippers", "crimper-ferrule", "screwdriver"),
-             warn=("24 AWG leads take the 0.25 mm² ferrules, 22 AWG the 0.34.",)),
+             tools=("wire-strippers", "crimper-ferrule", "screwdriver", "multimeter"),
+             checks=("motor: each coil's resistance",),
+             warn=("24 AWG leads take the 0.25 mm² ferrules, 22 AWG the 0.34.",
+                   "Black to A+, green to A−, red to B+, blue to B−, after a meter shows black–green and red–blue "
+                   "are the two coils.")),
     ))
 
 CHAPTERS = (DRIVE_SIDE, LOOPS, POWER)

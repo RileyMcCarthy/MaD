@@ -16,9 +16,11 @@ BAY_LEFT = Chapter(
     "bay-left", "Electronics: the rear-left bay",
     "", (
         Step("dcdc-meter",
-             "Meter the DC-DC's output on the bench with 24 V in.",
+             "Feed the DC-DC from the brick through the loose jack, + to pin 2 and 0 V to pin 1, and meter pin 6 "
+             "against pin 7.",
              on=("dcdc_5v",), shows=("dcdc_5v",),
-             tools=("multimeter",),
+             uses=("brick_24v", "mains_cord"), tools=("multimeter", "clip-leads"),
+             warn=("Meter the jack's lugs first: the centre pin's is +.",),
              checks=("dcdc_5v: output on the bench",),
              done="4.75 to 5.25 V.",
              see="The drive side"),
@@ -41,7 +43,7 @@ BAY_LEFT = Chapter(
                    "Leave the 5 V pad bare."),
              see="The two USB ports"),
         Step("prog-ribbon",
-             "Plug the jumper ribbon W12d into the Prop Plug's 4-way socket and mark the way on pin G.",
+             "Plug the jumper ribbon W12d into the Prop Plug's 4-way socket and mark the way in the hole marked VSS.",
              on=("usb_block",), shows=("prop_plug",),
              uses=("jumper_ribbon",),
              checks=("prop_plug: Rev E",),
@@ -53,7 +55,7 @@ BAY_LEFT = Chapter(
              hw=(Pick("nuts", ("edge_board",)), Pick("nuts", ("rl_carrier",)), Pick("screws", ("edge_board",)))),
         Step("p2-module",
              "Plug the P2 module into the Edge and fit shunts on JP1's pads 2–3, JP2, JP3 and JP6.",
-             fits=("p2_module",),
+             fits=("p2_module",), uses=("shunt_254",),
              see="The drive side"),
         Step("rl-carrier",
              "Screw the carrier to its wall pads, driving across the bay over the Edge board.",
@@ -96,8 +98,8 @@ BAY_RIGHT = Chapter(
              fits=("wago_holder", "wagos"),
              hw=(Pick("screws", ("wago_holder",)),)),
         Step("x1-links",
-             "Cut W11c's cores and links, ferrule each core's fuse or relay end and fit the links in X1, "
-             "joining the two SW cells and the three 0 V cells.",
+             "Cut W11c's cores and links, ferrule each fuse and K1 end but the long link's A1 end, and fit the "
+             "three X1 links joining its SW and 0 V cells.",
              make=("W11c",), lay=("W11c",), ends=("W11c",), tools=("wire-strippers", "crimper-ferrule"),
              warn=("Cells count from the left, front row first: SW, 0 V, SW, N1, 0 V, N3, N2, 0 V.",),
              see="The harness"),

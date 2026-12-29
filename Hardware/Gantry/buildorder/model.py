@@ -80,7 +80,7 @@ class Chapter:
 
 @dataclass(frozen=True)
 class Tool:
-    name: str                       # "4 mm hex key, long arm (30 mm)"
+    name: str                       # "4 mm hex key, long arm (60 mm or more)"
     record: str = ""                # a Workshop sourcing record, where it is one
     printed: str = ""               # a printed tool (rail_jig, align_gauge)
 

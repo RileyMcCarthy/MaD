@@ -1872,8 +1872,8 @@ class Run:
     `route(L)` gives its chains of sections: the first runs from src to dst, any others are
     cores that leave it at a tie for a second terminal. `kind` sorts it for requirement 67:
     'signal' (load cell, force, encoder), 'motor' (the motor run and the 24 V motor branch),
-    'logic' or 'outside'. `spare` is cut length beyond the modelled centre line (slack that
-    is stowed, not drawn). A run to the driver is laid for each row of its terminals (ROWS):
+    'logic' or 'outside'. `spare` is cut length beyond the modelled centre line (a piece that
+    is not drawn). A run to the driver is laid for each row of its terminals (ROWS):
     `rows` gives its ties for each row but the drawn one, and its route takes the row.
     `crimps` and `fits` are its ends' terminations, as `connectors` names them: the board
     housings its cores are crimped into, and what the rest of its core ends are fitted with. A
@@ -1907,6 +1907,11 @@ class Run:
 
 
 _X1 = "junction X1 (Wago 221-413)"
+K1_STRIP = 10.0               # Finder 38 series datasheet, terminals of the 38.52: "Wire strip length mm 10"
+# The link from K1's contact 24 to its coil's A1, which holds K1 in: along the relay's side from the terminals at one
+# end to those at the other, as long as the highest terminal at each end needs, a formed half turn into each.
+K1_LINK = (P.K1_SIZE[1] + P.DIN_TERMINAL_Z[1] - P.DIN_TERMINAL_Z[0] + 2 * math.pi * FORM * P.HOOKUP_D[0.34]
+           + 2 * K1_STRIP)
 _MOTOR_SHIFT = abs(sum(VC.tb6600_terminal_x(ROWS[0])["motor"]) - sum(VC.tb6600_terminal_x(ROWS[1])["motor"])) / 2
 _TO_J2 = ("up across the rear-left bay's corner to the y 40 notches, over the spoke at their back just under the lid, "
           "over the two signal cables, north along the rear-right bay's wall over the driver, "
@@ -1914,8 +1919,9 @@ _TO_J2 = ("up across the rear-left bay's corner to the y 40 notches, over the sp
 _TO_X1 = _TO_J2 + (", past the jack through the saddle north of it, east and down past the Wago holder's end onto its "
                    "shelf")
 RUNS: tuple[Run, ...] = (
-    Run("W1", "Motor phases", "the motor's own lead, in the JST PH 6-way socket under its rear end", "TB6600 A+ A- B+ B-",
-        "the lead's JST PH 6-way plug at the motor (its far-end plug cut off); ferrules at the driver", "motor",
+    Run("W1", "Motor phases", "the motor's own lead, in the JST PH 6-way socket under its rear end", "TB6600 A+ (black), A- (green), B+ (red), B- (blue)",
+        "the lead's JST PH 6-way plug at the motor (its far-end plug cut off); ferrules at the driver. The colours are the "
+        "maker's drawing's: each coil's pair reads about 1.65 ohm on a meter, and nothing from one pair to the other", "motor",
         ("MOTOR-ARM", "TB-RR-Sa", "RR-S1"), _w1, "motor",
         "the motor's own 500 mm lead, used as it comes and trimmed at the driver: out of its plug under the motor's rear "
         "end, back to the lead arm, down through the grommet in the right-rear lid's slot "
@@ -1939,14 +1945,17 @@ RUNS: tuple[Run, ...] = (
         "jacket ends; the cores go on over the force cable and straight down into J20 and J25",
         shield="drain to J20.6 only; cut back and sleeved at the encoder's gland",
         crimps=(Crimp("Edge J20", (".1", ".3", ".5", ".6")), Crimp("Edge J25", (".2",)))),
-    Run("W3", "Load cell leads", "load cell's potted lead exit, at its fixed end", "DS2 Addon J2 (VDDA, VSS, A0, A1)",
+    Run("W3", "Load cell leads", "load cell's potted lead exit, at its fixed end", "DS2 Addon J2 (VDDA .1 red, VSS .2 black, A0 .3 green, A1 .4 white)",
         "the cell's own leads, trimmed at J2; 2.54 mm 1x4 crimp housing", "cell",
         ("SAD-C", "DS2-J2"), _w3, "signal",
         "forward beside the cell's sleeve inside the saddle, across the lead clamp, up behind the saddle's +X cheek to the "
         "tie on the carrier's front wall, over and down into J2",
         crimps=(Crimp("DS2 Addon J2", ("VDDA", "VSS", "A0", "A1")),)),
-    Run("W4", "Force link", "DS2 Addon J1 (3V3, GND, RX, TX)", "Edge J9 (IFG_5V .1, RX .2, TX .4, GND .5)",
-        "2.54 mm 1x5 crimp housing; Micro-Fit 2x3 receptacle 43025-0600", "signal",
+    Run("W4", "Force link", "DS2 Addon J1 (3V3 .1, GND .2, RX .3, TX .4)",
+        "Edge J9 (IFG_5V .1 from 3V3, RX .2 from TX, TX .4 from RX, GND .5)",
+        "2.54 mm 1x5 crimp housing; Micro-Fit 2x3 receptacle 43025-0600. RX and TX cross. Cores: red J1.1 to J9.1, black "
+        "J1.2 to J9.5, yellow J1.3 to J9.4, green J1.4 to J9.2; brown and orange cut back. J9.1 carries 5 V, inside the "
+        "ADS122U04's 2.3 to 5.5 V digital supply", "signal",
         ("DS2-J1", "DS2-S", "DS2-R", "TP-T", PL.RLQ, "RL-S1"), _w4, "signal",
         "along the carrier's fin, over the arm's rear end, down inside the cable cover past the tie on the top plate's tab, "
         "down the back slot under its -X hook, round behind the encoder's cord and down the back of the cavity, out of the "
@@ -2044,15 +2053,17 @@ RUNS: tuple[Run, ...] = (
         "more saddles to the one east of the power block there",
         rows={"signal east": ("RR-E1", "RR-F6", "RR-R", "RR-F3", "RR-F2", "RR-G3")},
         fits=(Fit("ferrule", 4), Fit("butt_splice", 2))),
-    Run("W11c", "Logic wiring in the rear-right bay", "F2 (front terminal); K1 21; K1 A2", f"{_X1}: SW, N3, 0 V; and X1's three links",
+    Run("W11c", "Logic wiring in the rear-right bay", "F2 (front terminal); K1 21; K1 A2", f"{_X1}: SW, N3, 0 V; X1's three links; and the link K1 24 to K1 A1",
         "ferrules; Wago levers", "1x0.34",
         ("RR-E1", "RR-F8", "RR-N3", "WAG-3", "WAG-2", "WAG-1"), _w11c, "logic",
-        "six single cores. F2 and K1 21 by the outer wall's saddle and the floor saddle in the aisle between the "
+        "seven single cores. F2 and K1 21 by the outer wall's saddle and the floor saddle in the aisle between the "
         "TB6600 and K1, north over the DIN rail, up past the end of the Wago holder and west along its shelf; K1 A2 from "
         "the rear wall's saddle behind K1 down onto the shelf; and the links SW a to SW b, 0 V a to 0 V c and 0 V a "
-        "to 0 V b, each tied on the shelf between its two Wagos "
-        "(the link from K1 24 to A1 lies along K1's side: it is not drawn)",
-        fits=(Fit("ferrule", 3),)),
+        "to 0 V b, each tied on the shelf between its two Wagos; "
+        f"and the link from K1 24 to K1 A1, {K1_LINK:.0f} mm with a ferrule on each end, along K1's side from one end's "
+        "terminals to the other's (not drawn: it is cut to reach the highest terminal and trimmed at A1, which it "
+        "shares with W7's core)",
+        spare=K1_LINK, fits=(Fit("ferrule", 5),)),
     Run("W11d", "24 V logic feed to the Edge", f"{_X1}: SW, 0 V", "Edge J2 (.1 SW, .2 0 V)",
         "Wago levers; Molex SL 2-way housing", "2x0.34",
         ("WAG-3", "WAG-2", "WAG-1", "RR-J1", "RR-J2", "RL-S1"), _w11d, "logic",
@@ -2068,7 +2079,7 @@ RUNS: tuple[Run, ...] = (
         "with W11d to the y 40 notches, north along the rear-left bay's spoke-side wall over the signal cables on the fin, round "
         "the corner and west along the rear wall, up under the lid's screw boss to the saddle beside the carrier, and "
         "down onto the DC-DC's pins"),
-    Run("W11f", "Motor-power sense", "TB6600 VCC (through 2.2 kohm in heat-shrink) and GND", "Edge J17 (.2, .1)",
+    Run("W11f", "Motor-power sense", "TB6600 VCC (through 2.2 kohm in heat-shrink, between the ferrule and the first saddle) and GND", "Edge J17 (.2, .1)",
         "ferrules; Micro-Fit 1x3 receptacle 43645-0300 (pin 3 empty)", "2x0.25",
         ("RR-F2", "RR-F1", "TB-RR-W2", "TB-RR-W5", "TB-RL-E5"), _w11f, "logic",
         "west along the floor saddles in front of the driver, up the bay's corner to the spoke-side wall, north, over the "
@@ -2103,7 +2114,8 @@ RUNS: tuple[Run, ...] = (
         "first saddle, across the bay past the block's north face and under its arm, onto the post north of J4 heading "
         "north, and back under into J4",
         crimps=(Crimp("Edge J4", (".1", ".2", ".3", ".6")),), colours=("red", "green", "white", "black")),
-    Run("W12d", "PROG ribbon to the Edge", "Prop Plug's 4-way socket", "Edge J1 (the Prop Plug's four ways)",
+    Run("W12d", "PROG ribbon to the Edge", "Prop Plug's 4-way socket (VSS, RES, TX, RX)",
+        "Edge J1 (GND .4 from VSS, RESn .3 from RES, P63 .2 from TX, P62 .1 from RX)",
         "the ribbon's male pins in the Prop Plug's socket; Harwin M20-1060400 housing with M20-1160042 contacts at J1",
         "ribbon", ("TB-RL-E5", "RL-E3", "TB-RL-E2", "RL-S1"), _w12d, "logic",
         "out of the usb_block's +X end onto the bridge beside J13..J16, south along the spoke-side wall over the two "

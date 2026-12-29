@@ -750,7 +750,7 @@ def test_the_lines_are_priced_at_the_price_break_and_parts_sold_together(counts)
     assert unpriced == [S.record("edge_board").name, S.record("ds2_addon").name]   # the project boards only
     priced = [r for r in S.RECORDS if r.group != S.WORKSHOP and r.name not in unpriced]
     assert total == pytest.approx(sum(line(r.id) for r in priced))
-    assert total == pytest.approx(sum(VE.shop_totals(counts).values())) == pytest.approx(1127.33)
+    assert total == pytest.approx(sum(VE.shop_totals(counts).values())) == pytest.approx(1128.37)
     assert VE._money(total) in VE.totals_markdown(counts)
 
 
@@ -845,7 +845,7 @@ def test_the_harness_terminations_are_on_the_buy_list_at_the_harness_count(count
             assert int(S.record(rid).qty_buy) >= n, rid
     assert t["microfit_10"] == 2 and t["microfit_4"] == 4 and t["microfit_1x3"] == 5
     assert t["microfit_female_20_24"] == 29 and t["microfit_female_26_30"] == 9
-    assert t["ferrule_025"] == 19 and t["ferrule_034"] == 7 and t["butt_splice"] == 2
+    assert t["ferrule_025"] == 19 and t["ferrule_034"] == 9 and t["butt_splice"] == 2
     awg = {0.25: "24 AWG", 0.34: "22 AWG"}
     (gauge,) = [c for c in S.record("motor").checks if c.what.startswith("each lead's gauge")]
     assert gauge.accepted == frozenset(awg[mm2] for mm2 in H.MOTOR_COPPER) and gauge.when == "on arrival"

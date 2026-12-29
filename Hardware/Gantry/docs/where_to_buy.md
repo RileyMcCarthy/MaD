@@ -165,7 +165,7 @@ Check:
 - **Quantity:** 1
 - **Also accepted:** 17HS4401: 1.7 A, 0.40 N.m: fits, stalls the belt at 26 N
 - **Named exception.** Neither sells a NEMA 17 inside the drive's torque-per-amp band (NEMA_KT_RANGE 0.235-0.27 N.m/A): McMaster's 6627T67 has a 4.5 mm D shaft and 0.50 N.m; Digi-Key's Pololu 2267 (2183-2267-ND) gives 0.216 N.m/A, 300 mm leads and no published detent torque, so the carriage-holding margin could not be checked (2026-11-29). The drive is built round this motor.
-- **Note:** Fit socket down; leads leave one side at the rear.
+- **Note:** Fit socket down; leads leave one side at the rear. The drawing's lead is 500 +/- 20 mm of UL1007 24 AWG. The maker's drawing read is the -AC(VRN)'s: its shaft's flat is 15 mm long from the tip and ends 9 mm from the motor's face. Measure yours; the drive pulley's grub sits 6 mm from the face, so the flat is filed on to 4 mm from it.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -182,6 +182,7 @@ Check:
 - each lead's diameter over its insulation (at most 1.6; modelled as MOTOR_LEAD_D): on arrival. Calipers. Outside it: A fatter lead: open the grommet's slit with a knife.
 - each lead's gauge, printed on its insulation: 24 AWG takes the 0.25 mm2 ferrules at the driver, 22 AWG the 0.34 (four of each are on the buy list) (22 AWG or 24 AWG): on arrival. Read the print on a lead. Outside it: Another gauge: solder a 22 AWG hook-up tail to each lead under heat-shrink in the rear-right bay and put the 0.34 mm2 ferrules on the tails.
 - the leads' length as they come (at least 380): on arrival. Tape measure. Outside it: Shorter: solder a 22 AWG hook-up extension to each lead under heat-shrink in the rear-right bay and put the 0.34 mm2 ferrules on the extensions.
+- each coil's resistance, lead to lead: black to green and red to blue on the maker's drawing (A BLK, C GRN; B RED, D BLU), and no reading from one pair to the other (1.3 to 2; modelled as NEMA_R_PHASE): on arrival, before wiring. Multimeter. Outside it: Other colours: the two leads that read together are one coil; land one pair on A+ and A-, the other on B+ and B-. No reading on a pair: return it.
 
 Not this: LDO-42STH40-1684AC (RSS9T) pinion version.
 
@@ -191,6 +192,7 @@ Not this: LDO-42STH40-1684AC (RSS9T) pinion version.
 - **Drawing:** https://www.mcmaster.com/3682N1 (read 2026-11-29)
 - **Quantity:** 1; 1 x 2,000 mm length
 - **Also accepted:** Gates PowerGrip 2GT LL-2GT-6: the belt the clamp's teeth are drawn to
+- **Note:** Cut to 1,326 mm (663 teeth), between two teeth: the two spans and half a turn of each pulley, less the 8 mm between its ends on the carriage's ear.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -215,7 +217,7 @@ Not this: steel-cored PU belt; MXL, T2 or HTD belt.
 Check:
 - hub length (16 mm overall) (at most 7; modelled as PULLEY_HUB_L_MAX): on arrival. Calipers. Outside it: A longer hub: turn the pulley hub outward, or shorten the hub with a file.
 - flange diameter (at most 18; modelled as PULLEY_FLANGE_D_MAX): on arrival. Calipers. Outside it: A larger flange rubs the guard: use the listed pulley.
-- grub screws M3 (an M4 grub needs a 2 mm key not in the tool list) (M3): on arrival. Try the 1.5 mm key. Outside it: M4 grubs: add a 2 mm hex key.
+- grub screws M3 (an M4 grub takes the 2 mm key) (M3): on arrival. Try the 1.5 mm key. Outside it: M4 grubs: use the 2 mm hex key.
 
 ### 625ZZ bearing (5 x 16 x 5, two metal shields)
 
@@ -248,7 +250,7 @@ Check:
 - **Quantity:** 1
 - **Also accepted:** Ruland PSMR19-6-5-A: four-beam, 19.1 x 22.9: grips 6.4 of the shortest encoder shaft
 - **Also accepted:** McMaster-Carr 2463K4: clamp-on, 20 x 28
-- **Note:** Centre it between the shaft ends.
+- **Note:** Centre it between the shaft ends. Its set screw takes a 2 mm hex key (goBILDA, of its flexible clamping couplers).
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -258,6 +260,7 @@ Check:
 - diameter (at most 26; modelled as COUPLER_D): on arrival. Calipers. Outside it: A fatter coupling touches the pod: return it.
 - length (20 to 28; modelled as COUPLER_L): on arrival. Calipers. Outside it: Shorter or longer: it must still grip 6 mm of each shaft between the plate and the bracket; else return it.
 - each clamp grips 6 mm or more of its shaft, the shafts' ends clear of each other (at least 6): on arrival. Slide it onto both shafts on the bench and look through its slot. Outside it: Less: return it.
+- the hex key its two clamp screws take (the maker publishes none) (2 mm, 2.5 mm or 3 mm): on arrival. Try the 2, 2.5 and 3 mm keys. Outside it: Another key: add it to the tools.
 
 Not this: jaw coupling; 5 x 6.35 mm coupling.
 
@@ -273,7 +276,8 @@ Not this: jaw coupling; 5 x 6.35 mm coupling.
 | second seller | [Amazon](https://www.amazon.com/dp/B0FP59FRDJ) | B0FP59FRDJ | each |  | not re-read |  | not confirmed | WWZMDiB E38S6G5-600B-G24N; not opened here |
 
 Check:
-- open collector (not voltage or push-pull) (NPN open collector): on arrival, before wiring. Measure A and B with the pull-ups off before plugging in. Outside it: A push-pull or voltage output: do not plug it in; return it.
+- open collector (not voltage or push-pull) (NPN open collector): on arrival, before wiring. Unplugged from the Edge and fed 5 V, a meter from A to 0 V while the shaft turns: with no pull-up it reads low or drifts, never a firm high; with a 2.2 to 10 kohm resistor from A to +5 V it switches between 0 and 5 V. The same on B. Outside it: A push-pull or voltage output: do not plug it in; return it.
+- the cord's core colours for +V, 0 V, A and B, on the label on its body (no maker's sheet gives them, and they differ between batches) (labelled): on arrival, before wiring. Read the label. Outside it: No label: do not power it; ask the seller for the wiring, or return it.
 - body diameter (at most 39; modelled as ENC_BODY_D_MAX): on arrival. Calipers. Outside it: A fatter body does not enter the pod: run without the pod, or return it.
 - body length (at most 36.5; modelled as ENC_BODY_L_MAX): on arrival. Calipers. Outside it: A longer body touches the pod's end: run without the pod, or return it.
 - shaft length (12.5 to 15; modelled as ENC_SHAFT_L): on arrival. Calipers. Outside it: Shorter: move the coupler toward the encoder until it grips 6 mm; longer than 15: cut the shaft back.
@@ -293,6 +297,7 @@ Check:
 - **Defined by:** Omron (Aratas) SS-01GL2 (Omron / Aratas SS-01GL2)
 - **Quantity:** 4
 - **Also accepted:** SS-5GL2: same body, 5 A contact
+- **Note:** Three solder tabs, marked on the case. C to NC is closed with the roller free and opens when it is pressed: a meter shows which. NO stays bare.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -310,6 +315,7 @@ Not this: KW12-3 clone outside the operating window.
 
 - **Defined by:** HT Sensor TAL220 10 kg (sold as SparkFun SEN-13329) (HT Sensor TAL220 10 kg)
 - **Quantity:** 1
+- **Note:** Leads, from the maker's datasheet: red excitation +, black excitation -, green signal +, white signal -. Safe overload 120 % of full scale, along its one load axis; it has no side-load rating.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -360,6 +366,17 @@ Check:
 | seller | [Digi-Key](https://www.digikey.com/en/products/detail/parallax-inc/P2-EC/13557324) | 149-P2-EC-ND | each |  | 2026-11-29 | $79.16 each | 1 |  |
 
 Not this: P2-EC32MB (its PSRAM takes P40-P57 and cannot carry the P53/P55 control port).
+
+### Shunt, 2.54 mm, 2-way (Edge JP1, JP2, JP3, JP6)
+
+- **Defined by:** Sullins SPC02SYAN (Sullins SPC02SYAN)
+- **Quantity:** 4
+- **Also accepted:** HCTL HC-JP254-1-65-CL-B-G0: the Edge BOM's rows SH1-SH4 (LCSC C5380290)
+- **Note:** The Edge's BOM lists them with no footprint, so the PCB house does not fit them and may not send them.
+
+| | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
+|---|---|---|---|---|---|---|---|---|
+| seller | [Digi-Key](https://www.digikey.com/en/products/detail/sullins-connector-solutions/SPC02SYAN/76375) | S9001-ND | each |  | 2026-12-29 | $0.10 each | 1,160,331 |  |
 
 ### TB6600 stepper driver module, DFRobot DRI0043
 
@@ -483,7 +500,9 @@ Check:
 ### Finder 38.52.7.024.0050 relay (K1)
 
 - **Defined by:** Finder 38.52.7.024.0050 (Finder 38.52.7.024.0050)
+- **Drawing:** https://cdn.findernet.com/app/uploads/S38EN.pdf (read 2026-12-29)
 - **Quantity:** 1
+- **Note:** Box clamps: strip 10 mm, 0.5 N.m, two conductors of up to 1.5 mm2 in one terminal. Contact terminals at one end, A1 over A2 at the other. Coil 19.5 mA.
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -577,7 +596,7 @@ Check:
 - body thickness (at most 9.7; modelled as DCDC_5V[1]): on arrival. Calipers. Outside it: Use one of the three listed makers' parts.
 - body height (at most 11.6; modelled as DCDC_5V[2]): on arrival. Calipers. Outside it: Use one of the three listed makers' parts.
 - pin row from the marked face (3.2 to 3.5; modelled as DCDC_PIN_ROW): on arrival. Calipers. Outside it: Use one of the three listed makers' parts: the pins would miss their leads' lane.
-- output on the bench (4.75 to 5.25): on arrival, before wiring. Meter at 24 V in. Outside it: The line driver and the encoder are at risk: do not wire it in; return it.
+- output on the bench (4.75 to 5.25): on arrival, before wiring. The brick in the loose jack, a clip lead from the jack's + lug to pin 2 and from its 0 V lug to pin 1, a meter from pin 6 to pin 7. Outside it: The line driver and the encoder are at risk: do not wire it in; return it.
 
 ### WAGO 221-413 lever connector
 
@@ -627,7 +646,7 @@ Check:
 - the Micro-B shell's middle over the component face (0.95 to 1.55; modelled as MICROB_AXIS_ABOVE_PCB): on arrival. Calipers: half the shell's height from the board. Outside it: The plug meets the window's edge: file that edge of the usb_plate's window.
 - the shell's mouth past the board's edge (0.7 to 1.6; modelled as MICROB_MOUTH[0]): on arrival. Calipers. Outside it: Longer: pare the bar behind the board by the difference.
 - nothing on the component face within 0.7 mm of either long edge (the rails lie there) (clear): on arrival. Look. Outside it: A part there: nick the rail under it with a knife.
-- Rev E, Micro-B; read the 4-way pin order and mark G (Rev E): on arrival, before wiring. Look. Outside it: An older revision (Mini-B) does not fit the window: get Rev E.
+- Rev E, Micro-B; one end way of its 4-way socket is printed VSS: mark that way (Rev E): on arrival, before wiring. Look. Outside it: An older revision (Mini-B) does not fit the window: get Rev E.
 
 ### Male/male jumper ribbon, 2.54 mm, 28 AWG, 300 mm (W12d: 4 ways)
 
@@ -673,7 +692,7 @@ Not this: UL 1007 24 AWG (1.5 mm over the insulation); silicone wire.
 ### Hook-up wire UL1007 22 AWG stranded, red and black
 
 - **Defined by:** Adafruit 3068 (red) and 2976 (black) 22 AWG stranded hook-up wire, 25 ft spools: UL AWM 1007, 300 V, 80 C, 1.6 OD (Adafruit's page) (Adafruit 3068 + 2976)
-- **Quantity:** 3.5 m (2.8 m cut); 1 pair of 25 ft spools, one red and one black
+- **Quantity:** 4 m (3.0 m cut); 1 pair of 25 ft spools, one red and one black
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -849,7 +868,7 @@ Not this: 0.020 in tab quick-connect; barrel-insulated quick-connect.
 ### Ferrule DIN 46228-4, 0.34 mm2 (22 AWG)
 
 - **Defined by:** DIN 46228-4 insulated, 0.34 mm2 (Phoenix Contact 3203066)
-- **Quantity:** 7
+- **Quantity:** 9
 
 | | Seller | Part number | Unit | Order | Last read | Price seen | Stock seen | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -1361,7 +1380,7 @@ Grouped by shop. The workshop is in none of the lists.
 | M3 washer 9 x 0.8 (DIN rail screws) | McMaster-Carr | 91116A120 | 1 x pack of 100 | $4.81 |
 | M5 serrated washer | McMaster-Carr | 93925A420 | 1 x pack of 100 | $4.38 |
 
-### Digi-Key: 49 lines, $535.84 priced
+### Digi-Key: 50 lines, $536.88 priced
 
 | What | Seller | Part number | Order | Line |
 |---|---|---|---|---|
@@ -1375,6 +1394,7 @@ Grouped by shop. The workshop is in none of the lists.
 | Omron SS-01GL2 roller-lever microswitch, SPDT, solder terminals | Digi-Key | 39-SS-01GL2-ND | 4 | $18.88 |
 | Bar load cell HT Sensor TAL220, 10 kg, 80 x 12.7 x 12.7 | Digi-Key | 1568-13329-ND | 1 | $15.10 |
 | Parallax P2 Edge module P2-EC (plain; NOT the P2-EC32MB) | Digi-Key | 149-P2-EC-ND | 1 | $79.16 |
+| Shunt, 2.54 mm, 2-way (Edge JP1, JP2, JP3, JP6) | Digi-Key | S9001-ND | 4 | $0.40 |
 | TB6600 stepper driver module, DFRobot DRI0043 | Digi-Key | DRI0043-ND | 1 | $20.00 |
 | Mean Well GST60A24-P1J, 24 V 60 W brick, LPS, 5.5 x 2.1 barrel plug | Digi-Key | 1866-2152-ND | 1 | $19.40 |
 | Panel DC jack Same Sky PJ-005A, 2.0 mm pin, 5/16-32 bushing, with nut and washer | Digi-Key | CP-5-ND | 1 | $3.13 |
@@ -1409,7 +1429,7 @@ Grouped by shop. The workshop is in none of the lists.
 | Quick-connect receptacle 0.187 x 0.032 in, fully insulated, 22-18 AWG, red | Digi-Key | A27806CT-ND | 2 | $0.62 |
 | Butt splice 22-16 AWG, red | Digi-Key | A1069-ND | 2 | $2.62 |
 | Ferrule DIN 46228-4, 0.25 mm2 (24 AWG), yellow | Digi-Key | 277-2183-ND | 19 | $6.08 |
-| Ferrule DIN 46228-4, 0.34 mm2 (22 AWG) | Digi-Key | 277-2160-ND | 7 | $2.24 |
+| Ferrule DIN 46228-4, 0.34 mm2 (22 AWG) | Digi-Key | 277-2160-ND | 9 | $2.88 |
 | Ferrule DIN 46228-4, 0.75 mm2 (18 AWG) | Digi-Key | 277-2186-ND | 7 | $1.26 |
 | Heat-shrink 2:1 polyolefin, black, 3/64 to 1/4 in, five sizes | Digi-Key | Q2F2-KIT-ND + Q2F3-KIT-ND + Q2F4-KIT-ND + Q2F6-KIT-ND + Q2F7-KIT-ND | 1 x set of five refill packs | $9.18 |
 | Ring terminal #10 / M5, 22-18 AWG, red | Digi-Key | 298-10080-ND | 1 | $0.79 |
@@ -1438,7 +1458,7 @@ Grouped by shop. The workshop is in none of the lists.
 
 ## Totals
 
-- **The machine, the priced lines:** $1,127.33
+- **The machine, the priced lines:** $1,128.37
 - **Workshop, optional, not in it:** $279.55 if every line is bought
 
 That is not the whole cost of a machine. Not in it: shipping and tax, the workshop (the filament, tools and supplies a builder may already own: buy only what you do not already have), and the lines with no price to add (MaD Edge v0.3 board; DS2 Addon board: the project boards are quoted by the PCB house that builds them).

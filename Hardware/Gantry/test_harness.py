@@ -39,7 +39,7 @@ SWITCH_RUNS = dict(zip(("W5a", "W5b", "W5c", "W5d"), E.ORDER))
 # What to cut for each run, mm: its longest core (each piece's, for a run of several pieces) and its stowed slack,
 # up to the next 10.
 CUT = {"W1": 330, "W2": 1010, "W3": 130, "W4": 1150, "W5a": 1420, "W5b": 1300, "W5c": 1310, "W5d": 1420,
-       "W6a": 530, "W6b": 620, "W7": 690, "W8": 640, "W10": 470, "W11a": 580, "W11b": 250, "W11c": 850,
+       "W6a": 530, "W6b": 620, "W7": 690, "W8": 640, "W10": 470, "W11a": 580, "W11b": 250, "W11c": 1040,
        "W11d": 410, "W11e": 550, "W11f": 390, "W11g": 320, "W11h": 200, "W12b": 240, "W12d": 280,
        "W13": 430, "W14a": 140, "W14b": 110, "W14c": 110}
 

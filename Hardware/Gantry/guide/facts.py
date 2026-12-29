@@ -47,6 +47,7 @@ import vitamins as V
 import viewer_export as VE
 from parts import endstops
 from parts import frame
+from parts import grip
 from parts import plinth as PL
 from tools import release
 
@@ -203,6 +204,7 @@ def _mm(v: float) -> str:
 def fields(L) -> dict[str, str]:
     """The numbers the steps' words take from the model (buildorder.FIELDS), as the words print them: the six
     cover-strip pieces and where two of them start (parts.frame.slot_cover_runs), the rail's top end (params),
+    the jaw tips' gap with the gauge in (parts.grip),
     and each limit switch's roller (the layout's)."""
     runs = frame.slot_cover_runs(L)
     (below, above), (back,), (lower, upper), (right,) = (runs[face] for face in ("front", "back", "nx", "px"))
@@ -216,6 +218,7 @@ def fields(L) -> dict[str, str]:
         "strip_back_start": f"{back[0]:.0f}",
         "strip_left_start": f"{lower[0]:.0f}",
         "rail_top_below": _mm(L.column_h - P.RAIL_TOP_Z),
+        "gauge_gap": _mm(grip.GAUGE_GAP),
         **{f"roller_{which}": _mm(L.switch_z(which)) for which in endstops.ORDER},
     }
 

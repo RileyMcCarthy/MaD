@@ -35,17 +35,18 @@ FIRST_POWER = Chapter(
              lay=("W14b", "W14c"), ties=("RL-M1", "RL-M2"), uses=("usb_c_cable", "usb_microb_cable"),
              warn=("The PROG socket is upside down.",)),
         Step("firmware",
-             "Flash the firmware through PROG, connect MaD Control through CTRL and set Drive Enable Active Low in "
-             "the machine profile.",
+             "In MaD Control in Chrome, install the recommended firmware through PROG, connect through CTRL, set "
+             "Drive enable to Low enables, click Write to device and switch off and on.",
              shows=("usb_block", "edge_board", "driver"),
              done="MaD Control shows the machine connected.",
              see="The two USB ports"),
         Step("encoder-counts",
-             "With the motor's power off, move the carriage by hand a little way up and back and watch the "
-             "encoder's count in the app.",
+             "With the motor's power off, lift the carriage by hand a little way and lower it, watching Machine "
+             "Position in the app.",
              shows=("carriage_plate", "encoder"),
              checks=("encoder: counts cleanly",),
-             done="The count changes all the way and returns to where it started."),
+             warn=("If it rises as the carriage rises, switch off and swap the cores in J20's pins 1 and 3.",),
+             done="Machine Position falls as the carriage rises and returns to where it started."),
         Step("check-estop",
              "With the door link fitted, press RESET, press the E-stop, release it and press RESET again.",
              shows=("reset_button", "estop", "k1_relay"),
@@ -57,17 +58,18 @@ FIRST_POWER = Chapter(
              done="A soft switch shows its endstop restriction and RESTRICTED until you let go, and an ESD switch "
                   "drops K1 until you let go and press RESET."),
         Step("check-door",
-             "Pull the door link out of J14, whose silkscreen reads ENDUpper.",
+             "Pull the door link out of J14, printed DOOR.",
              shows=("edge_board",),
              done="The app shows the restriction door and RESTRICTED until the link is refitted."),
         Step("check-broken-wire",
-             "Unplug J16, whose silkscreen reads Door.",
+             "Unplug J16, printed UPPER beside DOOR.",
              shows=("edge_board",),
              warn=("Plug J16 back in before homing.",),
              done="The app reads the carriage as at the upper limit."),
         Step("check-home",
              "Home the machine.",
              shows=("carriage_plate", "switch_soft_hi"),
+             warn=("If it runs down, switch off and swap the two motor leads on A+ and A−.",),
              done="The carriage runs up and stops on the upper soft switch."),
         Step("check-estop-holding",
              "With the motor holding, press the E-stop, read J13 in the app, twist to release and try to jog "
@@ -138,20 +140,23 @@ CALIBRATE = Chapter("calibrate", "Calibrate", "", (
          done="0.25 mm or less.",
          see="Strong enough, stiff enough"),
     Step("tap-test",
-         "Tap-test the first side mode.",
-         shows=("column",),
-         done="20 Hz or more.",
+         "Film the upper knob in slow motion against a fixed ruler, flick the head sideways and count the frames "
+         "in five swings.",
+         shows=("column",), tools=("slow-motion", "ruler"),
+         done="60 frames or fewer at 240 frames a second, 30 at 120: 20 Hz or more.",
          see="Strong enough, stiff enough"),
     Step("counts",
-         "Calibrate the encoder's counts per mm with a dial indicator on the carriage.",
+         "Set Encoder (step/mm) to 60, click Write to device, switch off and on, and jog 10 mm at 1 mm/s against "
+         "a dial indicator on the carriage.",
          shows=("carriage_plate", "encoder"), tools=("dial-indicator",),
          warn=("Repeat after any belt re-tension.",),
-         done="The counts per mm are saved in the machine profile.",
+         done="The dial's travel and the change in Machine Position agree within 0.08 mm.",
          see="Belt tension"),
     Step("compliance",
-         "Clamp a steel dummy in both grips at three heights and pull to 10 N at 0.05 mm/s or slower.",
+         "Clamp a steel strip in both grips, press Zero force and Zero length and jog 0.05 mm at a time until "
+         "Sample Force reads 10 N, at three heights.",
          shows=("upper_grip", "carriage_plate"),
-         done="The compliance at each height is written down."),
+         done="Sample Position reads 0.12 mm or less at each height."),
 ))
 
 CHAPTERS = (FIRST_POWER, CLOSE_UP, CALIBRATE)

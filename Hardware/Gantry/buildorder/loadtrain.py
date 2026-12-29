@@ -20,7 +20,9 @@ LOAD_TRAIN = "The load train, and how it stays in line"               # the READ
 
 
 def grip(where: str, on: tuple[str, ...] = ()) -> tuple[Step, ...]:
-    """The two steps that build a grip in its jaw frame: the lower one on the machine, the upper one on the bench."""
+    """The two steps that build a grip in its jaw frame: the lower one on the machine, the upper one on the bench,
+    where the load cell it hangs from must not take the press."""
+    backed = ("Back the fixed jaw on the bench while you press the pins and the knob, never the saddle or the cell.",)
     loose, pins, washers, knob = (f"{where}_{part}" for part in ("jaw", "pins", "washers", "knob"))
     return (
         Step(f"{where}-knob-bolt",
@@ -38,7 +40,7 @@ def grip(where: str, on: tuple[str, ...] = ()) -> tuple[Step, ...]:
              fits=(loose, pins, washers, knob), on=on,
              hw=(Pick("black_nuts", (washers,)), Pick("screws", (washers,))),
              uses=("threadlocker",),
-             warn=("Snug the tie screws only.",)),
+             warn=("Snug the tie screws only.", *(backed if on else ()))),
     )
 
 
@@ -74,13 +76,13 @@ HEAD = Chapter("head", "Head", "", (
          hw=(Pick("tnuts", ARM_PARTS, into="arm"),),
          marks=True, tools=("ruler",)),
     Step("saddle",
-         "Slide the saddle onto the arm up to the column, pull it 0.8 mm forward, clamp the alignment gauge in both "
-         "grips and tighten the saddle's screws.",
+         "Slide the saddle onto the arm, raise the carriage until the jaw tips are {gauge_gap} mm apart, clamp the "
+         "alignment gauge in both grips and tighten the saddle's screws.",
          fits=("cell_plate",),
          hw=(Pick("screws", ("cell_plate",)),),
          shows=("carriage_plate", "lower_knob", "upper_grip", "upper_knob"),
          tools=("align-gauge",),
-         done="The gauge sits on both fixed jaws and between both jaw blocks with no play.",
+         done="The gauge lies on both fixed jaws' teeth, its two rails either side of both fixed-jaw blocks with no play.",
          see=LOAD_TRAIN),
     Step("carrier",
          "Set the carrier on the arm's top, its keys in the slot's mouth, and drive its screws.",
@@ -94,8 +96,7 @@ HEAD = Chapter("head", "Head", "", (
          "Cut the force cable, strip 35 mm of its jacket, sleeve the cut-back drain, crimp it into J1's housing "
          "and tie it down the back slot's left.",
          make=("W4",), lay=("W4",), ends=("W4: DS2 Addon J1",), ties=("DS2-J1", "DS2-S", "DS2-R", "TP-T"),
-         uses=("heat_shrink_kit",), tools=("wire-strippers", "heat-gun", "crimper-contacts"),
-         done="Each pin's wire colour is written down."),
+         uses=("heat_shrink_kit",), tools=("wire-strippers", "heat-gun", "crimper-contacts")),
     Step("encoder-cord",
          "Lead the encoder's cord down behind the idler bracket's tower and down the back slot's middle, in front "
          "of the force cable.",

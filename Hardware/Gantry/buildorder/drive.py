@@ -42,7 +42,8 @@ DRIVE = Chapter("drive", "Drive", "", (
          "in the coupler, each clamp gripping 6 mm or more.",
          fits=("coupler", "encoder_plate"),
          hw=(Pick("screws", ("encoder_plate",)),),
-         checks=("coupler: each clamp grips 6 mm or more",)),
+         tools=("hex-2",),
+         checks=("coupler: each clamp grips 6 mm or more", "coupler: the hex key its two clamp screws take")),
     Step("idler-guard",
          "Slide the idler guard in from the front.",
          fits=("idler_guard",)),
@@ -56,22 +57,22 @@ BELT_CHAPTER = Chapter("belt", "Belt", "", (
          hw=(Pick("screws", ("motor",)),),
          tools=("hex-1.5",)),
     Step("motor-plate",
-         "Feed the belt up through the idler guard and down through the motor bracket, slide the motor plate in "
-         "with the belt over its pulley and start its screws.",
+         "Cut the belt to 1,326 mm, feed it up through the idler guard and down through the motor bracket, slide "
+         "the motor plate in, belt over its pulley, screws started.",
          fits=(BELT, "motor_plate", "motor_lead_arm"),
          hw=(Pick("screws", ("motor_plate", "motor_lead_arm"), record="m4x16"),
              Pick("screws", ("motor_plate",), record="m3x25")),
-         tools=("hex-2.5-long",),
+         tools=("hex-2.5-long", "side-cutters"),
          warn=("The lead arm goes under the rear lower screw.",)),
     Step("belt-clamp",
          "Pull a nut into each trap of the belt clamp and screw it behind both belt ends on the carriage's ear, "
-         "ridges in the teeth.",
+         "ridges in the teeth, tips 8 mm apart.",
          fits=("belt_clamp",),
          hw=(Pick("nuts", ("belt_clamp",)),
              Pick("screws", ("belt_clamp",)))),
     Step("belt-tension",
-         "With the carriage at mid-rail, turn the tension screw until the belt's back span plucks at 48 Hz and "
-         "tighten the motor plate's screws.",
+         "With the carriage at mid-rail, turn the tension screw clockwise until the belt's back span plucks at 48 Hz "
+         "and tighten the motor plate's screws.",
          shows=("motor_plate", BELT), tools=("hex-2.5-long", "tuner", "hex-3"),
          done="The carriage moves by hand from end to end.",
          see="Belt tension"),
